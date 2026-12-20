@@ -120,6 +120,7 @@ button:disabled{cursor:default}
 #lineup .cardx{position:relative}.cost2{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);background:#e7b84a;color:#2b1714;font:700 10px/1 'Barlow Condensed',sans-serif;font-style:normal;padding:3px 5px;border-radius:6px;white-space:nowrap}#lineup .cardx.nope{opacity:.4}
 .bigcode{font:400 34px/1.1 Bungee,sans-serif;color:#e7b84a;letter-spacing:2px;margin:4px 0 10px;text-align:center;user-select:all}.lobby{width:100%;display:flex;flex-direction:column;gap:6px;margin:8px 0}.lp{background:rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;font-weight:700;display:flex;align-items:center;gap:8px}.lp small{opacity:.6;font-weight:500}.lp.wait{opacity:.6;font-weight:500;font-style:italic}.joinrow{display:flex;gap:8px;width:100%}.joinrow .namein{flex:1;text-transform:uppercase;letter-spacing:2px}.joinrow .hb{width:auto;flex:0 0 96px}.spin{width:34px;height:34px;border-radius:50%;border:4px solid rgba(231,184,74,.25);border-top-color:#e7b84a;animation:spn 1s linear infinite;margin:30px auto 10px}@keyframes spn{to{transform:rotate(360deg)}}
 .hb.tutt.on{border-color:#e7b84a}.hb.tutt.on small{color:#e7b84a}.intro .introc{display:flex;gap:8px;justify-content:center;margin:2px 0 10px}.intro .introc .cardx{position:relative;width:58px;height:82px;pointer-events:none}.intro p{margin:0 0 8px;line-height:1.4}.dots{display:flex;gap:6px;justify-content:center;margin:10px 0 4px}.dots i{width:8px;height:8px;border-radius:50%;background:rgba(0,0,0,.2)}.dots i.on{background:#2b1714}.intro .lnk{display:block;margin:8px auto 0;background:none;border:0;color:var(--brown);text-decoration:underline;font:600 15px Barlow,sans-serif;min-height:40px}
+.ecl{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}.ecrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff8e6;border:2px solid #e7b84a;border-radius:10px;padding:8px 10px;color:var(--ink);text-align:left;min-height:50px}.ecrow small{display:block;font-size:12px;color:var(--brown);font-weight:500}.ecrow .coin{width:34px;height:34px;flex:0 0 34px;font-size:16px}
 #hand{position:relative;height:104px;margin-top:6px}
 #hand .cardx{position:absolute;bottom:0;width:62px;height:88px;transition:transform .18s,left .2s;transform-origin:50% 120%}
 #hand .cardx .b{font-size:12.5px}
@@ -624,6 +625,10 @@ function modalHtml(){
   return{k:'over',h:`<div class="bh">${w.bot?esc(w.name)+' wins the night':solo()?'You win the night!':esc(w.name)+' wins the night!'}</div><div class="bb"><table>${rows}</table>${st}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
+ if(m==='endconfirm'){const p=viewer();const rs=myTurnNow()?readyObjs(p):[];if(!rs.length){ui.modal=null;return null}
+  return{k:m,h:`<div class="bh">Still points on the table!</div><div class="bb"><p>You can still shoot ${rs.length===1?'this objective':'these objectives'}:</p>
+  <div class="ecl">${rs.map(o=>{const a=alloc(p,o);return `<button class="ecrow" data-a="ecshoot" data-id="${o.id}"><span><b>${esc(o.n)}</b>${a.cost?`<small>uses lane cards worth ${a.cost} bonus</small>`:''}</span><span class="coin">${o.p}</span></button>`}).join('')}</div>
+  <div class="btns"><button data-a="close">Back to my ball</button><button class="alt" data-a="ecend">End ball anyway</button></div></div>`}}
  const close='<button data-a="close">Close</button>';
  if(m==='menu')return{k:m,h:`<div class="bh">Paused ${close}</div><div class="bb"><div class="btns" style="flex-direction:column"><button data-a="close">Resume</button><button class="alt" data-a="map">Machine map</button><button class="alt" data-a="rules">How to play</button><button class="alt" data-a="settings">Settings</button><button class="alt" data-a="home">Main menu (game is saved)</button></div></div>`};
  if(m==='map')return{k:m,h:`<div class="bh">Machine map ${close}</div><div class="bb">${mapHtml(me)}</div>`};
@@ -965,7 +970,10 @@ $('hand').addEventListener('click',e=>{const b=e.target.closest('.cardx');const 
 $('objs').addEventListener('click',e=>{const b=e.target.closest('.tile.ready');const p=mine();if(!b||!p||busy())return;act('obj',b.dataset.id)});
 $('lineup').addEventListener('click',e=>{const b=e.target.closest('.cardx');const p=mine();if(!b||!p||busy())return;if(b.id==='deckBtn')act('takeDeck');else act('takeRow',+b.dataset.r)});
 $('flipBtn').addEventListener('click',()=>{const p=mine();if(!p)return;act('flip')});
-$('mainBtn').addEventListener('click',()=>{const p=mine();if(!p)return;act(S.drained||S.tiltWait?'end':'drain')});
+function readyObjs(p){return canPlay()?mach().obj.filter(o=>avail(p,o)&&alloc(p,o).ok):[]}
+$('mainBtn').addEventListener('click',()=>{const p=mine();if(!p)return;
+ if((S.drained||S.tiltWait)&&!S.trim&&readyObjs(p).length){ui.modal='endconfirm';showModal();return}
+ act(S.drained||S.tiltWait?'end':'drain')});
 $('skipBtn').addEventListener('click',()=>{S.skip=true;render();schedule(botStep,40)});
 $('selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');const p=mine();if(!b||!p)return;const a=b.dataset.s;
  if(a==='cancel'){S.sel=[];render()}else if(a==='use')act('rl',S.sel[0]);else act('disc',S.sel.slice())});
@@ -979,6 +987,8 @@ $('mbox').addEventListener('click',e=>{
  const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();showModal();if(S.phase!=='setup')render();return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
+ if(a==='ecshoot'){ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',b.dataset.id);return}
+ if(a==='ecend'){ui.modal=null;showModal();if(mine())act('end');return}
  if(a==='close'){ui.modal=null;showModal();if(S.phase!=='setup')render()}
  else if(a==='recapok'){act('recapok')}
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
