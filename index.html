@@ -105,7 +105,14 @@ button:disabled{cursor:default}
 .cardx .b{background:var(--band);font:700 11.5px/1.3 'Barlow Condensed',sans-serif;padding:1px 2px;text-align:center;white-space:nowrap;overflow:hidden}
 .cardx svg{width:26px;height:26px;margin:auto;color:color-mix(in srgb,var(--band) 55%,#2a1a14)}
 .cardx.wild .b{background:linear-gradient(90deg,#b39dff,#7cc4c8,#e7b84a)}
-.cardx.new{animation:flipin .45s ease-out}
+.cardx.new{animation:reveal .75s cubic-bezier(.2,.8,.25,1.15) both;transform-style:preserve-3d;z-index:2}
+.cardx.new::after{content:'';position:absolute;inset:-2px;border-radius:inherit;background:repeating-linear-gradient(45deg,#4a2a22 0 6px,#3a1f19 6px 12px);border:2px solid #e7b84a;animation:backoff .75s linear both;pointer-events:none}
+.cardx.new::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 48%,transparent 62%);background-size:250% 100%;animation:shine .9s .55s ease-out both;pointer-events:none;z-index:3}
+.cardx.new.newwarn{animation:reveal .75s cubic-bezier(.2,.8,.25,1.15) both,warnflash .5s .7s ease-out 2}
+.cardx.new.quick,.cardx.new.quick::after,.cardx.new.quick::before{animation:none}
+@keyframes reveal{0%{transform:translate(-40px,-26px) rotateY(180deg) scale(.6);opacity:0}15%{opacity:1}55%{transform:translate(0,-14px) rotateY(90deg) scale(1.18)}80%{transform:translateY(-4px) rotateY(0) scale(1.1)}100%{transform:none}}
+@keyframes backoff{0%,52%{opacity:1}53%,100%{opacity:0}}@keyframes shine{0%{background-position:150% 0}100%{background-position:-60% 0}}
+@keyframes warnflash{50%{box-shadow:0 0 0 4px #e0503c,0 0 22px rgba(224,80,60,.9)}}
 @keyframes flipin{0%{transform:translateY(-40px) rotateY(90deg) scale(.8);opacity:0}60%{transform:translateY(4px) rotateY(0) scale(1.05);opacity:1}100%{transform:none}}
 .wn{position:absolute;right:2px;bottom:2px;background:#c0392b;color:#fff;border-radius:5px;font:700 10px/1.3 Barlow,sans-serif;padding:0 3px;font-style:normal}
 .wn.calm{background:var(--green)}
@@ -177,7 +184,7 @@ button:disabled{cursor:default}
 #hand .cardx.suggest{animation:rlsug 1.1s ease-in-out infinite!important;box-shadow:0 0 0 3px #7fd08a,0 0 18px rgba(127,208,138,.9)!important}@keyframes rlsug{50%{margin-top:-10px}}
 #modal.sheet.open{display:flex!important;flex-direction:column;justify-content:flex-end}#modal.sheet #mbox{margin:0 auto calc(78px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:460px;animation:sheetup .22s ease-out}@keyframes sheetup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}#modal.sheet .bh{padding:8px 14px;font-size:17px}#modal.sheet .bb{padding:10px 14px 12px}#modal.sheet .bb p{margin:0 0 8px}
 
-#app.drawing #machine,#app.drawing .lanehead,#app.drawing #coach2,#app.drawing #hand .cardx:not(.hghost){opacity:.35;filter:saturate(.6);transition:opacity .3s,filter .3s}
+#app.drawing .lanehead,#app.drawing #coach2{opacity:.4;transition:opacity .3s}#app.drawing #machine,#app.drawing #hand .cardx:not(.hghost){opacity:.88;transition:opacity .3s}
 #app.drawing #drawer{box-shadow:0 0 0 3px rgba(231,184,74,.5),0 0 28px rgba(231,184,74,.45);animation:drawglow 1.6s ease-in-out infinite}@keyframes drawglow{50%{box-shadow:0 0 0 4px rgba(231,184,74,.85),0 0 40px rgba(231,184,74,.7)}}
 .drawban{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;background:#e7b84a;color:#2b1714;border-radius:12px;padding:7px 12px;animation:banpulse 1.1s ease-in-out infinite}.drawban b{font:400 22px/1 Bungee,sans-serif;letter-spacing:1px}
 @keyframes banpulse{50%{background:#ffd76a;transform:scale(1.03)}}
@@ -186,6 +193,13 @@ button:disabled{cursor:default}
 .big.pickb{flex:1 1 100%;background:#e7b84a!important;color:#2b1714!important;font-size:20px}.big.pickb small{opacity:.8}
 .deckc{background:repeating-linear-gradient(45deg,#4a2a22 0 6px,#3a1f19 6px 12px)!important;border:2px solid #e7b84a!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:3px 3px 0 #2a1611,6px 6px 0 #1d0f0c!important}
 .deckc .dq{font:400 30px/1 Bungee,sans-serif;color:#e7b84a}.deckc .dl{font:700 11px Barlow,sans-serif;color:#f6ead1}.deckc .dn{font:700 10px Barlow,sans-serif;color:#c9a76a}
+
+#hand.nolay .cardx{transition:none!important}
+.watchban{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#1a0d0a;border:2px solid var(--pc);border-radius:12px;padding:7px 12px;color:#f6ead1}.watchban b{font:400 18px/1 Bungee,sans-serif;color:var(--pc);letter-spacing:1px;text-shadow:0 0 8px var(--pc)}.watchban span{font:700 12px Barlow,sans-serif;opacity:.8}
+.watchban i{width:10px;height:10px;border-radius:50%;background:var(--pc);animation:livedot 1s ease-in-out infinite}@keyframes livedot{50%{opacity:.25}}
+#app.watching .mhead{color:#d9a25a}
+#app.watching #hand{opacity:.5;filter:saturate(.55)}#app.watching #hand::before{content:'Your hand';position:absolute;top:0;left:0;right:0;text-align:center;font:700 11px Barlow,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#c9a76a;z-index:30}
+#app.watching .actions .big:not(#skipBtn){display:none}#app.watching .actions::before{content:attr(data-wait);flex:1;display:flex;align-items:center;justify-content:center;min-height:58px;border-radius:14px;border:2px dashed rgba(231,184,74,.4);color:#c9a76a;font:700 17px Barlow,sans-serif}
 #hand{position:relative;height:104px;margin-top:6px}
 #hand .cardx{position:absolute;bottom:0;width:62px;height:88px;transition:transform .18s,left .2s;transform-origin:50% 120%}
 #hand .cardx .b{font-size:12.5px}
@@ -634,7 +648,7 @@ finishBall=function(p){
  if(p.bot){const tot=rec.obj.reduce((a,x)=>a+x.p,0)+rec.bonus;toast(rec.tilt?`${p.name} tilted${rec.obj.length?` after ${rec.obj.map(x=>x.n).join(', ')}`:''}`:`${p.name}: +${tot}${rec.obj.length?' \u00b7 '+rec.obj.map(x=>x.n).join(', '):''}${rec.bonus?` \u00b7 bonus ${rec.bonus}`:''}`)}
  _finishBall(p)};
 const _endMachine=endMachine;
-endMachine=function(){_endMachine();
+endMachine=function(){setTimeout(()=>{if(S.phase==='over')try{localStorage.removeItem('ln_host');localStorage.removeItem('ln_guest')}catch(e){}},0);_endMachine();
  if(solo()){const me=S.players.find(p=>!p.bot);STATS.best=Math.max(STATS.best,me.ms);
   if(S.phase==='over'){STATS.nights++;const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];if(!w.bot)STATS.wins++}saveStats()}
  if(S.phase==='over')store.set('ln_save',null)};
@@ -794,6 +808,7 @@ function homeHtml(){
  ${saved&&saved.players?`<button class="hb pri" data-h="resume">Resume game<small>${esc(M[saved.order[saved.mi]]?.name||'')}</small></button>`:''}
  <button class="hb${saved&&saved.players?'':' pri'}" data-h="bots">Play vs bots<small>1\u20133 opponents</small></button>
  <button class="hb" data-h="pass">Pass &amp; play<small>friends, one phone</small></button>
+ ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">Rejoin online game<small>code ${esc(so.guest.code)}</small></button>`:'')})()}
  <button class="hb" data-h="online">Play online<small>each on their own phone</small></button>
  <button class="hb" data-h="rules">How to play<small>rules</small></button>
  <button class="hb" data-h="editor">Machine editor<small>${localStorage_has_cfg()?'custom machines on':'objectives, chains, deck'}</small></button>
@@ -851,6 +866,7 @@ function layoutHand(){
 function render(){
  if(S.phase==='setup'){showHome(ui.home);return}
  const m=mach(),me=viewer(),cp=cur(),myTurn=myTurnNow(),B=busy();
+ const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  $('mtitle').innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const cell=i=>{const p=S.players[i];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
    return `<button class="bsc b${i}${i===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${i}" aria-label="${esc(p.name)}: ${p.ms} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}</span><span class="bs">${p.ms}</span><span class="bl">${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</span></button>`};
@@ -858,20 +874,22 @@ function render(){
   $('players').innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div><div class="bball">BALL ${ballNo}</div><div class="bmi">MACHINE ${S.mi+1}/3</div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
- $('ohead').textContent=solo()||!cp.bot?'Your objectives':`${me.name}'s objectives`;
+ $('ohead').textContent=watching?`${cp.name}'s objectives`:'Your objectives';
  $('oprog').textContent=`${nDone}/7 done \u00b7 full sets only`;
- $('objs').innerHTML=objectivesHtml(me);
+ if(watching){const H=cp.hand;cp.hand=[];$('objs').innerHTML=objectivesHtml(cp);cp.hand=H}else $('objs').innerHTML=objectivesHtml(me);
  // steps + coach line
  let step=0;if(myTurn)step=S.takes>0?1:(S.drained||S.tiltWait||S.trim)?3:2;
  const drawing=myTurn&&S.takes>0&&S.phase==='play'&&!S.lzAsk;$('app').classList.toggle('drawing',drawing);
- if(drawing){const tot=Math.max(S.takeTot||S.takes,S.takes);const got=tot-S.takes;
+ if(watching){$('steps').innerHTML=`<div class="watchban" style="--pc:${cp.color}"><i></i><b>${esc(cp.name.toUpperCase())}'S TURN</b><span>ball ${cp.taken+1} \u00b7 ${S.takes>0?'drawing':S.drained||S.tiltWait?'shooting':S.flips?'flipping':'starting'}</span></div>`}
+ else if(drawing){const tot=Math.max(S.takeTot||S.takes,S.takes);const got=tot-S.takes;
   $('steps').innerHTML=`<div class="drawban" role="status"><b>DRAW ${S.takes} CARD${S.takes>1?'S':''}</b><span class="dslots">${Array.from({length:tot},(_,i)=>`<i class="${i<got?'f':''}"></i>`).join('')}</span></div>`;
   const ck=S.cur+':'+S.mi+':'+cur().taken;if(ui.drawCue!==ck){ui.drawCue=ck;snd('rl');buzz(25)}}
  else $('steps').innerHTML=[myTurn&&S.takes>0?`Refill (${S.takes})`:'Refill','Flip','Play & end'].map((n,i)=>`<span class="stp${step===i+1?' cur':step>i+1?' done':''}"><i>${step>i+1?'\u2713':i+1}</i>${n}</span>`).join('');
  const anyReady=myTurn&&m.obj.some(o=>avail(me,o)&&alloc(me,o).ok)&&canPlay()&&S.flips>0;
  const selCards=S.sel.map(x=>x.z==='h'?me.hand[x.i]:S.lane[x.i]);
  let g='';
- if(!myTurn)g=NET.mode&&!S.players.some(p=>p.pid===NET.myId)?'<b>This game is already running.</b> You\u2019re watching. To take a seat back, rejoin with the same name you played under.':S.phase==='play'?(S.passTo!=null?'Passing the phone\u2026':S.recap?(NET.mode&&S.players[S.recapP].pid!==NET.myId?esc(S.players[S.recapP].name)+' is checking their ball recap…':'Ball over.'):NET.pending?'Sending…':(NET.mode&&!cp.bot?`<b>${esc(cp.name)} is playing.</b>`:`<b>${esc(cp.name)} is playing.</b> ${SET.speed==='normal'&&!S.skip&&NET.mode!=='guest'?'Tap Skip to jump to your turn.':''}`)):'';
+ if(NET.mode==='guest'&&NET.connected===false&&S.phase==='play')g='<b>Reconnecting to the host\u2026</b> Keep this screen open.';
+ else if(!myTurn)g=NET.mode&&!S.players.some(p=>p.pid===NET.myId)?'<b>This game is already running.</b> You\u2019re watching. To take a seat back, rejoin with the same name you played under.':S.phase==='play'?(S.passTo!=null?'Passing the phone\u2026':S.recap?(NET.mode&&S.players[S.recapP].pid!==NET.myId?esc(S.players[S.recapP].name)+' is checking their ball recap…':'Ball over.'):NET.pending?'Sending…':(NET.mode&&!cp.bot?`<b>${esc(cp.name)} is playing.</b>`:`<b>${esc(cp.name)} is playing.</b> ${SET.speed==='normal'&&!S.skip&&NET.mode!=='guest'?'Tap Skip to jump to your turn.':''}`)):'';
  else if(S.tiltWait)g=anyReady?'<b>Tilt!</b> Lane and bonus lost, but you can still shoot objectives with your hand cards.':'<b>Tilt!</b> Your lane and bonus are lost. Hand cards are safe: shoot what you can, then End ball.';
  else if(S.trim)g=`<b>Hand limit 8.</b> Select ${S.trim} card${S.trim>1?'s':''} to discard.`;
  else if(step===2&&S.flips>0&&!S.drained&&S.ballRec&&S.ballRec.obj.some(x=>x.n===objById('mb').n||x.n===objById('wz').n)&&!ui.resHintDone)g='<b>Ball\u2019s back in play!</b> Your warnings stay. Flip for more, or Stop flipping to shoot again.';
@@ -889,7 +907,7 @@ function render(){
  const drawerOpen=myTurn&&S.takes>0&&!B;
  $('drawer').className=drawerOpen?'open':'';$('lane').hidden=drawerOpen;
  if(drawerOpen){$('lineup').innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck, ${S.deck.length} cards left"><span class="dq">?</span><span class="dl">Blind draw</span><span class="dn">${S.deck.length} left</span></button>`;$('dhint').textContent=`Tap a card to take it \u00b7 ${S.takes} more`}
- $('lanelab').textContent=cp.bot?`${cp.name}'s lane`:'Ball lane';
+ $('lanelab').textContent=watching||cp.bot?`${cp.name}'s lane`:'Your ball lane';
  $('wm').innerHTML=[0,1,2].map(i=>`<i class="${i<S.warn?'on':''}"></i>`).join('');
  $('wtxt').textContent=S.warn?`${S.warn}/3`:'';
  {const bv=S.pot*(S.mult||1),bn=$('bn');bn.innerHTML=`<small>BONUS</small>${bv}${S.mult>1?'<em>\u00d72</em>':''}`;bn.classList.toggle('zero',!bv);
@@ -898,16 +916,18 @@ function render(){
   ui.bKey=key;ui.bVal=bv}
  const ln=$('lane');ln.className=S.lane.length?'live':'';
  const canTapFlip=myTurn&&canFlip()&&S.flips>0;ln.classList.toggle('tapflip',canTapFlip);
- ln.innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&S.newLane?'new':'','tabindex="-1" disabled',S.laneV[i])).join('')+(canTapFlip?`<div class="flipghost" aria-hidden="true"><b>TAP</b>to flip<small>+${gain(S.flips+1)}</small></div>`:''):`<span class="hint">${S.tilted?'Tilted: the lane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.'}</span>`;
+ ln.innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&S.newLane?('new'+(WARN[c]?' newwarn':'')+(cp.bot&&(SET.speed==='instant'||S.skip)?' quick':'')):'','tabindex="-1" disabled',S.laneV[i])).join('')+(canTapFlip?`<div class="flipghost" aria-hidden="true"><b>TAP</b>to flip<small>+${gain(S.flips+1)}</small></div>`:''):`<span class="hint">${S.tilted?'Tilted: the lane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.'}</span>`;
  if(S.newLane){S.newLane=false;ln.scrollLeft=ln.scrollWidth}
  // hand
  const isSel=(z,i)=>S.sel.some(x=>x.z===z&&x.i===i);
  const usable=c=>m.obj.some(o=>avail(me,o)&&o.r.includes(c));
  const hideHand=S.passTo!=null||(!!NET.mode&&!S.players.some(p=>p.pid===NET.myId));
  const hand=me.hand;let inMarked=false;
- $('hand').innerHTML=hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&c==='RL'&&S.warn>0&&!S.trim?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty">No cards in hand</span>';
- if(drawing&&!hideHand)$('hand').insertAdjacentHTML('beforeend',Array.from({length:S.takes},()=>'<div class="cardx hghost" aria-hidden="true"><span>+</span></div>').join(''));
- S.handIn=null;layoutHand();
+ const handHtml=hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&c==='RL'&&S.warn>0&&!S.trim?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty">No cards in hand</span>';
+ const fullHand=handHtml+(drawing&&!hideHand?Array.from({length:S.takes},()=>'<div class="cardx hghost" aria-hidden="true"><span>+</span></div>').join(''):'');
+ const hEl=$('hand');if(ui.handHtml!==fullHand||ui.handW!==hEl.clientWidth){const fresh=ui.handHtml==null||hEl.children.length===0;ui.handHtml=fullHand;ui.handW=hEl.clientWidth;
+  hEl.classList.add('nolay');hEl.innerHTML=fullHand;layoutHand();void hEl.offsetWidth;hEl.classList.remove('nolay')}
+ S.handIn=null;
  // selection bar
  const sb=$('selbar');
  if(myTurn&&S.sel.length&&!S.lzAsk){sb.hidden=false;const rl=selCards.length===1&&selCards[0]==='RL'&&!S.trim;
@@ -930,41 +950,66 @@ function render(){
 // ================= online play (live room, host runs the game) =================
 // ---- PeerJS transport: lets the game run anywhere (e.g. GitHub Pages) with plain links, no accounts.
 // It mimics the small part of Claude's room API the game uses. The host's phone is the hub.
+let ROOM_RESUME=false;
 function peerRoomApi(){
  if(typeof window.Peer!=='function')return null;
  return{kind:'peer',join(name,asHost){return new Promise((resolve,reject)=>{
   const hostId='leaguenight-'+name.replace(/[^a-z0-9-]/g,'');
-  const peer=asHost?new Peer(hostId,{debug:0}):new Peer({debug:0});
-  let mine={},list=[],hs=[],chs=[],conns=new Map(),hostConn=null,done=false,connected=false,left=false,nt=0;
-  const myId=()=>peer.id;
-  const snap=()=>asHost?[{peer:myId(),isMe:true,sameTab:true,presence:mine},...[...conns.entries()].map(([id,c])=>({peer:id,isMe:false,sameTab:false,presence:c.pres||{}}))]
+  let peer=null,mine={},list=[],hs=[],chs=[],conns=new Map(),hostConn=null,done=false,connected=false,left=false,nt=0,lastHost=0,dialT=0,remakeT=0,hbT=0;
+  const myId=()=>peer&&peer.id;
+  const snap=()=>asHost?[{peer:myId(),isMe:true,sameTab:true,presence:mine},...[...conns.entries()].filter(([,c])=>c.open).map(([id,c])=>({peer:id,isMe:false,sameTab:false,presence:c.pres||{}}))]
    :list.map(x=>({peer:x.peer,isMe:x.peer===myId(),sameTab:x.peer===myId(),presence:x.peer===myId()?mine:(x.presence||{})}));
   const notify=()=>{if(nt)return;nt=setTimeout(()=>{nt=0;const s=snap();hs.forEach(h=>{try{h({peers:s,joined:[],left:[],updated:[]})}catch(e){console.error(e)}})},0)};
-  const setConn=v=>{if(connected===v)return;connected=v;chs.forEach(h=>h(v))};
-  const bcast=()=>{if(!asHost)return;const msg={t:'peers',list:snap().map(p=>({peer:p.peer,presence:p.presence}))};conns.forEach(c=>{if(c.open)try{c.send(msg)}catch(e){}})};
+  const setConn=v=>{if(connected===v)return;connected=v;chs.forEach(h=>{try{h(v)}catch(e){}})};
+  const send=(c,m)=>{if(c&&c.open)try{c.send(m)}catch(e){}};
+  const bcast=()=>{if(!asHost)return;const msg={t:'peers',list:snap().map(p=>({peer:p.peer,presence:p.presence}))};conns.forEach(c=>send(c,msg))};
   let bt=0;const bcastSoon=()=>{if(bt)return;bt=setTimeout(()=>{bt=0;bcast()},20)};
   const api={name,
    presence:async patch=>{for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k]}mine=Object.assign({},mine);
-    if(asHost){bcastSoon();notify()}else{if(hostConn&&hostConn.open)hostConn.send({t:'p',presence:mine});notify()}},
+    if(asHost){bcastSoon();notify()}else{send(hostConn,{t:'p',presence:mine});notify()}},
    peers:snap,onPeers:h=>{hs.push(h);notify();return()=>{hs=hs.filter(x=>x!==h)}},
    onConnection:h=>{chs.push(h);setTimeout(()=>h(connected),0);return()=>{chs=chs.filter(x=>x!==h)}},
    connected:()=>connected,
-   leave:async()=>{left=true;try{peer.destroy()}catch(e){}}};
+   leave:async()=>{left=true;clearInterval(hbT);clearTimeout(dialT);clearTimeout(remakeT);document.removeEventListener('visibilitychange',onVis);try{peer&&peer.destroy()}catch(e){}}};
   function wire(c){
-   c.on('data',m=>{if(!m||typeof m!=='object')return;
+   c.last=Date.now();
+   c.on('data',m=>{c.last=Date.now();if(!m||typeof m!=='object')return;
+    if(!asHost)lastHost=Date.now();
     if(asHost&&m.t==='p'&&m.presence&&typeof m.presence==='object'){c.pres=m.presence;notify();bcastSoon()}
     else if(!asHost&&m.t==='peers'&&Array.isArray(m.list)){list=m.list;notify()}});
-   c.on('close',()=>{if(asHost){conns.delete(c.peer);notify();bcastSoon()}else if(!left){setConn(false);setTimeout(dial,2500)}});
+   c.on('close',()=>{if(asHost){if(conns.get(c.peer)===c)conns.delete(c.peer);notify();bcastSoon()}else if(!left&&hostConn===c){hostConn=null;setConn(false);redial(1500)}});
    c.on('error',()=>{})}
-  function dial(){if(left||peer.destroyed)return;const c=peer.connect(hostId,{reliable:true,serialization:'json'});hostConn=c;wire(c);
-   c.on('open',()=>{setConn(true);c.send({t:'p',presence:mine});if(!done){done=true;resolve(api)}})}
-  peer.on('open',()=>{if(asHost){setConn(true);done=true;resolve(api)}else dial()});
-  peer.on('connection',c=>{if(!asHost){c.close();return}if(conns.size>=8){c.close();return}conns.set(c.peer,c);wire(c);c.on('open',()=>{bcastSoon();notify()})});
-  peer.on('disconnected',()=>{if(!left&&!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
-  peer.on('error',e=>{const t=e&&e.type;
-   if(!done){done=true;try{peer.destroy()}catch(x){}reject({code:t==='peer-unavailable'?'no_host':t==='unavailable-id'?'code_taken':t==='network'||t==='server-error'||t==='socket-error'?'network':(t||'error')});return}
-   if(t==='peer-unavailable'&&!asHost&&!left){setConn(false);setTimeout(dial,3000)}});
-  setTimeout(()=>{if(!done){done=true;try{peer.destroy()}catch(x){}reject({code:asHost?'network':'no_host'})}},15000)})}}}
+  function redial(ms){clearTimeout(dialT);if(left)return;dialT=setTimeout(dial,ms)}
+  function dial(){if(left)return;if(!peer||peer.destroyed){remake();return}if(peer.disconnected){try{peer.reconnect()}catch(e){}redial(2500);return}
+   if(hostConn&&hostConn.open)return;
+   const c=peer.connect(hostId,{reliable:true,serialization:'json'});hostConn=c;wire(c);
+   const to=setTimeout(()=>{if(hostConn===c&&!c.open){try{c.close()}catch(e){}hostConn=null;redial(2500)}},9000);
+   c.on('open',()=>{clearTimeout(to);lastHost=Date.now();setConn(true);send(c,{t:'p',presence:mine});if(!done){done=true;resolve(api)}})}
+  function remake(){clearTimeout(remakeT);if(left)return;try{peer&&!peer.destroyed&&peer.destroy()}catch(e){}make()}
+  function make(){
+   peer=asHost?new Peer(hostId,{debug:0}):new Peer({debug:0});
+   peer.on('open',()=>{if(asHost){setConn(true);if(!done){done=true;resolve(api)}}else dial()});
+   peer.on('connection',c=>{if(!asHost){c.close();return}if(conns.size>=10){c.close();return}const old=conns.get(c.peer);if(old&&old!==c)try{old.close()}catch(e){}conns.set(c.peer,c);wire(c);c.on('open',()=>{bcastSoon();notify()})});
+   peer.on('disconnected',()=>{if(left||peer.destroyed)return;setTimeout(()=>{if(!left&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}},1500)});
+   peer.on('error',e=>{const t=e&&e.type;
+    if(!done){
+     if(asHost&&t==='unavailable-id'&&ROOM_RESUME){remakeT=setTimeout(remake,3000);return} // resuming: wait for the old id to free up
+     done=true;try{peer.destroy()}catch(x){}reject({code:t==='peer-unavailable'?'no_host':t==='unavailable-id'?'code_taken':t==='network'||t==='server-error'||t==='socket-error'?'network':(t||'error')});return}
+    if(left)return;
+    if(t==='peer-unavailable'&&!asHost){setConn(false);redial(3000);return}
+    if(t==='unavailable-id'&&asHost){remakeT=setTimeout(remake,3000);return}
+    if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'||t==='disconnected'){setConn(false);remakeT=setTimeout(()=>{if(peer.destroyed)remake();else if(peer.disconnected)try{peer.reconnect()}catch(x){remake()}},2500)}})}
+  // heartbeat: notice dead links quickly (phones that sleep don't always say goodbye)
+  hbT=setInterval(()=>{if(left)return;const now=Date.now();
+   if(asHost){conns.forEach((c,id)=>{send(c,{t:'hb'});if(now-(c.last||now)>15000){try{c.close()}catch(e){}conns.delete(id);notify();bcastSoon()}})}
+   else{send(hostConn,{t:'hb'});if(done&&now-lastHost>12000){setConn(false);if(hostConn)try{hostConn.close()}catch(e){}hostConn=null;lastHost=now;dial()}}},4000);
+  function onVis(){if(document.visibilityState!=='visible'||left)return;
+   if(!peer||peer.destroyed){remake();return}if(peer.disconnected)try{peer.reconnect()}catch(e){remake()}
+   if(!asHost&&!(hostConn&&hostConn.open))dial()}
+  document.addEventListener('visibilitychange',onVis);
+  make();
+  setTimeout(()=>{if(!done){done=true;left=true;clearInterval(hbT);try{peer.destroy()}catch(x){}reject({code:asHost?'network':'no_host'})}},ROOM_RESUME?60000:15000)})}}}
+
 const IN_CLAUDE=typeof window.claude==='object'&&!!window.claude&&typeof window.claude.use==='function';
 let ROOM_P=null;
 function getRoomApi(){if(ROOM_P)return ROOM_P;
@@ -988,17 +1033,18 @@ function netLobbyPlayers(){
  for(const p of NET.room.peers()){const pr=p.presence||{};if(pr.r!=='g'||typeof pr.id!=='string'||seen.has(pr.id))continue;seen.add(pr.id);out.push({id:pr.id,nm:cleanName(pr.nm)||'Player'})}
  return out.slice(0,4)}
 function netStatus(t){NET.status=t;if(!$('home').hidden&&(ui.home==='online'||ui.home==='lobby'))showHome(ui.home)}
-async function netConnect(code,asHost){
+async function netConnect(code,asHost,resume){
  NET.status='Connecting\u2026';showHome('lobby');
  const room=await getRoomApi();
  if(!room){NET.fail=true;NET.failCode='';netStatus('');return false}
  let r=null;for(let tries=0;tries<3&&!r;tries++){try{r=await room.join(roomName(code),asHost)}catch(e){
   if(asHost&&e&&e.code==='code_taken'){code=genCode();continue}NET.fail=true;NET.failCode=e&&e.code;netStatus('');return false}}
  if(!r){NET.fail=true;NET.failCode='code_taken';netStatus('');return false}
- NET.room=r;NET.code=code;NET.mode=asHost?'host':'guest';NET.fail=false;
+ NET.room=r;NET.code=code;NET.mode=asHost?'host':'guest';NET.fail=false;wakeOn();
+ if(!asHost)store.set('ln_guest',{code,ts:Date.now()});
  r.onPeers(netOnPeers,e=>{NET.status='Connection lost ('+(e&&e.code||'error')+').';toast('Online connection lost')});
- r.onConnection(c=>{NET.connected=c;if(S.phase!=='setup')render()});
- if(asHost)netHostPresence();else{NET.q=[];NET.seq=0;r.presence({ln:1,r:'g',id:NET.myId,nm:NET.myName,q:[]}).catch(()=>{});
+ r.onConnection(c=>{NET.connected=c;if(S.phase!=='setup')render();if(!c&&NET.mode==='guest'&&S.phase!=='setup')NET.status='Reconnecting\u2026'});
+ if(asHost){if(!resume)netHostPresence()}else{NET.q=[];NET.seq=0;r.presence({ln:1,r:'g',id:NET.myId,nm:NET.myName,q:[]}).catch(()=>{});
   setTimeout(()=>{if(NET.mode==='guest'&&!NET.hostSeen)netStatus('No host found with code '+code+' yet. Check the code, or wait for your friend to open their game.')},9000)}
  netStatus(asHost?'':'Looking for the host\u2026');return true}
 function netHostPresence(){
@@ -1006,6 +1052,7 @@ function netHostPresence(){
  const base={ln:1,r:'h',nm:NET.myName,code:NET.code,ak:Object.assign({},NET.ack)};
  if(S.phase==='setup')Object.assign(base,{lob:netLobbyPlayers().map(p=>({id:p.id,nm:p.nm})),bots:ui.netBots,st:null});
  else Object.assign(base,{lob:null,st:packS(),v:++NET.v,fx:NET.fx,ts:NET.toast});
+ hostSave();
  NET.room.presence(base).catch(e=>{if(!NET.warned){NET.warned=1;toast('Sync problem: '+(e&&e.code||'error'))}})}
 let netT=0;function netSync(){if(NET.mode!=='host'||netT)return;netT=setTimeout(()=>{netT=0;netHostPresence()},40)}
 function netOnPeers(ch){
@@ -1072,11 +1119,20 @@ function netAwayCheck(){
  NET.goneSince=NET.goneSince||Date.now();const left=30000-(Date.now()-NET.goneSince);
  if(left<=0){p.bot=true;p.away=true;NET.goneSince=0;toast(p.name+' dropped out. A bot plays for them until they\u2019re back.');if(S.recap&&S.players[S.recapP]===p)DO.recapok();render();schedule(botStep,600);return}
  NET.awayT=setTimeout(netAwayCheck,left+50)}
+let wakeL=null;async function wakeOn(){try{if(NET.mode&&navigator.wakeLock&&document.visibilityState==='visible'&&!wakeL){wakeL=await navigator.wakeLock.request('screen');wakeL.addEventListener('release',()=>{wakeL=null})}}catch(e){}}
+function wakeOff(){try{wakeL&&wakeL.release()}catch(e){}wakeL=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&NET.mode)wakeOn()});
+let hostSaveT=0;function hostSave(){if(NET.mode!=='host'||S.phase==='setup'||hostSaveT)return;hostSaveT=setTimeout(()=>{hostSaveT=0;try{const o={};for(const k in S)if(k!=='log'&&k!=='fx')o[k]=S[k];
+ localStorage.setItem('ln_host',JSON.stringify({code:NET.code,ack:NET.ack,ts:Date.now(),S:o}))}catch(e){}},400)}
+function savedOnline(){const g=store.get('ln_host',null),h=g&&Date.now()-g.ts<4*3600e3&&g.S&&g.S.phase!=='over'?g:null;const j=store.get('ln_guest',null),jj=j&&Date.now()-j.ts<4*3600e3?j:null;return{host:h,guest:jj}}
+async function netResumeHost(){const g=savedOnline().host;if(!g)return;ROOM_RESUME=true;NET.status='Re-opening your game\u2026 (this can take up to a minute)';
+ const ok=await netConnect(g.code,true,true);ROOM_RESUME=false;if(!ok)return;S=g.S;S.log=[];NET.ack=g.ack||{};ui.recSeen=S.lastRec?S.lastRec.n:0;ui.modal=null;$('home').hidden=true;render();toast('Game re-opened. Friends reconnect on their own.');
+ if(S.phase==='play'&&cur().bot)schedule(botStep,700)}
 function netStart(){
  const lob=netLobbyPlayers();const nb=Math.min(ui.netBots,4-lob.length);
  newGame(lob.map(p=>p.nm),nb);lob.forEach((p,i)=>{S.players[i].pid=p.id});NET.ack={};render()}
 function netLeave(){
- const r=NET.room;Object.assign(NET,{mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
+ const r=NET.room;wakeOff();if(NET.mode==='host')try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest')try{localStorage.removeItem('ln_guest')}catch(e){}Object.assign(NET,{mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
  if(r)r.leave().catch(()=>{})}
 function netShare(){
  const link=SELF_HOSTED?`${NET_URL}#join=${NET.code}`:NET_URL;const txt=SELF_HOSTED?`Join my League Night pinball game! ${link} (code ${NET.code})`:`Join my League Night pinball game! Open ${link} , tap Play online, then enter code ${NET.code}`;
@@ -1262,6 +1318,8 @@ $('home').addEventListener('click',e=>{
  else if(a==='addp'){ui.passNames.push('Player '+(ui.passNames.length+1));if(ui.passNames.length+ui.passBots>4)ui.passBots=4-ui.passNames.length;showHome('pass')}
  else if(a==='remp'){ui.passNames.pop();showHome('pass')}
  else if(a==='online')showHome('online');
+ else if(a==='netresume'){netResumeHost()}
+ else if(a==='netrejoin'){const so=savedOnline();if(so.guest){if(!NET.myName){showHome('online');return}NET.tutL=false;NET.tutSeenL={};NET.introShown=true;NET.code=so.guest.code;netConnect(so.guest.code,false)}}
  else if(a==='editor'){ED.mi=0;ED.pick=null;showHome('editor');$('home').scrollTop=0}
  else if(a==='nethost'||a==='netjoin'){const nm=cleanName($('netName').value);if(!nm){toast('Enter your name first');$('netName').focus();return}NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tutSeenL={};NET.introShown=false;
   if(a==='nethost'){netConnect(genCode(),true)}else{const c=($('netCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<3){toast('Enter the game code');$('netCode').focus();return}NET.code=c;netConnect(c,false)}}
