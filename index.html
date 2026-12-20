@@ -451,7 +451,7 @@ const RULES=`<ul>
 <li><b>Flip:</b> your first flip each ball happens automatically (it can never tilt you). Then flip as often as you dare: turn over the top Deck card into your inlane. Each inlane card carries a bonus value shown on it, growing with each flip: +1, +1, +1, +2, +2, +2, +3 and so on. A flipped Return Lane removes 1 warning automatically and is worth no bonus. You can't play objectives while you're flipping.</li>
 <li><b>Skill shot:</b> if your first flip of the ball matches a card in the Shot Lineup, you also take that Lineup card into your hand.</li>
 <li><b>Warnings:</b> flipped cards with a red ! badge add warnings: Pop Bumpers 2; Spinner, Drop Targets and Orbits 1. Warnings only count on flips. A third warning is a <b>Tilt</b>: your inlane cards are discarded and the bonus is lost. Flipping stops, but you can still play objectives using your hand cards. Objectives you already completed are safe.</li>
-<li><b>Objectives:</b> play an objective's full set of cards at once, from your hand and inlane together. Nothing half-built carries over. Multiball steps carry over once completed: Lock 1, then Lock 2, then Start multiball. Starting multiball (or Wizard Mode) draws you <b>3 random cards</b> and puts the ball back in play: you can flip again, with your warnings as they were (not after a tilt). Multiball lasts this ball and your next, and its Jackpot can be shot again and again while it runs. Wizard Mode unlocks after multiball and both modes. Extra ball gives you a 4th ball.</li>
+<li><b>Objectives:</b> play an objective's full set of cards at once, from your hand and inlane together. Nothing half-built carries over. Multiball steps carry over once completed: Lock 1, then Lock 2, then Start multiball. Starting multiball (or Wizard Mode) draws you <b>3 random cards</b> and puts the ball back in play: you can flip again, with your warnings as they were (not after a tilt). Multiball lasts the rest of that ball, and its Jackpot can be shot again and again while it runs. When the ball ends, the locks reset and you can build to multiball again. Wizard Mode unlocks after multiball and both modes. Extra ball gives you a 4th ball.</li>
 <li><b>Discards</b> score nothing, but they make room for fresh cards when you refill next ball.</li>
 <li><b>Bank shot:</b> when completing an objective, 3 of the same shot (from your hand, inlane, or both) count as one wild shot. You don't take a card; the 3 are discarded with the set.</li>
 <li><b>Stop flipping:</b> then play objectives from your hand and inlane together; inlane cards used this way still count toward your bonus (a Settings option can turn this off). When you tap End ball, your whole ball bonus is banked and the inlane is discarded. Some objectives are marked <b>2\u00d7 ball bonus</b>: completing one doubles that ball's banked bonus. Hand limit is 8 at the end of your ball.</li>
@@ -477,11 +477,12 @@ const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)+(S.kept||0)};
 const busy=()=>!!(S.lzAsk||S.trim>0);
 const canPlay=()=>!busy()&&!(S.flips>0&&!S.drained);
 const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.indexOf(p)?S.lane.map((c,i)=>({z:'l',i,c})):[]);
+const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!p.done[x];
 function avail(p,o){
  if(o.jp)return p.mbLeft>0;
  if(p.done[o.id])return false;
  if(o.after&&!p.done[o.after])return false;
- if(o.needs&&!o.needs.every(x=>p.done[x]))return false;
+ if(o.needs&&!o.needs.every(x=>needDone(p,x)))return false;
  return true}
 // allocate cards for an objective: lane first (it's at risk), exact before wild, max one Nudge
 function alloc(p,o){
@@ -504,7 +505,7 @@ function complete(p,o){
  removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used inlane cards worth ${a.cost} bonus`);
  p.ms+=o.p;if(!o.jp)p.done[o.id]=1;
  if(o.bx&&S.mult<2){S.mult=2;log(`${o.n}: this ball's bonus is doubled!`)}
- if(o.mb){p.mbLeft=2;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
+ if(o.mb){p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
  if(o.needs){let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
  if((o.mb||o.needs)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  if(o.eb)p.ballsLeft++;
@@ -518,9 +519,12 @@ function useRL(p,x){
  const out=removeCards(p,[x]);S.disc.push(out[0]);const was=S.warn;S.warn=Math.max(0,S.warn-1);S.sel=[];
  log(`${p.name} played a Return Lane${was?': warnings '+was+' \u2192 '+S.warn:''}`)}
 const COST2={NU:1,LZ:1};
+function fixRow(){let t=0,did=false;while(t<4&&S.row.length>=4){const cnt={};S.row.forEach(c=>{cnt[c]=(cnt[c]||0)+1});const mx=Math.max(...Object.values(cnt));if(mx<4)break;
+  const same=Object.keys(cnt).find(k=>cnt[k]===mx);S.row.forEach(c=>S.disc.push(c));S.row=[];for(let i=0;i<5;i++){const c=deal1();if(c)S.row.push(c)}t++;did=same}
+ if(did){log(`The Shot Lineup had ${4}+ ${SH[did].n} cards, so it was reshuffled`);S.rowShuf=(S.rowShuf||0)+1}return did}
 function takeRow(p,i){
  const c=S.row[i],cost=COST2[c]?2:1;if(!c||S.takes<cost)return false;S.takes-=cost;
- p.hand.push(c);const n=deal1();if(n)S.row[i]=n;else S.row.splice(i,1);
+ p.hand.push(c);const n=deal1();if(n)S.row[i]=n;else S.row.splice(i,1);fixRow();
  sortHand(p);log(`${p.name} took ${SH[c].n} from the Shot Lineup${cost>1?' (cost 2 draws)':''}`);fixTakes();return true}
 function fixTakes(){if(!S.deck.length&&!S.disc.length&&!S.row.some(c=>!COST2[c]||S.takes>=2))S.takes=0}
 function takeDeck(p){if(S.takes<=0)return false;const c=deal1();if(!c){fixTakes();return false}S.takes--;p.hand.push(c);sortHand(p);log(`${p.name} drew blind from the Deck`);fixTakes();return true}
@@ -538,7 +542,7 @@ function flip(p){
  if(c==='LZ'&&S.lzReset){S.disc.push(c);const was=S.warn;S.warn=0;S.lastFlip.res='lzr';S.lastFlip.had=was;S.lastFlip.pot=S.pot;log(`Lazarus flipped! Warnings ${was} \u2192 0 (no bonus)`);return}
  if(c==='RL'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-1);S.lastFlip.res='rl';S.lastFlip.pot=S.pot;log(`Return Lane! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
  S.lane.push(c);S.laneV.push(fv);syncPot();
- if(S.flips===1){const k=S.row.indexOf(c);if(k>=0){const t=S.row[k];p.hand.push(t);const n=deal1();if(n)S.row[k]=n;else S.row.splice(k,1);sortHand(p);S.lastFlip.skill=1;log(`Skill shot! ${p.name} matched the Lineup and took a ${SH[t].n}`)}}}
+ if(S.flips===1){const k=S.row.indexOf(c);if(k>=0){const t=S.row[k];p.hand.push(t);const n=deal1();if(n)S.row[k]=n;else S.row.splice(k,1);fixRow();sortHand(p);S.lastFlip.skill=1;log(`Skill shot! ${p.name} matched the Lineup and took a ${SH[t].n}`)}}}
 function useLazarus(p,c,w){
  let i=p.hand.indexOf('LZ');if(i>=0)S.disc.push(p.hand.splice(i,1)[0]);else{i=S.lane.indexOf('LZ');if(i<0)return;S.disc.push(S.lane.splice(i,1)[0]);S.laneV.splice(i,1);syncPot()}
  S.disc.push(c);S.warn-=w;S.lzAsk=null;if(S.lastFlip)S.lastFlip.res='saved';
@@ -565,7 +569,7 @@ function endBall(p){
  finishBall(p)}
 function finishBall(p){
  S.trim=0;
- if(p.mbLeft>0){p.mbLeft--;if(!p.mbLeft)log(`${p.name}'s multiball is over`)}
+ if(p.mbLeft>0){p.mbLeft--;if(!p.mbLeft){for(const k in p.done)if(/^l\d/.test(k)||k==='mb')delete p.done[k];log(`${p.name}'s multiball is over: the locks are open again`)}}
  p.ballsLeft--;p.taken++;
  const n=S.players.length;
  for(let k=1;k<=n;k++){const j=(S.cur+k)%n;if(S.players[j].ballsLeft>0){S.cur=j;startBall();return}}
@@ -578,8 +582,8 @@ function startGame(nb){
  rulesOpen=false;startMachine()}
 function startMachine(){
  S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(M[S.order[S.mi]]));if(!S.mnames)S.mnames=S.order.map(i=>M[i].name);S.deck=newDeck();S.disc=[];S.log=[];S.res=null;
- for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.mbLeft=0;p.ballsLeft=BALLS;p.taken=0}
- S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());
+ for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.mbLeft=0;p.mbCount=0;p.ballsLeft=BALLS;p.taken=0}
+ S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);startBall()}
 function startBall(){
@@ -750,14 +754,14 @@ function slotsHtml(o,cover,show,bankAt){return o.r.map((t,i)=>{const bk=show&&ba
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
  if(opt.preview){
-  const why=o.after?`Next \u00b7 after ${objById(o.after).n}`:o.jp?'Next \u00b7 during multiball':o.needs?`Locked \u00b7 ${o.needs.filter(x=>p.done[x]).length}/${o.needs.length}: multiball + ${o.needs.length===2?'the mode':o.needs.length===3?'both modes':'all modes'}`:'Next';
+  const why=o.after?`Next \u00b7 after ${objById(o.after).n}`:o.jp?'Next \u00b7 during multiball':o.needs?`Locked \u00b7 ${o.needs.filter(x=>needDone(p,x)).length}/${o.needs.length}: multiball + ${o.needs.length===2?'the mode':o.needs.length===3?'both modes':'all modes'}`:'Next';
   return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div><span class="pts">${o.p}<small>pts</small></span></div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
  let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const keys=[opt.label?tb(esc(opt.label),'st'):'',o.bx?tb('2\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
  else if(ready)sub=(a.bank?tb('\u2605 BANK','bk'):'')+tb('SHOOT','go')+(a.cost?tb(`\u2212${a.cost*(S.mult||1)} bonus`,'cost'):'');
- else if(o.jp)sub=p.mbLeft>0?tb(`LIVE \u00b7 ${p.mbLeft} BALL${p.mbLeft>1?'S':''}`,'go'):tb('DURING MULTIBALL','st');
+ else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('\u2605 BANK','bk'):'');
  const tag=ready?'button':'div';
  return `<${tag} class="tile${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${o.p} points"`:''}><span class="t">${esc(o.n)}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null)}</div><span class="pts">${o.p}<small>pts</small></span></${tag}>`}
@@ -921,13 +925,14 @@ function layoutHand(){
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
 function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 function render(){
+ if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Lineup reshuffled: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
  if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
  if(S.phase==='setup'){showHome(ui.home);return}
  const m=mach(),me=viewer(),cp=cur(),myTurn=myTurnNow(),B=busy();
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
- {const cell=i=>{const p=S.players[i];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
-   return `<button class="bsc b${i}${i===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${i}" aria-label="${esc(p.name)}: ${p.ms} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs">${p.ms}</span></button>`};
+ {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
+   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}: ${p.ms} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs">${p.ms}</span></button>`};
   const ballNo=cp.taken+1;
   H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div><div class="bball">BALL ${ballNo}<small> \u00b7 ${S.mi+1}/3</small></div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  // objectives
@@ -1243,7 +1248,7 @@ function edMachHtml(m,mi){
  return `<input class="edmname" data-edm="1" value="${esc(m.name)}" maxlength="24" aria-label="Machine name">
  <div class="edsec">Multiball chain <small>steps carry over between balls</small></div>
  ${locks}${m.locks.length?'<div class="edarr">\u25bc</div>':''}${m.locks.length<4?`<button class="edadd" data-ed="addlock">+ Add a lock step</button><div class="edarr">\u25bc</div>`:''}
- ${edCard(m,'mb','Start multiball','mbs','<div class="edhint">Also draws 3 random cards. Multiball lasts this ball and the next.</div>')}
+ ${edCard(m,'mb','Start multiball','mbs','<div class="edhint">Also draws 3 random cards. Multiball lasts the rest of that ball; then the locks reset.</div>')}
  <div class="edarr">\u25bc</div>
  ${edCard(m,'jp','Jackpot (repeatable during multiball)','jp')}
  <div class="edsec">Modes <small>any time, any order</small></div>
