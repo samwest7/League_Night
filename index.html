@@ -110,7 +110,7 @@ button:disabled{cursor:default}
 .valm{position:absolute;left:2px;bottom:2px;background:var(--ink);color:var(--gold);border-radius:5px;font:700 10.5px/1.3 Barlow,sans-serif;padding:0 3px;font-style:normal}
 #drawer{display:none;background:rgba(0,0,0,.25);border:2px solid var(--gold);border-radius:12px;padding:6px;animation:tin .25s ease-out}
 #drawer.open{display:block}
-#drawer .dh{display:flex;justify-content:space-between;font:700 14px 'Barlow Condensed',sans-serif;margin-bottom:4px}
+#drawer .dh{display:flex;justify-content:space-between;align-items:center;font:700 14px 'Barlow Condensed',sans-serif;margin-bottom:6px}#drawer .pick{color:var(--gold);font-size:17px}#drawer .dsub{opacity:.7;font-size:12px}#drawer .arr{display:inline-block;font-style:normal;animation:bob 1s ease-in-out infinite}@keyframes bob{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}#lineup .cardx.can{animation:pulsecard 1.6s ease-in-out infinite}@keyframes pulsecard{0%,100%{box-shadow:0 0 0 2px var(--gold),0 2px 0 rgba(0,0,0,.35)}50%{box-shadow:0 0 0 3px var(--gold),0 0 14px rgba(231,184,74,.7)}}
 #drawer .dh span{color:var(--gold);font:600 12.5px Barlow,sans-serif}
 #lineup{display:flex;gap:5px}
 #lineup .cardx{flex:1 1 0;width:auto;max-width:62px;height:76px}
@@ -143,7 +143,7 @@ button:disabled{cursor:default}
 <div class="steps" id="steps"></div>
 <div id="coach2"></div>
 <div class="lanehead"><b id="lanelab">Ball lane</b><span class="meter" id="wm"></span><span id="wtxt"></span><span class="sp"></span><span class="bonus" id="bn">Bonus 0</span></div>
-<div id="drawer"><div class="dh">Shot Lineup <span id="dhint"></span></div><div id="lineup"></div></div>
+<div id="drawer"><div class="dh"><span class="pick"><i class="arr">▼</i> <b id="dhint"></b></span><span class="dsub">Shot Lineup or blind Deck</span></div><div id="lineup"></div></div>
 <div id="lane"></div>
 <div id="hand"></div>
 <div id="selbar" hidden></div>
@@ -258,7 +258,7 @@ const I={
  RL:'<path d="M28 34V17a8 8 0 0 0-16 0v5"/><path d="M7 18l5 5 5-5"/>'};
 function icon(c){
  let g=c==='LO'||c==='RO'?I.orbit:c==='LR'||c==='RR'?I.ramp:I[c];
- if(c==='RO'||c==='RR')g=`<g transform="translate(40 0) scale(-1 1)">${g}</g>`;
+ if(c==='RO'||c==='LR')g=`<g transform="translate(40 0) scale(-1 1)">${g}</g>`;
  return `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g}</svg>`}
 const LPT={2:[3,1],3:[7,4,1],4:[7,5,3,1]};
 const COLS=['#7cc4c8','#e7b84a','#b9a3ff','#f0847a'];
@@ -305,14 +305,14 @@ const M=[
 const kind=o=>o.jp?'jp':o.mb?'mbs':(o.id==='l1'||o.id==='l2')?'chain':o.eb?'eb':o.needs?'wz':'mode';
 
 const QUICK=`<p><b>How a ball works</b></p><ol class="quick">
-<li><span><b>Refill:</b> draw up to 6 cards, each from the face-up Shot Lineup or blind from the Deck.</span></li>
+<li><span><b>Refill:</b> your first ball on each machine deals you 6 random cards. After that, draw back up to 6, each from the face-up Shot Lineup or blind from the Deck.</span></li>
 <li><span><b>Flip &amp; play:</b> Flip sends the top Deck card into your ball lane. Each lane card is worth bonus points, more for later flips (+1, +1, +1, +2, +2, +2, +3\u2026). A flipped Return Lane removes 1 warning on the spot. Cards marked <b>!</b> add warnings; 3 warnings is a <b>Tilt</b>: you lose your ball lane and the bonus (hand cards can still shoot objectives). You can't play objectives while flipping (hand-only sets are fine before your first flip).</span></li>
 <li><span><b>Stop flipping, play &amp; end:</b> tap Stop flipping when you're done pushing your luck. Now shoot objectives by playing their <b>full set</b> from your hand and lane; lane cards used give up their bonus. End ball banks the bonus of lane cards left over (doubled by 2\u00d7 objectives), then discards them.</span></li></ol>
 <p><b>Good to know:</b> tap a glowing objective and the game picks the cards for you. Your first flip is a <b>skill shot</b>: match a Shot Lineup card to take it too. <b>Return Lane</b>: tap it, then Use, to remove a warning (now or later). <b>Lazarus</b>: keep it to cancel a tilt. <b>Nudge</b> is wild. Taking a Nudge or Lazarus from the Lineup costs 2 draws. <b>Bank shot:</b> 3 of a kind count as one wild in a set. Hand limit 8 at the end of your ball.</p>
 <p>Each machine is 3 balls. The top score on each machine earns the most league points; the most league points after 3 machines wins. The bar at the bottom always shows your step.</p>`;
 const RULES=`<ul>
 <li><b>Each turn is one ball.</b> Each machine is 3 balls per player, plus any extra balls.</li>
-<li><b>Refill:</b> at the start of your ball, draw up to a hand of 6. Take each card from the face-up Shot Lineup or blind from the Deck. A face-up Nudge or Lazarus costs 2 draws (drawn blind from the Deck, it's just 1). Discarding cards is how you get more fresh cards next ball.</li>
+<li><b>Refill:</b> your first ball on each machine deals you 6 random cards. On later balls, draw back up to a hand of 6. Take each card from the face-up Shot Lineup or blind from the Deck. A face-up Nudge or Lazarus costs 2 draws (drawn blind from the Deck, it's just 1). Discarding cards is how you get more fresh cards next ball.</li>
 <li><b>Flip:</b> turn over the top Deck card into your ball lane. Each lane card carries a bonus value shown on it, growing with each flip: +1, +1, +1, +2, +2, +2, +3 and so on. A flipped Return Lane removes 1 warning automatically and is worth no bonus. You can't play objectives while you're flipping.</li>
 <li><b>Skill shot:</b> if your first flip of the ball matches a card in the Shot Lineup, you also take that Lineup card into your hand.</li>
 <li><b>Warnings:</b> flipped cards with a red ! badge add warnings: Pop Bumpers 2; Spinner, Drop Targets and Orbits 1. Warnings only count on flips. Reach 3 and you <b>Tilt</b>: your ball lane cards are discarded and the bonus is lost. Flipping stops, but you can still play objectives using your hand cards. Objectives you already completed are safe.</li>
@@ -446,7 +446,9 @@ function startMachine(){
 function startBall(){
  const p=cur();S.lane=[];S.laneV=[];S.mult=1;S.warn=0;S.pot=0;S.flips=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
  S.lit=null;
- S.takes=Math.max(0,HAND-p.hand.length);fixTakes();
+ S.takes=Math.max(0,HAND-p.hand.length);
+ if(p.taken===0&&p.hand.length===0){for(let i=0;i<HAND;i++){const c=deal1();if(c)p.hand.push(c)}sortHand(p);S.takes=0;S.dealt=S.cur;log(`${p.name} was dealt 6 random cards for their first ball`)}else S.dealt=null;
+ fixTakes();
  render();if(p.bot)schedule(botStep,900)}
 function endMachine(){
  clearTimeout(timer);
@@ -591,7 +593,7 @@ function mapHtml(p){
 
 const INTRO=[
  ['Welcome to League Night',`<p>It's league night at the bar. Each turn you play <b>one ball</b> on tonight's machine.</p><p>Score by shooting <b>objectives</b>: play the full set of shot cards an objective shows. Locks lead to Multiball, modes and an extra ball open up, and Wizard Mode is the finale.</p><p>Top score on each machine earns the most league points. 3 machines make a night.</p>`,['LR','SC','RO']],
- ['1 \u00b7 Refill',`<p>Start each ball by filling your hand to <b>6</b>. Take cards from the face-up <b>Shot Lineup</b> (you see what you get) or blind from the <b>Deck</b>.</p><p><b>Nudge</b> is wild and <b>Lazarus</b> saves you from a tilt, so taking one from the Lineup costs <b>2 draws</b>. Drawn blind from the Deck, they count as 1.</p>`,['NU','LZ']],
+ ['1 \u00b7 Refill',`<p>Your first ball on each machine deals you <b>6 random cards</b>. After that, start each ball by filling your hand back up to <b>6</b>. Take cards from the face-up <b>Shot Lineup</b> (you see what you get) or blind from the <b>Deck</b>.</p><p><b>Nudge</b> is wild and <b>Lazarus</b> saves you from a tilt, so taking one from the Lineup costs <b>2 draws</b>. Drawn blind from the Deck, they count as 1.</p>`,['NU','LZ']],
  ['2 \u00b7 Flip and push your luck',`<p><b>Flip</b> turns the top Deck card into your <b>ball lane</b>. Each lane card adds bonus, and later flips are worth more.</p><p>Cards with a red <b>!</b> add warnings. <b>3 warnings is a Tilt</b>: the lane and its bonus are lost, but your hand cards are safe and you can still shoot objectives with them.</p><p>A flipped <b>Return Lane</b> takes a warning away.</p>`,['PB','SP','RL']],
  ['3 \u00b7 Play and end your ball',`<p>Tap <b>Stop flipping</b> when you've pushed enough. Then tap glowing objectives to play their sets from your hand and lane. Lane cards you use give up their bonus.</p><p><b>Bank shot:</b> 3 of the same shot count as one wild in a set.</p><p><b>End ball</b> banks the bonus of the lane cards you didn't use. Your hand carries over to your next ball.</p>`,['CB','CB','CB']]];
 function introHtml(){const i=Math.max(0,Math.min(INTRO.length-1,ui.intro||0));const [t,b,cards]=INTRO[i];
@@ -708,7 +710,7 @@ function layoutHand(){
 function render(){
  if(S.phase==='setup'){showHome(ui.home);return}
  const m=mach(),me=viewer(),cp=cur(),myTurn=myTurnNow(),B=busy();
- $('mtitle').innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${Math.min(BALLS,me.taken+1)}${me.taken>=BALLS?' (extra)':'/'+BALLS}`}</small>`;
+ $('mtitle').innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  $('players').innerHTML=S.players.map((p,i)=>`<button class="pc${i===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}" data-pl="${i}" aria-label="${esc(p.name)}: ${p.ms} points"><div class="r1"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</div><div class="r2"><span class="n">${p.ms}</span><small>${p.lp} LP</small></div></button>`).join('');
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
@@ -725,8 +727,9 @@ function render(){
  else if(S.tiltWait)g=anyReady?'<b>Tilt!</b> Lane and bonus lost, but you can still shoot objectives with your hand cards.':'<b>Tilt!</b> Your lane and bonus are lost. Hand cards are safe: shoot what you can, then End ball.';
  else if(S.trim)g=`<b>Hand limit 8.</b> Select ${S.trim} card${S.trim>1?'s':''} to discard.`;
  else if(S.sel.length)g=selCards.length===1&&SH[selCards[0]].a?`<b>${SH[selCards[0]].n}:</b> ${SH[selCards[0]].a}.`:`<b>${selCards.length} selected.</b> Discard to make room for fresh cards next ball.`;
+ else if(step===2&&S.flips===0&&S.dealt===S.cur&&!anyReady)g='<b>First ball: you were dealt 6 random cards.</b> Now Flip to fill your ball lane. From your next ball on, you pick your refills.';
  else if(step===1)g=`<b>Refill:</b> take ${S.takes} more from the Shot Lineup or the Deck.${S.row.some(c=>COST2[c])?' Nudge and Lazarus cost 2.':''}`;
- else if(step===2&&S.flips===0)g=anyReady?'<b>A hand-only set is ready!</b> Shoot it now, or Flip. Once you flip, objectives wait until you drain.':'<b>Flip</b> to fill your ball lane and grow your bonus. Your first flip is a skill shot.';
+ else if(step===2&&S.flips===0)g=anyReady?'<b>A hand-only set is ready!</b> Shoot it now, or Flip. Once you flip, objectives wait until you stop flipping.':'<b>Flip</b> to fill your ball lane and grow your bonus. Your first flip is a skill shot.';
  else if(step===2&&S.warn>=2)g=`<b>Danger: ${S.warn}/3 warnings.</b> One more ! card tilts you.${me.hand.includes('RL')?' Tap your Return Lane to calm the ball.':''} Stop flipping to keep your lane.`;
  else if(step===2)g=`<b>Flip again</b> (next card +${gain(S.flips+1)}) or <b>Stop flipping</b> and play your cards.`;
  else g=anyReady?'<b>Shoot the glowing objectives,</b> then End ball to bank the rest.':`<b>End ball</b> to bank ${S.pot*S.mult} bonus. You can discard cards first.`;
@@ -734,13 +737,13 @@ function render(){
  // lane / drawer
  const drawerOpen=myTurn&&S.takes>0&&!B;
  $('drawer').className=drawerOpen?'open':'';$('lane').hidden=drawerOpen;
- if(drawerOpen){$('lineup').innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck"><span>Deck<b>${S.deck.length}</b></span></button>`;$('dhint').textContent=`take ${S.takes} more`}
+ if(drawerOpen){$('lineup').innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck"><span>Deck<b>${S.deck.length}</b></span></button>`;$('dhint').textContent=`Tap a card to take it \u00b7 ${S.takes} more`}
  $('lanelab').textContent=cp.bot?`${cp.name}'s lane`:'Ball lane';
  $('wm').innerHTML=[0,1,2].map(i=>`<i class="${i<S.warn?'on':''}"></i>`).join('');
  $('wtxt').textContent=S.warn?`${S.warn}/3`:'';
  $('bn').textContent=`Bonus ${S.pot}${S.mult>1?' \u00d72':''}`;
  const ln=$('lane');ln.className=S.lane.length?'live':'';
- ln.innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&S.newLane?'new':'','tabindex="-1" disabled',S.laneV[i])).join(''):`<span class="hint">${S.tilted?'Tilted: the lane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':'Flipped cards land here. Usable after you drain; a tilt loses them.'}</span>`;
+ ln.innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&S.newLane?'new':'','tabindex="-1" disabled',S.laneV[i])).join(''):`<span class="hint">${S.tilted?'Tilted: the lane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.'}</span>`;
  if(S.newLane){S.newLane=false;ln.scrollLeft=ln.scrollWidth}
  // hand
  const isSel=(z,i)=>S.sel.some(x=>x.z===z&&x.i===i);
