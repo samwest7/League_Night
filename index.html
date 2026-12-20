@@ -317,7 +317,7 @@ const RULES=`<ul>
 <li><b>Flip:</b> your first flip each ball happens automatically (it can never tilt you). Then flip as often as you dare: turn over the top Deck card into your ball lane. Each lane card carries a bonus value shown on it, growing with each flip: +1, +1, +1, +2, +2, +2, +3 and so on. A flipped Return Lane removes 1 warning automatically and is worth no bonus. You can't play objectives while you're flipping.</li>
 <li><b>Skill shot:</b> if your first flip of the ball matches a card in the Shot Lineup, you also take that Lineup card into your hand.</li>
 <li><b>Warnings:</b> flipped cards with a red ! badge add warnings: Pop Bumpers 2; Spinner, Drop Targets and Orbits 1. Warnings only count on flips. Reach 3 and you <b>Tilt</b>: your ball lane cards are discarded and the bonus is lost. Flipping stops, but you can still play objectives using your hand cards. Objectives you already completed are safe.</li>
-<li><b>Objectives:</b> play an objective's full set of cards at once, from your hand and ball lane together. Nothing half-built carries over. Multiball steps carry over once completed: Lock 1, then Lock 2, then Start multiball. Multiball lasts this ball and your next, and its Jackpot can be shot again and again while it runs. Wizard Mode unlocks after multiball and both modes. Extra ball gives you a 4th ball.</li>
+<li><b>Objectives:</b> play an objective's full set of cards at once, from your hand and ball lane together. Nothing half-built carries over. Multiball steps carry over once completed: Lock 1, then Lock 2, then Start multiball. Starting multiball draws you <b>3 random cards</b> straight into your hand. Multiball lasts this ball and your next, and its Jackpot can be shot again and again while it runs. Wizard Mode unlocks after multiball and both modes. Extra ball gives you a 4th ball.</li>
 <li><b>Discards</b> score nothing, but they make room for fresh cards when you refill next ball.</li>
 <li><b>Bank shot:</b> when completing an objective, 3 of the same shot (from your hand, lane, or both) count as one wild shot. You don't take a card; the 3 are discarded with the set.</li>
 <li><b>Stop flipping:</b> then play objectives from your hand and lane together; a lane card used this way gives up its bonus. When you tap End ball, the bonus of lane cards left over is banked and they are discarded. Some objectives are marked <b>2\u00d7 ball bonus</b>: completing one doubles that ball's banked bonus. Hand limit is 8 at the end of your ball.</li>
@@ -369,7 +369,7 @@ function complete(p,o){
  removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used lane cards worth ${a.cost} bonus`);
  p.ms+=o.p;if(!o.jp)p.done[o.id]=1;
  if(o.bx&&S.mult<2){S.mult=2;log(`${o.n}: this ball's bonus is doubled!`)}
- if(o.mb)p.mbLeft=2;
+ if(o.mb){p.mbLeft=2;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
  if(o.eb)p.ballsLeft++;
  S.sel=[];S.lastFlip=null;
  log(`${p.name} completed ${o.n} for ${o.p}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}`);return true}
@@ -597,7 +597,7 @@ function mapHtml(p){
  <div class="mapsec">Finale: needs multiball and both modes</div><div class="maprow">${t('wz')}</div>`}
 
 const INTRO=[
- ['Welcome to League Night',`<p>It's league night at the bar. Each turn you play <b>one ball</b> on tonight's machine.</p><p>Score by shooting <b>objectives</b>: play the full set of shot cards an objective shows. Locks lead to Multiball, modes and an extra ball open up, and Wizard Mode is the finale.</p><p>Top score on each machine earns the most league points. 3 machines make a night.</p>`,['LR','SC','RO']],
+ ['Welcome to League Night',`<p>It's league night at the bar. Each turn you play <b>one ball</b> on tonight's machine.</p><p>Score by shooting <b>objectives</b>: play the full set of shot cards an objective shows. Locks lead to Multiball (which draws you 3 bonus cards), modes and an extra ball open up, and Wizard Mode is the finale.</p><p>Top score on each machine earns the most league points. 3 machines make a night.</p>`,['LR','SC','RO']],
  ['1 \u00b7 Refill',`<p>Your first ball on each machine deals you <b>6 random cards</b>. After that, start each ball by filling your hand back up to <b>6</b>. Take cards from the face-up <b>Shot Lineup</b> (you see what you get) or blind from the <b>Deck</b>.</p><p><b>Nudge</b> is wild and <b>Lazarus</b> saves you from a tilt, so taking one from the Lineup costs <b>2 draws</b>. Drawn blind from the Deck, they count as 1.</p>`,['NU','LZ']],
  ['2 \u00b7 Flip and push your luck',`<p>Your <b>first flip</b> each ball is free and happens by itself. After that, <b>Flip</b> turns the top Deck card into your <b>ball lane</b>. Each lane card adds bonus, and later flips are worth more.</p><p>Cards with a red <b>!</b> add warnings. <b>3 warnings is a Tilt</b>: the lane and its bonus are lost, but your hand cards are safe and you can still shoot objectives with them.</p><p>A flipped <b>Return Lane</b> takes a warning away.</p>`,['PB','SP','RL']],
  ['3 \u00b7 Play and end your ball',`<p>Tap <b>Stop flipping</b> when you've pushed enough. Then tap glowing objectives to play their sets from your hand and lane. Lane cards you use give up their bonus.</p><p><b>Bank shot:</b> 3 of the same shot count as one wild in a set.</p><p><b>End ball</b> banks the bonus of the lane cards you didn't use. Your hand carries over to your next ball.</p>`,['CB','CB','CB']]];
@@ -708,7 +708,7 @@ function playFx(){
  else if(f.t==='saved'){snd('saved');hero('LAZARUS!','Ball saved')}
  else if(f.t==='danger'){snd('tilt');buzz([60,40,60])}
  else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
-  if(f.mb)hero('MULTIBALL!','Jackpots are open',true);if(f.wz)hero('WIZARD MODE','You beat the machine!',true)}
+  if(f.mb)hero('MULTIBALL!','+3 cards \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE','You beat the machine!',true)}
  else if(f.t==='tilt'){snd('tilt');if(!f.bot&&(!NET.mode||f.pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400)}}
 
 // ---- main render
