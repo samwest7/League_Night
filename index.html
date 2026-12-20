@@ -145,6 +145,15 @@ button:disabled{cursor:default}
 #recapc .rch{display:flex;justify-content:space-between;align-items:baseline;font:700 18px "Barlow Condensed",sans-serif;padding-right:46px}#recapc .rch b{font:400 26px Bungee,sans-serif;color:#a5741c}
 #recapc .rcl div{display:flex;justify-content:space-between;font-size:14px;padding:2px 0;border-top:1px solid rgba(0,0,0,.08)}#recapc .rcl .bad{color:#a33}#recapc .rcf{font-size:12.5px;color:var(--brown);margin-top:4px}
 #recapc .rcx{position:absolute;top:6px;right:8px;width:34px;height:34px;border-radius:50%;background:#2b1714;color:#fff;font-size:18px;border:0}
+.bkrow{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 10px}.bkrow .cardx{position:relative;width:54px;height:76px;pointer-events:none}.bkeq{font:400 22px Bungee,sans-serif;color:var(--brown)}.bkuse{font-size:14px}.bkwarn{background:#fbe3d6;border-radius:10px;padding:8px 10px;font-size:14px;color:#7a2d1d}
+.bankfx{position:fixed;inset:0;z-index:66;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:none;background:radial-gradient(circle,rgba(231,184,74,.32),rgba(15,6,4,.82) 65%);animation:bkfade 1.9s ease-out forwards}
+.bkcards{position:relative;width:200px;height:130px}.bkcards span{position:absolute;left:50%;top:0;margin-left:-43px;animation:bkin 1.1s ease-in forwards}.bkcards span .cardx{position:relative;width:86px;height:120px}
+.bkcards span:nth-child(1){--x:-90px;--r:-14deg}.bkcards span:nth-child(2){--x:0px;--r:0deg}.bkcards span:nth-child(3){--x:90px;--r:14deg}
+@keyframes bkin{0%{transform:translateX(var(--x)) rotate(var(--r)) scale(.6);opacity:0}25%{transform:translateX(var(--x)) rotate(var(--r)) scale(1);opacity:1}60%{transform:translateX(var(--x)) rotate(var(--r))}90%{transform:translateX(0) rotate(0) scale(.9);opacity:1}100%{transform:scale(.6);opacity:0}}
+.bkcards .bkwild{animation:bkwild 1.9s ease-out forwards}.bkcards .bkwild .cardx{box-shadow:0 0 0 3px #e7b84a,0 0 30px rgba(231,184,74,.9)}
+@keyframes bkwild{0%,50%{transform:scale(0);opacity:0}65%{transform:scale(1.3);opacity:1}80%{transform:scale(1)}100%{transform:scale(1);opacity:0}}
+.bkt{font:400 30px Bungee,sans-serif;color:#e7b84a;text-shadow:0 3px 0 #000;text-align:center;animation:bkt 1.9s ease-out forwards}.bkt small{display:block;font:700 15px Barlow,sans-serif;color:#f6ead1;text-shadow:0 2px 0 #000}
+@keyframes bkt{0%{transform:scale(.4);opacity:0}20%{transform:scale(1.15);opacity:1}35%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}@keyframes bkfade{0%,85%{opacity:1}100%{opacity:0}}
 #hand{position:relative;height:104px;margin-top:6px}
 #hand .cardx{position:absolute;bottom:0;width:62px;height:88px;transition:transform .18s,left .2s;transform-origin:50% 120%}
 #hand .cardx .b{font-size:12.5px}
@@ -573,7 +582,7 @@ function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&la
  el.style.setProperty('--dx',(mr.left+mr.width/2-cx)+'px');el.style.setProperty('--dy',(mr.top+mr.height/2-cy+40)+'px');fx.appendChild(el);
  setTimeout(()=>{wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm')},1050);setTimeout(()=>el.remove(),1700)}
 const _complete=complete;
-complete=function(p,o){const r=_complete(p,o);if(r){S.ballRec&&S.ballRec.obj.push({n:o.n,p:o.p,bx:!!o.bx});S.fx={t:'obj',id:o.id,pts:o.p,mb:!!o.mb,wz:!!o.needs,bot:p.bot};
+complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const r=_complete(p,o);if(r){S.ballRec&&S.ballRec.obj.push({n:o.n,p:o.p,bx:!!o.bx,bank:!!(pre&&pre.bank)});S.fx={t:'obj',id:o.id,pts:o.p,mb:!!o.mb,wz:!!o.needs,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null};
  if(!p.bot&&solo()){if(o.mb)STATS.multiballs++;if(o.needs)STATS.wizards++;saveStats()}}return r};
 const _flip=flip;
 flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;S.newLane=S.lane.length>n;
@@ -609,6 +618,16 @@ function showRecapCard(r){
  <div class="rcf">${esc(r.name==='You'?'You have':r.name+' has')} ${r.ms} on ${esc(r.mname||'')}</div>`;
  box.hidden=false;box.classList.remove('in');void box.offsetWidth;box.classList.add('in');clearTimeout(ui.rcT);ui.rcT=setTimeout(()=>{box.hidden=true},5200);
  if(NET.mode==='guest'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}}
+function bankFx(t){const fx=$('fx');const h=document.createElement('div');h.className='bankfx';
+ h.innerHTML=`<div class="bkcards">${[0,1,2].map(i=>`<span style="--i:${i}">${cardHtml(t,'','tabindex="-1" disabled')}</span>`).join('')}<span class="bkwild">${cardHtml('NU','','tabindex="-1" disabled')}</span></div><div class="bkt">BANK SHOT!<small>3 ${esc(SH[t].n)} \u2192 1 wild shot</small></div>`;
+ fx.appendChild(h);snd('mb');setTimeout(()=>h.remove(),1900)}
+function afterShot(p,o){const a=alloc(p,o);const H=p.hand,L=S.lane,V=S.laneV;
+ const hs=new Set(a.pick.filter(x=>x.z==='h').map(x=>x.i)),ls=new Set(a.pick.filter(x=>x.z==='l').map(x=>x.i));
+ const before=mach().obj.filter(q=>q!==o&&avail(p,q)&&alloc(p,q).ok);
+ p.hand=H.filter((_,i)=>!hs.has(i));S.lane=L.filter((_,i)=>!ls.has(i));S.laneV=V.filter((_,i)=>!ls.has(i));
+ const lost=before.filter(q=>!alloc(p,q).ok);p.hand=H;S.lane=L;S.laneV=V;return{a,lost}}
+function shootObj(id){const p=mine();const o=objById(id);if(!p||!o||busy())return;const a=alloc(p,o);
+ if(a.ok&&a.bank){ui.bankId=id;ui.modal='bank';showModal();return}act('obj',id)}
 function newGame(humans,bots){
  clearTimeout(timer);
  S={phase:'play',bankOpt:!!SET.bank,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null};
@@ -634,7 +653,7 @@ function tileHtml(o,p,opt){
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
  let sub;
  if(done)sub='Complete';
- else if(ready)sub=(a.bank?'Bank shot! ':'')+'Tap to shoot'+(a.cost?` \u00b7 \u2212${a.cost} bonus`:'');
+ else if(ready)sub=(a.bank?'\u2605 Uses a Bank shot \u00b7 ':'')+'Tap to shoot'+(a.cost?` \u00b7 \u2212${a.cost} bonus`:'');
  else if(o.jp)sub=p.mbLeft>0?`Live ${p.mbLeft} ball${p.mbLeft>1?'s':''} \u00b7 repeat`:'During multiball only';
  else sub=[opt.label,o.bx?'2\u00d7 ball bonus':'',o.eb?'+1 ball':''].filter(Boolean).join(' \u00b7 ');
  const tag=ready?'button':'div';
@@ -684,6 +703,13 @@ function modalHtml(){
   return{k:'over',h:`<div class="bh">${w.bot?esc(w.name)+' wins the night':solo()?'You win the night!':esc(w.name)+' wins the night!'}</div><div class="bb"><table>${rows}</table>${st}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
+ if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const {a,lost}=afterShot(p,o);if(!a.ok||!a.bank){ui.modal=null;return null}
+  const t=a.bank[0],rest=a.pick.filter(x=>!(a.bank&&x.c===t)||false);const fromL=a.pick.filter(x=>x.z==='l').length;
+  return{k:'bank',h:`<div class="bh">Use a Bank shot?</div><div class="bb"><p>To shoot <b>${esc(o.n)}</b> (${o.p} pts), you'd trade <b>3 ${esc(SH[t].n)}</b> as one wild shot.</p>
+  <div class="bkrow">${[0,1,2].map(()=>cardHtml(t,'','tabindex="-1" disabled')).join('')}<span class="bkeq">=</span>${cardHtml('NU','wild','tabindex="-1" disabled')}</div>
+  <p class="bkuse">This plays <b>${a.pick.length} cards</b>${fromL?`, including ${fromL} from your lane (\u2212${a.cost} bonus)`:''}.</p>
+  ${lost.length?`<p class="bkwarn">\u26a0 Afterwards you <b>won't</b> have the cards for: ${lost.map(q=>`<b>${esc(q.n)}</b>`).join(', ')}.</p>`:''}
+  <div class="btns"><button class="alt" data-a="close">Cancel</button><button data-a="bankgo">Bank it!</button></div></div>`}}
  if(m==='endconfirm'){const p=viewer();const rs=myTurnNow()?readyObjs(p):[];if(!rs.length){ui.modal=null;return null}
   return{k:m,h:`<div class="bh">Still points on the table!</div><div class="bb"><p>You can still shoot ${rs.length===1?'this objective':'these objectives'}:</p>
   <div class="ecl">${rs.map(o=>{const a=alloc(p,o);return `<button class="ecrow" data-a="ecshoot" data-id="${o.id}"><span><b>${esc(o.n)}</b>${a.cost?`<small>uses lane cards worth ${a.cost} bonus</small>`:''}</span><span class="coin">${o.p}</span></button>`}).join('')}</div>
@@ -770,7 +796,8 @@ function playFx(){
  else if(f.t==='saved'){snd('saved');hero('LAZARUS!','Ball saved')}
  else if(f.t==='danger'){snd('tilt');buzz([60,40,60])}
  else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
-  if(f.mb)hero('MULTIBALL!','+3 cards \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE','You beat the machine!',true)}
+  const big=()=>{if(f.mb)hero('MULTIBALL!','+3 cards \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE','You beat the machine!',true)};
+  if(f.bank){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big()}
  else if(f.t==='tilt'){snd('tilt');if(!f.bot&&(!NET.mode||f.pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400)}}
 
 // ---- main render
@@ -1125,7 +1152,7 @@ function edTest(N=60){
 const mine=()=>myTurnNow()?cur():null;
 function toggleSel(z,i){const k=S.sel.findIndex(x=>x.z===z&&x.i===i);if(k>=0)S.sel.splice(k,1);else S.sel.push({z,i});snd('click');render()}
 $('hand').addEventListener('click',e=>{const b=e.target.closest('.cardx');const p=mine();if(!b||!p||S.lzAsk)return;toggleSel('h',+b.dataset.i)});
-$('objs').addEventListener('click',e=>{const b=e.target.closest('.tile.ready');const p=mine();if(!b||!p||busy())return;act('obj',b.dataset.id)});
+$('objs').addEventListener('click',e=>{const b=e.target.closest('.tile.ready');const p=mine();if(!b||!p||busy())return;shootObj(b.dataset.id)});
 $('lineup').addEventListener('click',e=>{const b=e.target.closest('.cardx');const p=mine();if(!b||!p||busy())return;if(b.id==='deckBtn')act('takeDeck');else act('takeRow',+b.dataset.r)});
 $('flipBtn').addEventListener('click',()=>{const p=mine();if(!p)return;act('flip')});
 function readyObjs(p){return canPlay()?mach().obj.filter(o=>avail(p,o)&&alloc(p,o).ok):[]}
@@ -1146,7 +1173,8 @@ $('mbox').addEventListener('click',e=>{
  const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();showModal();if(S.phase!=='setup')render();return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
- if(a==='ecshoot'){ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',b.dataset.id);return}
+ if(a==='ecshoot'){ui.modal=null;showModal();shootObj(b.dataset.id);return}
+ if(a==='bankgo'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
  if(a==='ecend'){ui.modal=null;showModal();if(mine())act('end');return}
  if(a==='close'){ui.modal=null;showModal();if(S.phase!=='setup')render()}
  else if(a==='recapok'){act('recapok')}
