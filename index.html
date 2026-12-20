@@ -53,7 +53,7 @@ button:disabled{cursor:default}
 .tile{position:relative;background:var(--cream);color:var(--ink);border-radius:10px;border-left:6px solid var(--band);padding:5px 7px 6px;box-shadow:0 2px 0 rgba(0,0,0,.35);text-align:left;min-height:0;display:flex;flex-direction:column;gap:3px;width:100%}
 .tile .t{font:700 14.5px/1.1 'Barlow Condensed',sans-serif;padding-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .k{font-size:11.5px;line-height:1.2;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile .coin{position:absolute;right:5px;top:5px;width:36px;height:36px;font-size:18px;line-height:1;border-width:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(0,0,0,.25)}.tile>.k{padding-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.tile .coin small{font:700 8px/1 Barlow,sans-serif;letter-spacing:.5px;margin-top:1px;opacity:.8}
+.tile .coin{position:absolute;right:5px;top:5px;width:36px;height:36px;font-size:18px;line-height:1;border-width:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(0,0,0,.25)}.tile>.k{min-height:14px;padding-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.tile .coin small{font:700 8px/1 Barlow,sans-serif;letter-spacing:.5px;margin-top:1px;opacity:.8}
 .tile .os{display:flex;gap:3px;flex-wrap:wrap}
 .sl{position:relative;width:26px;height:26px;border-radius:7px;border:2px dashed color-mix(in srgb,var(--c) 70%,#2a1a14);background:color-mix(in srgb,var(--c) 14%,#fffaf0);display:grid;place-items:center;color:color-mix(in srgb,var(--c) 60%,#2a1a14)}
 .sl svg{width:17px;height:17px}
@@ -137,6 +137,14 @@ button:disabled{cursor:default}
 .edhint{font-size:12.5px;color:var(--brown);margin-top:6px}.edarr{color:var(--gold);text-align:center;font-size:12px;margin:3px 0;opacity:.8}
 .edadd{width:100%;min-height:46px;border-radius:12px;border:2px dashed var(--gold);background:transparent;color:var(--gold);font:700 16px Barlow,sans-serif;margin-top:6px}
 .edbtns{display:flex;gap:8px;width:100%;flex-wrap:wrap;margin-top:8px}.edbtns .hb{flex:1 1 140px;font-size:15px;min-height:48px;justify-content:center}.edfoot{font-size:13px;color:var(--mute);margin:10px 0 0;width:100%}.edta{min-height:110px;padding:10px;font:13px monospace}.edreset{margin-top:20px;border-color:#7a3a30!important;color:#f0a99a;justify-content:center}
+.rlfly{position:fixed;z-index:65;width:90px;display:flex;flex-direction:column-reverse;align-items:center;gap:6px;pointer-events:none;animation:rlfly 1.6s cubic-bezier(.3,.7,.3,1) forwards}.rlfly .cardx{position:relative;width:86px;height:120px;box-shadow:0 0 0 3px #7fd08a,0 0 24px rgba(127,208,138,.8)}.rlfly b{font:400 15px Bungee,sans-serif;color:#9be3a5;text-shadow:0 2px 0 #000;white-space:nowrap}
+@keyframes rlfly{0%{transform:scale(.3) rotate(-12deg);opacity:0}18%{transform:scale(1.15) rotate(3deg);opacity:1}30%{transform:scale(1) rotate(0)}62%{transform:scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.25);opacity:0}}
+#wm.calm i{animation:calmdot .9s ease-out}@keyframes calmdot{0%{box-shadow:0 0 0 0 rgba(127,208,138,.9);background:#7fd08a}100%{box-shadow:0 0 0 10px rgba(127,208,138,0)}}
+#recapc{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top));z-index:70;max-width:440px;margin:0 auto;background:var(--cream);color:var(--ink);border-radius:14px;border:3px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.55);padding:10px 14px 10px}
+#recapc.in{animation:rcin .35s cubic-bezier(.2,.9,.3,1.2)}@keyframes rcin{from{transform:translateY(-30px) scale(.95);opacity:0}to{transform:none;opacity:1}}
+#recapc .rch{display:flex;justify-content:space-between;align-items:baseline;font:700 18px "Barlow Condensed",sans-serif;padding-right:46px}#recapc .rch b{font:400 26px Bungee,sans-serif;color:#a5741c}
+#recapc .rcl div{display:flex;justify-content:space-between;font-size:14px;padding:2px 0;border-top:1px solid rgba(0,0,0,.08)}#recapc .rcl .bad{color:#a33}#recapc .rcf{font-size:12.5px;color:var(--brown);margin-top:4px}
+#recapc .rcx{position:absolute;top:6px;right:8px;width:34px;height:34px;border-radius:50%;background:#2b1714;color:#fff;font-size:18px;border:0}
 #hand{position:relative;height:104px;margin-top:6px}
 #hand .cardx{position:absolute;bottom:0;width:62px;height:88px;transition:transform .18s,left .2s;transform-origin:50% 120%}
 #hand .cardx .b{font-size:12.5px}
@@ -199,6 +207,7 @@ button:disabled{cursor:default}
 <div id="fx"></div>
 <div id="coach" hidden><div class="ring"></div><div class="bub"></div></div>
 <div id="pass" hidden></div>
+<div id="recapc" hidden role="status"></div>
 
 <style>
 #home{position:fixed;inset:0;z-index:9;overflow-y:auto;-webkit-overflow-scrolling:touch;background:radial-gradient(140% 70% at 50% 0%,#4a231c,#1a0b08 70%)}
@@ -556,6 +565,13 @@ startBall=function(){
  const p=cur();
  if(!p.bot){S.skip=false;if(!NET.mode&&!solo()&&S.lastHuman!==S.cur)S.passTo=S.cur;S.lastHuman=S.cur}
  _startBall()};
+const _useRL=useRL;
+useRL=function(p,x){const w=S.warn;_useRL(p,x);S.fx={t:'rl',bot:p.bot,from:x.z,had:w}};
+function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&lane.offsetParent?lane:$('app')).getBoundingClientRect(),mr=wm.getBoundingClientRect();
+ const el=document.createElement('div');el.className='rlfly';el.innerHTML=cardHtml('RL','','tabindex="-1" disabled')+'<b>\u22121 WARNING</b>';
+ const cx=lr.left+lr.width/2,cy=lr.top+lr.height/2;el.style.left=(cx-45)+'px';el.style.top=(cy-70)+'px';
+ el.style.setProperty('--dx',(mr.left+mr.width/2-cx)+'px');el.style.setProperty('--dy',(mr.top+mr.height/2-cy+40)+'px');fx.appendChild(el);
+ setTimeout(()=>{wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm')},1050);setTimeout(()=>el.remove(),1700)}
 const _complete=complete;
 complete=function(p,o){const r=_complete(p,o);if(r){S.ballRec&&S.ballRec.obj.push({n:o.n,p:o.p,bx:!!o.bx});S.fx={t:'obj',id:o.id,pts:o.p,mb:!!o.mb,wz:!!o.needs,bot:p.bot};
  if(!p.bot&&solo()){if(o.mb)STATS.multiballs++;if(o.needs)STATS.wizards++;saveStats()}}return r};
@@ -563,12 +579,13 @@ const _flip=flip;
 flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;S.newLane=S.lane.length>n;
  if(lf.res==='lane')S.fx={t:lf.skill?'skill':'flip',bot:p.bot};else if(lf.res==='rl')S.fx={t:'rl',bot:p.bot};else if(lf.res==='saved')S.fx={t:'saved',bot:p.bot};else if(lf.res==='lzask')S.fx={t:'danger',bot:p.bot}};
 const _tilt=tilt;
-tilt=function(p){if(S.ballRec){S.ballRec.tilt=true;S.ballRec.lost=S.pot;S.ballRec.lostCards=S.lane.length}S.fx={t:'tilt',bot:p.bot,pid:p.pid||null};_tilt(p)};
+tilt=function(p){if(S.ballRec){S.ballRec.tilt=true;S.ballRec.lost=S.pot;S.ballRec.lostCards=S.lane.length}S.fx={t:'tilt',bot:p.bot,pid:p.pid||null};_tilt(p);
+ if(!p.bot&&NET.mode!=='guest')setTimeout(()=>{if(S.phase==='play'&&S.tiltWait&&cur()===p&&!S.trim&&!readyObjs(p).length){endBall(p);render()}},1500)};
 const _finishBall=finishBall;
 finishBall=function(p){
- const rec=S.ballRec||{obj:[]};rec.bonus=S.tilted?0:(S.banked||0);rec.mult=S.mult||1;
- if(!p.bot&&!S.recapOk){S.recapP=S.cur;S.recap=Object.assign({},rec,{name:p.name,ball:p.taken+1});render();return}
- S.recapOk=false;
+ const rec=S.ballRec||{obj:[]};rec.bonus=S.tilted?0:(S.banked||0);rec.mult=S.mult||1;S.recap=null;
+ if(!p.bot){S.recN=(S.recN||0)+1;S.lastRec=Object.assign({},rec,{name:p.name,ball:p.taken+1,pi:S.cur,pid:p.pid||null,ms:p.ms,mname:mach().name,n:S.recN});
+  if(S.tut&&(!NET.mode||p.pid===NET.myId)){S.tutP=S.tutP||{};S.tutP[S.cur]=1;const left=S.players.some((q,i)=>!q.bot&&!S.tutP[i]&&(!NET.mode||q.pid===NET.myId));if(!left){S.tut=false;SET.tutDone=true;saveSet()}}}
  if(p.bot){const tot=rec.obj.reduce((a,x)=>a+x.p,0)+rec.bonus;toast(rec.tilt?`${p.name} tilted${rec.obj.length?` after ${rec.obj.map(x=>x.n).join(', ')}`:''}`:`${p.name}: +${tot}${rec.obj.length?' \u00b7 '+rec.obj.map(x=>x.n).join(', '):''}${rec.bonus?` \u00b7 bonus ${rec.bonus}`:''}`)}
  _finishBall(p)};
 const _endMachine=endMachine;
@@ -584,13 +601,21 @@ function autoFirstFlip(){
  if(NET.mode==='guest'||S.phase!=='play')return;const p=cur();
  if(!p||p.bot||S.takes>0||S.flips>0||S.drained||busy()||S.recap||S.autoFlip)return;
  S.autoFlip=true;setTimeout(()=>{S.autoFlip=false;if(S.phase==='play'&&cur()===p&&!p.bot&&S.takes===0&&S.flips===0&&!S.drained&&canFlip()){flip(p);S.fx=S.fx||{t:'flip'};render()}},S.passTo!=null?50:650)}
+function recapMine(r){if(!r)return false;return NET.mode?r.pid===NET.myId:!(S.players[r.pi]&&S.players[r.pi].bot)}
+function showRecapCard(r){
+ const objPts=r.obj.reduce((a,x)=>a+x.p,0),tot=objPts+r.bonus;const box=$('recapc');
+ box.innerHTML=`<button class="rcx" aria-label="Close recap">\u00d7</button><div class="rch"><span>${esc(r.name==='You'?'Your':r.name+"'s")} ball ${r.ball}</span><b>+${tot}</b></div>
+ <div class="rcl">${r.obj.map(x=>`<div><span>${esc(x.n)}</span><b>+${x.p}</b></div>`).join('')}${r.tilt?`<div class="bad"><span>Tilt: lost a ${r.lost} bonus</span><b>0</b></div>`:`<div><span>Lane bonus${r.mult>1?' \u00d72':''}</span><b>+${r.bonus}</b></div>`}</div>
+ <div class="rcf">${esc(r.name==='You'?'You have':r.name+' has')} ${r.ms} on ${esc(r.mname||'')}</div>`;
+ box.hidden=false;box.classList.remove('in');void box.offsetWidth;box.classList.add('in');clearTimeout(ui.rcT);ui.rcT=setTimeout(()=>{box.hidden=true},5200);
+ if(NET.mode==='guest'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}}
 function newGame(humans,bots){
  clearTimeout(timer);
  S={phase:'play',bankOpt:!!SET.bank,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null};
  const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
  all.forEach((x,i)=>S.players.push({name:x.name,color:PCOL[i],bot:x.bot,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0}));
  S.tut=!SET.tutDone;S.tutSeen={};
- ui.modal=null;$('home').hidden=true;startMachine();if(S.tut){ui.intro=0;ui.modal='intro';render()}}
+ ui.modal=null;ui.recSeen=0;$('home').hidden=true;startMachine();if(S.tut){ui.intro=0;ui.modal='intro';render()}}
 
 // ---- small helpers
 function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn,t:String(t).slice(0,200)};const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),2600)}
@@ -611,7 +636,7 @@ function tileHtml(o,p,opt){
  if(done)sub='Complete';
  else if(ready)sub=(a.bank?'Bank shot! ':'')+'Tap to shoot'+(a.cost?` \u00b7 \u2212${a.cost} bonus`:'');
  else if(o.jp)sub=p.mbLeft>0?`Live ${p.mbLeft} ball${p.mbLeft>1?'s':''} \u00b7 repeat`:'During multiball only';
- else sub=`${opt.label?opt.label+' \u00b7 ':''}${o.bx?'2\u00d7 bonus \u00b7 ':''}${o.eb?'+1 ball \u00b7 ':''}have ${have}/${o.r.length}`;
+ else sub=[opt.label,o.bx?'2\u00d7 ball bonus':'',o.eb?'+1 ball':''].filter(Boolean).join(' \u00b7 ');
  const tag=ready?'button':'div';
  return `<${tag} class="tile${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${o.p} points"`:''}><span class="t">${esc(o.n)}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av)}</div><span class="coin">${o.p}<small>PTS</small></span></${tag}>`}
 function objectivesHtml(p){
@@ -741,7 +766,7 @@ function playFx(){
  const f=S.fx;if(!f)return;S.fx=null;if(NET.mode==='host')NET.fx=Object.assign({},f,{n:++NET.fxn});const quiet=f.bot&&(SET.speed==='instant'||S.skip);if(quiet)return;
  if(f.t==='flip'){snd('flip');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz(S.warn>=2?[40,60,40]:8)}
  else if(f.t==='skill'){snd('rl');toast('Skill shot! Matched the Lineup.')}
- else if(f.t==='rl'){snd('rl');toast('Return Lane: \u22121 warning')}
+ else if(f.t==='rl'){snd('rl');rlAnim(f)}
  else if(f.t==='saved'){snd('saved');hero('LAZARUS!','Ball saved')}
  else if(f.t==='danger'){snd('tilt');buzz([60,40,60])}
  else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
@@ -815,6 +840,7 @@ function render(){
  else{mb.innerHTML=`Stop flipping<small>&amp; play cards</small>`;mb.disabled=!myTurn||B||S.takes>0||S.flips===0}
  // pass screen
  const ps=$('pass');if(S.passTo!=null&&S.phase==='play'){ps.hidden=false;ps.innerHTML=`<div><h2>Pass to ${esc(S.players[S.passTo].name)}</h2><p>Hand the phone over. Your cards stay hidden until you tap.</p><button data-pass="1">I'm ${esc(S.players[S.passTo].name)}, show my hand</button></div>`}else ps.hidden=true;
+ if(S.lastRec&&S.lastRec.n!==ui.recSeen){if(ui.recSeen!=null&&recapMine(S.lastRec))showRecapCard(S.lastRec);ui.recSeen=S.lastRec.n}else if(ui.recSeen==null)ui.recSeen=S.lastRec?S.lastRec.n:0;
  showModal();playFx();renderCoach();if(S.phase==='play'&&S.passTo==null&&!ui.modal)autoFirstFlip();if(NET.mode==='host')netSync();if(NET.mode)netAwayCheck();
  // autosave
  clearTimeout(ui.saveT);if(!NET.mode)ui.saveT=setTimeout(()=>{if(S.phase==='play'||S.phase==='between')store.set('ln_save',S)},400)}
@@ -933,7 +959,7 @@ const DO={
  takeRow:(p,i)=>!busy()&&S.takes>0&&Number.isInteger(i)&&i>=0&&i<S.row.length&&takeRow(p,i),
  takeDeck:p=>!busy()&&S.takes>0&&takeDeck(p),
  flip:p=>flip(p),
- drain:p=>{if(!S.drained&&!busy()&&S.takes===0)drain(p)},
+ drain:p=>{if(!S.drained&&!busy()&&S.takes===0){drain(p);if(!p.bot&&!S.trim&&!readyObjs(p).length){S.autoEnd=1;endBall(p)}}},
  end:p=>{if((S.drained||S.tiltWait)&&!S.trim&&!S.lzAsk)endBall(p)},
  obj:(p,id)=>{const o=typeof id==='string'&&objById(id);if(o&&!busy())complete(p,o)},
  disc:(p,l)=>{if(!Array.isArray(l)||!l.length||l.length>12)return;const ok=l.every(x=>x&&(x.z==='h'?Number.isInteger(x.i)&&x.i>=0&&x.i<p.hand.length:x.z==='l'&&Number.isInteger(x.i)&&x.i>=0&&x.i<S.lane.length));
@@ -1112,6 +1138,7 @@ $('selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');co
 $('players').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;ui.modal='board:'+b.dataset.pl;showModal()});
 $('mapBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='map';showModal()});
 $('menuBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='menu';showModal()});
+$('recapc').addEventListener('click',()=>{$('recapc').hidden=true});
 $('pass').addEventListener('click',e=>{if(!e.target.closest('[data-pass]'))return;S.passTo=null;render()});
 $('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='skip'){S.tut=false;NET.tutL=false;SET.tutDone=true;saveSet()}else{const k=coachKey();if(k)S.tutSeen[S.cur+k]=1}render()});
 addEventListener('resize',()=>{layoutHand();renderCoach()});
