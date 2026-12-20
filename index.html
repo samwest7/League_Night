@@ -51,11 +51,11 @@ button:disabled{cursor:default}
 .mhead span{font:600 12.5px Barlow,sans-serif;color:var(--gold)}
 #objs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tile{position:relative;background:var(--cream);color:var(--ink);border-radius:10px;border-left:6px solid var(--band);padding:5px 7px 6px;box-shadow:0 2px 0 rgba(0,0,0,.35);text-align:left;min-height:0;display:flex;flex-direction:column;gap:3px;width:100%}
-.tile .t{font:700 14.5px/1.1 'Barlow Condensed',sans-serif;padding-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .t{font:700 15px/1.1 'Barlow Condensed',sans-serif;padding-right:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .k{font-size:12.5px;font-weight:700;line-height:1.25;color:#4f3527;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb{display:inline-block;font:800 10.5px/1 Barlow,sans-serif;letter-spacing:.4px;padding:3px 6px;border-radius:6px;margin-right:4px;background:#5a3b2c;color:#fff6e0;vertical-align:1px}.tb.bx{background:#7a4fc4}.tb.eb{background:#d36a2a}.tb.go{background:#2f7d4a}.tb.bk{background:#e7b84a;color:#2b1714}.tb.cost{background:#a33a2c}.tb.dn{background:#3f8f5a}.tb.st{background:#6b5244}
 .sl.bk{border-color:#e7b84a!important;box-shadow:0 0 0 2px #e7b84a;position:relative}.bkstar{position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;background:#e7b84a;color:#2b1714;font:900 11px/16px Barlow,sans-serif;text-align:center}
-.tile .coin{position:absolute;right:5px;top:5px;width:36px;height:36px;font-size:18px;line-height:1;border-width:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(0,0,0,.25)}.tile>.k{min-height:14px;padding-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.tile .coin small{font:700 8px/1 Barlow,sans-serif;letter-spacing:.5px;margin-top:1px;opacity:.8}
+.tile .coin{position:absolute;right:5px;top:5px;width:36px;height:36px;font-size:18px;line-height:1;border-width:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(0,0,0,.25)}.tile>.k{padding-right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.tile .coin small{font:700 8px/1 Barlow,sans-serif;letter-spacing:.5px;margin-top:1px;opacity:.8}
 .tile .os{display:flex;gap:3px;flex-wrap:wrap}
 .sl{position:relative;width:26px;height:26px;border-radius:7px;border:2px dashed color-mix(in srgb,var(--c) 70%,#2a1a14);background:color-mix(in srgb,var(--c) 14%,#fffaf0);display:grid;place-items:center;color:color-mix(in srgb,var(--c) 60%,#2a1a14)}
 .sl svg{width:17px;height:17px}
@@ -203,6 +203,26 @@ button:disabled{cursor:default}
 #app.watching .actions .big:not(#skipBtn){display:none}#app.watching .actions::before{content:attr(data-wait);flex:1;display:flex;align-items:center;justify-content:center;min-height:58px;border-radius:14px;border:2px dashed rgba(231,184,74,.4);color:#c9a76a;font:700 17px Barlow,sans-serif}
 .beta{display:inline-block;font:800 10px/1 Barlow,sans-serif;letter-spacing:1px;background:#e0503c;color:#fff;border-radius:5px;padding:3px 5px;vertical-align:3px;margin-left:4px}.hrow{display:flex;gap:8px;width:100%}.hrow .hb{flex:1;justify-content:center}.hb.playb{font-size:24px!important;min-height:64px!important;justify-content:center!important;text-align:center}.hrow .hb{gap:8px}.setb{justify-content:center;opacity:.9}
 .playcard{width:100%;background:rgba(0,0,0,.22);border:2px solid var(--gold);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}.pcl{font:400 20px Bungee,sans-serif;color:var(--gold)}.pcl span{font:600 14px Barlow,sans-serif;color:var(--mute)}
+
+.topbar{display:none}
+#players{padding:6px 10px 4px}
+.bbx{grid-template-columns:1fr minmax(112px,.95fr) 1fr;gap:2px;padding:4px 5px;border-radius:12px}
+.bsc{padding:3px 6px}.bsc .bn{font-size:10px}.bsc .bn em{font-style:normal;color:#8f6a44;margin-left:auto;padding-left:6px;font-weight:700;letter-spacing:.4px}.bsc.b1 .bn em,.bsc.b3 .bn em{margin-left:0;margin-right:auto;padding-left:0;padding-right:6px}
+.bsc .bs{font-size:19px;line-height:1.05}.bsc .bl{display:none}
+.bart{width:22px;height:22px}.bmn{font-size:10px}.bball{font-size:13px}.bball small{font:700 9px Barlow,sans-serif;color:#8a6a4a;letter-spacing:1px}
+.bctl{display:flex;gap:4px;margin-top:3px}.bbtn{min-height:24px;padding:0 8px;border-radius:7px;background:#2a1712;border:1px solid #4a2e22;color:#e7b84a;font:700 10.5px Barlow,sans-serif;letter-spacing:1px}
+.steps:not(:has(.watchban)){display:none}.drawban{display:none}
+#coach2{font-size:13.5px;line-height:1.25;min-height:0;margin-top:4px}
+#hand{height:96px}
+.pts{position:absolute;top:6px;right:6px;display:flex;align-items:baseline;gap:2px;background:#2b1714;color:#f2c450;border-radius:8px;padding:3px 7px 2px;font:400 16px/1 Bungee,'Barlow Condensed',sans-serif;box-shadow:inset 0 0 0 1px rgba(242,196,80,.35)}.pts small{font:800 9px Barlow,sans-serif;letter-spacing:.6px;color:#d7b169;text-transform:uppercase}
+.tile.next .pts,.tile.done .pts{background:#5a4a40;color:#e8dccb;box-shadow:none}.tile.done .pts small,.tile.next .pts small{color:#cbbba8}
+.ecrow .pts{position:static}
+.dmdwarn{position:fixed;z-index:64;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;background:rgba(13,6,5,.92);background-image:radial-gradient(rgba(255,170,60,.12) 1px,transparent 1.2px);background-size:4px 4px;border:2px solid #ffb03b;animation:dmdblink 1.7s steps(1) forwards}
+.dmdwarn b{font:400 34px/1 Bungee,sans-serif;letter-spacing:3px;color:#ffb03b;text-shadow:0 0 10px rgba(255,150,40,.9)}.dmdwarn small{font:700 11px Barlow,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#d9a25a}
+.dmdwarn.danger{border-color:#ff4d3a}.dmdwarn.danger b{color:#ff5a45;text-shadow:0 0 12px rgba(255,70,50,.95)}
+@keyframes dmdblink{0%{opacity:1}12%{opacity:.15}24%{opacity:1}36%{opacity:.15}48%{opacity:1}88%{opacity:1}100%{opacity:0}}
+#wm.warnhit i.on{animation:warndot .5s ease-out 3}@keyframes warndot{50%{box-shadow:0 0 0 6px rgba(255,80,60,.55);transform:scale(1.25)}}
+#app.nudgeshk{animation:nudgeshk .35s ease-out}@keyframes nudgeshk{20%{transform:translateX(-4px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}100%{transform:none}}
 #hand{position:relative;height:104px;margin-top:6px}
 #hand .cardx{position:absolute;bottom:0;width:62px;height:88px;transition:transform .18s,left .2s;transform-origin:50% 120%}
 #hand .cardx .b{font-size:12.5px}
@@ -502,6 +522,7 @@ function flip(p){
   if(hasLZ&&p.bot){useLazarus(p,c,w);return}
   if(hasLZ){S.lzAsk={c,w};S.lastFlip.res='lzask';return}
   S.disc.push(c);S.lastFlip.res='tilt';tilt(p);return}
+ if(c==='LZ'&&S.lzReset){S.disc.push(c);const was=S.warn;S.warn=0;S.lastFlip.res='lzr';S.lastFlip.had=was;S.lastFlip.pot=S.pot;log(`Lazarus flipped! Warnings ${was} \u2192 0 (no bonus)`);return}
  if(c==='RL'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-1);S.lastFlip.res='rl';S.lastFlip.pot=S.pot;log(`Return Lane! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
  S.lane.push(c);S.laneV.push(fv);syncPot();
  if(S.flips===1){const k=S.row.indexOf(c);if(k>=0){const t=S.row[k];p.hand.push(t);const n=deal1();if(n)S.row[k]=n;else S.row.splice(k,1);sortHand(p);S.lastFlip.skill=1;log(`Skill shot! ${p.name} matched the Lineup and took a ${SH[t].n}`)}}}
@@ -599,7 +620,7 @@ function botStep(){
 
 // ================= view layer (v4 table UI) =================
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const SET=Object.assign({speed:'normal',sound:true,vib:true,letters:false,keepBonus:true,tutDone:false},store.get('ln_settings',{}));
+const SET=Object.assign({speed:'normal',sound:true,vib:true,letters:false,keepBonus:true,lzReset:false,tutDone:false},store.get('ln_settings',{}));
 if(!SET.sv2){SET.keepBonus=true;SET.sv2=1;try{localStorage.setItem('ln_settings',JSON.stringify(SET))}catch(e){}}
 const STATS=Object.assign({nights:0,wins:0,best:0,wizards:0,multiballs:0},store.get('ln_stats',{}));
 const saveSet=()=>store.set('ln_settings',SET),saveStats=()=>store.set('ln_stats',STATS);
@@ -616,7 +637,7 @@ function allocFor(p,o){if(cur()===p)return alloc(p,o);const L=S.lane,V=S.laneV;S
 // ---- sound + haptics
 let AC=null;
 function snd(k){if(!SET.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
- const N={flip:[[660,.05]],take:[[520,.04]],obj:[[523,.08],[659,.08],[784,.14]],tilt:[[150,.4,'sawtooth'],[110,.3,'sawtooth']],rl:[[880,.07],[1175,.1]],mb:[[523,.09],[659,.09],[784,.09],[1046,.3]],saved:[[392,.1],[523,.18]],click:[[400,.03]]}[k]||[];
+ const N={flip:[[660,.05]],take:[[520,.04]],obj:[[523,.08],[659,.08],[784,.14]],tilt:[[150,.4,'sawtooth'],[110,.3,'sawtooth']],rl:[[880,.07],[1175,.1]],warn:[[330,.09],[0,.04],[330,.12]],danger2:[[392,.1],[294,.1],[392,.1],[294,.18]],mb:[[523,.09],[659,.09],[784,.09],[1046,.3]],saved:[[392,.1],[523,.18]],click:[[400,.03]]}[k]||[];
  let t=AC.currentTime;N.forEach(([f,d,ty])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);t+=d*.9})}catch(e){}}
 function buzz(p){if(!SET.vib)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
@@ -629,8 +650,14 @@ startBall=function(){
  _startBall()};
 const _useRL=useRL;
 useRL=function(p,x){const w=S.warn;_useRL(p,x);S.fx={t:'rl',bot:p.bot,from:x.z,had:w}};
+function warnFx(level,bot){const fx=$('fx'),bb=document.querySelector('.bbx');if(!bb)return;const r=bb.getBoundingClientRect();
+ const d=document.createElement('div');d.className='dmdwarn'+(level>=2?' danger':'');d.style.left=r.left+'px';d.style.top=r.top+'px';d.style.width=r.width+'px';d.style.height=r.height+'px';
+ d.innerHTML=`<b>${level>=2?'DANGER':'WARNING'}</b><small>${level>=2?'one more and it\u2019s a tilt':'careful \u00b7 1 of 3'}</small>`;fx.appendChild(d);setTimeout(()=>d.remove(),1700);
+ const wm=$('wm');if(wm){wm.classList.remove('warnhit');void wm.offsetWidth;wm.classList.add('warnhit')}
+ const app=$('app');app.classList.remove('nudgeshk');void app.offsetWidth;app.classList.add('nudgeshk');
+ snd(level>=2?'danger2':'warn');if(!bot)buzz(level>=2?[70,50,70,50,70]:[50,40,50])}
 function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&lane.offsetParent?lane:$('app')).getBoundingClientRect(),mr=wm.getBoundingClientRect();
- const el=document.createElement('div');el.className='rlfly';el.innerHTML=cardHtml('RL','','tabindex="-1" disabled')+'<b>\u22121 WARNING</b>';
+ const el=document.createElement('div');el.className='rlfly';el.innerHTML=f.t==='lzr'?cardHtml('LZ','','tabindex="-1" disabled')+'<b>WARNINGS CLEARED</b>':cardHtml('RL','','tabindex="-1" disabled')+'<b>\u22121 WARNING</b>';
  const cx=lr.left+lr.width/2,cy=lr.top+lr.height/2;el.style.left=(cx-45)+'px';el.style.top=(cy-70)+'px';
  el.style.setProperty('--dx',(mr.left+mr.width/2-cx)+'px');el.style.setProperty('--dy',(mr.top+mr.height/2-cy+40)+'px');fx.appendChild(el);
  setTimeout(()=>{wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm')},1050);setTimeout(()=>el.remove(),1700)}
@@ -639,7 +666,8 @@ complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const r=_
  if(!p.bot&&solo()){if(o.mb)STATS.multiballs++;if(o.needs)STATS.wizards++;saveStats()}}return r};
 const _flip=flip;
 flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;S.newLane=S.lane.length>n;
- if(lf.res==='lane')S.fx={t:lf.skill?'skill':'flip',bot:p.bot};else if(lf.res==='rl')S.fx={t:'rl',bot:p.bot};else if(lf.res==='saved')S.fx={t:'saved',bot:p.bot};else if(lf.res==='lzask')S.fx={t:'danger',bot:p.bot}};
+ if(lf.res==='lane')S.fx={t:lf.skill?'skill':'flip',bot:p.bot};else if(lf.res==='rl')S.fx={t:'rl',bot:p.bot};else if(lf.res==='lzr')S.fx={t:'lzr',bot:p.bot,had:lf.had};else if(lf.res==='saved')S.fx={t:'saved',bot:p.bot};else if(lf.res==='lzask')S.fx={t:'danger',bot:p.bot};
+ if(S.fx&&lf.w>0&&lf.res==='lane')S.fx.warn=S.warn};
 const _tilt=tilt;
 tilt=function(p){if(S.ballRec){S.ballRec.tilt=true;S.ballRec.lost=S.pot;S.ballRec.lostCards=S.lane.length}S.fx={t:'tilt',bot:p.bot,pid:p.pid||null};_tilt(p);
  if(!p.bot&&NET.mode!=='guest')setTimeout(()=>{if(S.phase==='play'&&S.tiltWait&&cur()===p&&!S.trim&&!readyObjs(p).length){endBall(p);render()}},1500)};
@@ -693,7 +721,7 @@ function newGame(humans,bots){
  S={phase:'play',bankOpt:!!SET.bank,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null};
  const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
  all.forEach((x,i)=>S.players.push({name:x.name,color:PCOL[i],bot:x.bot,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0}));
- S.tut=!SET.tutDone;S.tutSeen={};S.keepBonus=!!SET.keepBonus;
+ S.tut=!SET.tutDone;S.tutSeen={};S.keepBonus=!!SET.keepBonus;S.lzReset=!!SET.lzReset;
  ui.modal=null;ui.recSeen=0;$('home').hidden=true;startMachine();if(S.tut){ui.intro=0;ui.modal='intro';render()}}
 
 // ---- small helpers
@@ -708,7 +736,7 @@ function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
  if(opt.preview){
   const why=o.after?`Next \u00b7 after ${objById(o.after).n}`:o.jp?'Next \u00b7 during multiball':o.needs?`Locked \u00b7 ${o.needs.filter(x=>p.done[x]).length}/${o.needs.length}: multiball + ${o.needs.length===2?'the mode':o.needs.length===3?'both modes':'all modes'}`:'Next';
-  return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div><span class="coin">${o.p}<small>PTS</small></span></div>`}
+  return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div><span class="pts">${o.p}<small>pts</small></span></div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
  let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const keys=[opt.label?tb(esc(opt.label),'st'):'',o.bx?tb('2\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):''].join('');
@@ -717,7 +745,7 @@ function tileHtml(o,p,opt){
  else if(o.jp)sub=p.mbLeft>0?tb(`LIVE \u00b7 ${p.mbLeft} BALL${p.mbLeft>1?'S':''}`,'go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('\u2605 BANK','bk'):'');
  const tag=ready?'button':'div';
- return `<${tag} class="tile${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${o.p} points"`:''}><span class="t">${esc(o.n)}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null)}</div><span class="coin">${o.p}<small>PTS</small></span></${tag}>`}
+ return `<${tag} class="tile${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${o.p} points"`:''}><span class="t">${esc(o.n)}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null)}</div><span class="pts">${o.p}<small>pts</small></span></${tag}>`}
 function objectivesHtml(p){
  const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
  let chain;
@@ -772,14 +800,14 @@ function modalHtml(){
   <div class="btns"><button class="alt" data-a="close">Cancel</button><button data-a="bankgo">Bank it!</button></div></div>`}}
  if(m==='endconfirm'){const p=viewer();const rs=myTurnNow()?readyObjs(p):[];if(!rs.length){ui.modal=null;return null}
   return{k:m,h:`<div class="bh">Still points on the table!</div><div class="bb"><p>You can still shoot ${rs.length===1?'this objective':'these objectives'}:</p>
-  <div class="ecl">${rs.map(o=>{const a=alloc(p,o);return `<button class="ecrow" data-a="ecshoot" data-id="${o.id}"><span><b>${esc(o.n)}</b>${a.cost?`<small>uses lane cards worth ${a.cost} bonus</small>`:''}</span><span class="coin">${o.p}</span></button>`}).join('')}</div>
+  <div class="ecl">${rs.map(o=>{const a=alloc(p,o);return `<button class="ecrow" data-a="ecshoot" data-id="${o.id}"><span><b>${esc(o.n)}</b>${a.cost?`<small>uses lane cards worth ${a.cost} bonus</small>`:''}</span><span class="pts">${o.p}<small>pts</small></span></button>`}).join('')}</div>
   <div class="btns"><button data-a="close">Back to my ball</button><button class="alt" data-a="ecend">End ball anyway</button></div></div>`}}
  const close='<button data-a="close">Close</button>';
  if(m==='menu')return{k:m,h:`<div class="bh">Paused ${close}</div><div class="bb"><div class="btns" style="flex-direction:column"><button data-a="close">Resume</button><button class="alt" data-a="map">Machine map</button><button class="alt" data-a="rules">How to play</button><button class="alt" data-a="settings">Settings</button><button class="alt" data-a="home">Main menu (game is saved)</button></div></div>`};
  if(m==='map')return{k:m,h:`<div class="bh">Machine map ${close}</div><div class="bb">${mapHtml(me)}</div>`};
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
-  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('keepBonus','Used lane cards keep bonus','Lane cards you play into objectives still count toward your ball bonus (new games)')}</div>`}}
+  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('lzReset','Flipped Lazarus clears warnings','Experimental: a Lazarus flipped into your lane resets warnings to 0 and is discarded, instead of waiting in the lane to save a tilt (new games)')}${tg('keepBonus','Used lane cards keep bonus','Lane cards you play into objectives still count toward your ball bonus (new games)')}</div>`}}
  if(m==='stats')return{k:m,h:`<div class="bh">Your stats ${close}</div><div class="bb"><table class="stats"><tr><td>Nights played vs bots</td><td>${STATS.nights}</td></tr><tr><td>Nights won</td><td>${STATS.wins}</td></tr><tr><td>Best machine score</td><td>${STATS.best}</td></tr><tr><td>Multiballs started</td><td>${STATS.multiballs}</td></tr><tr><td>Wizard Modes</td><td>${STATS.wizards}</td></tr></table><p style="color:var(--brown)">Stats are kept on this device only.</p></div>`};
  if(m&&m.startsWith('board:')){const q=S.players[+m.slice(6)];const st=id=>{const o=objById(id);return q.done[id]?'\u2713':avail(q,o)?'open':'locked'};
   return{k:m,h:`<div class="bh">${esc(q.name)} ${close}</div><div class="bb"><table><tr><td>Machine points</td><td>${q.ms}</td></tr><tr><td>League points</td><td>${q.lp}</td></tr><tr><td>Cards in hand</td><td>${q.hand.length}</td></tr><tr><td>Balls left</td><td>${q.ballsLeft}</td></tr><tr><td>Multiball</td><td>${q.mbLeft>0?'Live!':q.done.mb?'Done':st('l1')==='\u2713'?(q.done.l2?'Ready to start':'1 lock'):'Not started'}</td></tr>${['m1','m2','eb','wz'].map(id=>`<tr><td>${esc(objById(id).n)}</td><td>${st(id)}</td></tr>`).join('')}</table></div>`}}
@@ -859,9 +887,11 @@ function hero(text,sub,balls){const fx=$('fx');const h=document.createElement('d
  setTimeout(()=>h.remove(),2500)}
 function playFx(){
  const f=S.fx;if(!f)return;S.fx=null;if(NET.mode==='host')NET.fx=Object.assign({},f,{n:++NET.fxn});const quiet=f.bot&&(SET.speed==='instant'||S.skip);if(quiet)return;
+ if(f.warn&&!(f.bot&&(SET.speed==='instant'||S.skip)))setTimeout(()=>warnFx(f.warn,f.bot),420);
  if(f.t==='flip'){snd('flip');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz(S.warn>=2?[40,60,40]:8)}
  else if(f.t==='skill'){snd('rl');toast('Skill shot! Matched the Lineup.')}
  else if(f.t==='rl'){snd('rl');rlAnim(f)}
+ else if(f.t==='lzr'){snd('saved');rlAnim(f);if(!f.bot)buzz(30)}
  else if(f.t==='saved'){snd('saved');hero('LAZARUS!','Ball saved')}
  else if(f.t==='danger'){snd('tilt');buzz([60,40,60])}
  else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
@@ -882,9 +912,9 @@ function render(){
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const cell=i=>{const p=S.players[i];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
-   return `<button class="bsc b${i}${i===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${i}" aria-label="${esc(p.name)}: ${p.ms} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}</span><span class="bs">${p.ms}</span><span class="bl">${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</span></button>`};
+   return `<button class="bsc b${i}${i===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${i}" aria-label="${esc(p.name)}: ${p.ms} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs">${p.ms}</span></button>`};
   const ballNo=cp.taken+1;
-  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div><div class="bball">BALL ${ballNo}</div><div class="bmi">MACHINE ${S.mi+1}/3</div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
+  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div><div class="bball">BALL ${ballNo}<small> \u00b7 ${S.mi+1}/3</small></div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
  $('ohead').textContent=watching?`${cp.name}'s objectives`:'Your objectives';
@@ -1289,6 +1319,7 @@ $('skipBtn').addEventListener('click',()=>{S.skip=true;render();schedule(botStep
 $('selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');const p=mine();if(!b||!p)return;const a=b.dataset.s;
  if(a==='cancel'){S.sel=[];render()}else if(a==='use')act('rl',S.sel[0]);else act('disc',S.sel.slice())});
 $('lane').addEventListener('click',()=>{const p=mine();if(!p||!myTurnNow()||!canFlip()||S.flips===0)return;act('flip')});
+$('players').addEventListener('click',e=>{const bb=e.target.closest('[data-bb]');if(!bb)return;e.stopPropagation();(bb.dataset.bb==='map'?$('mapBtn'):$('menuBtn')).click()},true);
 $('players').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;ui.modal='board:'+b.dataset.pl;showModal()});
 $('mapBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='map';showModal()});
 $('menuBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='menu';showModal()});
