@@ -413,7 +413,7 @@ function sortHand(p){p.hand.sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b))}
 function log(t){S.log.unshift(t);S.log=S.log.slice(0,4)}
 function schedule(f,ms){clearTimeout(timer);if(typeof NET!=='undefined'&&NET.mode==='guest')return;timer=setTimeout(f,botDelay(ms))}
 const gain=n=>Math.ceil(n/3);
-const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)};
+const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)+(S.kept||0)};
 const busy=()=>!!(S.lzAsk||S.trim>0);
 const canPlay=()=>!busy()&&!(S.flips>0&&!S.drained);
 const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.indexOf(p)?S.lane.map((c,i)=>({z:'l',i,c})):[]);
@@ -434,12 +434,13 @@ function alloc(p,o){
   let bestT=null,bestCost=1e9;
   for(const t of SHOTS){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}}
   if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
- return{ok:cover.every(Boolean),pick,cover,bank,bankAt,cost:pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0)}}
+ const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,laneVal,cost:S.keepBonus?0:laneVal}}
 function removeCards(p,list){
  const ls=list.filter(x=>x.z==='l').map(x=>x.i).sort((a,b)=>b-a),hs=list.filter(x=>x.z==='h').map(x=>x.i).sort((a,b)=>b-a);
  const out=[];ls.forEach(i=>{out.push(S.lane.splice(i,1)[0]);S.laneV.splice(i,1)});hs.forEach(i=>out.push(p.hand.splice(i,1)[0]));if(ls.length)syncPot();return out}
 function complete(p,o){
  if(!canPlay()||!avail(p,o))return false;const a=alloc(p,o);if(!a.ok)return false;
+ if(S.keepBonus&&a.laneVal){S.kept=(S.kept||0)+a.laneVal;log(`${p.name}'s used lane cards keep their ${a.laneVal} bonus`)}
  removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used lane cards worth ${a.cost} bonus`);
  p.ms+=o.p;if(!o.jp)p.done[o.id]=1;
  if(o.bx&&S.mult<2){S.mult=2;log(`${o.n}: this ball's bonus is doubled!`)}
@@ -486,7 +487,7 @@ function tilt(p){
  const lost=S.lane.length;S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];
  if(S.lastFlip){S.lastFlip.lostPot=S.pot;S.lastFlip.lost=lost}
  log(`TILT! ${p.name} lost a ${S.pot} bonus and ${lost} lane card${lost===1?'':'s'}`);
- S.pot=0;S.drained=true;S.tilted=true;
+ S.pot=0;S.kept=0;S.drained=true;S.tilted=true;
  if(!p.bot)S.tiltWait=true}
 function drain(p){
  if(S.drained||busy())return;S.drained=true;S.lastFlip=null;S.sel=[];syncPot();log(`${p.name} drained with ${S.lane.length} lane card${S.lane.length===1?'':'s'} (bonus ${S.pot})`)}
@@ -494,7 +495,7 @@ function endBall(p){
  if(S.lzAsk)return;S.tiltWait=false;
  if(!S.drained)drain(p);
  if(!S.tilted){syncPot();const b=S.pot*S.mult;p.ms+=b;S.banked=b;if(b||S.lane.length)log(`${p.name} banked a ${b} bonus${S.mult>1?' (doubled)':''}`)}
- S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];S.pot=0;
+ S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];S.kept=0;S.pot=0;
  S.sel=[];S.lastFlip=null;
  if(p.hand.length>LIMIT){
   if(p.bot){while(p.hand.length>LIMIT){let w=0,ws=1e9;p.hand.forEach((c,i)=>{const u=need(p,c);if(u<ws){ws=u;w=i}});discardCards(p,[{z:'h',i:w}],true)}finishBall(p)}
@@ -521,7 +522,7 @@ function startMachine(){
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);startBall()}
 function startBall(){
- const p=cur();S.lane=[];S.laneV=[];S.mult=1;S.warn=0;S.pot=0;S.flips=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
+ const p=cur();S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.warn=0;S.pot=0;S.flips=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
  S.lit=null;
  S.takes=Math.max(0,HAND-p.hand.length);
  if(p.taken===0&&p.hand.length===0){for(let i=0;i<HAND;i++){const c=deal1();if(c)p.hand.push(c)}sortHand(p);S.takes=0;S.dealt=S.cur;log(`${p.name} was dealt ${HAND} random cards for their first ball`)}else S.dealt=null;
@@ -571,7 +572,7 @@ function botStep(){
 
 // ================= view layer (v4 table UI) =================
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const SET=Object.assign({speed:'normal',sound:true,vib:true,letters:false,bank:false,tutDone:false},store.get('ln_settings',{}));
+const SET=Object.assign({speed:'normal',sound:true,vib:true,letters:false,keepBonus:false,tutDone:false},store.get('ln_settings',{}));
 const STATS=Object.assign({nights:0,wins:0,best:0,wizards:0,multiballs:0},store.get('ln_stats',{}));
 const saveSet=()=>store.set('ln_settings',SET),saveStats=()=>store.set('ln_stats',STATS);
 const PCOL=['#7cc4c8','#e7b84a','#b9a3ff','#f0847a'];
@@ -664,7 +665,7 @@ function newGame(humans,bots){
  S={phase:'play',bankOpt:!!SET.bank,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null};
  const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
  all.forEach((x,i)=>S.players.push({name:x.name,color:PCOL[i],bot:x.bot,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0}));
- S.tut=!SET.tutDone;S.tutSeen={};
+ S.tut=!SET.tutDone;S.tutSeen={};S.keepBonus=!!SET.keepBonus;
  ui.modal=null;ui.recSeen=0;$('home').hidden=true;startMachine();if(S.tut){ui.intro=0;ui.modal='intro';render()}}
 
 // ---- small helpers
@@ -750,7 +751,7 @@ function modalHtml(){
  if(m==='map')return{k:m,h:`<div class="bh">Machine map ${close}</div><div class="bb">${mapHtml(me)}</div>`};
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
-  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('bank','Bank shot rule','3 of the same shot count as one missing shot (new games)')}</div>`}}
+  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('keepBonus','Used lane cards keep bonus','Experimental: lane cards you play into objectives still count toward your ball bonus (new games)')}</div>`}}
  if(m==='stats')return{k:m,h:`<div class="bh">Your stats ${close}</div><div class="bb"><table class="stats"><tr><td>Nights played vs bots</td><td>${STATS.nights}</td></tr><tr><td>Nights won</td><td>${STATS.wins}</td></tr><tr><td>Best machine score</td><td>${STATS.best}</td></tr><tr><td>Multiballs started</td><td>${STATS.multiballs}</td></tr><tr><td>Wizard Modes</td><td>${STATS.wizards}</td></tr></table><p style="color:var(--brown)">Stats are kept on this device only.</p></div>`};
  if(m&&m.startsWith('board:')){const q=S.players[+m.slice(6)];const st=id=>{const o=objById(id);return q.done[id]?'\u2713':avail(q,o)?'open':'locked'};
   return{k:m,h:`<div class="bh">${esc(q.name)} ${close}</div><div class="bb"><table><tr><td>Machine points</td><td>${q.ms}</td></tr><tr><td>League points</td><td>${q.lp}</td></tr><tr><td>Cards in hand</td><td>${q.hand.length}</td></tr><tr><td>Balls left</td><td>${q.ballsLeft}</td></tr><tr><td>Multiball</td><td>${q.mbLeft>0?'Live!':q.done.mb?'Done':st('l1')==='\u2713'?(q.done.l2?'Ready to start':'1 lock'):'Not started'}</td></tr>${['m1','m2','eb','wz'].map(id=>`<tr><td>${esc(objById(id).n)}</td><td>${st(id)}</td></tr>`).join('')}</table></div>`}}
