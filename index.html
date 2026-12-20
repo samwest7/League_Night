@@ -195,6 +195,7 @@ button:disabled{cursor:default}
 .deckc .dq{font:400 30px/1 Bungee,sans-serif;color:#e7b84a}.deckc .dl{font:700 11px Barlow,sans-serif;color:#f6ead1}.deckc .dn{font:700 10px Barlow,sans-serif;color:#c9a76a}
 
 #hand.nolay .cardx{transition:none!important}
+.watchban em.lost{font-style:normal;color:#ff9b8a}.coverb{margin-top:6px;width:100%;min-height:42px;border-radius:10px;border:2px solid #e7b84a;background:transparent;color:#e7b84a;font:700 15px Barlow,sans-serif}
 .watchban{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#1a0d0a;border:2px solid var(--pc);border-radius:12px;padding:7px 12px;color:#f6ead1}.watchban b{font:400 18px/1 Bungee,sans-serif;color:var(--pc);letter-spacing:1px;text-shadow:0 0 8px var(--pc)}.watchban span{font:700 12px Barlow,sans-serif;opacity:.8}
 .watchban i{width:10px;height:10px;border-radius:50%;background:var(--pc);animation:livedot 1s ease-in-out infinite}@keyframes livedot{50%{opacity:.25}}
 #app.watching .mhead{color:#d9a25a}
@@ -863,28 +864,30 @@ function layoutHand(){
  const h=$('hand'),els=[...h.querySelectorAll('.cardx')],n=els.length;if(!n)return;
  const W=h.clientWidth,cw=62,nat=n*cw+(n-1)*6,step=nat<=W?cw+6:(W-cw)/(n-1),start=(W-(step*(n-1)+cw))/2,mid=(n-1)/2;
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
+function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 function render(){
+ if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
  if(S.phase==='setup'){showHome(ui.home);return}
  const m=mach(),me=viewer(),cp=cur(),myTurn=myTurnNow(),B=busy();
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
- $('mtitle').innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
+ H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const cell=i=>{const p=S.players[i];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
    return `<button class="bsc b${i}${i===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${i}" aria-label="${esc(p.name)}: ${p.ms} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}</span><span class="bs">${p.ms}</span><span class="bl">${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</span></button>`};
   const ballNo=cp.taken+1;
-  $('players').innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div><div class="bball">BALL ${ballNo}</div><div class="bmi">MACHINE ${S.mi+1}/3</div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
+  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div><div class="bball">BALL ${ballNo}</div><div class="bmi">MACHINE ${S.mi+1}/3</div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
  $('ohead').textContent=watching?`${cp.name}'s objectives`:'Your objectives';
  $('oprog').textContent=`${nDone}/7 done \u00b7 full sets only`;
- if(watching){const H=cp.hand;cp.hand=[];$('objs').innerHTML=objectivesHtml(cp);cp.hand=H}else $('objs').innerHTML=objectivesHtml(me);
+ if(watching){const keepH=cp.hand;cp.hand=[];H($('objs')).innerHTML=objectivesHtml(cp);cp.hand=keepH}else H($('objs')).innerHTML=objectivesHtml(me);
  // steps + coach line
  let step=0;if(myTurn)step=S.takes>0?1:(S.drained||S.tiltWait||S.trim)?3:2;
  const drawing=myTurn&&S.takes>0&&S.phase==='play'&&!S.lzAsk;$('app').classList.toggle('drawing',drawing);
- if(watching){$('steps').innerHTML=`<div class="watchban" style="--pc:${cp.color}"><i></i><b>${esc(cp.name.toUpperCase())}'S TURN</b><span>ball ${cp.taken+1} \u00b7 ${S.takes>0?'drawing':S.drained||S.tiltWait?'shooting':S.flips?'flipping':'starting'}</span></div>`}
+ if(watching){H($('steps')).innerHTML=`<div class="watchban" style="--pc:${cp.color}"><i></i><b>${esc(cp.name.toUpperCase())}'S TURN</b><span>${S.awayPid&&cp.pid===S.awayPid?'<em class="lost">lost connection \u00b7 waiting</em>':`ball ${cp.taken+1} \u00b7 ${S.takes>0?'drawing':S.drained||S.tiltWait?'shooting':S.flips?'flipping':'starting'}`}</span></div>${NET.mode==='host'&&S.awayPid&&cp.pid===S.awayPid&&NET.goneSince&&Date.now()-NET.goneSince>=120000?'<button class="coverb" data-cover="1">Let a bot play this ball</button>':''}`}
  else if(drawing){const tot=Math.max(S.takeTot||S.takes,S.takes);const got=tot-S.takes;
-  $('steps').innerHTML=`<div class="drawban" role="status"><b>DRAW ${S.takes} CARD${S.takes>1?'S':''}</b><span class="dslots">${Array.from({length:tot},(_,i)=>`<i class="${i<got?'f':''}"></i>`).join('')}</span></div>`;
+  H($('steps')).innerHTML=`<div class="drawban" role="status"><b>DRAW ${S.takes} CARD${S.takes>1?'S':''}</b><span class="dslots">${Array.from({length:tot},(_,i)=>`<i class="${i<got?'f':''}"></i>`).join('')}</span></div>`;
   const ck=S.cur+':'+S.mi+':'+cur().taken;if(ui.drawCue!==ck){ui.drawCue=ck;snd('rl');buzz(25)}}
- else $('steps').innerHTML=[myTurn&&S.takes>0?`Refill (${S.takes})`:'Refill','Flip','Play & end'].map((n,i)=>`<span class="stp${step===i+1?' cur':step>i+1?' done':''}"><i>${step>i+1?'\u2713':i+1}</i>${n}</span>`).join('');
+ else H($('steps')).innerHTML=[myTurn&&S.takes>0?`Refill (${S.takes})`:'Refill','Flip','Play & end'].map((n,i)=>`<span class="stp${step===i+1?' cur':step>i+1?' done':''}"><i>${step>i+1?'\u2713':i+1}</i>${n}</span>`).join('');
  const anyReady=myTurn&&m.obj.some(o=>avail(me,o)&&alloc(me,o).ok)&&canPlay()&&S.flips>0;
  const selCards=S.sel.map(x=>x.z==='h'?me.hand[x.i]:S.lane[x.i]);
  let g='';
@@ -902,21 +905,21 @@ function render(){
  else if(step===2&&S.warn>=2)g=`<b>Danger: ${S.warn}/3 warnings.</b> One more ! card tilts you.${me.hand.includes('RL')?' Tap your Return Lane to calm the ball.':''} Stop flipping to keep your lane.`;
  else if(step===2)g=`<b>Flip again</b> (next card +${gain(S.flips+1)}) or <b>Stop flipping</b> and play your cards.`;
  else g=anyReady?'<b>Shoot the glowing objectives,</b> then End ball to bank the rest.':`<b>End ball</b> to bank ${S.pot*S.mult} bonus. You can discard cards first.`;
- $('coach2').innerHTML=g;
+ H($('coach2')).innerHTML=g;
  // lane / drawer
  const drawerOpen=myTurn&&S.takes>0&&!B;
  $('drawer').className=drawerOpen?'open':'';$('lane').hidden=drawerOpen;
- if(drawerOpen){$('lineup').innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck, ${S.deck.length} cards left"><span class="dq">?</span><span class="dl">Blind draw</span><span class="dn">${S.deck.length} left</span></button>`;$('dhint').textContent=`Tap a card to take it \u00b7 ${S.takes} more`}
+ if(drawerOpen){H($('lineup')).innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck, ${S.deck.length} cards left"><span class="dq">?</span><span class="dl">Blind draw</span><span class="dn">${S.deck.length} left</span></button>`;$('dhint').textContent=`Tap a card to take it \u00b7 ${S.takes} more`}
  $('lanelab').textContent=watching||cp.bot?`${cp.name}'s lane`:'Your ball lane';
- $('wm').innerHTML=[0,1,2].map(i=>`<i class="${i<S.warn?'on':''}"></i>`).join('');
+ H($('wm')).innerHTML=[0,1,2].map(i=>`<i class="${i<S.warn?'on':''}"></i>`).join('');
  $('wtxt').textContent=S.warn?`${S.warn}/3`:'';
- {const bv=S.pot*(S.mult||1),bn=$('bn');bn.innerHTML=`<small>BONUS</small>${bv}${S.mult>1?'<em>\u00d72</em>':''}`;bn.classList.toggle('zero',!bv);
+ {const bv=S.pot*(S.mult||1),bn=$('bn');H(bn).innerHTML=`<small>BONUS</small>${bv}${S.mult>1?'<em>\u00d72</em>':''}`;bn.classList.toggle('zero',!bv);
   const key=S.cur+':'+S.mi+':'+(cur().taken||0);if(ui.bKey===key&&bv>(ui.bVal||0)){bn.classList.remove('pop');void bn.offsetWidth;bn.classList.add('pop');
    if(!(cp.bot&&(SET.speed==='instant'||S.skip))){const r=bn.getBoundingClientRect(),f=document.createElement('span');f.className='bplus';f.textContent='+'+(bv-(ui.bVal||0));f.style.left=(r.left+r.width/2-18)+'px';f.style.top=(r.top-6)+'px';$('fx').appendChild(f);setTimeout(()=>f.remove(),1200)}}
   ui.bKey=key;ui.bVal=bv}
  const ln=$('lane');ln.className=S.lane.length?'live':'';
  const canTapFlip=myTurn&&canFlip()&&S.flips>0;ln.classList.toggle('tapflip',canTapFlip);
- ln.innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&S.newLane?('new'+(WARN[c]?' newwarn':'')+(cp.bot&&(SET.speed==='instant'||S.skip)?' quick':'')):'','tabindex="-1" disabled',S.laneV[i])).join('')+(canTapFlip?`<div class="flipghost" aria-hidden="true"><b>TAP</b>to flip<small>+${gain(S.flips+1)}</small></div>`:''):`<span class="hint">${S.tilted?'Tilted: the lane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.'}</span>`;
+ H(ln).innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&S.newLane?('new'+(WARN[c]?' newwarn':'')+(cp.bot&&(SET.speed==='instant'||S.skip)?' quick':'')):'','tabindex="-1" disabled',S.laneV[i])).join('')+(canTapFlip?`<div class="flipghost" aria-hidden="true"><b>TAP</b>to flip<small>+${gain(S.flips+1)}</small></div>`:''):`<span class="hint">${S.tilted?'Tilted: the lane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.'}</span>`;
  if(S.newLane){S.newLane=false;ln.scrollLeft=ln.scrollWidth}
  // hand
  const isSel=(z,i)=>S.sel.some(x=>x.z===z&&x.i===i);
@@ -931,17 +934,17 @@ function render(){
  // selection bar
  const sb=$('selbar');
  if(myTurn&&S.sel.length&&!S.lzAsk){sb.hidden=false;const rl=selCards.length===1&&selCards[0]==='RL'&&!S.trim;
-  sb.innerHTML=(rl&&S.warn?`<button data-s="use">Use: \u22121 warning</button>`:'')+`<button data-s="discard" ${S.trim&&selCards.length>S.trim?'disabled':''}>Discard ${selCards.length}</button>`}else sb.hidden=true;
+  H(sb).innerHTML=(rl&&S.warn?`<button data-s="use">Use: \u22121 warning</button>`:'')+`<button data-s="discard" ${S.trim&&selCards.length>S.trim?'disabled':''}>Discard ${selCards.length}</button>`}else sb.hidden=true;
  // actions
  const fb=$('flipBtn'),mb=$('mainBtn'),sk=$('skipBtn');mb.classList.remove('pickb');
  const botTurn=S.phase==='play'&&cp.bot;
  fb.hidden=mb.hidden=botTurn;sk.hidden=!botTurn||SET.speed==='instant'||S.skip||NET.mode==='guest';
- fb.disabled=!(myTurn&&canFlip())||(S.flips===0&&S.takes===0);fb.innerHTML=`Flip<small>${S.drained?'flipping over':`next card +${gain(S.flips+1)}`}</small>`;
- if(drawing){fb.hidden=true;mb.innerHTML=`\u2191 Pick ${S.takes} from the Lineup<small>or tap here for a blind Deck draw</small>`;mb.disabled=busy();mb.classList.add('pickb')}
- else if(myTurn&&(S.drained||S.tiltWait)){mb.innerHTML=S.trim>0?`Discard ${S.trim}<small>hand limit 8</small>`:`End ball<small>${S.tilted?'next player':'bank '+S.pot*S.mult}</small>`;mb.disabled=S.trim>0||!!S.lzAsk}
- else{mb.innerHTML=`Stop flipping<small>&amp; play cards</small>`;mb.disabled=!myTurn||B||S.takes>0||S.flips===0}
+ fb.disabled=!(myTurn&&canFlip())||(S.flips===0&&S.takes===0);H(fb).innerHTML=`Flip<small>${S.drained?'flipping over':`next card +${gain(S.flips+1)}`}</small>`;
+ if(drawing){fb.hidden=true;H(mb).innerHTML=`\u2191 Pick ${S.takes} from the Lineup<small>or tap here for a blind Deck draw</small>`;mb.disabled=busy();mb.classList.add('pickb')}
+ else if(myTurn&&(S.drained||S.tiltWait)){H(mb).innerHTML=S.trim>0?`Discard ${S.trim}<small>hand limit 8</small>`:`End ball<small>${S.tilted?'next player':'bank '+S.pot*S.mult}</small>`;mb.disabled=S.trim>0||!!S.lzAsk}
+ else{H(mb).innerHTML=`Stop flipping<small>&amp; play cards</small>`;mb.disabled=!myTurn||B||S.takes>0||S.flips===0}
  // pass screen
- const ps=$('pass');if(S.passTo!=null&&S.phase==='play'){ps.hidden=false;ps.innerHTML=`<div><h2>Pass to ${esc(S.players[S.passTo].name)}</h2><p>Hand the phone over. Your cards stay hidden until you tap.</p><button data-pass="1">I'm ${esc(S.players[S.passTo].name)}, show my hand</button></div>`}else ps.hidden=true;
+ const ps=$('pass');if(S.passTo!=null&&S.phase==='play'){ps.hidden=false;H(ps).innerHTML=`<div><h2>Pass to ${esc(S.players[S.passTo].name)}</h2><p>Hand the phone over. Your cards stay hidden until you tap.</p><button data-pass="1">I'm ${esc(S.players[S.passTo].name)}, show my hand</button></div>`}else ps.hidden=true;
  if(S.lastRec&&S.lastRec.n!==ui.recSeen){if(ui.recSeen!=null&&recapMine(S.lastRec))showRecapCard(S.lastRec);ui.recSeen=S.lastRec.n}else if(ui.recSeen==null)ui.recSeen=S.lastRec?S.lastRec.n:0;
  showModal();playFx();renderCoach();if(S.phase==='play'&&S.passTo==null&&!ui.modal)autoFirstFlip();if(NET.mode==='host')netSync();if(NET.mode)netAwayCheck();
  // autosave
@@ -1054,7 +1057,7 @@ function netHostPresence(){
  else Object.assign(base,{lob:null,st:packS(),v:++NET.v,fx:NET.fx,ts:NET.toast});
  hostSave();
  NET.room.presence(base).catch(e=>{if(!NET.warned){NET.warned=1;toast('Sync problem: '+(e&&e.code||'error'))}})}
-let netT=0;function netSync(){if(NET.mode!=='host'||netT)return;netT=setTimeout(()=>{netT=0;netHostPresence()},40)}
+let netT=0;function netSync(){if(NET.mode!=='host'||netT)return;netT=setTimeout(()=>{netT=0;netHostPresence()},120)}
 function netOnPeers(ch){
  const peers=ch.peers;NET.peerIds=new Set(peers.map(p=>p.presence&&p.presence.id).filter(Boolean));
  if(NET.mode==='host'){
@@ -1082,7 +1085,7 @@ function netOnPeers(ch){
   $('home').hidden=true;ui.modal=ui.modal==='lobby'?null:ui.modal;render();return}
  if(!pr.st){NET.lobby=(Array.isArray(pr.lob)?pr.lob:[]).map(x=>({id:String(x.id),nm:cleanName(x.nm)}));NET.hostName=cleanName(pr.nm);NET.lobBots=+pr.bots||0;
   if(S.phase!=='setup'){S={phase:'setup'};NET.v=null}netStatus('');}
- if(S.phase!=='setup')render()}
+ if(S.phase!=='setup'&&NET.lastConnDraw!==NET.connected){NET.lastConnDraw=NET.connected;render()}}
 // actions: what a player can do. Host/local applies; a guest sends.
 const DO={
  takeRow:(p,i)=>!busy()&&S.takes>0&&Number.isInteger(i)&&i>=0&&i<S.row.length&&takeRow(p,i),
@@ -1108,17 +1111,16 @@ function act(f,...x){
  if(NET.mode==='guest'){
   if(NET.pending||NET.hostGone)return;if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});render();
-  setTimeout(()=>{if(NET.pending&&Date.now()-NET.pendAt>=7000){NET.pending=false;render()}},7100);return}
+  setTimeout(()=>{if(NET.pending&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
  const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;DO[f](p,...x);S.sel=[];render()}
 // a guest who drops out during their turn: a bot plays for them until they're back
 function netAwayCheck(){
  if(NET.mode!=='host'||S.phase!=='play')return;clearTimeout(NET.awayT);const p=cur();
- if(!p||p.bot||!p.pid||p.pid===NET.myId)return;
- const here=NET.peerIds&&NET.peerIds.has(p.pid);
- if(here){NET.goneSince=0;return}
- NET.goneSince=NET.goneSince||Date.now();const left=30000-(Date.now()-NET.goneSince);
- if(left<=0){p.bot=true;p.away=true;NET.goneSince=0;toast(p.name+' dropped out. A bot plays for them until they\u2019re back.');if(S.recap&&S.players[S.recapP]===p)DO.recapok();render();schedule(botStep,600);return}
- NET.awayT=setTimeout(netAwayCheck,left+50)}
+ const gone=!!(p&&!p.bot&&p.pid&&p.pid!==NET.myId&&!(NET.peerIds&&NET.peerIds.has(p.pid)));
+ if(!gone){NET.goneSince=0;if(S.awayPid){S.awayPid=null;netSync()}return}
+ NET.goneSince=NET.goneSince||Date.now();if(S.awayPid!==p.pid){S.awayPid=p.pid;netSync()}
+ const left=120000-(Date.now()-NET.goneSince);if(left>0)NET.awayT=setTimeout(()=>{render()},Math.min(left+50,30000))}
+function botCover(){const p=cur();if(NET.mode!=='host'||!p||!S.awayPid||p.pid!==S.awayPid)return;p.bot=true;p.away=true;NET.goneSince=0;S.awayPid=null;toast(p.name+'\u2019s ball is played by a bot. They get their seat back when they reconnect.');render();schedule(botStep,600)}
 let wakeL=null;async function wakeOn(){try{if(NET.mode&&navigator.wakeLock&&document.visibilityState==='visible'&&!wakeL){wakeL=await navigator.wakeLock.request('screen');wakeL.addEventListener('release',()=>{wakeL=null})}}catch(e){}}
 function wakeOff(){try{wakeL&&wakeL.release()}catch(e){}wakeL=null}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&NET.mode)wakeOn()});
@@ -1280,6 +1282,7 @@ $('lane').addEventListener('click',()=>{const p=mine();if(!p||!myTurnNow()||!can
 $('players').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;ui.modal='board:'+b.dataset.pl;showModal()});
 $('mapBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='map';showModal()});
 $('menuBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='menu';showModal()});
+$('steps').addEventListener('click',e=>{if(e.target.closest('[data-cover]'))botCover()});
 $('recapc').addEventListener('click',()=>{$('recapc').hidden=true});
 $('pass').addEventListener('click',e=>{if(!e.target.closest('[data-pass]'))return;S.passTo=null;render()});
 $('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='skip'){S.tut=false;NET.tutL=false;SET.tutDone=true;saveSet()}else{const k=coachKey();if(k)S.tutSeen[S.cur+k]=1}render()});
