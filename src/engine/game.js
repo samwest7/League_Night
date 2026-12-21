@@ -1,0 +1,292 @@
+
+const SH={
+ LO:{n:'Left Orbit',s:'L Orbit',c:'#86a4e6'},RO:{n:'Right Orbit',s:'R Orbit',c:'#6bbcca'},
+ LR:{n:'Left Ramp',s:'L Ramp',c:'#8fc076'},RR:{n:'Right Ramp',s:'R Ramp',c:'#bfc96c'},
+ SC:{n:'Scoop',s:'Scoop',c:'#b9a3ff'},DT:{n:'Drop Targets',s:'Drops',c:'#ff9e5e'},
+ SP:{n:'Spinner',s:'Spinner',c:'#ecc15a'},PB:{n:'Pop Bumpers',s:'Pops',c:'#f0847a'},
+ CB:{n:'Captive Ball',s:'Captive',c:'#e79bc3'},NU:{n:'Nudge',s:'Nudge',c:'#c9bba8',a:'Wild: counts as any one shot in a set'},
+ LZ:{n:'Lazarus',s:'Lazarus',c:'#7fd1b9',a:'Play any time to remove 2 warnings'},
+ RL:{n:'Return Lane',s:'Return',c:'#9fd27a',a:'Play any time to remove 1 warning'}};
+const SHOTS=['LO','LR','SC','SP','CB','DT','PB','RR','RO'];
+const ORDER=[...SHOTS,'NU','RL','LZ'];
+const WARN={PB:2,SP:1,DT:1,LO:1,RO:1};
+let COPIES=7,N_NU=5,N_LZ=4,N_RL=5,HAND=6,LIMIT=8,BALLS=3;
+const LPT={2:[3,1],3:[7,4,1],4:[7,5,3,1]};
+const COLS=['#7cc4c8','#e7b84a','#b9a3ff','#f0847a'];
+const NAMES=['You','Ace','Rookie','Wizard'];
+const BOLD={Ace:.35,Rookie:.12,Wizard:.6};
+const DEF_M=[
+{name:'Haunted Lighthouse',obj:[
+ {id:'l1',n:'Lock ball 1',r:['SC','LR'],p:2},
+ {id:'l2',n:'Lock ball 2',r:['SC','LR','DT'],p:3,after:'l1'},
+ {id:'mb',n:'Start multiball',r:['RR','LO','SC'],p:5,after:'l2',mb:1},
+ {id:'jp',n:'Jackpot',r:['LR','RR'],p:15,jp:1},
+ {id:'m1',n:'Lantern Mode',r:['LO','RO','LO','RO'],p:8},
+ {id:'m2',n:'Shipwreck',bx:1,r:['DT','DT','PB'],p:6},
+ {id:'x3',n:'Ghost Ship',bx:3,after:'m2',r:['DT','DT','PB','CB'],p:4},
+ {id:'el',n:'Light extra ball',r:['PB','SP'],p:2,el:1},
+ {id:'eb',n:'Collect extra ball',r:['CB','PB','LO'],p:3,eb:1,after:'el'},
+ {id:'my',n:'Mystery',pw:'my',r:['SC','PB'],p:1},
+ {id:'kb',n:'Light kickback',pw:'kb',r:['LO','DT'],p:1},
+ {id:'wz',n:'Beacon of Doom',r:['LO','LR','RR','RO'],p:50,needs:['mb','m1','m2']}]},
+{name:'Kraken Cruise',obj:[
+ {id:'l1',n:'Grab tentacle 1',r:['CB','SP'],p:2},
+ {id:'l2',n:'Grab tentacle 2',r:['CB','SP','LO'],p:3,after:'l1'},
+ {id:'mb',n:'Release the Kraken',r:['CB','LO','RO'],p:5,after:'l2',mb:1},
+ {id:'jp',n:'Ink Jackpot',r:['RR','SC'],p:15,jp:1},
+ {id:'m1',n:'Port of Call',bx:1,r:['LR','RR','SC'],p:7},
+ {id:'x3',n:"Captain's Bounty",bx:3,after:'m1',r:['LR','RR','SC','LO'],p:4},
+ {id:'m2',n:'Whirlpool',r:['SP','PB','PB'],p:6},
+ {id:'el',n:'Light extra ball',r:['DT','DT'],p:2,el:1},
+ {id:'eb',n:'Collect extra ball',r:['DT','CB','RR'],p:3,eb:1,after:'el'},
+ {id:'my',n:'Mystery',pw:'my',r:['SC','CB'],p:1},
+ {id:'pf',n:'2\u00d7 Playfield',pw:'pf',r:['RR','LO','SP'],p:2},
+ {id:'wz',n:"Davy Jones' Locker",r:['CB','SC','LR','RO'],p:50,needs:['mb','m1','m2']}]},
+{name:'Disco Inferno',obj:[
+ {id:'l1',n:'Light the floor',r:['SP','PB'],p:2},
+ {id:'l2',n:'Dance-off',r:['SP','LR','RO'],p:3,after:'l1'},
+ {id:'mb',n:'Disco multiball',r:['SC','RR','LO'],p:5,after:'l2',mb:1},
+ {id:'jp',n:'Mirror Ball Jackpot',r:['SP','CB'],p:15,jp:1},
+ {id:'m1',n:'Strobe Mode',bx:1,r:['PB','DT','DT'],p:6},
+ {id:'x3',n:'Strobe Overdrive',bx:3,after:'m1',r:['PB','DT','DT','SP'],p:4},
+ {id:'m2',n:'Soul Train',r:['LR','RR','LR','RR'],p:8},
+ {id:'el',n:'Light extra ball',r:['DT','CB'],p:2,el:1},
+ {id:'eb',n:'Collect extra ball',r:['SC','DT','LR'],p:3,eb:1,after:'el'},
+ {id:'my',n:'Mystery',pw:'my',r:['SC','SP'],p:1},
+ {id:'pf',n:'2\u00d7 Playfield',pw:'pf',r:['LR','PB','RO'],p:2},
+ {id:'wz',n:'Saturday Night',r:['SP','LO','RO','SC'],p:50,needs:['mb','m1','m2']}]},
+{name:'Space Cowboy',obj:[
+ {id:'mb',n:'Cosmic stampede',r:['LR','LR','LR','LR','LR'],p:10,mb:1},
+ {id:'jp',n:'Stampede Jackpot',r:['CB','LR'],p:15,jp:1},
+ {id:'m1',n:'Lasso Mode',r:['RO','RO','SP'],p:6},
+ {id:'m2',n:'Asteroid Rustlers',bx:1,r:['DT','PB','SP'],p:7},
+ {id:'x3',n:'Meteor Shower',bx:3,after:'m2',r:['DT','PB','SP','RO'],p:4},
+ {id:'el',n:'Light extra ball',r:['CB','PB'],p:2,el:1},
+ {id:'eb',n:'Collect extra ball',r:['CB','CB','RO'],p:3,eb:1,after:'el'},
+ {id:'my',n:'Mystery',pw:'my',r:['SC','DT'],p:1},
+ {id:'kb',n:'Light kickback',pw:'kb',r:['RO','DT'],p:1},
+ {id:'wz',n:'Final Frontier',r:['LO','RR','SC','DT'],p:50,needs:['mb','m1','m2']}]}];
+const PU=10000;const PF=n=>(Math.round(n)*PU).toLocaleString('en-US');const PK=n=>{const v=Math.round(n)*PU;return v>=1e6?(+(v/1e6).toFixed(2))+'M':(v/1000)+'K'};
+const PWD={my:'random award \u00b7 once a ball',kb:'\u22122 warnings \u00b7 once a ball',pf:'double points this ball'};
+const PWN={my:'Mystery',kb:'Light kickback',pf:'2\u00d7 Playfield'};
+const BXM=o=>o.bx===3?3:o.bx?2:1;
+const kind=o=>o.pw?'pw':o.jp?'jp':o.mb?'mbs':/^l\d/.test(o.id)?'chain':o.eb||o.el?'eb':o.needs?'wz':'mode';
+// ---- machine config (editable in the Machine editor; saved per device)
+function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=o=>({n:o.n,r:o.r.slice(),p:o.p});
+ return{name:m.name,locks:m.obj.filter(o=>/^l\d/.test(o.id)).map(cp),mb:cp(g('mb')),jp:cp(g('jp')),modes:m.obj.filter(o=>/^m\d/.test(o.id)).map(o=>Object.assign(cp(o),{bx:!!o.bx})),el:cp(g('el')),eb:cp(g('eb')),x3:g('x3')?cp(g('x3')):null,powers:m.obj.filter(o=>o.pw).map(o=>Object.assign(cp(o),{pw:o.pw})),wz:cp(g('wz'))}}
+function cfgToMach(c){const obj=[];const cp=(o,x)=>Object.assign({n:String(o.n||'Objective').slice(0,28),r:o.r.filter(t=>SH[t]).slice(0,5),p:Math.max(1,Math.min(100,+o.p||1))},x);
+ c.locks.forEach((o,i)=>obj.push(cp(o,i?{id:'l'+(i+1),after:'l'+i}:{id:'l1'})));
+ obj.push(cp(c.mb,c.locks.length?{id:'mb',after:'l'+c.locks.length,mb:1}:{id:'mb',mb:1}));
+ obj.push(cp(c.jp,{id:'jp',jp:1}));
+ c.modes.forEach((o,i)=>obj.push(cp(o,o.bx?{id:'m'+(i+1),bx:1}:{id:'m'+(i+1)})));
+ if(c.x3){const bi=c.modes.findIndex(o=>o.bx);obj.push(cp(c.x3,bi>=0?{id:'x3',bx:3,after:'m'+(bi+1)}:{id:'x3',bx:3}))}(c.powers||[]).filter(o=>o&&PWN[o.pw]).forEach(o=>{if(!obj.some(q=>q.id===o.pw))obj.push(cp(o,{id:o.pw,pw:o.pw}))});obj.push(cp(c.el,{id:'el',el:1}));obj.push(cp(c.eb,{id:'eb',eb:1,after:'el'}));
+ obj.push(cp(c.wz,{id:'wz',needs:['mb',...c.modes.map((_,i)=>'m'+(i+1))]}));
+ obj.forEach(o=>{if(!o.r.length)o.r=['SC']});return{name:String(c.name||'Machine').slice(0,24),obj}}
+const DEF_DECK={copies:7,nudge:5,lazarus:3,ret:5,hand:6,balls:3};
+const defCfg=()=>({v:5,deck:Object.assign({},DEF_DECK),machines:DEF_M.map(machToCfg)});
+let CFG=defCfg(),M=DEF_M;
+function migCfg(c){if(c&&c.v===1&&Array.isArray(c.machines)){c.machines.forEach(m=>{if(!m)return;(m.locks||[]).forEach((o,i)=>{if(o&&o.p===(i?6:4))o.p=i?3:2});if(m.mb&&m.mb.p===8)m.mb.p=5;if(m.jp&&m.jp.p===8)m.jp.p=15;if(m.wz&&m.wz.p===25)m.wz.p=50});c.v=2}
+ if(c&&c.v===2&&Array.isArray(c.machines)){c.machines.forEach((m,i)=>{if(!m||m.el)return;const d=DEF_M.find(x=>x.name===m.name)||DEF_M[i%DEF_M.length];const del=d.obj.find(o=>o.id==='el'),deb=d.obj.find(o=>o.id==='eb');m.el={n:del.n,r:del.r.slice(),p:del.p};if(m.eb&&m.eb.n==='Extra ball'){m.eb.n=deb.n;if(m.eb.r.join()===(({'Haunted Lighthouse':'CB,PB,SP','Kraken Cruise':'DT,DT,DT','Disco Inferno':'SC,DT,CB','Space Cowboy':'CB,CB'})[m.name]||'')){m.eb.r=deb.r.slice()}}});c.v=3}
+ if(c&&c.v===3&&Array.isArray(c.machines)){c.machines.forEach((m,i)=>{if(!m||m.x3)return;const d=DEF_M.find(x=>x.name===m.name)||DEF_M[i%DEF_M.length];const x=d.obj.find(o=>o.id==='x3');m.x3={n:x.n,r:x.r.slice(),p:x.p}});c.v=4}
+ if(c&&c.v===4&&Array.isArray(c.machines)){if(c.deck&&c.deck.lazarus===4)c.deck.lazarus=3;c.machines.forEach((m,i)=>{if(!m)return;const d=DEF_M.find(x=>x.name===m.name);const dc=d?machToCfg(d):null;
+  if(!m.powers)m.powers=dc?dc.powers:[];
+  if(dc&&m.name==='Space Cowboy'&&m.locks.length===2&&m.locks[0].n==='Corral 1'&&m.mb&&m.mb.n==='Cosmic stampede'&&m.mb.r.join()==='LO,RO,RR'){m.locks=[];m.mb=dc.mb}
+  (m.modes||[]).forEach(o=>{if(o.n==='Lantern Mode'&&o.r.join()==='LO,RO,SP'){o.r=['LO','RO','LO','RO'];o.p=8}if(o.n==='Soul Train'&&o.r.join()==='LO,LR,RR'){o.r=['LR','RR','LR','RR'];o.p=8}})});c.v=5}return c}
+function validCfg(c){try{c=migCfg(c);return c&&c.v===5&&Array.isArray(c.machines)&&c.machines.length>=3&&c.machines.every(m=>m&&Array.isArray(m.locks)&&Array.isArray(m.modes)&&m.modes.length>=1&&m.mb&&m.jp&&m.el&&m.eb&&m.wz)}catch(e){return false}}
+function applyCfg(c){if(!validCfg(c))c=defCfg();CFG=c;M=c.machines.map(cfgToMach);const d=Object.assign({},DEF_DECK,c.deck||{});
+ COPIES=d.copies;N_NU=d.nudge;N_LZ=d.lazarus;N_RL=d.ret;HAND=d.hand;BALLS=d.balls;LIMIT=Math.max(8,HAND+2)}
+const fmt=x=>Math.round(x*10)/10;
+export let S={phase:'setup'};
+export function setS(v){S=v}
+export function setCfg(v){CFG=v}
+const mach=()=>S.cm||M[S.order[S.mi]];
+const objById=id=>mach().obj.find(o=>o.id===id);
+const cur=()=>S.players[S.cur];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function newDeck(){const d=[];for(const k of SHOTS)for(let i=0;i<COPIES;i++)d.push(k);for(let i=0;i<N_NU;i++)d.push('NU');for(let i=0;i<N_LZ;i++)d.push('LZ');for(let i=0;i<N_RL;i++)d.push('RL');return shuffle(d)}
+function deal1(){if(!S.deck.length){if(!S.disc.length)return null;S.deck=shuffle(S.disc);S.disc=[]}return S.deck.pop()}
+function sortHand(p){p.hand.sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b))}
+function log(t){S.log.unshift(t);S.log=S.log.slice(0,4)}
+const gain=n=>Math.ceil(n/3);
+const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)+(S.kept||0)};
+const busy=()=>!!(S.lzAsk||S.trim>0);
+const canPlay=()=>!busy()&&(S.anyTime||!(S.flips>0&&!S.drained));
+const modeB=o=>S.modeBonus&&/^m\d/.test(o.id)?Math.round(o.p*.43):0;
+const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.indexOf(p)?S.lane.map((c,i)=>({z:'l',i,c})):[]);
+const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!(p.done[x]||(p.ever&&p.ever[x]));
+function avail(p,o){
+ if(o.jp)return p.mbLeft>0;
+ if(p.done[o.id])return false;
+ if(o.after&&!p.done[o.after])return false;
+ if(o.needs&&!o.needs.every(x=>needDone(p,x)))return false;
+ return true}
+// allocate cards for an objective: lane first (it's at risk), exact before wild, max one Nudge
+function alloc(p,o){
+ const pool=p.hand.map((c,i)=>({z:'h',i,c})).concat(S.lane.map((c,i)=>({z:'l',i,c,v:(S.laneV||[])[i]||0})));
+ const used=new Set(),pick=[],cover=o.r.map(()=>false);
+ o.r.forEach((t,k)=>{const e=pool.findIndex((x,j)=>!used.has(j)&&x.c===t);if(e>=0){used.add(e);pick.push(pool[e]);cover[k]=true}});
+ let bank=null;const bankAt=[];let nuAt=-1;
+ if(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e>=0){used.add(e);pick.push(pool[e]);nuAt=cover.indexOf(false);cover[nuAt]=true}}
+ while(cover.includes(false)){
+  let bestT=null,bestCost=1e9;
+  for(const t of SHOTS){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}}
+  if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
+ const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,nuAt,laneVal,cost:S.keepBonus?0:laneVal}}
+function removeCards(p,list){
+ const ls=list.filter(x=>x.z==='l').map(x=>x.i).sort((a,b)=>b-a),hs=list.filter(x=>x.z==='h').map(x=>x.i).sort((a,b)=>b-a);
+ const out=[];ls.forEach(i=>{out.push(S.lane.splice(i,1)[0]);S.laneV.splice(i,1)});hs.forEach(i=>out.push(p.hand.splice(i,1)[0]));if(ls.length)syncPot();return out}
+function complete(p,o){
+ if(!canPlay()||!avail(p,o))return false;const a=alloc(p,o);if(!a.ok)return false;
+ if(S.keepBonus&&a.laneVal){S.kept=(S.kept||0)+a.laneVal;log(`${p.name}'s used inlane cards keep their ${PK(a.laneVal)} bonus`)}
+ removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used inlane cards worth ${PK(a.cost)} bonus`);
+ const mbn=modeB(o),pgain=(o.p-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if(!o.jp)p.done[o.id]=1;
+ if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===3?'tripled':'doubled'}!`)}
+ if(o.mb){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
+ if(o.needs){let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
+ if((o.mb||o.needs)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
+ S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
+ S.sel=[];S.lastFlip=null;
+ log(`${p.name} completed ${o.n} for ${PK(pgain)}${mbn?` + ${PK(mbn)} bonus`:''}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}`);return true}
+function powerUp(p,o){
+ if(o.pw==='kb'){const w=S.warn;S.warn=Math.max(0,S.warn-2);S.pwTxt=w?`Warnings ${w} \u2192 ${S.warn}`:'No warnings to clear';log(`Kickback! ${p.name}: ${S.pwTxt}`)}
+ else if(o.pw==='pf'){S.pfx=2;S.pwTxt='Objectives score double this ball';log(`2\u00d7 Playfield for the rest of ${p.name}'s ball`)}
+ else if(o.pw==='my'){const opts=['draw','bonus','nudge'];if(S.warn>0)opts.push('warn','warn');const k=opts[Math.floor(Math.random()*opts.length)];
+  if(k==='draw'){let g=0;for(let i=0;i<2;i++){const c=deal1();if(c){p.hand.push(c);g++}}sortHand(p);S.pwTxt=`Draw ${g} card${g===1?'':'s'}`}
+  else if(k==='warn'){S.warn--;S.pwTxt='\u22121 warning'}
+  else if(k==='nudge'){let i=S.deck.indexOf('NU'),src=S.deck;if(i<0){i=S.disc.indexOf('NU');src=S.disc}if(i>=0){src.splice(i,1);p.hand.push('NU');sortHand(p);S.pwTxt='Free Nudge (wild)'}else{S.kept=(S.kept||0)+2;syncPot();S.pwTxt='+20K bonus'}}
+  else{S.kept=(S.kept||0)+2;syncPot();S.pwTxt='+20K bonus'}
+  log(`Mystery award for ${p.name}: ${S.pwTxt}`)}}
+function discardCards(p,list,forced){
+ const out=removeCards(p,list);out.forEach(c=>S.disc.push(c));S.sel=[];
+ log(`${p.name} discarded ${out.map(c=>SH[c].n).join(', ')}`);
+ if(S.trim>0){S.trim=Math.max(0,S.trim-out.length);if(!S.trim)E.finishBall(p)}}
+function useRL(p,x){
+ const out=removeCards(p,[x]);S.disc.push(out[0]);const was=S.warn,lz=out[0]==='LZ';S.warn=Math.max(0,S.warn-(lz?2:1));S.sel=[];
+ log(`${p.name} played a ${lz?'Lazarus':'Return Lane'}${was?': warnings '+was+' \u2192 '+S.warn:''}`)}
+const COST2={NU:1,LZ:1};
+function fixRow(){let t=0,did=false;while(t<4&&S.row.length>=4){const cnt={};S.row.forEach(c=>{cnt[c]=(cnt[c]||0)+1});const mx=Math.max(...Object.values(cnt));if(mx<4)break;
+  const same=Object.keys(cnt).find(k=>cnt[k]===mx);S.row.forEach(c=>S.disc.push(c));S.row=[];for(let i=0;i<5;i++){const c=deal1();if(c)S.row.push(c)}t++;did=same}
+ if(did){log(`The Shot Lineup had ${4}+ ${SH[did].n} cards, so it was reshuffled`);S.rowShuf=(S.rowShuf||0)+1}return did}
+function takeRow(p,i){
+ const c=S.row[i],cost=COST2[c]?2:1;if(!c||S.takes<cost)return false;S.takes-=cost;
+ p.hand.push(c);const n=deal1();if(n)S.row[i]=n;else S.row.splice(i,1);fixRow();
+ sortHand(p);log(`${p.name} took ${SH[c].n} from the Shot Lineup${cost>1?' (cost 2 draws)':''}`);fixTakes();return true}
+function fixTakes(){if(!S.deck.length&&!S.disc.length&&!S.row.some(c=>!COST2[c]||S.takes>=2))S.takes=0}
+function takeDeck(p){if(S.takes<=0)return false;const c=deal1();if(!c){fixTakes();return false}S.takes--;p.hand.push(c);sortHand(p);log(`${p.name} drew blind from the Deck`);fixTakes();return true}
+function canFlip(){return S.phase==='play'&&!S.drained&&S.takes===0&&!busy()&&(S.deck.length||S.disc.length)}
+function flip(p){
+ if(!canFlip())return;const c=deal1();if(!c)return;
+ S.flips++;const fv=gain(S.flips);const w=WARN[c]||0;S.warn+=w;S.sel=[];
+ S.lastFlip={c,w,res:'lane',pot:S.pot+fv,fv,who:p.name};
+ if(c!=='RL')log(`${p.name} flipped ${SH[c].n}${w?` (+${w} warning${w>1?'s':''})`:''}, worth +${PK(fv)} bonus`);
+ if(S.warn>=3){
+  const hasDS=!p.dsUsed;
+  if(hasDS&&p.bot){if(S.pot*(S.mult||1)>=4||p.ballsLeft<=1){useLazarus(p,c,w);return}}
+  else if(hasDS){S.lzAsk={c,w};S.lastFlip.res='lzask';return}
+  S.disc.push(c);S.lastFlip.res='tilt';E.tilt(p);return}
+ if(c==='LZ'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-2);S.lastFlip.res='lzr';S.lastFlip.had=was;S.lastFlip.pot=S.pot;log(`Lazarus flipped! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
+ if(c==='RL'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-1);S.lastFlip.res='rl';S.lastFlip.pot=S.pot;log(`Return Lane! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
+ S.lane.push(c);S.laneV.push(fv);syncPot();
+ if(S.flips===1){const k=S.row.indexOf(c);if(k>=0){const t=S.row[k];p.hand.push(t);const n=deal1();if(n)S.row[k]=n;else S.row.splice(k,1);fixRow();sortHand(p);S.lastFlip.skill=1;log(`Skill shot! ${p.name} matched the Lineup and took a ${SH[t].n}`)}}}
+function useLazarus(p,c,w){
+ if(p.dsUsed)return;p.dsUsed=true;
+ S.disc.push(c);S.warn-=w;S.lzAsk=null;if(S.lastFlip)S.lastFlip.res='saved';
+ log(`Death Save! ${p.name} saved the ball (${SH[c].n} discarded). No more saves on this machine.`)}
+function refuseLazarus(p){const a=S.lzAsk;if(!a)return;S.lzAsk=null;S.disc.push(a.c);if(S.lastFlip)S.lastFlip.res='tilt';E.tilt(p)}
+function tilt(p){
+ const lost=S.lane.length;S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];
+ if(S.lastFlip){S.lastFlip.lostPot=S.pot;S.lastFlip.lost=lost}
+ log(`TILT! ${p.name} lost a ${PK(S.pot)} bonus and ${lost} inlane card${lost===1?'':'s'}`);
+ S.pot=0;S.kept=0;S.drained=true;S.tilted=true;
+ if(!p.bot)S.tiltWait=true}
+function drain(p){
+ if(S.drained||busy())return;S.drained=true;S.lastFlip=null;S.sel=[];syncPot();log(`${p.name} drained with ${S.lane.length} inlane card${S.lane.length===1?'':'s'} (bonus ${PK(S.pot)})`)}
+function endBall(p){
+ if(S.lzAsk)return;S.tiltWait=false;
+ if(!S.drained)drain(p);
+ if(!S.tilted){syncPot();const b=S.pot*S.mult;p.ms+=b;S.banked=b;if(b||S.lane.length)log(`${p.name} banked a ${PK(b)} bonus${S.mult>1?` (\u00d7${S.mult})`:''}`)}
+ S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];S.kept=0;S.pot=0;
+ S.sel=[];S.lastFlip=null;
+ if(p.hand.length>LIMIT){
+  if(p.bot){while(p.hand.length>LIMIT){let w=0,ws=1e9;p.hand.forEach((c,i)=>{const u=need(p,c);if(u<ws){ws=u;w=i}});discardCards(p,[{z:'h',i:w}],true)}E.finishBall(p)}
+  else{S.trim=p.hand.length-LIMIT}
+  return}
+ E.finishBall(p)}
+function finishBall(p){
+ S.trim=0;
+ {for(const o of mach().obj)if(o.pw&&p.done[o.id]){p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id]}}
+ {const x3=objById('x3');if(x3&&x3.after){let r=0;for(const k of [x3.after,'x3'])if(p.done[k]){p.ever=p.ever||{};p.ever[k]=1;delete p.done[k];r=1}if(r)log(`${p.name}'s bonus multipliers reset for the next ball`)}}
+ if(p.mbLeft>0){p.mbLeft--;if(!p.mbLeft){for(const k in p.done)if(/^l\d/.test(k)||k==='mb')delete p.done[k];log(`${p.name}'s multiball is over: the locks are open again`)}}
+ p.ballsLeft--;p.taken++;
+ const n=S.players.length;
+ for(let k=1;k<=n;k++){const j=(S.cur+k)%n;if(S.players[j].ballsLeft>0){S.cur=j;E.startBall();return}}
+ E.endMachine()}
+
+function startGame(nb){
+ const bankOpt=!!S.bankOpt;
+ S={phase:'play',bankOpt,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[]};
+ for(let i=0;i<=nb;i++)S.players.push({name:NAMES[i],color:COLS[i],bot:i>0,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0});
+ rulesOpen=false;startMachine()}
+function startMachine(){
+ S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(M[S.order[S.mi]]));if(!S.mnames)S.mnames=S.order.map(i=>M[i].name);S.deck=newDeck();S.disc=[];S.log=[];S.res=null;
+ for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=BALLS;p.taken=0}
+ S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
+ S.disc.push(deal1());
+ S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);E.startBall()}
+function startBall(){
+ const p=cur();S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.pfx=1;S.warn=0;S.pot=0;S.flips=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
+ S.lit=null;
+ S.takes=Math.max(0,HAND-p.hand.length);S.takeTot=S.takes;
+ if(p.taken===0&&p.hand.length===0){for(let i=0;i<HAND;i++){const c=deal1();if(c)p.hand.push(c)}sortHand(p);S.takes=0;S.dealt=S.cur;log(`${p.name} was dealt ${HAND} random cards for their first ball`)}else S.dealt=null;
+ fixTakes();
+ E.render();if(p.bot)E.schedule(botStep,900)}
+function endMachine(){
+ E.cancel();
+ const ps=S.players,t=LPT[ps.length],srt=[...ps.keys()].sort((a,b)=>ps[b].ms-ps[a].ms),res=[];
+ let i=0;
+ while(i<srt.length){
+  let j=i;while(j+1<srt.length&&ps[srt[j+1]].ms===ps[srt[i]].ms)j++;
+  let sum=0;for(let k=i;k<=j;k++)sum+=t[k];const g=fmt(sum/(j-i+1));
+  for(let k=i;k<=j;k++){const p=ps[srt[k]];p.lp=fmt(p.lp+g);if(i===0)p.wins++;res.push({name:p.name,color:p.color,ms:p.ms,place:i+1,g})}
+  i=j+1}
+ S.res=res;S.phase=S.mi>=2?'over':'between';E.render()}
+
+// ---- bots
+function need(p,c){
+ if(c==='LZ')return 7;if(c==='RL')return 5;if(c==='NU')return 6;
+ const all=p.hand.concat(S.players[S.cur]===p?S.lane:[]);let s=0;
+ for(const o of mach().obj){
+  if(!o.jp&&p.done[o.id])continue;const req=o.r.filter(t=>t===c).length;if(!req)continue;
+  const have=all.filter(x=>x===c).length;const w=avail(p,o)?1:.35;
+  if(have<req)s+=w*(o.p/o.r.length)*1.2;else s+=w*.4}
+ const dup=all.filter(x=>x===c).length;if(dup>=2)s+=1.2;
+ return s}
+function botStep(){
+ if(S.phase!=='play')return;const p=cur();if(!p.bot)return;
+ const again=ms=>{E.render();E.schedule(botStep,ms||700)};
+ if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
+ if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}
+ if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;const a=alloc(p,o);const val=o.p+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0);if(a.ok&&val>=a.cost*S.mult&&(!best||o.p>best.p))best=o}
+ if(best){E.complete(p,best);return again()}}
+ if(!S.drained){
+  const rl=p.hand.indexOf('RL');
+  if(S.warn>=2&&rl>=0){E.useRL(p,{z:'h',i:rl});return again()}
+  const lzi=p.hand.indexOf('LZ');if(S.warn>=2&&lzi>=0){E.useRL(p,{z:'h',i:lzi});return again()}
+  const go=canFlip()&&(S.warn<=1&&S.flips<7||S.warn===2&&(!p.dsUsed&&S.pot<4||Math.random()<BOLD[p.name]));
+  if(go){E.flip(p);return again(800)}
+  drain(p);return again()}
+ // finishing: discard lit singles and dead cards for fresh draws
+ const all=cardsOf(p);
+ const dead=all.find(x=>need(p,x.c)<.3);
+ if(dead&&p.hand.length+S.lane.length>4){discardCards(p,[dead]);return again(500)}
+ endBall(p);E.render()}
+
+
+export function createGame(players,opts={}){
+ setS({phase:'play',bankOpt:!!opts.bank,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
+ players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0}));
+ S.anyTime=opts.anyTime!==false;S.modeBonus=opts.modeBonus!==false;S.keepBonus=opts.keepBonus!==false;
+ startMachine();return S}
+
+export const E={render(){},schedule(){},cancel(){},complete,useRL,takeRow,takeDeck,flip,tilt,finishBall,startBall,endMachine};
+export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAMES,BOLD,DEF_M,PU,PF,PK,PWD,PWN,BXM,kind,machToCfg,cfgToMach,DEF_DECK,defCfg,CFG,M,migCfg,validCfg,applyCfg,fmt,mach,objById,cur,shuffle,newDeck,deal1,sortHand,log,gain,syncPot,busy,canPlay,modeB,cardsOf,needDone,avail,alloc,removeCards,complete,powerUp,discardCards,useRL,COST2,fixRow,takeRow,fixTakes,takeDeck,canFlip,flip,useLazarus,refuseLazarus,tilt,drain,endBall,finishBall,startGame,startMachine,startBall,endMachine,need,botStep};
