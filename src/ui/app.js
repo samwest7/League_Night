@@ -1,4 +1,4 @@
-import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,ACTIONS,applyAction,readyObjs,botBallText,encS,decS,packS,NOSEND} from '../engine/game.ts';
+import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,ACTIONS,applyAction,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES} from '../engine/game.ts';
 const I={
  orbit:'<path d="M27 31a12 12 0 1 1 5-14"/><path d="M33 8v9h-9"/>',
  ramp:'<path d="M6 33h8l18-22"/><path d="M24 10h9v9"/>',
@@ -231,6 +231,12 @@ function modalHtml(){
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
   return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
+ if(m==='leaders'){const lb=ui.lb;const ws=lb&&lb.since?new Date(lb.since).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+  const body=!lb?'<p>Loading\u2026</p>':lb.err?'<p>Couldn\u2019t load the leaderboard. Check your connection.</p>':`<p class="lbnote">Week of ${ws} \u00b7 resets Monday. Signed-in players only.</p>${M.map(mm=>{const rows=(lb.byMachine||{})[mm.name]||[];return `<h3 class="lbh">${esc(mm.name)}</h3>${rows.length?`<ol class="lb">${rows.map(r=>`<li><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet this week.</p>'}`}).join('')}<h3 class="lbh">League points this week</h3>${(lb.lp||[]).length?`<ol class="lb">${lb.lp.map(r=>`<li><span>${esc(r.name)} <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${+(+r.lp).toFixed(1)} LP</b></li>`).join('')}</ol>`:'<p class="lbe">No finished nights yet this week.</p>'}${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the board.</p>'}`;
+  return{k:m,h:`<div class="bh">Leaderboard ${close}</div><div class="bb">${body}</div>`}}
+ if(m==='collection'){const st=ui.ms;const card=c=>{const got=MYCOL[c.k];return `<div class="colc${got?' got':''}${c.m?' wz':''}" title="${esc(c.d)}"><i>${got?(c.m?'\u2726':'\u2605'):'?'}</i><b>${got?esc(c.n):'Locked'}</b><small>${esc(c.d)}</small></div>`};
+  const stats=!ACCT.signedIn?'<p class="lbnote">Sign in with Google on the home screen to keep your collection and stats on every phone. Cards you earn now are saved on this phone.</p>':!st?'<p>Loading your stats\u2026</p>':`<div class="mystats"><div><b>${(st.nights&&st.nights.n)||0}</b><small>nights</small></div><div><b>${(st.nights&&st.nights.wins)||0}</b><small>wins</small></div><div><b>${+((st.nights&&st.nights.lp)||0).toFixed(1)}</b><small>league pts</small></div></div>${(st.machines||[]).length?`<table class="mst"><tr><th>Machine</th><th>Played</th><th>Best</th></tr>${st.machines.map(r=>`<tr><td>${esc(r.machine)}</td><td>${r.n}</td><td>${PF(r.best)}</td></tr>`).join('')}</table>`:''}`;
+  return{k:m,h:`<div class="bh">Collection ${close}</div><div class="bb">${stats}<p class="lbnote">${Object.keys(MYCOL).length} of ${COLLECTIBLES.length} collected</p><div class="colg">${COLLECTIBLES.map(card).join('')}</div></div>`}}
  if(m==='changes')return{k:m,h:`<div class="bh">What\u2019s new ${close}</div><div class="bb"><p class="betan">League Night is in <b>beta</b>. It changes often while it\u2019s being built, so expect rough edges and rules that move around. Saved games may not carry over between versions.</p>${changesHtml()}</div>`};
  if(m==='stats')return{k:m,h:`<div class="bh">Your stats ${close}</div><div class="bb"><table class="stats"><tr><td>Nights played vs bots</td><td>${STATS.nights}</td></tr><tr><td>Nights won</td><td>${STATS.wins}</td></tr><tr><td>Best machine score</td><td>${STATS.best}</td></tr><tr><td>Multiballs started</td><td>${STATS.multiballs}</td></tr><tr><td>Wizard Modes</td><td>${STATS.wizards}</td></tr></table><p style="color:var(--brown)">Stats are kept on this device only.</p></div>`};
  if(m&&m.startsWith('board:')){const q=S.players[+m.slice(6)];const st=id=>{const o=objById(id);return q.done[id]?'\u2713':avail(q,o)?'open':'locked'};
@@ -242,8 +248,9 @@ function showModal(){
  b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.16';
+const APP_V='0.17';
 const CHANGES=[
+ ['0.17','Dec 21',['Collection: 19 collectible cards to earn, like a wizard mode on each machine, 3 jackpots on one ball and a 1,000,000 machine','Weekly leaderboard: top scores per machine and most league points, resets every Monday (signed-in players)','Your stats: nights, wins and best score on each machine, saved to your account']],
  ['0.16','Dec 21',['New skill shot: one objective per machine is marked SKILL \u00d72. Make it your first objective of the ball for double value','The old GitHub link now forwards to flippergames.ca/league-night']],
  ['0.15','Dec 21',['Now at flippergames.ca/league-night','Optional Sign in with Google: keeps your name and lets you rejoin games from any phone (no email stored)','Fixed: Kraken Cruise\u2019s shared locks could be lost from saved machine settings']],
  ['0.14','Dec 21',['Online games now run on the League Night game server: no phone has to stay awake as host, and you can rejoin from any phone','Each phone only sees its own cards','PLAYER 2 style announcement on the scoreboard at the start of every turn','Watch other players draw: the Lineup stays open and shows what they took','Fixed the Lineup and hand flickering while drawing online','Install League Night on your home screen; solo and pass and play work offline']],
@@ -290,6 +297,7 @@ function homeHtml(){
  ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">Rejoin online game<small>code ${esc(so.guest.code)}</small></button>`:'')})()}
  <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>
  <div class="hrow"><button class="hb" data-h="rules">How to play</button><button class="hb tutt${SET.tutDone?'':' on'}" data-h="tuttoggle" aria-pressed="${!SET.tutDone}">Tutorial<small>${SET.tutDone?'Off':'On'}</small></button></div>
+ ${SITE?'<div class="hrow2"><button class="hb sm" data-h="leaders">Leaderboard<small>this week</small></button><button class="hb sm" data-h="collection">Collection<small>'+Object.keys(MYCOL).length+'/'+COLLECTIBLES.length+'</small></button></div>':''}
  <button class="hb setb" data-h="more">\u2699 Settings</button>
  ${acctHtml()}${installHtml()}
  <button class="betab" data-h="changes"><span class="beta">BETA</span> v${APP_V} \u00b7 still in development, expect bugs and frequent changes <u>What\u2019s new</u></button></div>`}
@@ -405,6 +413,7 @@ function render(){
  $('coach2').classList.toggle('imp',/Reconnect|Tilt|tilt|Discard|discard|back in play|already running|Waiting|lost connection/.test(typeof g==='string'?g:''));
  H($('coach2')).innerHTML=g;
  {const tk=S.phase==='play'?S.mi+':'+S.cur+':'+(cp.taken||0):'';if(tk&&ui.turnKey!==tk&&S.passTo==null&&!(cp.bot&&(SET.speed==='instant'||S.skip))){setTimeout(turnFx,60)}ui.turnKey=tk}
+ try{statsWatch()}catch(e){}
  // lane / drawer
  const watchDraw=!myTurn&&S.phase==='play'&&S.takes>0&&!B&&S.passTo==null&&!S.recap&&!(cp.bot&&(SET.speed==='instant'||S.skip));
  const drawerOpen=myTurn&&S.takes>0&&!B;
@@ -864,13 +873,15 @@ $('home').addEventListener('click',e=>{
  else if(a==='acctname'){const n=prompt('Your name (shown to other players)',ACCT.user?ACCT.user.name:'');if(n&&n.trim())acctPost('/api/me/name',{name:n}).then(j=>{if(j.user){ACCT.user=j.user;NET.myName=j.user.name;store.set('ln_name',j.user.name);toast('Name changed');showHome('main')}})}
  else if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;showHome('main')})}}
  else if(a==='iostip'){SET.iosTipOff=true;saveSet();showHome('main')}
+ else if(a==='leaders'){ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard').then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};showModal()})}
+ else if(a==='collection'){ui.ms=null;ui.modal='collection';showModal();if(ACCT.signedIn)fetch('/api/me/stats',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.ms=j;(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL);if(ui.modal==='collection')showModal()}).catch(()=>{})}
  else if(a==='rules'||a==='settings'||a==='stats'||a==='changes'){ui.modal=a;showModal()}});
 hot?.snapshot?.(()=>S);
 // ---- player account (Google sign-in on flippergames.ca; optional)
 const SITE=/(^|\.)flippergames\.ca$/.test(location.hostname);
 const ACCT={signedIn:false,user:null,google:false,checked:false};
 function acctApply(){if(ACCT.signedIn&&ACCT.user){NET.myId='u'+ACCT.user.id;if(!NET.myName||NET.myName===store.get('ln_name',''))NET.myName=ACCT.user.name}}
-function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();
+function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();syncCollectibles();
   try{const q=new URLSearchParams(location.search);const r=q.get('signin');if(r){q.delete('signin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);toast(r==='ok'&&ACCT.signedIn?`Signed in as ${ACCT.user.name}`:'Sign-in didn\u2019t work. Try again?')}}catch(e){}
   if(!$('home').hidden)showHome(ui.home||'main')}).catch(()=>{})}
 function acctHtml(){if(!SITE||!ACCT.checked||!ACCT.google&&!ACCT.signedIn)return '';
@@ -878,6 +889,41 @@ function acctHtml(){if(!SITE||!ACCT.checked||!ACCT.google&&!ACCT.signedIn)return
  return `<button class="instb gsign" data-h="signin"><span class="gg">G</span>Sign in with Google<small>Optional. Keeps your name and lets you rejoin games from any phone.</small></button>`}
 function acctPost(path,body){return fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json())}
 setTimeout(acctLoad,0);
+// ---- stats, collectibles and analytics (flippergames.ca only)
+const EVQ=[];let EVT=0;
+function devId(){const d=store.get('ln_pid','');return /^p[a-z0-9]+$/.test(d)?d:null}
+function track(t,d){if(!SITE)return;EVQ.push({t,d:d||{}});if(EVQ.length>=20)flushEv();else if(!EVT)EVT=setTimeout(flushEv,8000)}
+function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const body=JSON.stringify({dev:devId(),v:APP_V,events:EVQ.splice(0,40)});
+ try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+function postResult(r){if(!SITE)return;try{fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})})}catch(e){}}
+const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
+const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?'pass':'solo';
+const MYCOL=store.get('ln_col',{});
+const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
+function gotCollectibles(keys){const fresh=keys.filter(k=>colInfo(k)&&!MYCOL[k]);if(!fresh.length)return;fresh.forEach(k=>MYCOL[k]=Date.now());store.set('ln_col',MYCOL);
+ fresh.forEach((k,i)=>setTimeout(()=>{hero('COLLECTIBLE!',colInfo(k).n);snd('saved')},900+i*1600));
+ if(ACCT.signedIn)acctPost('/api/collect',{keys:fresh}).catch(()=>{});track('collect',{keys:fresh})}
+function syncCollectibles(){if(!ACCT.signedIn)return;acctPost('/api/collect',{keys:Object.keys(MYCOL)}).then(j=>{(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL)}).catch(()=>{})}
+// Called from render: notices game milestones once each and reports them.
+function statsWatch(){
+ if(!S.players||!S.phase||S.phase==='setup')return;
+ const gid=(NET.code||'local')+':'+(S.order||[]).join('')+':'+S.players.map(p=>p.name).join('|');
+ if(S.phase==='play'&&S.mi===0&&!(cur().taken)&&ui.gid!==gid){ui.gid=gid;ui.g0=Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM={};track('start',{mode:gameMode(),humans:S.players.filter(p=>!p.bot).length,bots:S.players.filter(p=>p.bot).length})}
+ if(ui.gid!==gid){ui.gid=gid;ui.g0=ui.g0||Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM=ui.seenM||{}}
+ // collectibles earned by players on this phone
+ const ach=[];localHumans().forEach(p=>Object.keys(p.ach||{}).forEach(k=>ach.push(k)));gotCollectibles(ach);
+ // a ball just ended
+ const r=S.lastRec;if(r&&r.n!==ui.seenRec){ui.seenRec=r.n;const p=S.players[r.pi];if(p&&localHumans().includes(p))track('ball',{machine:r.mname,ball:r.ball,score:r.obj.reduce((a,x)=>a+x.p,0)+(r.bonus||0),bonus:r.bonus||0,tilt:r.tilt?1:0,objs:r.obj.map(x=>x.id).filter(Boolean),mode:gameMode()})}
+ // a machine just ended
+ if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=mach().name;
+  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;postResult({kind:'machine',mode:gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
+  if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
+   localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
+   if(NET.mode&&localHumans().length)gotCollectibles(['online']);
+   track('end',{mode:gameMode(),min:Math.round((Date.now()-(ui.g0||Date.now()))/60000),players:S.players.length});flushEv()}}}
+try{window.addEventListener('pagehide',()=>{if(S.phase==='play'&&ui.gid){const p=cur();track('quit',{machine:mach().name,mi:S.mi,ball:p?Math.min(p.taken+1,9):0,who:p&&p.bot?'bot':'human',mode:gameMode()})}flushEv(true)});
+ let errN=0;window.addEventListener('error',e=>{if(errN++<5)track('error',{m:String(e.message||'').slice(0,200),l:String(e.filename||'').split('/').pop()+':'+e.lineno})})}catch(e){}
+setTimeout(()=>track('open',{standalone:isStandalone()?1:0,ios:isIOS()?1:0,android:/android/i.test(navigator.userAgent)?1:0}),500);
 // ---- installable app (PWA)
 let INSTALL=null;
 const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};

@@ -5,6 +5,7 @@
 import { Room } from './room.js';
 import { Accounts } from './accounts.js';
 import { handleAuth, currentUser } from './auth.js';
+import { handleApi } from './api.js';
 export { Room, Accounts };
 
 const CODE_RE = /^[A-Z0-9]{3,14}$/;
@@ -20,6 +21,7 @@ export default {
     if (low === '/leaguenight' || low === '/league_night' || low === '/league-night/next' || low === '/league-night' && !url.pathname.endsWith('/')) {
       return Response.redirect(url.origin + '/league-night/' + url.search, 301);
     }
+    if (['/api/ev', '/api/results', '/api/collect', '/api/me/stats', '/api/leaderboard', '/api/admin/summary'].includes(url.pathname)) return handleApi(req, env, url);
     if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/me')) return handleAuth(req, env, url);
     const m = url.pathname.match(/^(?:\/api\/league-night)?\/room\/([A-Za-z0-9]{3,14})$/);
     if (m) {

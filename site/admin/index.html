@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dashboard · Flipper Games</title>
+<style>
+:root{--bg:#2b1a15;--card:#f6eedd;--ink:#2b1714;--gold:#e7b84a;--muted:#7a6050;--line:#e2d3bc;--a:#2f7d4a;--b:#c9553f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;padding:18px 14px 40px}
+h1{color:var(--gold);font-size:24px;margin:0 0 2px}.sub{color:#cbb8a6;font-size:13px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;max-width:1100px}
+.card{background:var(--card);border-radius:14px;padding:12px 14px}.card h2{font-size:15px;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{background:#fff;border-radius:10px;padding:8px}.kpi b{display:block;font-size:24px}.kpi small{color:var(--muted);font-size:12px}
+.kpi .wk{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--muted);font-weight:600;font-size:12px}td,th{padding:4px 4px;border-bottom:1px solid var(--line)}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:6px}.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:1px;min-width:0}
+.bar i{display:block;width:100%;border-radius:3px 3px 0 0}.bar .s{background:var(--gold)}.bar .f{background:var(--a)}.bar small{font-size:10px;color:var(--muted)}
+.legend{font-size:12px;color:var(--muted)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+.msg{color:#fff3d6;max-width:600px}.msg a{color:var(--gold)}.err{font-family:ui-monospace,monospace;font-size:12px;white-space:pre-wrap}
+.empty{color:var(--muted);font-size:13px}
+</style></head><body>
+<h1>Flipper Games dashboard</h1><p class="sub" id="sub">Loading…</p>
+<div class="grid" id="g"></div>
+<script>
+const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pts=n=>(Math.round(n||0)*10000).toLocaleString('en-US');
+const card=(t,h,wide)=>`<div class="card"${wide?' style="grid-column:1/-1"':''}><h2>${t}</h2>${h}</div>`;
+const tbl=(cols,rows,fmt)=>rows.length?`<table><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td class="${c[2]?'n':''}">${esc(fmt&&fmt[c[1]]?fmt[c[1]](r[c[1]],r):r[c[1]])}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="empty">Nothing yet.</p>';
+fetch('/api/admin/summary',{credentials:'same-origin'}).then(async r=>{const j=await r.json();if(!r.ok){$('#sub').outerHTML=`<p class="msg">${j.signedIn?'This account isn\u2019t the site owner.':'Sign in first: open <a href="/league-night/">League Night</a>, tap Sign in with Google, then come back here.'}</p>`;return}
+ $('#sub').textContent=`Updated ${new Date(j.now).toLocaleString()} · ${j.totals.users} accounts · ${j.totals.nights} nights finished by signed-in or guest players`;
+ const k=(lab,a,b,suf)=>`<div class="kpi"><b>${a==null?'–':a}${suf||''}</b><small>${lab}</small><div class="wk">7 days: ${b==null?'–':b}${suf||''}</div></div>`;
+ const T=j.today,W=j.week;
+ const max=Math.max(1,...j.daily.map(d=>d.starts));
+ const bars=j.daily.length?`<div class="bars">${j.daily.map(d=>`<div class="bar" title="${d.day}: ${d.starts} started, ${d.finished} finished, ${d.people} people"><i class="s" style="height:${Math.round(100*(d.starts-d.finished)/max)}px"></i><i class="f" style="height:${Math.round(100*d.finished/max)}px"></i><small>${d.day.slice(8)}</small></div>`).join('')}</div><div class="legend"><i style="background:var(--a)"></i>finished<i style="background:var(--gold)"></i>started, not finished</div>`:'<p class="empty">No games yet.</p>';
+ const byM={};j.objs.forEach(o=>{(byM[o.machine]=byM[o.machine]||[]).push(o)});
+ $('#g').innerHTML=
+  card('Today (last 24 hours)',`<div class="kpis">${k('people',T.people,W.people)}${k('games started',T.starts,W.starts)}${k('finished',T.finishRate,W.finishRate,'%')}${k('app opens',T.opens,W.opens)}${k('avg game',T.avgMinutes,W.avgMinutes,' min')}${k('signed-in players',T.signIns,W.signIns)}</div>`)+
+  card('Games per day (14 days)',bars)+
+  card('Where unfinished games stop (7 days)',tbl([['Machine','machine'],['Ball','ball',1],['Games','n',1]],j.quits))+
+  card('Most active (7 days)',tbl([['Player','name'],['Games','games',1]],j.active))+
+  card('Game modes (7 days)',tbl([['Mode','mode'],['Games','n',1]],j.modes))+
+  card('High scores (all time)',tbl([['Machine','machine'],['Player','name'],['Score','score',1]],j.highs,{score:pts}))+
+  card('Machine balance (30 days, per ball)',tbl([['Machine','machine'],['Balls','balls',1],['Avg ball','avgBall',1],['Tilt %','tiltPct',1]],j.balance,{avgBall:pts}))+
+  card('Objectives completed (30 days)',Object.keys(byM).length?Object.keys(byM).map(m=>`<p style="margin:6px 0 2px"><b>${esc(m)}</b></p>`+tbl([['Objective','obj'],['Times','n',1]],byM[m])).join(''):'<p class="empty">Nothing yet.</p>')+
+  card('Versions (7 days)',tbl([['Version','v'],['People','people',1],['Games','starts',1],['Errors','errors',1]],j.versions))+
+  card('Recent errors',j.errors.length?j.errors.map(e=>`<div class="err">${new Date(e.ts).toLocaleString()} v${esc(e.v)} ${esc(e.d)}</div>`).join(''):'<p class="empty">No errors reported.</p>',1);
+}).catch(()=>{$('#sub').textContent='Couldn\u2019t load the dashboard.'});
+</script></body></html>

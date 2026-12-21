@@ -193,7 +193,7 @@ function flip(p){
  S.lane.push(c);S.laneV.push(fv);syncPot();
 }
 function useLazarus(p,c,w){
- if(p.dsUsed)return;p.dsUsed=true;
+ if(p.dsUsed)return;p.dsUsed=true;earn(p,'save');
  S.disc.push(c);S.warn-=w;S.lzAsk=null;if(S.lastFlip)S.lastFlip.res='saved';
  log(`Death Save! ${p.name} saved the ball (${SH[c].n} discarded). No more saves on this machine.`)}
 function refuseLazarus(p){const a=S.lzAsk;if(!a)return;S.lzAsk=null;S.disc.push(a.c);if(S.lastFlip)S.lastFlip.res='tilt';E.tilt(p)}
@@ -234,7 +234,7 @@ function startGame(nb){
 function startMachine(){
  S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(M[S.order[S.mi]]));if(!S.mnames)S.mnames=S.order.map(i=>M[i].name);S.deck=newDeck();S.disc=[];S.log=[];S.res=null;
  for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=BALLS;p.taken=0}
- S.slocks=0;S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
+ S.slocks=0;S.lockBy=[];S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);E.startBall()}
 function startBall(){
@@ -253,7 +253,9 @@ function endMachine(){
   let sum=0;for(let k=i;k<=j;k++)sum+=t[k];const g=fmt(sum/(j-i+1));
   for(let k=i;k<=j;k++){const p=ps[srt[k]];p.lp=fmt(p.lp+g);if(i===0)p.wins++;res.push({name:p.name,color:p.color,ms:p.ms,place:i+1,g})}
   i=j+1}
- S.res=res;S.phase=S.mi>=2?'over':'between';E.render()}
+ S.res=res;for(const p of ps)if(p.ms>=100)earn(p,'million');
+ if(S.mi>=2){const top=Math.max(...ps.map(p=>p.lp));for(const p of ps){if(p.lp===top)earn(p,'win');if(!p.tilts)earn(p,'clean')}}
+ S.phase=S.mi>=2?'over':'between';E.render()}
 
 // ---- bots
 function need(p,c){
@@ -300,12 +302,14 @@ export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAME
 // state (the server sends them to every phone), so they live here, not in the UI.
 {
  const _startBall=E.startBall;
- E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.newLane=false;S.skillLive=true;_startBall()};
+ E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.newLane=false;S.skillLive=true;S.jpBall=0;_startBall()};
  const _useRL=E.useRL;
  E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
  const _complete=E.complete;
- E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const r=_complete(p,o);
-  if(r){S.ballRec&&S.ballRec.obj.push({n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
+ E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const pfOn=(S.pfx||1)>1,locks0=S.lockBy||[];const r=_complete(p,o);
+  if(r){if(o.needs){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
+   if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx===3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
+  if(r){S.ballRec&&S.ballRec.obj.push({id:o.id,n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
    S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed};S.resumed=0}
   return r};
  const _flip=E.flip;
@@ -313,7 +317,7 @@ export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAME
   if(lf.res==='lane')S.fx={t:'flip',bot:p.bot};else if(lf.res==='rl')S.fx={t:'rl',bot:p.bot};else if(lf.res==='lzr')S.fx={t:'lzr',bot:p.bot,had:lf.had};else if(lf.res==='saved')S.fx={t:'saved',bot:p.bot};else if(lf.res==='lzask')S.fx={t:'danger',bot:p.bot};
   if(S.fx&&lf.w>0&&lf.res==='lane')S.fx.warn=S.warn};
  const _tilt=E.tilt;
- E.tilt=function(p){if(S.ballRec){S.ballRec.tilt=true;S.ballRec.lost=S.pot;S.ballRec.lostCards=S.lane.length}S.fx={t:'tilt',bot:p.bot,pid:p.pid||null};_tilt(p)};
+ E.tilt=function(p){p.tilts=(p.tilts||0)+1;if(S.ballRec){S.ballRec.tilt=true;S.ballRec.lost=S.pot;S.ballRec.lostCards=S.lane.length}S.fx={t:'tilt',bot:p.bot,pid:p.pid||null};_tilt(p)};
  const _finishBall=E.finishBall;
  E.finishBall=function(p){
   const rec=S.ballRec||{obj:[]};rec.bonus=S.tilted?0:(S.banked||0);rec.mult=S.mult||1;S.recap=null;
@@ -324,6 +328,30 @@ export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAME
  E.takeRow=function(p,i){const c=S.row[i];const r=_takeRow(p,i);if(r)S.handIn=c;return r};
  E.takeDeck=function(p){const n=p.hand.slice();const r=_takeDeck(p);if(r)S.handIn=p.hand.find((c,i)=>c!==n[i])||null;return r};
 }
+// ---------------------------------------------------------------------------
+// Collectibles: milestones a player reaches in a game. Phones read player.ach at the end
+// of a machine and save new ones to the player's account.
+export const COLLECTIBLES=[
+ {k:'mb',n:'First Multiball',d:'Start a multiball'},
+ {k:'jp',n:'Jackpot!',d:'Score a jackpot'},
+ {k:'jp3',n:'Jackpot Frenzy',d:'Score 3 jackpots on one ball'},
+ {k:'steal',n:'Lock Thief',d:'Make the 3rd shared lock on Kraken Cruise after someone else locked'},
+ {k:'skill',n:'Skill Shot',d:'Make a skill shot'},
+ {k:'x3',n:'Triple Bonus',d:'Score a 3\u00d7 ball bonus objective'},
+ {k:'pf',n:'Double Trouble',d:'Score an objective during 2\u00d7 Playfield'},
+ {k:'kick',n:'Kickback',d:'Light the kickback'},
+ {k:'mystery',n:'Mystery Award',d:'Collect a Mystery award'},
+ {k:'eb',n:'Extra Ball',d:'Collect an extra ball'},
+ {k:'save',n:'Back From the Dead',d:'Use a Death Save'},
+ {k:'million',n:'Millionaire',d:'Score 1,000,000 on one machine'},
+ {k:'wz:Haunted Lighthouse',n:'Beacon of Doom',d:'Reach Wizard Mode on Haunted Lighthouse',m:'Haunted Lighthouse'},
+ {k:'wz:Kraken Cruise',n:'Davy Jones\u2019 Locker',d:'Reach Wizard Mode on Kraken Cruise',m:'Kraken Cruise'},
+ {k:'wz:Disco Inferno',n:'Saturday Night Fever',d:'Reach Wizard Mode on Disco Inferno',m:'Disco Inferno'},
+ {k:'wz:Space Cowboy',n:'Final Frontier',d:'Reach Wizard Mode on Space Cowboy',m:'Space Cowboy'},
+ {k:'win',n:'League Champion',d:'Win a league night'},
+ {k:'clean',n:'Steady Hands',d:'Finish a league night without a tilt'},
+ {k:'online',n:'Night Out',d:'Finish an online night with friends'}];
+export function earn(p,k){if(!p||p.bot)return;p.ach=p.ach||{};p.ach[k]=1}
 export function botBallText(p,rec){const tot=rec.obj.reduce((a,x)=>a+x.p,0)+rec.bonus;
  return rec.tilt?`${p.name} tilted${rec.obj.length?` after ${rec.obj.map(x=>x.n).join(', ')}`:''}`:`${p.name}: +${PK(tot)}${rec.obj.length?' \u00b7 '+rec.obj.map(x=>x.n).join(', '):''}${rec.bonus?` \u00b7 bonus ${PK(rec.bonus)}`:''}`}
 export function readyObjs(p){return canPlay()?mach().obj.filter(o=>avail(p,o)&&alloc(p,o).ok):[]}
