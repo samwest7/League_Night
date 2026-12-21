@@ -148,7 +148,7 @@ function cardHtml(c,cls,attrs,val){
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB'};
 function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
-function ptsHtml(o){const b=modeB(o),m=S&&S.pfx>1?S.pfx:1;return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)} bonus</em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
+function ptsHtml(o){const b=modeB(o),m=S&&S.pfx>1?S.pfx:1;return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
  if(opt.preview){
@@ -158,7 +158,7 @@ function tileHtml(o,p,opt){
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
  let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const keys=[opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
- else if(ready)sub=(a.bank?tb('3\u00d7 BANK','bk'):'')+tb('SHOOT','go')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
+ else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
  const tag=ready?'button':'div';
