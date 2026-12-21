@@ -250,7 +250,7 @@ function showModal(){
 // ---- home screen
 const APP_V='0.17';
 const CHANGES=[
- ['0.17','Dec 21',['Collection: 19 collectible cards to earn, like a wizard mode on each machine, 3 jackpots on one ball and a 1,000,000 machine','Weekly leaderboard: top scores per machine and most league points, resets every Monday (signed-in players)','Your stats: nights, wins and best score on each machine, saved to your account']],
+ ['0.17','Dec 21',['Earned a collectible? A small note slides in at the top (tap it to see your collection)','Collection: 19 collectible cards to earn, like a wizard mode on each machine, 3 jackpots on one ball and a 1,000,000 machine','Weekly leaderboard: top scores per machine and most league points, resets every Monday (signed-in players)','Your stats: nights, wins and best score on each machine, saved to your account']],
  ['0.16','Dec 21',['New skill shot: one objective per machine is marked SKILL \u00d72. Make it your first objective of the ball for double value','The old GitHub link now forwards to flippergames.ca/league-night']],
  ['0.15','Dec 21',['Now at flippergames.ca/league-night','Optional Sign in with Google: keeps your name and lets you rejoin games from any phone (no email stored)','Fixed: Kraken Cruise\u2019s shared locks could be lost from saved machine settings']],
  ['0.14','Dec 21',['Online games now run on the League Night game server: no phone has to stay awake as host, and you can rejoin from any phone','Each phone only sees its own cards','PLAYER 2 style announcement on the scoreboard at the start of every turn','Watch other players draw: the Lineup stays open and shows what they took','Fixed the Lineup and hand flickering while drawing online','Install League Night on your home screen; solo and pass and play work offline']],
@@ -901,8 +901,11 @@ const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?
 const MYCOL=store.get('ln_col',{});
 const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
 function gotCollectibles(keys){const fresh=keys.filter(k=>colInfo(k)&&!MYCOL[k]);if(!fresh.length)return;fresh.forEach(k=>MYCOL[k]=Date.now());store.set('ln_col',MYCOL);
- fresh.forEach((k,i)=>setTimeout(()=>{hero('COLLECTIBLE!',colInfo(k).n);snd('saved')},900+i*1600));
+ fresh.forEach((k,i)=>setTimeout(()=>colToast(colInfo(k)),900+i*3200));
  if(ACCT.signedIn)acctPost('/api/collect',{keys:fresh}).catch(()=>{});track('collect',{keys:fresh})}
+function colToast(c){const t=document.createElement('div');t.className='coltoast'+(c.m?' wz':'');t.innerHTML=`<i>${c.m?'\u2726':'\u2605'}</i><span><small>Collectible earned</small><b>${esc(c.n)}</b></span>`;
+ t.onclick=()=>{t.remove();ui.ms=null;ui.modal='collection';showModal()};document.body.appendChild(t);requestAnimationFrame(()=>t.classList.add('in'));
+ setTimeout(()=>{t.classList.remove('in');setTimeout(()=>t.remove(),400)},2800)}
 function syncCollectibles(){if(!ACCT.signedIn)return;acctPost('/api/collect',{keys:Object.keys(MYCOL)}).then(j=>{(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL)}).catch(()=>{})}
 // Called from render: notices game milestones once each and reports them.
 function statsWatch(){
