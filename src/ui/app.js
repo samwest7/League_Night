@@ -45,7 +45,7 @@ E.render=(...a)=>render(...a);E.schedule=(f,ms)=>schedule(f,ms);E.cancel=()=>cle
 function schedule(f,ms){clearTimeout(timer);if(typeof NET!=='undefined'&&NET.mode==='guest')return;timer=setTimeout(f,botDelay(ms))}
 // ================= view layer (v4 table UI) =================
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const SET=Object.assign({speed:'normal',sound:true,vib:true,letters:false,keepBonus:true,anyTime:true,modeBonus:true,tutDone:false},store.get('ln_settings',{}));
+const SET=Object.assign({speed:'normal',sound:true,vib:true,letters:false,keepBonus:true,anyTime:true,modeBonus:true,tutDone:false,bigUI:true},store.get('ln_settings',{}));
 if(!SET.sv2){SET.keepBonus=true;SET.sv2=1;try{localStorage.setItem('ln_settings',JSON.stringify(SET))}catch(e){}}
 const STATS=Object.assign({nights:0,wins:0,best:0,wizards:0,multiballs:0},store.get('ln_stats',{}));
 const saveSet=()=>store.set('ln_settings',SET),saveStats=()=>store.set('ln_stats',STATS);
@@ -55,6 +55,19 @@ const NET={mode:null,room:null,code:'',myId:store.get('ln_pid',null),myName:stor
 if(!NET.myId||!/^p[a-z0-9]+$/.test(NET.myId)){NET.myId='p'+Math.random().toString(36).slice(2,10);store.set('ln_pid',NET.myId)}
 function botDelay(ms){if(S.skip)return 40;if(SET.speed==='instant')return 60;if(SET.speed==='fast')return Math.round(ms*.4);return ms}
 const solo=()=>S.players&&S.players.filter(p=>!p.bot).length===1;
+// ---- bigger on tablets and desktops: zoom the whole page, but never so much that the objectives need scrolling
+let ZM=1,ZF=1;
+Element.prototype.zRect=function(){const r=this.getBoundingClientRect();if(ZF===1)return r;return{left:r.left/ZF,top:r.top/ZF,right:r.right/ZF,bottom:r.bottom/ZF,width:r.width/ZF,height:r.height/ZF,x:r.x/ZF,y:r.y/ZF}};
+const VW=()=>innerWidth/ZM,VH=()=>innerHeight/ZM;
+function applyZoom(z){z=Math.round(z*100)/100;if(z===ZM)return false;ZM=z;document.documentElement.style.zoom=z===1?'':String(z);
+ const pr=document.createElement('div');pr.style.cssText='position:absolute;left:100px;top:0;width:1px;height:1px;visibility:hidden';document.body.appendChild(pr);ZF=(pr.getBoundingClientRect().left/100)||1;pr.remove();return true}
+function fitZoom(){const w=innerWidth,h=innerHeight;let z=1;
+ if(w>=760&&h>=620&&SET.bigUI)z=Math.max(1,Math.min(1.6,w/780,h/900));
+ const changed=applyZoom(z);
+ const m=document.getElementById('machine');
+ if(ZM>1&&m&&m.offsetParent&&$('home').hidden){const extra=m.scrollHeight-m.clientHeight;if(extra>2){applyZoom(Math.max(1,h/(h/ZM+extra+4)))}}
+ if(changed&&typeof layoutHand==='function')try{layoutHand()}catch(e){}}
+addEventListener('resize',()=>{clearTimeout(ui.zT);ui.zT=setTimeout(fitZoom,150)});
 function viewer(){if(NET.spec&&S.players){return cur()||S.players[0]}if(NET.mode){return S.players.find(p=>p.pid===NET.myId)||S.players[0]}const c=cur();if(c&&!c.bot)return c;const i=S.lastHuman!=null?S.lastHuman:S.players.findIndex(p=>!p.bot);return S.players[Math.max(0,i)]}
 // the screen layout follows whose turn it is; taps are ignored while an action is still on its way to the server
 function myTurnView(){if(NET.mode)return S.phase==='play'&&!cur().bot&&cur().pid===NET.myId&&!S.recap;return myTurnNow()}
@@ -76,11 +89,11 @@ E.startBall=function(){
  _startBall()};
 
 function turnFx(){const mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box||S.phase!=='play')return;const p=cur();if(!p)return;
- const mr=mid.getBoundingClientRect(),br=box.getBoundingClientRect();const ww=Math.min(br.width-16,mr.width*1.9);
+ const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9);
  const d=document.createElement('div');d.className='dmdwarn turnann';d.style.left=(mr.left+mr.width/2-ww/2)+'px';d.style.top=(br.top+5)+'px';d.style.width=ww+'px';d.style.height=(br.height-10)+'px';d.style.setProperty('--pc',p.color||'#e7b84a');
  const mine=NET.mode?p.pid===NET.myId:!p.bot;d.innerHTML=`<b>PLAYER ${S.cur+1}</b><small>${esc(p.name)}${mine&&NET.mode?' (you)':''} \u00b7 ball ${Math.min(p.taken+1,BALLS+3)}</small>`;
  $('fx').appendChild(d);setTimeout(()=>d.remove(),p.bot&&(SET.speed==='fast')?1100:1600)}
-function warnFx(level,bot){const fx=$('fx'),mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box)return;const mr=mid.getBoundingClientRect(),br=box.getBoundingClientRect();const ww=Math.min(br.width-16,mr.width*1.9),r={left:mr.left+mr.width/2-ww/2,top:br.top+5,width:ww,height:br.height-10};
+function warnFx(level,bot){const fx=$('fx'),mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box)return;const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9),r={left:mr.left+mr.width/2-ww/2,top:br.top+5,width:ww,height:br.height-10};
  const d=document.createElement('div');d.className='dmdwarn'+(level>=2?' danger':'');d.style.left=r.left+'px';d.style.top=r.top+'px';d.style.width=r.width+'px';d.style.height=r.height+'px';
  d.innerHTML=`<b>${level>=2?'DANGER':'WARNING'}</b><small>${level>=2?'next one tilts':'careful'}</small>`;
  const lw=$('lanewarn');if(lw){lw.textContent=level>=2?'\u26a0 DANGER':'\u26a0 WARNING';lw.className=level>=2?'danger on':'on';clearTimeout(ui.lwT);ui.lwT=setTimeout(()=>{lw.className=lw.className.replace(' on','').replace('on','')},1600)}
@@ -88,7 +101,7 @@ function warnFx(level,bot){const fx=$('fx'),mid=document.querySelector('.bbx .bm
  const wm=$('wm');if(wm){wm.classList.remove('warnhit');void wm.offsetWidth;wm.classList.add('warnhit')}
  const app=$('app');app.classList.remove('nudgeshk');void app.offsetWidth;app.classList.add('nudgeshk');
  snd(level>=2?'danger2':'warn');if(!bot)buzz(level>=2?[70,50,70,50,70]:[50,40,50])}
-function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&lane.offsetParent?lane:$('app')).getBoundingClientRect(),mr=wm.getBoundingClientRect();
+function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&lane.offsetParent?lane:$('app')).zRect(),mr=wm.zRect();
  const el=document.createElement('div');el.className='rlfly';el.innerHTML=f.t==='lzr'?cardHtml('LZ','','tabindex="-1" disabled')+'<b>\u22122 WARNINGS</b>':cardHtml('RL','','tabindex="-1" disabled')+'<b>\u22121 WARNING</b>';
  const cx=lr.left+lr.width/2,cy=lr.top+lr.height/2;el.style.left=(cx-45)+'px';el.style.top=(cy-70)+'px';
  el.style.setProperty('--dx',(mr.left+mr.width/2-cx)+'px');el.style.setProperty('--dy',(mr.top+mr.height/2-cy+40)+'px');fx.appendChild(el);
@@ -230,7 +243,7 @@ function modalHtml(){
  if(m==='map')return{k:m,h:`<div class="bh">Machine map ${close}</div><div class="bb">${mapHtml(me)}</div>`};
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
-  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
+  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('bigUI','Bigger on large screens','Scales the game up on tablets and computers (never so much that objectives scroll)')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
  if(m==='friends')return{k:m,h:`<div class="bh">Friends ${close}</div><div class="bb">${friendsModal()}</div>`};
  if(m==='profile')return{k:m+(ui.prof&&ui.prof.id),h:`<div class="bh">${esc(ui.prof&&ui.prof.name||'Player')} ${close}</div><div class="bb">${profileModal()}</div>`};
  if(m==='leagues')return{k:m,h:`<div class="bh">Leagues ${close}</div><div class="bb">${leaguesModal()}</div>`};
@@ -255,8 +268,9 @@ function showModal(){
  b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.18';
+const APP_V='0.19';
 const CHANGES=[
+ ['0.19','Dec 21',['Bigger on tablets and computers, sized so the objectives still fit without scrolling (turn off in Settings)']],
  ['0.18','Dec 21',['Ranked play: online games with 2+ people and no bots count for leaderboards and leagues. Solo and pass & play are unranked','Public tables and Quick match: play with anyone online','Friends: add by friend code or after a game, see who\u2019s online, invite them to your table, compare scores (solo too)','Leagues: local groups with season standings, a weekly league table, a monthly goal and local achievements. First up: the Flippins League','Emotes in online games','Idle turns: with 2+ people, a bot takes over a turn after 60 seconds idle until you tap I\u2019m back']],
  ['0.17','Dec 21',['Earned a collectible? A small note slides in at the top (tap it to see your collection)','Collection: 19 collectible cards to earn, like a wizard mode on each machine, 3 jackpots on one ball and a 1,000,000 machine','Weekly leaderboard: top scores per machine and most league points, resets every Monday (signed-in players)','Your stats: nights, wins and best score on each machine, saved to your account']],
  ['0.16','Dec 21',['New skill shot: one objective per machine is marked SKILL \u00d72. Make it your first objective of the ball for double value','The old GitHub link now forwards to flippergames.ca/league-night']],
@@ -345,13 +359,13 @@ function coachKey(){
 function renderCoach(){
  const k=coachKey(),c=$('coach');if(!k){c.hidden=true;ui.coachK=null;return}
  const[sel,t0,d1,up,more]=TUT[k];const t=typeof t0==='function'?t0():t0,d0=typeof d1==='function'?d1():d1;let el=document.querySelector(sel);if(el&&up)el=el.closest(up)||el;if(!el||!el.offsetParent){c.hidden=true;ui.coachK=null;return}ui.coachK=k;c.classList.toggle('soft',!!SOFT[k]);const d=d0+(more?more():'');
- const r=el.getBoundingClientRect(),pad=6;c.hidden=false;
+ const r=el.zRect(),pad=6;c.hidden=false;
  const ring=c.querySelector('.ring');Object.assign(ring.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
  const bub=c.querySelector('.bub');bub.innerHTML=`<b>${t}</b>${d}<div class="row"><button data-c="ok">Got it</button><button class="lnk" data-c="skip">Turn off tips</button></div>`;
- const below=r.top<innerHeight/2;bub.style.top=below?Math.min(r.bottom+14,innerHeight-170)+'px':'auto';bub.style.bottom=below?'auto':Math.max(innerHeight-r.top+14,12)+'px'}
+ const below=r.top<VH()/2;bub.style.top=below?Math.min(r.bottom+14,VH()-170)+'px':'auto';bub.style.bottom=below?'auto':Math.max(VH()-r.top+14,12)+'px'}
 
 // ---- effects
-function burstAt(el,pts){const fx=$('fx');const r=el?el.getBoundingClientRect():{left:innerWidth/2-20,top:innerHeight/3,width:40,height:20};const cx=r.left+r.width/2,cy=r.top+r.height/2;
+function burstAt(el,pts){const fx=$('fx');const r=el?el.zRect():{left:VW()/2-20,top:VH()/3,width:40,height:20};const cx=r.left+r.width/2,cy=r.top+r.height/2;
  for(let i=0;i<12;i++){const s=document.createElement('span');s.className='coinp';const a=Math.PI*2*i/12,d=50+Math.random()*40;s.style.left=cx+'px';s.style.top=cy+'px';s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');fx.appendChild(s);setTimeout(()=>s.remove(),900)}
  if(pts){const f=document.createElement('span');f.className='floatpts';f.textContent='+'+PK(pts);f.style.left=cx-20+'px';f.style.top=cy-20+'px';fx.appendChild(f);setTimeout(()=>f.remove(),1100)}}
 function hero(text,sub,balls){const fx=$('fx');const h=document.createElement('div');h.className='hero';h.innerHTML=`<div>${text}${sub?`<small>${sub}</small>`:''}</div>`;fx.appendChild(h);
@@ -422,6 +436,7 @@ function render(){
  H($('coach2')).innerHTML=g;
  {const tk=S.phase==='play'?S.mi+':'+S.cur+':'+(cp.taken||0):'';if(tk&&ui.turnKey!==tk&&S.passTo==null&&!(cp.bot&&(SET.speed==='instant'||S.skip))){setTimeout(turnFx,60)}ui.turnKey=tk}
  try{statsWatch()}catch(e){}
+ {const zk=(S.mi||0)+':'+$('home').hidden;if(ui.zk!==zk){ui.zk=zk;setTimeout(fitZoom,0)}}
  try{commUi()}catch(e){}
  // lane / drawer
  const watchDraw=!myTurn&&S.phase==='play'&&S.takes>0&&!B&&S.passTo==null&&!S.recap&&!(cp.bot&&(SET.speed==='instant'||S.skip));
@@ -442,7 +457,7 @@ function render(){
  $('wtxt').textContent='';$('pfchip').hidden=!(S.pfx>1);{const ds=$('dsave'),dp=watching?cp:me;ds.className=dp.dsUsed?'used':'';H(ds).innerHTML=dp.dsUsed?'<b>\u2620</b><span>SAVE<br>USED</span>':'<b>\u271a</b><span>DEATH<br>SAVE</span>';ds.title=dp.dsUsed?'Death Save used on this machine':'Death Save ready: cancels one tilt this machine'}
  {const bv=S.pot,bn=$('bn');H(bn).innerHTML=`<small>BONUS</small>${PK(bv)}${S.mult>1?`<em>\u00d7${S.mult}</em>`:''}`;bn.classList.toggle('zero',!bv);
   const key=S.cur+':'+S.mi+':'+(cur().taken||0);if(ui.bKey===key&&bv>(ui.bVal||0)){bn.classList.remove('pop');void bn.offsetWidth;bn.classList.add('pop');
-   if(!(cp.bot&&(SET.speed==='instant'||S.skip))){const r=bn.getBoundingClientRect(),f=document.createElement('span');f.className='bplus';f.textContent='+'+PK(bv-(ui.bVal||0));f.style.left=(r.left+r.width/2-18)+'px';f.style.top=(r.top-6)+'px';$('fx').appendChild(f);setTimeout(()=>f.remove(),1200)}}
+   if(!(cp.bot&&(SET.speed==='instant'||S.skip))){const r=bn.zRect(),f=document.createElement('span');f.className='bplus';f.textContent='+'+PK(bv-(ui.bVal||0));f.style.left=(r.left+r.width/2-18)+'px';f.style.top=(r.top-6)+'px';$('fx').appendChild(f);setTimeout(()=>f.remove(),1200)}}
   ui.bKey=key;ui.bVal=bv}
  const ln=$('lane');ln.className=S.lane.length?'live':'';
  const canTapFlip=myTurn&&canFlip()&&S.flips>0;ln.classList.toggle('tapflip',canTapFlip);
@@ -834,7 +849,7 @@ $('pass').addEventListener('click',e=>{if(!e.target.closest('[data-pass]'))retur
 $('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='skip'){S.tut=false;S.tips=false;NET.tipsL=false;NET.tutL=false;SET.tutDone=true;saveSet()}else{const k=coachKey();if(k)S.tutSeen[S.cur+k]=1}render()});
 addEventListener('resize',()=>{layoutHand();renderCoach()});
 $('mbox').addEventListener('click',e=>{
- const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();showModal();if(S.phase!=='setup')render();return}
+ const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();if(t.dataset.t==='bigUI')fitZoom();showModal();if(S.phase!=='setup')render();return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
  if(a==='acctdelete'){if(confirm('Delete your League Night account? Your name and sign-in are removed. This can\u2019t be undone.'))acctPost('/api/me/delete').then(()=>{ACCT.signedIn=false;ACCT.user=null;toast('Account deleted');setTimeout(()=>location.reload(),800)});return}
