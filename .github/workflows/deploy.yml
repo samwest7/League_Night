@@ -54,23 +54,28 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set +e
+          mkdir -p ../_site/next
+          LOG=../_site/next/deploy.txt
+          echo "deploy at $(date -u)" > $LOG
+          echo "token set: ${#CLOUDFLARE_API_TOKEN} chars, account set: ${#CLOUDFLARE_ACCOUNT_ID} chars" >> $LOG
           API=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain
           AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          SUB=$(curl -s -H "$AUTH" $API | jq -r '.result.subdomain // empty')
+          R=$(curl -s -H "$AUTH" $API)
+          echo "subdomain GET: $R" >> $LOG
+          SUB=$(echo "$R" | jq -r '.result.subdomain // empty' 2>/dev/null)
           if [ -z "$SUB" ]; then
             for c in leaguenight leaguenightgame leaguenight-pinball; do
-              if curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" -d "{\"subdomain\":\"$c\"}" $API | jq -e .success >/dev/null; then SUB=$c; break; fi
+              R=$(curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" -d "{\"subdomain\":\"$c\"}" $API)
+              echo "subdomain PUT $c: $R" >> $LOG
+              if echo "$R" | jq -e .success >/dev/null 2>&1; then SUB=$c; break; fi
             done
           fi
-          mkdir -p ../_site/next
-          {
-            echo "deploy at $(date -u)"
-            echo "subdomain GET: $(curl -s -H "$AUTH" $API | jq -c '{success,errors,result}')"
-            echo "workers.dev subdomain: $SUB"
-          } > ../_site/next/deploy.txt
-          test -n "$SUB"
-          npx wrangler deploy 2>&1 | tee -a ../_site/next/deploy.txt
-          test "${PIPESTATUS[0]}" = 0
+          echo "workers.dev subdomain: $SUB" >> $LOG
+          [ -n "$SUB" ] || exit 1
+          npx wrangler deploy > /tmp/wr.txt 2>&1; RC=$?
+          cat /tmp/wr.txt >> $LOG; echo "wrangler exit: $RC" >> $LOG
+          [ $RC = 0 ] || exit 1
           echo "url=wss://league-night.$SUB.workers.dev" >> "$GITHUB_OUTPUT"
       - name: Build preview (next)
         continue-on-error: true

@@ -193,13 +193,28 @@ export class Room extends DurableObject {
       const online = this.onlineIds();
       return Object.assign(base, { lob: d.lobby.filter((x) => online.has(x.id)), bots: d.bots, st: null });
     }
-    return Object.assign(base, { lob: null, st: G.packS(d.S), v: ++d.v, fx: d.fx, ts: d.ts });
+    return Object.assign(base, { lob: null, st: null, v: ++d.v, fx: d.fx, ts: d.ts });
+  }
+
+  // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
+  viewFor(id) {
+    const S = this.d.S;
+    const v = Object.assign({}, S, { deck: [], deckN: S.deck.length });
+    v.players = S.players.map((p) => (p.pid === id ? p : Object.assign({}, p, { hand: [], handN: p.hand.length })));
+    const c = S.players[S.cur];
+    if (!c || c.pid !== id) { v.handIn = null; v.lzAsk = S.lzAsk ? { w: S.lzAsk.w } : S.lzAsk; }
+    return G.packS(v);
   }
 
   broadcast() {
-    const msg = JSON.stringify({ t: 'host', p: this.presence() });
-    const online = [];
-    for (const ws of this.ctx.getWebSockets()) { try { ws.send(msg); const a = ws.deserializeAttachment(); if (a && a.id) online.push(a.id); } catch {} }
+    const pr = this.presence();
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        const a = ws.deserializeAttachment() || {};
+        if (pr.v && this.d.S) pr.st = this.viewFor(a.id);
+        ws.send(JSON.stringify({ t: 'host', p: pr }));
+      } catch {}
+    }
   }
 
   async alarm() {}
