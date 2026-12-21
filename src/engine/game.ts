@@ -12,7 +12,7 @@ const SHOTS=['LO','LR','SC','SP','CB','DT','PB','RR','RO'];
 const ORDER=[...SHOTS,'NU','RL','LZ'];
 const WARN={PB:2,SP:1,DT:1,LO:1,RO:1};
 let COPIES=7,N_NU=5,N_LZ=4,N_RL=5,HAND=6,LIMIT=8,BALLS=3;
-const LPT={2:[3,1],3:[7,4,1],4:[7,5,3,1]};
+const LPT={1:[0],2:[3,1],3:[7,4,1],4:[7,5,3,1]};
 const COLS=['#7cc4c8','#e7b84a','#b9a3ff','#f0847a'];
 const NAMES=['You','Ace','Rookie','Wizard'];
 const BOLD={Ace:.35,Rookie:.12,Wizard:.6};
@@ -103,7 +103,10 @@ export function setCfg(v){CFG=v}
 const mach=()=>S.cm||M[S.order[S.mi]];
 const objById=id=>mach().obj.find(o=>o.id===id);
 const cur=()=>S.players[S.cur];
-const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+// Random numbers: seeded per game when S.rs is set (daily challenge: everyone gets the same shuffles), otherwise Math.random.
+function rnd(){if(S&&typeof S.rs==='number'){S.rs=(S.rs+0x6D2B79F5)|0;let t=S.rs;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}return Math.random()}
+export function seedOf(str){let h=2166136261;for(const c of String(str)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h|0}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function newDeck(){const d=[];for(const k of SHOTS)for(let i=0;i<COPIES;i++)d.push(k);for(let i=0;i<N_NU;i++)d.push('NU');for(let i=0;i<N_LZ;i++)d.push('LZ');for(let i=0;i<N_RL;i++)d.push('RL');return shuffle(d)}
 function deal1(){if(!S.deck.length){if(!S.disc.length)return null;S.deck=shuffle(S.disc);S.disc=[]}return S.deck.pop()}
 function sortHand(p){p.hand.sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b))}
@@ -154,7 +157,7 @@ function complete(p,o){
 function powerUp(p,o){
  if(o.pw==='kb'){const w=S.warn;S.warn=Math.max(0,S.warn-2);S.pwTxt=w?`Warnings ${w} \u2192 ${S.warn}`:'No warnings to clear';log(`Kickback! ${p.name}: ${S.pwTxt}`)}
  else if(o.pw==='pf'){S.pfx=2;S.pwTxt='Objectives score double this ball';log(`2\u00d7 Playfield for the rest of ${p.name}'s ball`)}
- else if(o.pw==='my'){const opts=['draw','bonus','nudge'];if(S.warn>0)opts.push('warn','warn');const k=opts[Math.floor(Math.random()*opts.length)];
+ else if(o.pw==='my'){const opts=['draw','bonus','nudge'];if(S.warn>0)opts.push('warn','warn');const k=opts[Math.floor(rnd()*opts.length)];
   if(k==='draw'){let g=0;for(let i=0;i<2;i++){const c=deal1();if(c){p.hand.push(c);g++}}sortHand(p);S.pwTxt=`Draw ${g} card${g===1?'':'s'}`}
   else if(k==='warn'){S.warn--;S.pwTxt='\u22121 warning'}
   else if(k==='nudge'){let i=S.deck.indexOf('NU'),src=S.deck;if(i<0){i=S.disc.indexOf('NU');src=S.disc}if(i>=0){src.splice(i,1);p.hand.push('NU');sortHand(p);S.pwTxt='Free Nudge (wild)'}else{S.kept=(S.kept||0)+2;syncPot();S.pwTxt='+20K bonus'}}
@@ -254,8 +257,9 @@ function endMachine(){
   for(let k=i;k<=j;k++){const p=ps[srt[k]];p.lp=fmt(p.lp+g);if(i===0)p.wins++;res.push({name:p.name,color:p.color,ms:p.ms,place:i+1,g})}
   i=j+1}
  S.res=res;for(const p of ps){if(p.ms>=100)earn(p,'million');(p.mss=p.mss||[])[S.mi]=p.ms}
- if(S.mi>=2){const top=Math.max(...ps.map(p=>p.lp));for(const p of ps){if(p.lp===top)earn(p,'win');if(!p.tilts)earn(p,'clean')}}
- S.phase=S.mi>=2?'over':'between';E.render()}
+ const last=S.mi>=(S.nm||3)-1;
+ if(last&&ps.length>1&&!S.daily){const top=Math.max(...ps.map(p=>p.lp));for(const p of ps){if(p.lp===top)earn(p,'win');if(!p.tilts)earn(p,'clean')}}
+ S.phase=last?'over':'between';E.render()}
 
 // ---- bots
 function need(p,c){
@@ -289,8 +293,9 @@ function botStep(){
 
 
 export function createGame(players: any[], opts: any = {}){
- setS({phase:'play',bankOpt:!!opts.bank,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
+ setS({phase:'play',rs:typeof opts.seed==='number'?opts.seed:undefined,nm:opts.nm||3,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
  players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0}));
+ S.order=opts.machines?opts.machines.slice(0,S.nm):shuffle(M.map((_,i)=>i)).slice(0,S.nm);
  S.anyTime=opts.anyTime!==false;S.modeBonus=opts.modeBonus!==false;S.keepBonus=opts.keepBonus!==false;
  startMachine();return S}
 

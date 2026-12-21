@@ -28,7 +28,9 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, dev TEXT, v TEXT, t TEXT, d TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS events_ts ON events(ts)`);
     // community: ranked results, friends, invites, leagues, public tables
-    for (const q of ['ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0',
+    for (const q of ['ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN rating REAL DEFAULT 1000',
+      'ALTER TABLE users ADD COLUMN rgames INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN leaves INTEGER DEFAULT 0',
+
       'ALTER TABLE results ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE nights ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN code TEXT']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_code ON users(code)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
@@ -36,9 +38,11 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY AUTOINCREMENT, src INTEGER, dst INTEGER, room TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS leagues (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, venue TEXT, lat REAL, lng REAL, radius REAL, night TEXT, goal_n INTEGER, jkey TEXT, created INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS dailies (day TEXT, who TEXT, uid INTEGER, name TEXT, code TEXT, score INTEGER DEFAULT 0, done INTEGER DEFAULT 0, ts INTEGER, PRIMARY KEY (day, who))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pushsubs (endpoint TEXT PRIMARY KEY, uid INTEGER, p256dh TEXT, auth TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS blocks (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, src INTEGER, dst INTEGER, reason TEXT, ts INTEGER, done INTEGER DEFAULT 0)`);
+    for (const q of ['ALTER TABLE leagues ADD COLUMN night_dow INTEGER', 'ALTER TABLE leagues ADD COLUMN night_min INTEGER']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS lmembers (lid INTEGER, uid INTEGER, ts INTEGER, PRIMARY KEY (lid, uid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pub (code TEXT PRIMARY KEY, info TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS live (who TEXT PRIMARY KEY, uid INTEGER, ts INTEGER, d TEXT)`);
@@ -50,21 +54,87 @@ export class Accounts extends DurableObject {
       this.sql.exec('INSERT INTO leagues (slug, name, venue, lat, lng, radius, night, goal_n, jkey, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         'flippins', 'Flippins League', 'Flippins Bar/Arcade, 375 King St, Fredericton', 45.9612, -66.6423, 200, 'Thursdays 7 pm', 100, rnd(10), Date.now());
     }
+    this.ensureSchedule();
   }
   q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
+  ensureSchedule() { this.sql.exec("UPDATE leagues SET night_dow = 4, night_min = 1140 WHERE slug = 'flippins' AND night_dow IS NULL"); }
 
   // ---- games recorded by the game server (the only ones that count for leaderboards)
   async recordMachine(g) {
     const now = Date.now();
     for (const p of g.players) if (p.uid) this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)',
-      now, p.uid, 'online', String(g.machine).slice(0, 40), p.score | 0, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0);
+      now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), p.score | 0, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0);
     return true;
   }
   async recordNight(g) {
     const now = Date.now();
     for (const p of g.players) if (p.uid) this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards, ranked) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)',
-      now, p.uid, 'online', +p.lp || 0, p.place | 0, g.n | 0, p.mb | 0, p.wz | 0, g.ranked ? 1 : 0);
+      now, p.uid, g.mode || 'online', +p.lp || 0, p.place | 0, g.n | 0, p.mb | 0, p.wz | 0, g.ranked ? 1 : 0);
+    if (!g.ranked) return { ok: true };
+    // Rating (Elo, every pair of people at the table; leaving counts as last place)
+    const ps = g.players.filter((p) => p.uid);
+    const R = Object.fromEntries(ps.map((p) => [p.uid, (this.q('SELECT rating FROM users WHERE id = ?', p.uid)[0] || {}).rating || 1000]));
+    const K = 32 / Math.max(1, ps.length - 1), deltas = {};
+    for (const a of ps) {
+      let dl = 0;
+      for (const b of ps) if (a !== b) { const sc = a.place < b.place ? 1 : a.place === b.place ? 0.5 : 0; dl += K * (sc - 1 / (1 + 10 ** ((R[b.uid] - R[a.uid]) / 400))); }
+      deltas[a.uid] = Math.round(dl);
+    }
+    const ratings = {};
+    for (const p of ps) {
+      this.sql.exec('UPDATE users SET rating = ?, rgames = rgames + 1, leaves = leaves + ? WHERE id = ?', R[p.uid] + deltas[p.uid], p.left ? 1 : 0, p.uid);
+      ratings[p.uid] = Math.round(R[p.uid] + deltas[p.uid]);
+    }
+    return { ok: true, deltas, ratings };
+  }
+
+  // ---- daily challenge: the first table someone starts each day is their official try
+  async dailyStart(day, who, uid, name, code) {
+    this.sql.exec('INSERT OR IGNORE INTO dailies (day, who, uid, name, code, ts) VALUES (?, ?, ?, ?, ?, ?)', day, who, uid, name, code, Date.now());
+    const r = this.q('SELECT code FROM dailies WHERE day = ? AND who = ?', day, who)[0];
+    return { official: !!r && r.code === code };
+  }
+  async dailyFinish(day, who, code, score) {
+    this.sql.exec('UPDATE dailies SET score = ?, done = 1, ts = ? WHERE day = ? AND who = ? AND code = ? AND done = 0', score | 0, Date.now(), day, who, code);
     return true;
+  }
+  streakOf(who, today) {
+    const days = this.q('SELECT day FROM dailies WHERE who = ? AND done = 1 ORDER BY day DESC LIMIT 400', who).map((r) => r.day);
+    let n = 0, d = new Date(today + 'T12:00:00Z');
+    if (days[0] !== today) d = new Date(d.getTime() - 864e5); // today not played yet: the streak runs to yesterday
+    for (const day of days) { const want = d.toISOString().slice(0, 10); if (day === want) { n++; d = new Date(d.getTime() - 864e5); } else if (day < want) break; }
+    return n;
+  }
+  async dailyBoard(day, who) {
+    const top = this.q(`SELECT x.name, x.score, x.uid FROM dailies x JOIN users u ON u.id = x.uid WHERE x.day = ? AND x.done = 1 AND u.banned = 0 ORDER BY x.score DESC, x.ts LIMIT 20`, day);
+    const me = who ? this.q('SELECT score, done, code FROM dailies WHERE day = ? AND who = ?', day, who)[0] || null : null;
+    const rank = me && me.done ? this.q('SELECT COUNT(*) n FROM dailies x JOIN users u ON u.id = x.uid WHERE x.day = ? AND x.done = 1 AND x.score > ?', day, me.score)[0].n + 1 : null;
+    const players = this.q('SELECT COUNT(*) n FROM dailies WHERE day = ? AND done = 1', day)[0].n;
+    return { day, top, me: me ? { score: me.score, done: !!me.done, started: true, rank } : null, players, streak: who ? this.streakOf(who, day) : 0 };
+  }
+
+  // ---- timed jobs (every 15 minutes): league night reminders and daily-streak nudges
+  async cronTick(now) {
+    this.ensureSchedule();
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }).formatToParts(now).map((x) => [x.type, x.value]));
+    const today = `${parts.year}-${parts.month}-${parts.day}`, mins = +parts.hour * 60 + +parts.minute, dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
+    const once = (k) => { if (this.q('SELECT 1 FROM kv WHERE k = ?', k)[0]) return false; this.sql.exec('INSERT INTO kv (k, v) VALUES (?, ?)', k, String(now)); return true; };
+    let sent = 0;
+    for (const l of this.q('SELECT id, slug, name, night, night_dow, night_min FROM leagues WHERE night_dow IS NOT NULL')) {
+      const lead = l.night_min - mins;
+      if (l.night_dow === dow && lead > 0 && lead <= 60 && once(`lgrem:${l.id}:${today}`)) {
+        const t = `${((l.night_min / 60 | 0) + 11) % 12 + 1}${l.night_min % 60 ? ':' + String(l.night_min % 60).padStart(2, '0') : ''} ${l.night_min >= 720 ? 'pm' : 'am'}`;
+        for (const m of this.q('SELECT uid FROM lmembers WHERE lid = ?', l.id)) sent += await this.notify(m.uid, { title: l.name + ' tonight', body: `League night starts at ${t}. Tap to open the league table.`, url: `/league-night/?open=league&slug=${l.slug}`, tag: 'lg-' + l.id });
+      }
+    }
+    if (mins >= 19 * 60 && mins < 19 * 60 + 15 && once('dsrem:' + today)) {
+      const yest = new Date(new Date(today + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10);
+      for (const r of this.q(`SELECT DISTINCT x.uid FROM dailies x WHERE x.day = ? AND x.done = 1 AND x.uid IS NOT NULL AND x.uid NOT IN (SELECT uid FROM dailies WHERE day = ? AND uid IS NOT NULL)`, yest, today)) {
+        const st = this.streakOf('u' + r.uid, today);
+        if (st >= 2) sent += await this.notify(r.uid, { title: `Keep your ${st}-day streak`, body: 'Today\u2019s daily challenge is waiting.', url: '/league-night/?open=daily', tag: 'daily' });
+      }
+    }
+    return { sent };
   }
 
   // ---- friends
@@ -87,6 +157,7 @@ export class Accounts extends DurableObject {
     const requests = this.q('SELECT u.id, u.name FROM freq r JOIN users u ON u.id = r.src WHERE r.dst = ? ORDER BY r.ts', uid);
     const sent = this.q('SELECT u.id, u.name FROM freq r JOIN users u ON u.id = r.dst WHERE r.src = ? ORDER BY r.ts', uid);
     const invites = this.q(`SELECT i.id, i.room, i.ts, u.name FROM invites i JOIN users u ON u.id = i.src WHERE i.dst = ? AND i.ts > ? ORDER BY i.ts DESC LIMIT 5`, uid, now - 15 * 60e3);
+    const me = this.q('SELECT ROUND(rating) rating, rgames, leaves FROM users WHERE id = ?', uid)[0] || {};
     const leagues = this.q('SELECT l.slug, l.name FROM lmembers m JOIN leagues l ON l.id = m.lid WHERE m.uid = ?', uid);
     const blocked = this.q('SELECT u.id, u.name FROM blocks b JOIN users u ON u.id = b.b WHERE b.a = ?', uid);
     const live = this.q(`SELECT u.id, u.name, l.d, l.ts, (SELECT 1 FROM friends f WHERE f.a = ?1 AND f.b = u.id) fr
@@ -95,7 +166,7 @@ export class Accounts extends DurableObject {
       AND l.uid NOT IN (SELECT b FROM blocks WHERE a = ?1) ORDER BY l.ts DESC LIMIT 12`, uid, now - 150e3)
       .map((r) => { const d = JSON.parse(r.d); return { id: r.id, name: r.name, rel: r.fr ? 'friend' : 'league', w: d.w, code: d.w === 'online' || d.w === 'lobby' ? d.code : '', m: d.m, mi: d.mi, ball: d.ball }; })
       .filter((x) => x.w !== 'menu');
-    return { code: this.myCode(uid), friends, requests, sent, invites, leagues, blocked, live, banned: this.banned(uid) };
+    return { code: this.myCode(uid), friends, requests, sent, invites, leagues, blocked, live, banned: this.banned(uid), rating: me.rating, rgames: me.rgames, leaves: me.leaves };
   }
   async friendOp(uid, op, arg) {
     let id = +arg.id || 0;
@@ -190,6 +261,7 @@ export class Accounts extends DurableObject {
     const rel = viewer === id ? 'me' : this.areFriends(viewer, id) ? 'friend' : this.q('SELECT 1 FROM freq WHERE src = ? AND dst = ?', viewer, id)[0] ? 'sent' : this.q('SELECT 1 FROM freq WHERE src = ? AND dst = ?', id, viewer)[0] ? 'asked' : null;
     if (!rel && !this.shareLeague(viewer, id)) return { id, name: u.name, rel: null, limited: true };
     const ranked = this.q('SELECT COUNT(*) n, SUM(place = 1) wins, SUM(lp) lp FROM nights WHERE uid = ? AND ranked = 1', id)[0];
+    Object.assign(ranked, this.q('SELECT ROUND(rating) rating, rgames, leaves FROM users WHERE id = ?', id)[0] || {});
     const best = this.q('SELECT machine, MAX(score) score, MAX(ranked) ranked FROM results WHERE uid = ? GROUP BY machine ORDER BY machine', id);
     const solo = this.q("SELECT machine, MAX(score) score FROM results WHERE uid = ? AND ranked = 0 GROUP BY machine ORDER BY machine", id);
     const cards = this.q('SELECT k, ts FROM collect WHERE uid = ? ORDER BY ts DESC', id);
@@ -253,6 +325,7 @@ export class Accounts extends DurableObject {
     if (this.leagueBySlug(slug)) this.sql.exec('UPDATE leagues SET name = ?, venue = ?, lat = ?, lng = ?, radius = ?, night = ?, goal_n = ? WHERE slug = ?', ...v, slug);
     else this.sql.exec('INSERT INTO leagues (name, venue, lat, lng, radius, night, goal_n, slug, jkey, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...v, slug, rnd(10), Date.now());
     if (o.newKey) this.sql.exec('UPDATE leagues SET jkey = ? WHERE slug = ?', rnd(10), slug);
+    if (o.night_dow !== undefined) { const dw = o.night_dow === '' ? null : Math.max(0, Math.min(6, +o.night_dow)); const tm = /^(\d{1,2}):(\d{2})$/.exec(String(o.night_time || '')); this.sql.exec('UPDATE leagues SET night_dow = ?, night_min = ? WHERE slug = ?', dw, tm ? Math.min(1439, +tm[1] * 60 + +tm[2]) : null, slug); }
     return { ok: true };
   }
   async adminLeagueKick(slug, uid) { return this.leagueLeave(uid, slug); }
@@ -427,7 +500,7 @@ export class Accounts extends DurableObject {
     if (!u) return false;
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', u.id);
     for (const t of ['DELETE FROM collect WHERE uid = ?', 'DELETE FROM lmembers WHERE uid = ?', 'DELETE FROM friends WHERE a = ?1 OR b = ?1', 'DELETE FROM freq WHERE src = ?1 OR dst = ?1',
-      'DELETE FROM invites WHERE src = ?1 OR dst = ?1', 'DELETE FROM blocks WHERE a = ?1 OR b = ?1', 'DELETE FROM pushsubs WHERE uid = ?', 'UPDATE results SET uid = NULL WHERE uid = ?', 'UPDATE nights SET uid = NULL WHERE uid = ?', 'UPDATE events SET uid = NULL WHERE uid = ?']) this.sql.exec(t, u.id);
+      'DELETE FROM invites WHERE src = ?1 OR dst = ?1', 'DELETE FROM blocks WHERE a = ?1 OR b = ?1', 'DELETE FROM pushsubs WHERE uid = ?', 'UPDATE dailies SET uid = NULL, name = \'(deleted)\' WHERE uid = ?', 'UPDATE results SET uid = NULL WHERE uid = ?', 'UPDATE nights SET uid = NULL WHERE uid = ?', 'UPDATE events SET uid = NULL WHERE uid = ?']) this.sql.exec(t, u.id);
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     return true;
   }

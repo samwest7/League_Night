@@ -1,6 +1,6 @@
 // Stats, leaderboards, collectibles and analytics for flippergames.ca.
 import { cookies, currentUser } from './auth.js';
-import { COLLECTIBLES } from '../src/engine/game.ts';
+import { COLLECTIBLES, seedOf, M } from '../src/engine/game.ts';
 import qrcode from 'qrcode-generator';
 
 const acct = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site'));
@@ -48,6 +48,13 @@ export async function handleApi(req, env, url) {
     const lb = await acct(env).leaderboard(weekStart());
     if (user) lb.friends = await acct(env).friendsBoard(user.id, weekStart());
     return json(lb);
+  }
+  if (p === '/api/daily' && req.method === 'GET') { // today's challenge: machine, leaderboard, your result and streak
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
+    const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
+    const who = user ? 'u' + user.id : dev;
+    const mi = (seedOf('m' + day) >>> 0) % M.length;
+    return json(Object.assign(await acct(env).dailyBoard(day, who), { machine: M[mi].name }));
   }
   if (p === '/api/leagues/near' && req.method === 'GET') { // the location is only compared, never stored
     const lat = +url.searchParams.get('lat'), lng = +url.searchParams.get('lng');

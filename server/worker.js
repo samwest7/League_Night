@@ -9,10 +9,14 @@ import { handleApi } from './api.js';
 export { Room, Accounts };
 
 const API = new Set(['/api/ev', '/api/results', '/api/collect', '/api/me/stats', '/api/leaderboard', '/api/admin/summary', '/api/tables', '/api/leagues/near', '/api/league', '/api/social', '/api/profile',
-  '/api/admin/leagues', '/api/admin/live', '/api/push/key', '/api/push/sub', '/api/push/unsub', '/api/admin/pushtest', '/api/admin/reports', '/api/admin/mod', '/api/report', '/api/admin/history', '/api/hb', '/api/admin/qr', '/api/admin/league', '/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave']);
+  '/api/admin/leagues', '/api/admin/live', '/api/daily', '/api/push/key', '/api/push/sub', '/api/push/unsub', '/api/admin/pushtest', '/api/admin/reports', '/api/admin/mod', '/api/report', '/api/admin/history', '/api/hb', '/api/admin/qr', '/api/admin/league', '/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave']);
 const CODE_RE = /^[A-Z0-9]{3,14}$/;
 
 export default {
+  // every 15 minutes: league night reminders and daily-streak nudges
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site')).cronTick(Date.now()));
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/health' || url.pathname === '/api/league-night/health') {

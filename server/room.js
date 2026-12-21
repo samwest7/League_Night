@@ -6,7 +6,9 @@ import { safeName } from './names.js';
 
 const MAX_PLAYERS = 4;
 const AWAY_MS = 120000;
-const IDLE_MS = 60000;            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
+const IDLE_MS = 60000;
+const SPEED = { normal: 700, fast: 260, instant: 60 }; // bot step delay for solo games
+const dayKey = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
 
@@ -57,12 +59,14 @@ export class Room extends DurableObject {
           const stale = !d.S || d.S.phase === 'over' || Date.now() - d.at > IDLE_CLOSE_MS;
           const ownerHere = d.owner && d.owner !== p.id && online.has(d.owner);
           if (!stale || ownerHere) { ws.send(JSON.stringify({ t: 'err', code: 'code_taken' })); ws.close(4000, 'code taken'); return; }
-          this.d = { code: d.code, owner: p.id, lobby: [], bots: 0, S: null, ak: {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub };
+          this.d = { code: d.code, owner: p.id, lobby: [], bots: 0, S: null, ak: {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
+            solo: p.solo && typeof p.solo === 'object' ? { bots: Math.max(1, Math.min(3, p.solo.bots | 0)) } : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal' };
         } else if (!this.d.S && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner)))) {
           ws.send(JSON.stringify({ t: 'err', code: 'no_host' })); ws.close(4001, 'no game'); return;
         }
         att.id = p.id; att.nm = safeName(clean(p.nm) || 'Player'); ws.serializeAttachment(att);
         this.joined(att);
+        if (!this.d.S && this.d.owner === att.id && (this.d.solo || this.d.daily)) this.autoStart(att); // solo and daily games start right away
       }
       if (att.id && Array.isArray(p.q)) this.actions(att, p.q);
       return;
@@ -81,6 +85,9 @@ export class Room extends DurableObject {
       this.d.lastAct = Date.now();
       return this.changed();
     }
+    if (m.t === 'speed' && SPEED[m.v]) { this.d.speed = m.v; return this.changed(); }
+    if (m.t === 'skip' && this.d.S && this.humans() <= 1) { this.withGame(() => { this.d.skipKey = G.S.mi + ':' + G.S.cur; }); return this.changed(); }
+    if (m.t === 'leave') return this.leave(att);
     if (m.t === 'start') return this.start(att, m.bots);
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
@@ -108,6 +115,7 @@ export class Room extends DurableObject {
           pl = G.S.players.find((x) => x.pid && !online.has(x.pid) && x.name.toLowerCase() === att.nm.toLowerCase());
           if (pl) { pl.pid = att.id; this.toast(pl.name + ' rejoined'); }
         }
+        if (pl && pl.left) pl = null; // left for good
         if (pl && (pl.away || pl.idle)) { pl.away = false; pl.idle = false; pl.bot = false; this.toast(pl.name + ' is back'); }
       });
     }
@@ -144,6 +152,46 @@ export class Room extends DurableObject {
     this.changed();
   }
 
+  humans() { return this.d.S ? this.d.S.players.filter((p) => p.pid && !p.left).length : 0; }
+  async autoStart(att) {
+    const d = this.d;
+    if (d.S || d.starting) return;
+    d.starting = true;
+    try {
+      if (d.daily) { // one machine, no bots, the same shuffles for everyone today
+        const day = dayKey(), mi = (G.seedOf('m' + day) >>> 0) % G.M.length;
+        const uid = att.uid ? +att.uid.slice(1) : null, who = att.uid || att.id;
+        let official = true;
+        if (this.env.ACCOUNTS) official = (await this.acct().dailyStart(day, who, uid, att.nm, d.code)).official;
+        this.withGame(() => { G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }], { seed: G.seedOf('d' + day), machines: [mi], nm: 1, daily: { day, official } }); G.S.players[0].pid = att.id; }, true);
+        d.dayWho = who;
+      } else {
+        const nb = d.solo.bots;
+        this.withGame(() => {
+          G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }].concat(G.NAMES.slice(1, 1 + nb).map((n, i) => ({ name: n, bot: true, color: PCOL[i + 1] }))), {});
+          G.S.players[0].pid = att.id;
+        }, true);
+      }
+      d.ak = {}; d.rec = {}; d.lastAct = Date.now(); d.ranked = false;
+    } finally { d.starting = false; }
+    this.changed();
+  }
+  acct() { return this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')); }
+  // Leaving for good. Against people a bot takes the seat (and a ranked game counts it); with only bots left, the table stops.
+  leave(att) {
+    const d = this.d;
+    if (!d.S) { d.lobby = d.lobby.filter((x) => x.id !== att.id); if (d.owner === att.id) d.owner = (d.lobby[0] || {}).id || null; return this.changed(); }
+    this.withGame(() => {
+      const pl = G.S.players.find((x) => x.pid === att.id);
+      if (!pl || pl.left) return;
+      pl.left = true; pl.bot = true; pl.idle = false; pl.away = false;
+      if (G.S.awayPid === pl.pid) G.S.awayPid = null;
+      this.toast(pl.name + ' left the game. A bot finishes for them.');
+    });
+    if (!this.humans()) d.dead = true;
+    this.changed();
+  }
+
   // ---- game
   actions(att, q) {
     const d = this.d;
@@ -154,7 +202,7 @@ export class Room extends DurableObject {
       for (const a of q.slice(-12)) {
         if (!a || typeof a.n !== 'number' || a.n <= (d.ak[att.id] || 0)) continue;
         d.ak[att.id] = a.n; changed = true; d.lastAct = Date.now();
-        if (pl) G.applyAction(pl, String(a.f), a.x);
+        if (pl && !pl.left) G.applyAction(pl, String(a.f), a.x);
       }
     });
     if (changed) this.changed();
@@ -196,6 +244,7 @@ export class Room extends DurableObject {
     const d = this.d;
     if (!d || !d.S) return;
     let next = null;
+    if (d.dead) return;
     this.withGame(() => {
       const S = G.S;
       if (S.phase !== 'play') return;
@@ -206,7 +255,7 @@ export class Room extends DurableObject {
       if (gone) { if (S.awayPid !== p.pid) { S.awayPid = p.pid; d.awaySince = Date.now(); } }
       else if (S.awayPid) { S.awayPid = null; d.awaySince = 0; }
       S.awaySince = d.awaySince || 0;
-      if (p && p.bot) { next = [700, () => G.botStep()]; return; }
+      if (p && p.bot) { const fast = d.skipKey === S.mi + ':' + S.cur; next = [fast ? 40 : d.solo || d.daily ? SPEED[d.speed] || 700 : 700, () => G.botStep()]; return; }
       const auto = G.pendingAuto();
       if (auto) next = [auto[0], auto[1]];
       // idle turns: only when at least two people are playing
@@ -245,16 +294,26 @@ export class Room extends DurableObject {
     const A = this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site'));
     const uidOf = (p) => (p.pid && /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null);
     const n = S.players.length, ranked = !!d.ranked;
+    const mode = d.daily ? 'daily' : S.players.filter((p) => p.pid).length > 1 ? 'online' : 'solo';
+    if (d.daily) {
+      if (S.phase === 'over' && !d.rec.daily && S.daily && S.daily.official) { d.rec.daily = 1; A.dailyFinish(S.daily.day, d.dayWho, d.code, S.players[0].ms).catch(() => {}); }
+      if (S.phase === 'over' && !d.rec.dm) { d.rec.dm = 1; let machine = ''; this.withGame(() => { machine = G.mach().name; }); A.recordMachine({ machine, ranked: false, n: 1, mode, players: [{ uid: uidOf(S.players[0]), score: S.players[0].ms, place: 1, lp: 0 }] }).catch(() => {}); }
+      return;
+    }
     if (!d.rec['m' + S.mi] && S.res) {
       d.rec['m' + S.mi] = 1;
       let machine = ''; this.withGame(() => { machine = G.mach().name; });
-      const players = S.players.map((p) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g }; });
-      A.recordMachine({ machine, ranked, n, players }).catch(() => {});
+      const players = S.players.filter((p) => !p.left).map((p) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g }; });
+      A.recordMachine({ machine, ranked, n, mode, players }).catch(() => {});
     }
     if (S.phase === 'over' && !d.rec.night) {
       d.rec.night = 1;
-      const players = S.players.map((p) => ({ uid: uidOf(p), lp: p.lp, place: 1 + S.players.filter((q) => q.lp > p.lp).length, mb: p.mbTot || 0, wz: p.wzTot || 0 }));
-      A.recordNight({ ranked, n, players }).catch(() => {});
+      const players = S.players.map((p) => ({ uid: uidOf(p), left: !!p.left, lp: p.left ? 0 : p.lp, place: p.left ? n : 1 + S.players.filter((q) => !q.left && q.lp > p.lp).length, mb: p.mbTot || 0, wz: p.wzTot || 0 }));
+      A.recordNight({ ranked, n, mode, players }).then((r) => {
+        if (!r || !r.deltas || !d.S) return;
+        this.withGame(() => { G.S.rating = {}; for (const p of G.S.players) { const u = uidOf(p); if (u && r.deltas[u] != null) G.S.rating[p.pid] = { d: r.deltas[u], r: r.ratings[u] }; } });
+        this.changed();
+      }).catch(() => {});
     }
   }
   // A short summary of this table for the site owner's live dashboard (at most every 3 s).
@@ -292,7 +351,7 @@ export class Room extends DurableObject {
     const d = this.d;
     const owner = d.lobby.find((x) => x.id === d.owner);
     const base = { ln: 1, r: 'h', srv: 1, nm: owner ? owner.nm : 'Host', own: d.owner, code: d.code, ak: Object.assign({}, d.ak) };
-    base.pub = !!d.pub;
+    base.pub = !!d.pub; base.solo = !!(d.solo || d.daily); base.speed = d.speed;
     if (!d.S) {
       const online = this.onlineIds();
       const lob = d.lobby.filter((x) => online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm }));
@@ -305,7 +364,7 @@ export class Room extends DurableObject {
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
   viewFor(id, all) {
     const S = this.d.S;
-    const v = Object.assign({}, S, { deck: [], deckN: S.deck.length });
+    const v = Object.assign({}, S, { deck: [], deckN: S.deck.length, rs: undefined });
     v.players = S.players.map((p) => (p.pid === id || all ? p : Object.assign({}, p, { hand: [], handN: p.hand.length })));
     const c = S.players[S.cur];
     if (!c || c.pid !== id) { v.handIn = null; v.lzAsk = S.lzAsk ? { w: S.lzAsk.w } : S.lzAsk; }
