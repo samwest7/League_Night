@@ -234,8 +234,9 @@ function showModal(){
  b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.10';
+const APP_V='0.11';
 const CHANGES=[
+ ['0.11','Dec 21',['Use as many Nudges (wilds) as you like on one objective; \u2605 shows on partial progress too','Inlane header on two lines so the warning dots and Death Save never squish','Fixed the 2\u00d7 Playfield chip text']],
  ['0.10','Dec 21',['Powers: Mystery on every machine, plus Kickback or 2\u00d7 Playfield (once per ball)','Space Cowboy: multiball is now 5 Left Ramps','Alternating-shot modes on Haunted Lighthouse and Disco Inferno','3\u00d7 ball bonus after the 2\u00d7 mode (both reset each ball)','Death Save token shows when it\u2019s used','Beta notice, version and this changelog']],
  ['0.9','Dec 20',['Score objectives any time, even mid-flip','Modes pay part of their value as bonus','Pinball-size scores (70K, 500K\u2026)','Two-step extra ball','Simpler tutorial: one card plus short tips','\u2605 wild and 3\u00d7 bank badges on objectives']],
  ['0.8','Dec 20',['Lazarus removes 2 warnings; one Death Save per machine','Multiball clears warnings and ends with the ball','Lineup reshuffles on 4 of a kind','Steadier online play: reconnect, rejoin, host re-open']],
