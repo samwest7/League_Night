@@ -97,6 +97,9 @@ button:disabled{cursor:default}
 .meter i{width:11px;height:11px;border-radius:50%;background:#5a3a30;display:inline-block}
 .meter i.on{background:var(--red);box-shadow:0 0 6px var(--red)}
 .lanehead .sp{flex:1}
+.lhl{display:flex;flex-direction:column;gap:4px;min-width:0}.lhl b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.lhi{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;min-height:26px}.lhi>*{flex-shrink:0}.lhi #dsave,.lhi #pfchip,.lhi #lanewarn{margin-left:0}
+.lanehead .bonus{flex-shrink:0;align-self:center}
 .bonus{background:linear-gradient(180deg,#3d2420,#2a1714);border:2px solid var(--gold);border-radius:10px;padding:2px 10px;color:var(--gold);font:400 17px/1.2 Bungee,'Barlow Condensed',sans-serif;letter-spacing:.5px;box-shadow:0 0 10px rgba(231,184,74,.25);white-space:nowrap}.bonus small{font:700 10px Barlow,sans-serif;opacity:.85;margin-right:4px;letter-spacing:1px}.bonus em{font-style:normal;background:#e7b84a;color:#2b1714;border-radius:6px;padding:0 4px;margin-left:5px;font-size:13px}.bonus.pop{animation:bpop .6s ease-out}@keyframes bpop{0%{transform:scale(1)}30%{transform:scale(1.35);box-shadow:0 0 22px rgba(231,184,74,.9)}100%{transform:scale(1)}}.bonus.zero{opacity:.55;box-shadow:none}.bplus{position:absolute;font:400 22px Bungee,sans-serif;color:#ffd970;text-shadow:0 2px 0 #000;pointer-events:none;animation:up 1.1s ease-out forwards;z-index:60}
 #lane{display:flex;gap:5px;overflow-x:auto;min-height:82px;align-items:center;border:2px dashed var(--line);border-radius:12px;padding:4px 6px}
 #lane.live{border-color:rgba(231,184,74,.7)}
@@ -273,7 +276,7 @@ button:disabled{cursor:default}
 <div id="table">
 <div class="steps" id="steps"></div>
 <div id="coach2"></div>
-<div class="lanehead"><b id="lanelab">Inlane</b><span class="meter" id="wm"></span><span id="wtxt"></span><span id="dsave" title="Death Save: one per machine"></span><span id="pfchip" hidden>2\u00d7 PF</span><span id="lanewarn" aria-live="polite"></span><span class="sp"></span><span class="bonus" id="bn">Bonus 0</span></div>
+<div class="lanehead"><div class="lhl"><b id="lanelab">Inlane</b><div class="lhi"><span class="meter" id="wm"></span><span id="wtxt"></span><span id="dsave" title="Death Save: one per machine"></span><span id="pfchip" hidden>2× PF</span><span id="lanewarn" aria-live="polite"></span></div></div><span class="sp"></span><span class="bonus" id="bn">Bonus 0</span></div>
 <div id="drawer"><div class="dh"><span class="pick"><i class="arr">▼</i> <b id="dhint"></b></span><span class="dsub">Shot Lineup or blind Deck</span></div><div id="lineup"></div></div>
 <div id="lane"></div>
 <div id="hand"></div>
@@ -496,7 +499,7 @@ const RULES=`<ul>
 <li><b>Discards</b> score nothing, but they make room for fresh cards when you refill next ball.</li>
 <li><b>Bank shot:</b> when completing an objective, 3 of the same shot (from your hand, inlane, or both) count as one wild shot. You don't take a card; the 3 are discarded with the set.</li>
 <li><b>Shooting:</b> play objectives from your hand and inlane together; inlane cards used this way still count toward your bonus (a Settings option can turn this off). When you tap End ball, your whole ball bonus is banked and the inlane is discarded. Some objectives are marked <b>2\u00d7 ball bonus</b>: completing one doubles that ball's banked bonus. Once it's done, a harder <b>3\u00d7 ball bonus</b> objective unlocks that triples it. Both reset when the ball ends, so you earn the 2\u00d7 again each ball before the 3\u00d7 opens (the 2\u00d7 mode still counts toward Wizard Mode once you've done it). The bonus display shows the base value with the \u00d72 or \u00d73 beside it. Hand limit is 8 at the end of your ball.</li>
-<li><b>Special cards:</b> <b>Nudge</b> is wild (one per set). <b>Return Lane</b>: play it any time, now or on a later ball, to remove 1 warning. <b>Lazarus</b>: like a Return Lane but removes 2 warnings (flipped, it clears 2 on the spot and is discarded with no bonus).</li>
+<li><b>Special cards:</b> <b>Nudge</b> is wild, and you can use as many as you like in one set. <b>Return Lane</b>: play it any time, now or on a later ball, to remove 1 warning. <b>Lazarus</b>: like a Return Lane but removes 2 warnings (flipped, it clears 2 on the spot and is discarded with no bonus).</li>
 <li><b>Death Save:</b> each player gets one per machine. When a flip would tilt you, use it to discard that card and keep your ball, or take the tilt and save it for a later ball. The green \u271a by your name shows it's still available.</li>
 <li>Each machine's ranking pays league points (7/5/3/1 with 4 players). Most league points after 3 machines wins.</li></ul>`;
 
@@ -532,13 +535,14 @@ function alloc(p,o){
  const pool=p.hand.map((c,i)=>({z:'h',i,c})).concat(S.lane.map((c,i)=>({z:'l',i,c,v:(S.laneV||[])[i]||0})));
  const used=new Set(),pick=[],cover=o.r.map(()=>false);
  o.r.forEach((t,k)=>{const e=pool.findIndex((x,j)=>!used.has(j)&&x.c===t);if(e>=0){used.add(e);pick.push(pool[e]);cover[k]=true}});
- let bank=null;const bankAt=[];let nuAt=-1;
- if(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e>=0){used.add(e);pick.push(pool[e]);nuAt=cover.indexOf(false);cover[nuAt]=true}}
+ let bank=null;const bankAt=[],nuAts=[];
+ while(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e<0)break;used.add(e);pick.push(pool[e]);const k=cover.indexOf(false);cover[k]=true;nuAts.push(k)}
+ const nuAt=nuAts.length?nuAts[0]:-1;
  while(cover.includes(false)){
   let bestT=null,bestCost=1e9;
   for(const t of SHOTS){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}}
   if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
- const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,nuAt,laneVal,cost:S.keepBonus?0:laneVal}}
+ const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,nuAt,nuAts,laneVal,cost:S.keepBonus?0:laneVal}}
 function removeCards(p,list){
  const ls=list.filter(x=>x.z==='l').map(x=>x.i).sort((a,b)=>b-a),hs=list.filter(x=>x.z==='h').map(x=>x.i).sort((a,b)=>b-a);
  const out=[];ls.forEach(i=>{out.push(S.lane.splice(i,1)[0]);S.laneV.splice(i,1)});hs.forEach(i=>out.push(p.hand.splice(i,1)[0]));if(ls.length)syncPot();return out}
@@ -804,7 +808,7 @@ function cardHtml(c,cls,attrs,val){
  const v=val?`<i class="valm">+${PK(val)}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB'};
-function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
+function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
 function ptsHtml(o){const b=modeB(o),m=S&&S.pfx>1?S.pfx:1;return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)} bonus</em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
@@ -819,7 +823,7 @@ function tileHtml(o,p,opt){
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
  const tag=ready?'button':'div';
- return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PF(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.ok?a.nuAt:-1)}</div>${ptsHtml(o)}</${tag}>`}
+ return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PF(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>${ptsHtml(o)}</${tag}>`}
 function objectivesHtml(p){
  const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
  let chain;
@@ -891,8 +895,9 @@ function showModal(){
  b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.10';
+const APP_V='0.11';
 const CHANGES=[
+ ['0.11','Dec 21',['Use as many Nudges (wilds) as you like on one objective; \u2605 shows on partial progress too','Inlane header on two lines so the warning dots and Death Save never squish','Fixed the 2\u00d7 Playfield chip text']],
  ['0.10','Dec 21',['Powers: Mystery on every machine, plus Kickback or 2\u00d7 Playfield (once per ball)','Space Cowboy: multiball is now 5 Left Ramps','Alternating-shot modes on Haunted Lighthouse and Disco Inferno','3\u00d7 ball bonus after the 2\u00d7 mode (both reset each ball)','Death Save token shows when it\u2019s used','Beta notice, version and this changelog']],
  ['0.9','Dec 20',['Score objectives any time, even mid-flip','Modes pay part of their value as bonus','Pinball-size scores (70K, 500K\u2026)','Two-step extra ball','Simpler tutorial: one card plus short tips','\u2605 wild and 3\u00d7 bank badges on objectives']],
  ['0.8','Dec 20',['Lazarus removes 2 warnings; one Death Save per machine','Multiball clears warnings and ends with the ball','Lineup reshuffles on 4 of a kind','Steadier online play: reconnect, rejoin, host re-open']],
@@ -951,7 +956,7 @@ const TUT={
  warn:['#wm','Warning','Each red ! card adds one. A 3rd warning tilts your ball.'],
  dsave:['#dsave','Death Save','Next warning tilts. Once per machine, this can cancel a tilt. You choose when.'],
  heal:['#hand .suggest','Remove warnings','Tap a green-arrow card. Return Lane \u22121, Lazarus \u22122.'],
- wild:['#objs .wdstar','\u2605 Wild','Your Nudge fills the starred shot. One Nudge covers one objective.','.tile'],
+ wild:['#objs .wdstar','\u2605 Wild','Each \u2605 shot is filled by one of your Nudges. You can use several on one objective.','.tile'],
  bank:['#objs .bkstar','3\u00d7 Bank shot','Three of the same shot count as one wild.','.tile'],
  mb:['#objs [data-id="jp"]','Multiball!','Warnings are reset. Jackpots are open until this ball ends.']};
 const SOFT={refill:1,warn:1,dsave:1,heal:1,wild:1,bank:1,mb:1};
