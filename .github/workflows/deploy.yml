@@ -88,7 +88,7 @@ jobs:
           npm run build
           node scripts/check.mjs
           mkdir -p ../_site/next
-          cp dist/index.html ../_site/next/index.html
+          cp -r dist/. ../_site/next/
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3

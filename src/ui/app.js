@@ -278,6 +278,7 @@ function homeHtml(){
  <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>
  <div class="hrow"><button class="hb" data-h="rules">How to play</button><button class="hb tutt${SET.tutDone?'':' on'}" data-h="tuttoggle" aria-pressed="${!SET.tutDone}">Tutorial<small>${SET.tutDone?'Off':'On'}</small></button></div>
  <button class="hb setb" data-h="more">\u2699 Settings</button>
+ ${installHtml()}
  <button class="betab" data-h="changes"><span class="beta">BETA</span> v${APP_V} \u00b7 still in development, expect bugs and frequent changes <u>What\u2019s new</u></button></div>`}
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
 function showHome(v){ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal()}
@@ -529,7 +530,7 @@ function getRoomApi(){if(SRV_URL)return Promise.resolve(serverRoomApi());if(ROOM
  ROOM_P=(async()=>{const pr=peerRoomApi();if(pr&&!IN_CLAUDE)return pr;
   if(IN_CLAUDE){try{const r=await window.claude.use('room');if(r)return r}catch(e){}}
   return pr})();return ROOM_P}
-const NET_URL=(location.protocol==='https:'&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname))?location.origin+location.pathname:'https://claude.ai/artifact/FoJw5fkn6HMR1zcdAypiNQ';
+const NET_URL=((location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname))?location.origin+location.pathname:'https://claude.ai/artifact/FoJw5fkn6HMR1zcdAypiNQ';
 const SELF_HOSTED=NET_URL!=='https://claude.ai/artifact/FoJw5fkn6HMR1zcdAypiNQ';
 const cleanName=s=>String(s||'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,14);
 function genCode(){const W=['KRAKEN','TILT','FLIPPER','BUMPER','SPINNER','ORBIT','JACKPOT','MULTIBALL','LANE','RAMP','DISCO','COMET','NUDGE','REPLAY'];return W[Math.floor(Math.random()*W.length)]+(10+Math.floor(Math.random()*90))}
@@ -832,8 +833,19 @@ $('home').addEventListener('click',e=>{
  else if(a==='startbots')newGame(['You'],ui.homeBots);
  else if(a==='startpass')newGame(ui.passNames.map((n,i)=>n.trim().slice(0,14)||'Player '+(i+1)),ui.passBots);
  else if(a==='resume'){const sv=store.get('ln_save',null);if(sv&&sv.players){setS(sv);S.passTo=S.passTo??null;$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)}}
+ else if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;showHome('main')})}}
+ else if(a==='iostip'){SET.iosTipOff=true;saveSet();showHome('main')}
  else if(a==='rules'||a==='settings'||a==='stats'||a==='changes'){ui.modal=a;showModal()}});
 hot?.snapshot?.(()=>S);
+// ---- installable app (PWA)
+let INSTALL=null;
+const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL=e;if(!$('home').hidden&&(ui.home||'main')==='main')showHome('main')});
+ window.addEventListener('appinstalled',()=>{INSTALL=null;toast('League Night is on your home screen')});
+ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
+ if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
 try{window.__ln={get NET(){return NET},get S(){return S},get ui(){return ui},render:()=>render()}}catch(e){}
 function boot(d){
