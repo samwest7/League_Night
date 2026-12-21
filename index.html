@@ -62,9 +62,9 @@ button:disabled{cursor:default}
 .sl.f{background:var(--c);border-style:solid;border-color:rgba(0,0,0,.25);color:var(--ink)}
 .sl em{position:absolute;bottom:-1px;right:0;font:700 8px/1 Barlow,sans-serif;font-style:normal;background:rgba(255,255,255,.85);border-radius:3px;padding:0 1px;color:var(--ink)}
 .coin{border-radius:50%;background:radial-gradient(circle at 35% 30%,#f8dc86,#cf9c36);border:2px solid #8a6a2a;display:grid;place-items:center;font:700 13px 'Barlow Condensed',sans-serif;color:var(--ink)}
-.tile.ready{box-shadow:0 0 0 3px var(--gold),0 2px 0 rgba(0,0,0,.35);animation:pulse .9s infinite alternate;cursor:pointer}
+.tile.ready{background:#fff7dc;box-shadow:0 0 0 3px var(--gold),0 0 14px 2px rgba(231,184,74,.55),0 2px 0 rgba(0,0,0,.35);animation:pulse .9s infinite alternate;cursor:pointer}
 .tile.ready .k{color:#8a5a00;font-weight:700}
-@keyframes pulse{to{box-shadow:0 0 0 5px rgba(231,184,74,.5),0 2px 0 rgba(0,0,0,.35)}}
+@keyframes pulse{to{box-shadow:0 0 0 5px rgba(231,184,74,.75),0 0 24px 6px rgba(231,184,74,.5),0 2px 0 rgba(0,0,0,.35)}}
 .tile.done{opacity:.55}
 .tile.done .os{display:none}
 .tile.done::after{content:"\2713";position:absolute;right:9px;bottom:4px;font:700 18px/1 Barlow,sans-serif;color:var(--green)}
@@ -219,7 +219,7 @@ button:disabled{cursor:default}
 #hand{height:96px}
 .pts{position:absolute;top:6px;right:6px;display:flex;align-items:baseline;gap:2px;background:#2b1714;color:#f2c450;border-radius:8px;padding:3px 7px 2px;font:400 16px/1 Bungee,'Barlow Condensed',sans-serif;box-shadow:inset 0 0 0 1px rgba(242,196,80,.35)}.pts small{font:800 9px Barlow,sans-serif;letter-spacing:.6px;color:#d7b169;text-transform:uppercase}
 .tile.next .pts,.tile.done .pts{background:#5a4a40;color:#e8dccb;box-shadow:none}.tile.done .pts small,.tile.next .pts small{color:#cbbba8}
-.ecrow .pts{position:static}.pts.sp{flex-direction:column;align-items:flex-end;gap:0;line-height:1;padding-top:3px;padding-bottom:3px}.pts.sp em{font:800 9px/1.1 Barlow,sans-serif;font-style:normal;color:#e7b84a;letter-spacing:.2px;white-space:nowrap}.tile.next .pts.sp em,.tile.done .pts.sp em{color:#cbbba8}
+.ecrow .pts{position:static}.pts.sp{flex-direction:row;align-items:center;gap:5px}.pts.sp em{font:800 10px/1 Barlow,sans-serif;font-style:normal;color:#e7b84a;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start}.pts.sp em i{font:700 8px/1 Barlow,sans-serif;font-style:normal;letter-spacing:.3px;opacity:.85}.tile.next .pts.sp em,.tile.done .pts.sp em{color:#cbbba8}
 .dmdwarn{position:fixed;z-index:64;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;background:rgba(13,6,5,.92);background-image:radial-gradient(rgba(255,170,60,.12) 1px,transparent 1.2px);background-size:4px 4px;border:2px solid #ffb03b;animation:dmdblink 1.7s steps(1) forwards}
 .dmdwarn b{font:400 34px/1 Bungee,sans-serif;letter-spacing:3px;color:#ffb03b;text-shadow:0 0 10px rgba(255,150,40,.9)}.dmdwarn small{font:700 11px Barlow,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#d9a25a}
 .dmdwarn.danger{border-color:#ff4d3a}.dmdwarn.danger b{color:#ff5a45;text-shadow:0 0 12px rgba(255,70,50,.95)}
@@ -809,7 +809,7 @@ function cardHtml(c,cls,attrs,val){
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB'};
 function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
-function ptsHtml(o){const b=modeB(o),m=S&&S.pfx>1?S.pfx:1;return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)} bonus</em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
+function ptsHtml(o){const b=modeB(o),m=S&&S.pfx>1?S.pfx:1;return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
  if(opt.preview){
@@ -819,7 +819,7 @@ function tileHtml(o,p,opt){
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
  let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const keys=[opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
- else if(ready)sub=(a.bank?tb('3\u00d7 BANK','bk'):'')+tb('SHOOT','go')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
+ else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
  const tag=ready?'button':'div';
@@ -895,8 +895,9 @@ function showModal(){
  b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.11';
+const APP_V='0.12';
 const CHANGES=[
+ ['0.12','Dec 21',['Ready objectives glow brighter and keep their 2\u00d7 / 3\u00d7 BONUS tags (no more SHOOT pill)','Points and bonus share one line on mode tiles']],
  ['0.11','Dec 21',['Use as many Nudges (wilds) as you like on one objective; \u2605 shows on partial progress too','Inlane header on two lines so the warning dots and Death Save never squish','Fixed the 2\u00d7 Playfield chip text']],
  ['0.10','Dec 21',['Powers: Mystery on every machine, plus Kickback or 2\u00d7 Playfield (once per ball)','Space Cowboy: multiball is now 5 Left Ramps','Alternating-shot modes on Haunted Lighthouse and Disco Inferno','3\u00d7 ball bonus after the 2\u00d7 mode (both reset each ball)','Death Save token shows when it\u2019s used','Beta notice, version and this changelog']],
  ['0.9','Dec 20',['Score objectives any time, even mid-flip','Modes pay part of their value as bonus','Pinball-size scores (70K, 500K\u2026)','Two-step extra ball','Simpler tutorial: one card plus short tips','\u2605 wild and 3\u00d7 bank badges on objectives']],
