@@ -290,3 +290,76 @@ export function createGame(players,opts={}){
 
 export const E={render(){},schedule(){},cancel(){},complete,useRL,takeRow,takeDeck,flip,tilt,finishBall,startBall,endMachine};
 export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAMES,BOLD,DEF_M,PU,PF,PK,PWD,PWN,BXM,kind,machToCfg,cfgToMach,DEF_DECK,defCfg,CFG,M,migCfg,validCfg,applyCfg,fmt,mach,objById,cur,shuffle,newDeck,deal1,sortHand,log,gain,syncPot,busy,canPlay,modeB,cardsOf,needDone,avail,alloc,removeCards,complete,powerUp,discardCards,useRL,COST2,fixRow,takeRow,fixTakes,takeDeck,canFlip,flip,useLazarus,refuseLazarus,tilt,drain,endBall,finishBall,startGame,startMachine,startBall,endMachine,need,botStep};
+
+// ---------------------------------------------------------------------------
+// Game-record layer: ball recaps, effect cues and the hand-in marker are game
+// state (the server sends them to every phone), so they live here, not in the UI.
+{
+ const _startBall=E.startBall;
+ E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.newLane=false;_startBall()};
+ const _useRL=E.useRL;
+ E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
+ const _complete=E.complete;
+ E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const r=_complete(p,o);
+  if(r){S.ballRec&&S.ballRec.obj.push({n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
+   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',mb:!!o.mb,wz:!!o.needs,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed};S.resumed=0}
+  return r};
+ const _flip=E.flip;
+ E.flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;S.newLane=S.lane.length>n;
+  if(lf.res==='lane')S.fx={t:lf.skill?'skill':'flip',bot:p.bot};else if(lf.res==='rl')S.fx={t:'rl',bot:p.bot};else if(lf.res==='lzr')S.fx={t:'lzr',bot:p.bot,had:lf.had};else if(lf.res==='saved')S.fx={t:'saved',bot:p.bot};else if(lf.res==='lzask')S.fx={t:'danger',bot:p.bot};
+  if(S.fx&&lf.w>0&&lf.res==='lane')S.fx.warn=S.warn};
+ const _tilt=E.tilt;
+ E.tilt=function(p){if(S.ballRec){S.ballRec.tilt=true;S.ballRec.lost=S.pot;S.ballRec.lostCards=S.lane.length}S.fx={t:'tilt',bot:p.bot,pid:p.pid||null};_tilt(p)};
+ const _finishBall=E.finishBall;
+ E.finishBall=function(p){
+  const rec=S.ballRec||{obj:[]};rec.bonus=S.tilted?0:(S.banked||0);rec.mult=S.mult||1;S.recap=null;
+  if(!p.bot){S.recN=(S.recN||0)+1;S.lastRec=Object.assign({},rec,{name:p.name,ball:p.taken+1,pi:S.cur,pid:p.pid||null,ms:p.ms,mname:mach().name,n:S.recN})}
+  else S.botNote=botBallText(p,rec);
+  _finishBall(p)};
+ const _takeRow=E.takeRow,_takeDeck=E.takeDeck;
+ E.takeRow=function(p,i){const c=S.row[i];const r=_takeRow(p,i);if(r)S.handIn=c;return r};
+ E.takeDeck=function(p){const n=p.hand.slice();const r=_takeDeck(p);if(r)S.handIn=p.hand.find((c,i)=>c!==n[i])||null;return r};
+}
+export function botBallText(p,rec){const tot=rec.obj.reduce((a,x)=>a+x.p,0)+rec.bonus;
+ return rec.tilt?`${p.name} tilted${rec.obj.length?` after ${rec.obj.map(x=>x.n).join(', ')}`:''}`:`${p.name}: +${PK(tot)}${rec.obj.length?' \u00b7 '+rec.obj.map(x=>x.n).join(', '):''}${rec.bonus?` \u00b7 bonus ${PK(rec.bonus)}`:''}`}
+export function readyObjs(p){return canPlay()?mach().obj.filter(o=>avail(p,o)&&alloc(p,o).ok):[]}
+
+// ---------------------------------------------------------------------------
+// Player actions. The same table runs on a phone (solo / pass & play) and on the
+// game server, which checks every action a phone sends before applying it.
+export const ACTIONS={
+ takeRow:(p,i)=>!busy()&&S.takes>0&&Number.isInteger(i)&&i>=0&&i<S.row.length&&E.takeRow(p,i),
+ takeDeck:p=>!busy()&&S.takes>0&&E.takeDeck(p),
+ flip:p=>E.flip(p),
+ drain:p=>{if(!S.drained&&!busy()&&S.takes===0){drain(p);if(!p.bot&&!S.trim&&!readyObjs(p).length){S.autoEnd=1;endBall(p)}}},
+ end:p=>{if((S.drained||S.tiltWait||S.anyTime&&S.takes===0&&S.flips>0&&!busy())&&!S.trim&&!S.lzAsk)endBall(p)},
+ obj:(p,id)=>{const o=typeof id==='string'&&objById(id);if(o&&!busy())E.complete(p,o)},
+ disc:(p,l)=>{if(!Array.isArray(l)||!l.length||l.length>12)return;const ok=l.every(x=>x&&(x.z==='h'?Number.isInteger(x.i)&&x.i>=0&&x.i<p.hand.length:x.z==='l'&&Number.isInteger(x.i)&&x.i>=0&&x.i<S.lane.length));
+  if(!ok||new Set(l.map(x=>x.z+x.i)).size!==l.length||S.lzAsk)return;if(S.trim&&l.length>S.trim)return;if(!S.trim&&busy())return;discardCards(p,l.map(x=>({z:x.z,i:x.i})))},
+ rl:(p,x)=>{if(!x||S.lzAsk||S.trim)return;const c=x.z==='h'?p.hand[x.i]:x.z==='l'?S.lane[x.i]:null;if((c==='RL'||c==='LZ')&&S.warn>0)E.useRL(p,{z:x.z,i:x.i})},
+ lzuse:p=>{if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);S.fx={t:'saved'}}},
+ lzno:p=>{if(S.lzAsk)refuseLazarus(p)},
+ recapok:()=>{if(!S.recap)return;S.recap=null;S.recapOk=true;E.finishBall(S.players[S.recapP])}};
+// Apply an action sent by player `pl` (a phone). Returns true if the game changed.
+export function applyAction(pl,f,x){
+ if(!Object.prototype.hasOwnProperty.call(ACTIONS,f)||S.phase!=='play')return false;x=Array.isArray(x)?x:[];
+ if(f==='recapok'){if(!S.recap||S.players[S.recapP]!==pl)return false}
+ else if(cur()!==pl||S.recap||pl.bot)return false;
+ try{ACTIONS[f](pl,...x)}catch(e){return false}S.sel=[];return true}
+// Timed steps a human ball needs without anyone tapping: the free first flip, and
+// ending a tilted ball when nothing is left to shoot. Returns [ms, fn] or null.
+export function pendingAuto(){
+ if(S.phase!=='play'||S.recap)return null;const p=cur();if(!p||p.bot)return null;
+ if(S.takes===0&&S.flips===0&&!S.drained&&!busy()&&canFlip())return[650,()=>{if(cur()===p&&S.takes===0&&S.flips===0&&!S.drained&&canFlip()){E.flip(p);S.fx=S.fx||{t:'flip'};return true}return false}];
+ if(S.tiltWait&&!S.trim&&!readyObjs(p).length)return[1500,()=>{if(cur()===p&&S.tiltWait&&!S.trim&&!readyObjs(p).length){endBall(p);return true}return false}];
+ return null}
+
+// ---------------------------------------------------------------------------
+// Wire format for sending the game to phones: card lists become short letter strings.
+const CK=Object.keys(SH),CC='abcdefghijklmnopqrstuvwxyz';
+export function encS(v){if(Array.isArray(v)){if(v.length&&v.every(x=>typeof x==='string'&&SH[x]))return '~'+v.map(x=>CC[CK.indexOf(x)]).join('');return v.map(encS)}
+ if(v&&typeof v==='object'){const o={};for(const k in v){if(v[k]!==undefined)o[k]=encS(v[k])}return o}return v}
+export function decS(v){if(typeof v==='string'&&v[0]==='~')return [...v.slice(1)].map(c=>CK[CC.indexOf(c)]);if(Array.isArray(v))return v.map(decS);
+ if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=decS(v[k]);return o}return v}
+export const NOSEND={log:1,sel:1,tut:1,tips:1,tutSeen:1,tutP:1,skip:1,fx:1,ballRec:1,lastHuman:1,passTo:1,recapOk:1,botNote:1};
+export function packS(st=S){const o={};for(const k in st)if(!NOSEND[k])o[k]=st[k];o.log=[];return encS(o)}
