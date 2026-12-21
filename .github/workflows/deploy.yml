@@ -38,13 +38,42 @@ jobs:
       - uses: actions/checkout@v5
         continue-on-error: true
         with: { ref: next, path: next }
-      - name: Test and build preview (next)
-        id: next
+      - name: Install and test (next)
+        id: nexttest
         continue-on-error: true
         working-directory: next
         run: |
           npm ci
           npm test
+      - name: Deploy game server (next)
+        id: srv
+        continue-on-error: true
+        if: github.event_name != 'pull_request' && steps.nexttest.outcome == 'success'
+        working-directory: next
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          API=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          SUB=$(curl -s -H "$AUTH" $API | jq -r '.result.subdomain // empty')
+          if [ -z "$SUB" ]; then
+            for c in leaguenight leaguenightgame leaguenight-pinball; do
+              if curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" -d "{\"subdomain\":\"$c\"}" $API | jq -e .success >/dev/null; then SUB=$c; break; fi
+            done
+          fi
+          echo "workers.dev subdomain: $SUB"
+          test -n "$SUB"
+          npx wrangler deploy
+          echo "url=wss://league-night.$SUB.workers.dev" >> "$GITHUB_OUTPUT"
+      - name: Build preview (next)
+        continue-on-error: true
+        if: steps.nexttest.outcome == 'success'
+        working-directory: next
+        env:
+          VITE_SERVER: ${{ steps.srv.outputs.url }}
+        run: |
+          echo "game server: ${VITE_SERVER:-none (falls back to PeerJS)}"
           npm run build
           node scripts/check.mjs
           mkdir -p ../_site/next
