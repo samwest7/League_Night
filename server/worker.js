@@ -3,7 +3,9 @@
 // same rules engine the phones use, checks every action, runs the bots and keeps the
 // game saved, so nobody's phone has to stay awake as "host".
 import { Room } from './room.js';
-export { Room };
+import { Accounts } from './accounts.js';
+import { handleAuth, currentUser } from './auth.js';
+export { Room, Accounts };
 
 const CODE_RE = /^[A-Z0-9]{3,14}$/;
 
@@ -18,13 +20,19 @@ export default {
     if (low === '/leaguenight' || low === '/league_night' || low === '/league-night/next' || low === '/league-night' && !url.pathname.endsWith('/')) {
       return Response.redirect(url.origin + '/league-night/' + url.search, 301);
     }
+    if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/me')) return handleAuth(req, env, url);
     const m = url.pathname.match(/^(?:\/api\/league-night)?\/room\/([A-Za-z0-9]{3,14})$/);
     if (m) {
       const code = m[1].toUpperCase();
       if (!CODE_RE.test(code)) return new Response('bad code', { status: 400 });
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      return stub.fetch(req);
+      // tell the room who is signed in (from the site cookie), so account ids can't be faked
+      const u = env.ACCOUNTS ? await currentUser(req, env).catch(() => null) : null;
+      const fwd = new Request(req);
+      fwd.headers.delete('X-LN-User');
+      if (u) fwd.headers.set('X-LN-User', 'u' + u.id);
+      return stub.fetch(fwd);
     }
     if (env.ASSETS) return env.ASSETS.fetch(req); // the website (portal and games)
     return new Response('not found', { status: 404, headers: cors(req) });

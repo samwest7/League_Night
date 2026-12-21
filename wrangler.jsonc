@@ -8,8 +8,8 @@
   "workers_dev": true,
   "assets": { "directory": "./_cf", "binding": "ASSETS", "html_handling": "auto-trailing-slash" },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
   "observability": { "enabled": true }
 }

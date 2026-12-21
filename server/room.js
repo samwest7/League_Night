@@ -24,7 +24,7 @@ export class Room extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ id: null, nm: '' });
+    server.serializeAttachment({ id: null, nm: '', uid: req.headers.get('X-LN-User') || null });
     if (!this.d) this.d = { code, owner: null, lobby: [], bots: 0, S: null, ak: {}, v: 0, fx: null, ts: null, fxN: 0, tsN: 0, awaySince: 0, at: Date.now() };
     this.kick();
     return new Response(null, { status: 101, webSocket: client });
@@ -39,6 +39,8 @@ export class Room extends DurableObject {
     if (m.t === 'ping') { ws.send('{"t":"pong"}'); return; }
     if (m.t === 'pr' && m.p && typeof m.p === 'object') {
       const p = m.p;
+      // account ids (u123) only for the signed-in player they belong to
+      if (typeof p.id === 'string' && /^u\d+$/.test(p.id) && p.id !== att.uid) return;
       if (typeof p.id === 'string' && p.id.length <= 40 && !att.id) {
         if (p.own) { // someone is creating a new game with this code
           const d = this.d, online = this.onlineIds();
