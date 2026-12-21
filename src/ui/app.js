@@ -1040,7 +1040,7 @@ try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',
 function openFromUrl(q){const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){joinTable(j.toUpperCase());return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // share a picture of your night
-function shareBtn(){return S.players&&viewer()&&!viewer().bot?'<button class="hb" data-a="shareres">Share my night<small>picture for your group chat</small></button>':''}
+function shareBtn(){return !IN_CLAUDE&&S.players&&viewer()&&!viewer().bot?'<button class="hb" data-a="shareres">Share my night<small>picture for your group chat</small></button>':''}
 function drawShare(){const me=viewer();const c=document.createElement('canvas');c.width=1080;c.height=1080;const g=c.getContext('2d');
  const gr=g.createLinearGradient(0,0,0,1080);gr.addColorStop(0,'#3a1e19');gr.addColorStop(1,'#1c0f0c');g.fillStyle=gr;g.fillRect(0,0,1080,1080);
  g.strokeStyle='#e7b84a';g.lineWidth=10;g.strokeRect(40,40,1000,1000);
