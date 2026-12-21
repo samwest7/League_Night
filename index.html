@@ -54,7 +54,7 @@ button:disabled{cursor:default}
 .tile .t{font:700 15px/1.1 'Barlow Condensed',sans-serif;padding-right:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .k{font-size:12.5px;font-weight:700;line-height:1.25;color:#4f3527;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb{display:inline-block;font:800 10.5px/1 Barlow,sans-serif;letter-spacing:.4px;padding:3px 6px;border-radius:6px;margin-right:4px;background:#5a3b2c;color:#fff6e0;vertical-align:1px}.tb.bx{background:#7a4fc4}.tb.eb{background:#d36a2a}.tb.go{background:#2f7d4a}.tb.bk{background:#e7b84a;color:#2b1714}.tb.cost{background:#a33a2c}.tb.dn{background:#3f8f5a}.tb.st{background:#6b5244}
-.sl.bk{border-color:#e7b84a!important;box-shadow:0 0 0 2px #e7b84a;position:relative}.bkstar{position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;background:#e7b84a;color:#2b1714;font:900 11px/16px Barlow,sans-serif;text-align:center}
+.sl.bk{border-color:#e7b84a!important;box-shadow:0 0 0 2px #e7b84a;position:relative}.bkstar{position:absolute;top:-7px;right:-8px;min-width:16px;height:16px;padding:0 2px;box-sizing:border-box;border-radius:8px;background:#e7b84a;color:#2b1714;font:900 10px/16px Barlow,sans-serif;text-align:center}.sl.wd{border-color:#c9bba8!important;box-shadow:0 0 0 2px #c9bba8;position:relative}.wdstar{position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;background:#6b5244;color:#ffe08a;font:900 11px/16px Barlow,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #c9bba8}
 .tile .coin{position:absolute;right:5px;top:5px;width:36px;height:36px;font-size:18px;line-height:1;border-width:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(0,0,0,.25)}.tile>.k{padding-right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.tile .coin small{font:700 8px/1 Barlow,sans-serif;letter-spacing:.5px;margin-top:1px;opacity:.8}
 .tile .os{display:flex;gap:3px;flex-wrap:wrap}
 .sl{position:relative;width:26px;height:26px;border-radius:7px;border:2px dashed color-mix(in srgb,var(--c) 70%,#2a1a14);background:color-mix(in srgb,var(--c) 14%,#fffaf0);display:grid;place-items:center;color:color-mix(in srgb,var(--c) 60%,#2a1a14)}
@@ -494,13 +494,13 @@ function alloc(p,o){
  const pool=p.hand.map((c,i)=>({z:'h',i,c})).concat(S.lane.map((c,i)=>({z:'l',i,c,v:(S.laneV||[])[i]||0})));
  const used=new Set(),pick=[],cover=o.r.map(()=>false);
  o.r.forEach((t,k)=>{const e=pool.findIndex((x,j)=>!used.has(j)&&x.c===t);if(e>=0){used.add(e);pick.push(pool[e]);cover[k]=true}});
- let bank=null;const bankAt=[];
- if(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e>=0){used.add(e);pick.push(pool[e]);cover[cover.indexOf(false)]=true}}
+ let bank=null;const bankAt=[];let nuAt=-1;
+ if(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e>=0){used.add(e);pick.push(pool[e]);nuAt=cover.indexOf(false);cover[nuAt]=true}}
  while(cover.includes(false)){
   let bestT=null,bestCost=1e9;
   for(const t of SHOTS){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}}
   if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
- const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,laneVal,cost:S.keepBonus?0:laneVal}}
+ const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,nuAt,laneVal,cost:S.keepBonus?0:laneVal}}
 function removeCards(p,list){
  const ls=list.filter(x=>x.z==='l').map(x=>x.i).sort((a,b)=>b-a),hs=list.filter(x=>x.z==='h').map(x=>x.i).sort((a,b)=>b-a);
  const out=[];ls.forEach(i=>{out.push(S.lane.splice(i,1)[0]);S.laneV.splice(i,1)});hs.forEach(i=>out.push(p.hand.splice(i,1)[0]));if(ls.length)syncPot();return out}
@@ -755,7 +755,7 @@ function cardHtml(c,cls,attrs,val){
  const v=val?`<i class="valm">+${val}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+val+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB'};
-function slotsHtml(o,cover,show,bankAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i);return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">\u2605</b>':''}</span>`}).join('')}
+function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
  if(opt.preview){
@@ -765,11 +765,11 @@ function tileHtml(o,p,opt){
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
  let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const keys=[opt.label?tb(esc(opt.label),'st'):'',o.bx?tb('2\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
- else if(ready)sub=(a.bank?tb('\u2605 BANK','bk'):'')+tb('SHOOT','go')+(a.cost?tb(`\u2212${a.cost*(S.mult||1)} bonus`,'cost'):'');
+ else if(ready)sub=(a.bank?tb('3\u00d7 BANK','bk'):'')+tb('SHOOT','go')+(a.cost?tb(`\u2212${a.cost*(S.mult||1)} bonus`,'cost'):'');
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
- else sub=keys+(a.bank&&a.ok?tb('\u2605 BANK','bk'):'');
+ else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
  const tag=ready?'button':'div';
- return `<${tag} class="tile${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${o.p} points"`:''}><span class="t">${esc(o.n)}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null)}</div><span class="pts">${o.p}<small>pts</small></span></${tag}>`}
+ return `<${tag} class="tile${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${o.p} points"`:''}><span class="t">${esc(o.n)}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.ok?a.nuAt:-1)}</div><span class="pts">${o.p}<small>pts</small></span></${tag}>`}
 function objectivesHtml(p){
  const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
  let chain;
