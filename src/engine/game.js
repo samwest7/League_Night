@@ -30,9 +30,7 @@ const DEF_M=[
  {id:'kb',n:'Light kickback',pw:'kb',r:['LO','DT'],p:1},
  {id:'wz',n:'Beacon of Doom',r:['LO','LR','RR','RO'],p:50,needs:['mb','m1','m2']}]},
 {name:'Kraken Cruise',obj:[
- {id:'l1',n:'Grab tentacle 1',r:['CB','SP'],p:2},
- {id:'l2',n:'Grab tentacle 2',r:['CB','SP','LO'],p:3,after:'l1'},
- {id:'mb',n:'Release the Kraken',r:['CB','LO','RO'],p:5,after:'l2',mb:1},
+ {id:'mb',n:'Lock a tentacle',r:['CB','SP','LO'],p:3,mb:1,slock:3},
  {id:'jp',n:'Ink Jackpot',r:['RR','SC'],p:15,jp:1},
  {id:'m1',n:'Port of Call',bx:1,r:['LR','RR','SC'],p:7},
  {id:'x3',n:"Captain's Bounty",bx:3,after:'m1',r:['LR','RR','SC','LO'],p:4},
@@ -73,17 +71,17 @@ const BXM=o=>o.bx===3?3:o.bx?2:1;
 const kind=o=>o.pw?'pw':o.jp?'jp':o.mb?'mbs':/^l\d/.test(o.id)?'chain':o.eb||o.el?'eb':o.needs?'wz':'mode';
 // ---- machine config (editable in the Machine editor; saved per device)
 function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=o=>({n:o.n,r:o.r.slice(),p:o.p});
- return{name:m.name,locks:m.obj.filter(o=>/^l\d/.test(o.id)).map(cp),mb:cp(g('mb')),jp:cp(g('jp')),modes:m.obj.filter(o=>/^m\d/.test(o.id)).map(o=>Object.assign(cp(o),{bx:!!o.bx})),el:cp(g('el')),eb:cp(g('eb')),x3:g('x3')?cp(g('x3')):null,powers:m.obj.filter(o=>o.pw).map(o=>Object.assign(cp(o),{pw:o.pw})),wz:cp(g('wz'))}}
+ return{name:m.name,locks:m.obj.filter(o=>/^l\d/.test(o.id)).map(cp),mb:cp(g('mb'),g('mb').slock?{slock:g('mb').slock}:null),jp:cp(g('jp')),modes:m.obj.filter(o=>/^m\d/.test(o.id)).map(o=>Object.assign(cp(o),{bx:!!o.bx})),el:cp(g('el')),eb:cp(g('eb')),x3:g('x3')?cp(g('x3')):null,powers:m.obj.filter(o=>o.pw).map(o=>Object.assign(cp(o),{pw:o.pw})),wz:cp(g('wz'))}}
 function cfgToMach(c){const obj=[];const cp=(o,x)=>Object.assign({n:String(o.n||'Objective').slice(0,28),r:o.r.filter(t=>SH[t]).slice(0,5),p:Math.max(1,Math.min(100,+o.p||1))},x);
  c.locks.forEach((o,i)=>obj.push(cp(o,i?{id:'l'+(i+1),after:'l'+i}:{id:'l1'})));
- obj.push(cp(c.mb,c.locks.length?{id:'mb',after:'l'+c.locks.length,mb:1}:{id:'mb',mb:1}));
+ obj.push(cp(c.mb,Object.assign(c.locks.length?{id:'mb',after:'l'+c.locks.length,mb:1}:{id:'mb',mb:1},c.mb.slock?{slock:Math.max(2,Math.min(5,c.mb.slock|0))}:{})));
  obj.push(cp(c.jp,{id:'jp',jp:1}));
  c.modes.forEach((o,i)=>obj.push(cp(o,o.bx?{id:'m'+(i+1),bx:1}:{id:'m'+(i+1)})));
  if(c.x3){const bi=c.modes.findIndex(o=>o.bx);obj.push(cp(c.x3,bi>=0?{id:'x3',bx:3,after:'m'+(bi+1)}:{id:'x3',bx:3}))}(c.powers||[]).filter(o=>o&&PWN[o.pw]).forEach(o=>{if(!obj.some(q=>q.id===o.pw))obj.push(cp(o,{id:o.pw,pw:o.pw}))});obj.push(cp(c.el,{id:'el',el:1}));obj.push(cp(c.eb,{id:'eb',eb:1,after:'el'}));
  obj.push(cp(c.wz,{id:'wz',needs:['mb',...c.modes.map((_,i)=>'m'+(i+1))]}));
  obj.forEach(o=>{if(!o.r.length)o.r=['SC']});return{name:String(c.name||'Machine').slice(0,24),obj}}
 const DEF_DECK={copies:7,nudge:5,lazarus:3,ret:5,hand:6,balls:3};
-const defCfg=()=>({v:5,deck:Object.assign({},DEF_DECK),machines:DEF_M.map(machToCfg)});
+const defCfg=()=>({v:6,deck:Object.assign({},DEF_DECK),machines:DEF_M.map(machToCfg)});
 let CFG=defCfg(),M=DEF_M;
 function migCfg(c){if(c&&c.v===1&&Array.isArray(c.machines)){c.machines.forEach(m=>{if(!m)return;(m.locks||[]).forEach((o,i)=>{if(o&&o.p===(i?6:4))o.p=i?3:2});if(m.mb&&m.mb.p===8)m.mb.p=5;if(m.jp&&m.jp.p===8)m.jp.p=15;if(m.wz&&m.wz.p===25)m.wz.p=50});c.v=2}
  if(c&&c.v===2&&Array.isArray(c.machines)){c.machines.forEach((m,i)=>{if(!m||m.el)return;const d=DEF_M.find(x=>x.name===m.name)||DEF_M[i%DEF_M.length];const del=d.obj.find(o=>o.id==='el'),deb=d.obj.find(o=>o.id==='eb');m.el={n:del.n,r:del.r.slice(),p:del.p};if(m.eb&&m.eb.n==='Extra ball'){m.eb.n=deb.n;if(m.eb.r.join()===(({'Haunted Lighthouse':'CB,PB,SP','Kraken Cruise':'DT,DT,DT','Disco Inferno':'SC,DT,CB','Space Cowboy':'CB,CB'})[m.name]||'')){m.eb.r=deb.r.slice()}}});c.v=3}
@@ -91,8 +89,9 @@ function migCfg(c){if(c&&c.v===1&&Array.isArray(c.machines)){c.machines.forEach(
  if(c&&c.v===4&&Array.isArray(c.machines)){if(c.deck&&c.deck.lazarus===4)c.deck.lazarus=3;c.machines.forEach((m,i)=>{if(!m)return;const d=DEF_M.find(x=>x.name===m.name);const dc=d?machToCfg(d):null;
   if(!m.powers)m.powers=dc?dc.powers:[];
   if(dc&&m.name==='Space Cowboy'&&m.locks.length===2&&m.locks[0].n==='Corral 1'&&m.mb&&m.mb.n==='Cosmic stampede'&&m.mb.r.join()==='LO,RO,RR'){m.locks=[];m.mb=dc.mb}
-  (m.modes||[]).forEach(o=>{if(o.n==='Lantern Mode'&&o.r.join()==='LO,RO,SP'){o.r=['LO','RO','LO','RO'];o.p=8}if(o.n==='Soul Train'&&o.r.join()==='LO,LR,RR'){o.r=['LR','RR','LR','RR'];o.p=8}})});c.v=5}return c}
-function validCfg(c){try{c=migCfg(c);return c&&c.v===5&&Array.isArray(c.machines)&&c.machines.length>=3&&c.machines.every(m=>m&&Array.isArray(m.locks)&&Array.isArray(m.modes)&&m.modes.length>=1&&m.mb&&m.jp&&m.el&&m.eb&&m.wz)}catch(e){return false}}
+  (m.modes||[]).forEach(o=>{if(o.n==='Lantern Mode'&&o.r.join()==='LO,RO,SP'){o.r=['LO','RO','LO','RO'];o.p=8}if(o.n==='Soul Train'&&o.r.join()==='LO,LR,RR'){o.r=['LR','RR','LR','RR'];o.p=8}})});c.v=5}
+ if(c&&c.v===5&&Array.isArray(c.machines)){c.machines.forEach(m=>{if(m&&m.name==='Kraken Cruise'&&m.locks&&m.locks.length===2&&m.locks[0].n==='Grab tentacle 1'&&m.mb&&m.mb.n==='Release the Kraken'){m.locks=[];m.mb={n:'Lock a tentacle',r:['CB','SP','LO'],p:3,slock:3}}});c.v=6}return c}
+function validCfg(c){try{c=migCfg(c);return c&&c.v===6&&Array.isArray(c.machines)&&c.machines.length>=3&&c.machines.every(m=>m&&Array.isArray(m.locks)&&Array.isArray(m.modes)&&m.modes.length>=1&&m.mb&&m.jp&&m.el&&m.eb&&m.wz)}catch(e){return false}}
 function applyCfg(c){if(!validCfg(c))c=defCfg();CFG=c;M=c.machines.map(cfgToMach);const d=Object.assign({},DEF_DECK,c.deck||{});
  COPIES=d.copies;N_NU=d.nudge;N_LZ=d.lazarus;N_RL=d.ret;HAND=d.hand;BALLS=d.balls;LIMIT=Math.max(8,HAND+2)}
 const fmt=x=>Math.round(x*10)/10;
@@ -140,11 +139,12 @@ function complete(p,o){
  if(!canPlay()||!avail(p,o))return false;const a=alloc(p,o);if(!a.ok)return false;
  if(S.keepBonus&&a.laneVal){S.kept=(S.kept||0)+a.laneVal;log(`${p.name}'s used inlane cards keep their ${PK(a.laneVal)} bonus`)}
  removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used inlane cards worth ${PK(a.cost)} bonus`);
- const mbn=modeB(o),pgain=(o.p-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if(!o.jp)p.done[o.id]=1;
+ const mbn=modeB(o),pgain=(o.p-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if(!o.jp&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
  if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===3?'tripled':'doubled'}!`)}
- if(o.mb){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
+ const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
+ if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
  if(o.needs){let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
- if((o.mb||o.needs)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
+ if((o.mb&&!lockOnly||o.needs)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
  log(`${p.name} completed ${o.n} for ${PK(pgain)}${mbn?` + ${PK(mbn)} bonus`:''}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}`);return true}
@@ -231,7 +231,7 @@ function startGame(nb){
 function startMachine(){
  S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(M[S.order[S.mi]]));if(!S.mnames)S.mnames=S.order.map(i=>M[i].name);S.deck=newDeck();S.disc=[];S.log=[];S.res=null;
  for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=BALLS;p.taken=0}
- S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
+ S.slocks=0;S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);E.startBall()}
 function startBall(){
@@ -303,7 +303,7 @@ export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAME
  const _complete=E.complete;
  E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const r=_complete(p,o);
   if(r){S.ballRec&&S.ballRec.obj.push({n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
-   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',mb:!!o.mb,wz:!!o.needs,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed};S.resumed=0}
+   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed};S.resumed=0}
   return r};
  const _flip=E.flip;
  E.flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;S.newLane=S.lane.length>n;
