@@ -15,7 +15,7 @@ export default {
     }
     // old or mistyped game addresses
     const low = url.pathname.toLowerCase().replace(/\/+$/, '');
-    if (low === '/leaguenight' || low === '/league_night' || low === '/league-night' && !url.pathname.endsWith('/')) {
+    if (low === '/leaguenight' || low === '/league_night' || low === '/league-night/next' || low === '/league-night' && !url.pathname.endsWith('/')) {
       return Response.redirect(url.origin + '/league-night/' + url.search, 301);
     }
     const m = url.pathname.match(/^(?:\/api\/league-night)?\/room\/([A-Za-z0-9]{3,14})$/);

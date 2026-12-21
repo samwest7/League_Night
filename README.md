@@ -2,10 +2,10 @@
 
 A pinball league in a deck of cards.
 
-- **Stable** (what friends play): https://samwest7.github.io/League_Night/ — built from `main`, a single `index.html`.
-- **Preview** of the rebuild: https://samwest7.github.io/League_Night/next/ — built from `next`.
+- **Also at**: https://samwest7.github.io/League_Night/ (GitHub Pages)
+- **Live**: https://flippergames.ca/league-night/ (Cloudflare) — the game server lives on the same Worker.
 
-## The `next` branch (modular rebuild)
+## Layout
 
 ```
 src/engine/game.js   rules, machines, bots. No DOM: runs in browsers, Node and (soon) the game server

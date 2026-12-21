@@ -56,6 +56,8 @@ if(!NET.myId||!/^p[a-z0-9]+$/.test(NET.myId)){NET.myId='p'+Math.random().toStrin
 function botDelay(ms){if(S.skip)return 40;if(SET.speed==='instant')return 60;if(SET.speed==='fast')return Math.round(ms*.4);return ms}
 const solo=()=>S.players&&S.players.filter(p=>!p.bot).length===1;
 function viewer(){if(NET.mode){return S.players.find(p=>p.pid===NET.myId)||S.players[0]}const c=cur();if(c&&!c.bot)return c;const i=S.lastHuman!=null?S.lastHuman:S.players.findIndex(p=>!p.bot);return S.players[Math.max(0,i)]}
+// the screen layout follows whose turn it is; taps are ignored while an action is still on its way to the server
+function myTurnView(){if(NET.mode)return S.phase==='play'&&!cur().bot&&cur().pid===NET.myId&&!S.recap;return myTurnNow()}
 function myTurnNow(){if(NET.mode)return S.phase==='play'&&!cur().bot&&cur().pid===NET.myId&&!S.recap&&!NET.pending;return S.phase==='play'&&!cur().bot&&S.passTo==null&&!S.recap}
 function allocFor(p,o){if(cur()===p)return alloc(p,o);const L=S.lane,V=S.laneV;S.lane=[];S.laneV=[];const r=alloc(p,o);S.lane=L;S.laneV=V;return r}
 
@@ -73,6 +75,11 @@ E.startBall=function(){
  if(!p.bot){S.skip=false;if(!NET.mode&&!solo()&&S.lastHuman!==S.cur)S.passTo=S.cur;S.lastHuman=S.cur}
  _startBall()};
 
+function turnFx(){const mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box||S.phase!=='play')return;const p=cur();if(!p)return;
+ const mr=mid.getBoundingClientRect(),br=box.getBoundingClientRect();const ww=Math.min(br.width-16,mr.width*1.9);
+ const d=document.createElement('div');d.className='dmdwarn turnann';d.style.left=(mr.left+mr.width/2-ww/2)+'px';d.style.top=(br.top+5)+'px';d.style.width=ww+'px';d.style.height=(br.height-10)+'px';d.style.setProperty('--pc',p.color||'#e7b84a');
+ const mine=NET.mode?p.pid===NET.myId:!p.bot;d.innerHTML=`<b>PLAYER ${S.cur+1}</b><small>${esc(p.name)}${mine&&NET.mode?' (you)':''} \u00b7 ball ${Math.min(p.taken+1,BALLS+3)}</small>`;
+ $('fx').appendChild(d);setTimeout(()=>d.remove(),p.bot&&(SET.speed==='fast')?1100:1600)}
 function warnFx(level,bot){const fx=$('fx'),mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box)return;const mr=mid.getBoundingClientRect(),br=box.getBoundingClientRect();const ww=Math.min(br.width-16,mr.width*1.9),r={left:mr.left+mr.width/2-ww/2,top:br.top+5,width:ww,height:br.height-10};
  const d=document.createElement('div');d.className='dmdwarn'+(level>=2?' danger':'');d.style.left=r.left+'px';d.style.top=r.top+'px';d.style.width=r.width+'px';d.style.height=r.height+'px';
  d.innerHTML=`<b>${level>=2?'DANGER':'WARNING'}</b><small>${level>=2?'next one tilts':'careful'}</small>`;
@@ -150,7 +157,7 @@ const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'
 function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
 function ptsHtml(o){const b=modeB(o),m=S&&S.pfx>1?S.pfx:1;return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
- opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
+ opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnView()&&cur()===p;
  if(opt.preview){
   const why=o.after?`Next \u00b7 after ${objById(o.after).n}`:o.jp?'Next \u00b7 during multiball':o.needs?`Locked \u00b7 ${o.needs.filter(x=>needDone(p,x)).length}/${o.needs.length}: multiball + ${o.needs.length===2?'the mode':o.needs.length===3?'both modes':'all modes'}`:'Next';
   return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsHtml(o)}</div>`}
@@ -197,8 +204,8 @@ function modalHtml(){
   ${r.tilt?`<div class="line"><span>Tilt: lost a ${PK(r.lost)} bonus and ${r.lostCards} inlane card${r.lostCards===1?'':'s'}</span><b>0</b></div>`:`<div class="line"><span>Inlane bonus${r.mult>1?' \u00d72':''}</span><b>+${PK(r.bonus)}</b></div>`}
   <div class="tot"><span>Total</span><span>+${PK(tot)}</span></div><p style="color:var(--brown);margin:6px 0 0">${S.players[S.recapP].bot||S.players.filter(x=>!x.bot).length>1?esc(r.name)+' now has':'You now have'} ${PF(S.players[S.recapP].ms)} points on ${esc(mach().name)}.</p>
   <div class="btns"><button data-a="recapok">${S.players[S.recapP].ballsLeft>1||S.players.some((q,i)=>i!==S.recapP&&q.ballsLeft>0)?'Next player':'See results'}</button></div></div>`}}
- if(S.lzAsk&&myTurnNow()){const k=S.flips+':'+S.lzAsk.w+':'+S.deck.length+':'+S.cur;if(ui.lzKey!==k){ui.lzKey=k;ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}}
- if(S.lzAsk&&myTurnNow()&&!(ui.lzHold>Date.now()))return{k:'lz',h:`<div class="bh">Tilt incoming!</div><div class="bb"><p>${SH[S.lzAsk.c].n} would tilt you. Use your <b>Death Save</b>? You get one per machine${cur().ballsLeft>1?', so you could save it for a later ball':''}. Taking the tilt loses your ${PK(S.pot*(S.mult||1))} bonus and inlane.</p><div class="btns"><button data-a="lzuse">\u271a Death Save</button><button class="alt" data-a="lzno">Take the tilt</button></div></div>`};
+ if(S.lzAsk&&myTurnView()){const k=S.flips+':'+S.lzAsk.w+':'+S.deck.length+':'+S.cur;if(ui.lzKey!==k){ui.lzKey=k;ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}}
+ if(S.lzAsk&&myTurnView()&&!(ui.lzHold>Date.now()))return{k:'lz',h:`<div class="bh">Tilt incoming!</div><div class="bb"><p>${SH[S.lzAsk.c].n} would tilt you. Use your <b>Death Save</b>? You get one per machine${cur().ballsLeft>1?', so you could save it for a later ball':''}. Taking the tilt loses your ${PK(S.pot*(S.mult||1))} bonus and inlane.</p><div class="btns"><button data-a="lzuse">\u271a Death Save</button><button class="alt" data-a="lzno">Take the tilt</button></div></div>`};
  if(S.phase==='between'||S.phase==='over'){
   const rows=S.res.map(r=>`<tr><td>#${r.place}</td><td><span class="dot" style="background:${r.color}"></span> ${esc(r.name)}</td><td>${PF(r.ms)}</td><td>+${r.g} LP</td></tr>`).join('');
   const st=`<p><b>League standings</b></p><table>${[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins).map(p=>`<tr><td><span class="dot" style="background:${p.color}"></span> ${esc(p.name)}</td><td>${p.lp} LP</td><td>${p.wins} win${p.wins===1?'':'s'}</td></tr>`).join('')}</table>`;
@@ -235,8 +242,9 @@ function showModal(){
  b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.13';
+const APP_V='0.14';
 const CHANGES=[
+ ['0.14','Dec 21',['Online games now run on the League Night game server: no phone has to stay awake as host, and you can rejoin from any phone','Each phone only sees its own cards','PLAYER 2 style announcement on the scoreboard at the start of every turn','Watch other players draw: the Lineup stays open and shows what they took','Fixed the Lineup and hand flickering while drawing online','Install League Night on your home screen; solo and pass and play work offline']],
  ['0.13','Dec 21',['Kraken Cruise: shared ball locks. Everyone\u2019s locks count toward the same 3; the 3rd lock starts multiball','A tilt now shows the big TILT before the Death Save choice']],
  ['0.12','Dec 21',['Ready objectives glow brighter and keep their 2\u00d7 / 3\u00d7 BONUS tags','Points and bonus share one line on mode tiles']],
  ['0.11','Dec 21',['Use as many Nudges (wilds) as you like on one objective; \u2605 shows on partial progress too','Inlane header on two lines so the warning dots and Death Save never squish','Fixed the 2\u00d7 Playfield chip text']],
@@ -355,7 +363,7 @@ function render(){
  if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Lineup reshuffled: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
  if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
  if(S.phase==='setup'){showHome(ui.home);return}
- const m=mach(),me=viewer(),cp=cur(),myTurn=myTurnNow(),B=busy();
+ const m=mach(),me=viewer(),cp=cur(),myTurn=myTurnView(),B=busy();
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/3 \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
@@ -394,9 +402,20 @@ function render(){
  else g=anyReady?'<b>Shoot the glowing objectives,</b> then End ball to bank the rest.':`<b>End ball</b> to bank ${PK(S.pot*S.mult)} bonus. You can discard cards first.`;
  $('coach2').classList.toggle('imp',/Reconnect|Tilt|tilt|Discard|discard|back in play|already running|Waiting|lost connection/.test(typeof g==='string'?g:''));
  H($('coach2')).innerHTML=g;
+ {const tk=S.phase==='play'?S.mi+':'+S.cur+':'+(cp.taken||0):'';if(tk&&ui.turnKey!==tk&&S.passTo==null&&!(cp.bot&&(SET.speed==='instant'||S.skip))){setTimeout(turnFx,60)}ui.turnKey=tk}
  // lane / drawer
+ const watchDraw=!myTurn&&S.phase==='play'&&S.takes>0&&!B&&S.passTo==null&&!S.recap&&!(cp.bot&&(SET.speed==='instant'||S.skip));
  const drawerOpen=myTurn&&S.takes>0&&!B;
- $('drawer').className=drawerOpen?'open':'';$('lane').hidden=drawerOpen;
+ $('drawer').className=drawerOpen?'open':watchDraw?'open watch':'';$('lane').hidden=drawerOpen||watchDraw;
+ if(watchDraw){// show what the other player takes
+  const prev=ui.wRow&&ui.wCur===S.cur?ui.wRow:null;let took='',chg=[];
+  if(prev){chg=S.row.map((c,i)=>c!==prev[i]?i:-1).filter(i=>i>=0);
+   if(chg.length===1)took=`took ${SH[prev[chg[0]]]?SH[prev[chg[0]]].n:'a card'}`;else if(chg.length>1)took='the Lineup was reshuffled';else if(S.deck.length<ui.wDeck)took='drew blind from the Deck'}
+  if(took)ui.wTook=took;
+  H($('lineup')).innerHTML=S.row.map((c,i)=>cardHtml(c,chg.includes(i)?'newin':'','tabindex="-1" disabled')).join('')+`<button class="cardx deckc${prev&&!chg.length&&S.deck.length<ui.wDeck?' newin':''}" tabindex="-1" disabled><span class="dq">?</span><span class="dl">Deck</span><span class="dn">${S.deck.length} left</span></button>`;
+  $('dhint').textContent=`${cp.name} is drawing \u00b7 ${S.takes} more`;$('drawer').querySelector('.dsub').textContent=ui.wTook?`${cp.name} ${ui.wTook}`:'Shot Lineup or blind Deck';
+  ui.wRow=S.row.slice();ui.wDeck=S.deck.length;ui.wCur=S.cur}
+ else{if(ui.wCur!==S.cur||S.takes===0){ui.wRow=null;ui.wTook=''}if(drawerOpen)$('drawer').querySelector('.dsub').textContent='Shot Lineup or blind Deck'}
  if(drawerOpen){H($('lineup')).innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck, ${S.deck.length} cards left"><span class="dq">?</span><span class="dl">Blind draw</span><span class="dn">${S.deck.length} left</span></button>`;$('dhint').textContent=`Tap a card to take it \u00b7 ${S.takes} more`}
  $('lanelab').textContent=watching||cp.bot?`${cp.name}'s inlane`:'Your inlane';
  H($('wm')).innerHTML=[0,1].map(i=>`<i class="${i<S.warn?'on':''}"></i>`).join('');
