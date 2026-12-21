@@ -1,10 +1,10 @@
-name: Check and deploy
+name: Test and deploy
 
-# Every push to main or next rebuilds everything:
-#   GitHub Pages:  /League_Night/ (stable, from main)  and  /League_Night/next/ (preview, from next)
-#   Cloudflare:    flippergames.ca  = portal + /league-night/ (stable) + /league-night/next/ (preview)
-#                  + the League Night game server (/api/league-night/...), all one Worker from next.
-# The stable site never waits on the next branch: those steps are allowed to fail.
+# Every push to main:
+#   - runs the engine tests and builds the game (one self-contained index.html + app files)
+#   - GitHub Pages: samwest7.github.io/League_Night/
+#   - Cloudflare (one Worker): flippergames.ca portal, flippergames.ca/league-night/,
+#     and the League Night game server (/api/league-night/...)
 
 on:
   push:
@@ -32,74 +32,43 @@ jobs:
         with: { ref: main, path: main }
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - name: Check stable (main)
-        run: node main/scripts/check.mjs
-      - name: Collect stable site
-        run: |
-          mkdir -p _site/next
-          cp main/index.html _site/
-          touch _site/.nojekyll
-          echo "deploy at $(date -u)" > _site/next/deploy.txt
-
-      - uses: actions/checkout@v5
-        continue-on-error: true
-        with: { ref: next, path: next }
-      - name: Install and test (next)
-        id: nexttest
-        continue-on-error: true
-        working-directory: next
-        run: |
-          npm ci
-          npm test
+      - run: npm ci
+      - run: npm test
 
       - name: Find the workers.dev address
         id: sub
         continue-on-error: true
-        if: github.event_name != 'pull_request' && steps.nexttest.outcome == 'success'
+        if: github.event_name != 'pull_request'
         run: |
           set +e
-          LOG=_site/next/deploy.txt
+          mkdir -p _site; LOG=_site/deploy.txt; echo "deploy at $(date -u)" > $LOG
           API=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain
-          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          SUB=$(curl -s -H "$AUTH" $API | jq -r '.result.subdomain // empty' 2>/dev/null)
-          if [ -z "$SUB" ]; then
-            for c in leaguenight leaguenightgame flippergames; do
-              R=$(curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" -d "{\"subdomain\":\"$c\"}" $API)
-              echo "subdomain PUT $c: $R" >> $LOG
-              if echo "$R" | jq -e .success >/dev/null 2>&1; then SUB=$c; break; fi
-            done
-          fi
+          SUB=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" $API | jq -r '.result.subdomain // empty' 2>/dev/null)
           echo "workers.dev subdomain: $SUB" >> $LOG
           [ -n "$SUB" ] || exit 1
           echo "url=wss://league-night.$SUB.workers.dev" >> "$GITHUB_OUTPUT"
 
-      - name: Build preview (next)
-        id: nextbuild
-        continue-on-error: true
-        if: steps.nexttest.outcome == 'success'
-        working-directory: next
+      - name: Build
         env:
           VITE_SERVER: ${{ steps.sub.outputs.url }}
         run: |
-          echo "game server for github.io builds: ${VITE_SERVER:-none (falls back to PeerJS)}" >> ../_site/next/deploy.txt
           npm run build
           node scripts/check.mjs
-          cp -r dist/. ../_site/next/
+          mkdir -p _site && cp -r dist/. _site/ && touch _site/.nojekyll
+          echo "game server for github.io: ${VITE_SERVER:-none}" >> _site/deploy.txt
 
       - name: Deploy flippergames.ca and the game server (Cloudflare)
         id: cf
         continue-on-error: true
-        if: github.event_name != 'pull_request' && steps.nextbuild.outcome == 'success' && steps.sub.outcome == 'success'
-        working-directory: next
+        if: github.event_name != 'pull_request'
         run: |
           set +e
-          LOG=../_site/next/deploy.txt
-          rm -rf _cf && mkdir -p _cf/league-night/next
+          LOG=_site/deploy.txt
+          rm -rf _cf && mkdir -p _cf/league-night
           cp -r site/. _cf/
-          cp ../main/index.html _cf/league-night/index.html
-          cp -r dist/. _cf/league-night/next/
+          cp -r dist/. _cf/league-night/
           npx wrangler deploy > /tmp/wr.txt 2>&1; RC=$?
-          cat /tmp/wr.txt >> $LOG; echo "wrangler exit: $RC" >> $LOG
+          tail -20 /tmp/wr.txt >> $LOG; echo "wrangler exit: $RC" >> $LOG
           [ $RC = 0 ] || exit 1
 
       - name: Connect flippergames.ca to the Worker
@@ -107,11 +76,11 @@ jobs:
         if: github.event_name != 'pull_request' && steps.cf.outcome == 'success'
         run: |
           set +e
-          LOG=_site/next/deploy.txt
+          LOG=_site/deploy.txt
           AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           Z=$(curl -s -H "$AUTH" "https://api.cloudflare.com/client/v4/zones?name=flippergames.ca")
           ZID=$(echo "$Z" | jq -r '.result[0].id // empty'); ZST=$(echo "$Z" | jq -r '.result[0].status // empty')
-          echo "zone flippergames.ca: id=${ZID:-none} status=${ZST:-none} errors=$(echo "$Z" | jq -c .errors)" >> $LOG
+          echo "zone flippergames.ca: status=${ZST:-none}" >> $LOG
           [ -n "$ZID" ] || exit 0
           for H in flippergames.ca www.flippergames.ca; do
             R=$(curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" \
