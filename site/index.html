@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flipper Games</title>
+<meta name="description" content="Pinball-themed card and board games to play with friends.">
+<meta name="theme-color" content="#2b1a15">
+<link rel="icon" type="image/png" href="/league-night/next/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#2b1a15;--panel:#3a241d;--cream:#f6eedd;--gold:#e7b84a;--ink:#2b1714;--muted:#cbb8a6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#5a3326 0,var(--bg) 60%);color:#fff3d6;font-family:Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:28px 18px 40px}
+h1{font:400 clamp(34px,9vw,56px)/1 Bungee,sans-serif;margin:8px 0 4px;color:var(--gold);text-shadow:0 0 18px rgba(231,184,74,.45),0 3px 0 #000;letter-spacing:1px;text-align:center}
+.tag{color:var(--muted);margin:0 0 26px;text-align:center;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;width:100%;max-width:760px}
+.game{position:relative;display:block;text-decoration:none;color:var(--ink);background:var(--cream);border-radius:18px;padding:18px 18px 16px;box-shadow:0 0 0 3px var(--gold),0 8px 0 rgba(0,0,0,.35);transition:transform .12s}
+.game:hover{transform:translateY(-2px)}
+.game h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px}
+.game p{margin:0 0 14px;color:#5b4336;font-size:15px;line-height:1.35}
+.game .play{display:inline-block;background:var(--gold);color:var(--ink);font:700 18px "Barlow Condensed",sans-serif;letter-spacing:.5px;padding:9px 18px;border-radius:12px;box-shadow:0 3px 0 #9a7426}
+.game .chip{position:absolute;top:14px;right:14px;font:700 11px Barlow,sans-serif;letter-spacing:1px;background:#2f7d4a;color:#fff;border-radius:6px;padding:3px 7px}
+.game.soon{background:var(--panel);color:#fff3d6;box-shadow:0 0 0 2px #6b4b42,0 8px 0 rgba(0,0,0,.35);cursor:default}
+.game.soon p{color:var(--muted)}.game.soon .chip{background:#6b4b42}
+.ball{width:64px;height:64px;border-radius:50%;margin:0 auto;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#e8ecf2 13% 45%,#b8bfcb 75%);box-shadow:0 0 0 5px var(--gold),0 0 24px rgba(231,184,74,.5)}
+footer{margin-top:34px;color:#8a776b;font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div class="ball" aria-hidden="true"></div>
+<h1>Flipper Games</h1>
+<p class="tag">Pinball games for your phone and your friends.</p>
+<div class="grid">
+  <a class="game" href="/league-night/">
+    <span class="chip">BETA</span>
+    <h2>League Night</h2>
+    <p>A pinball league in a deck of cards. Flip shots, score objectives, chase multiball and don't tilt. Solo, pass and play, or online with friends.</p>
+    <span class="play">Play</span>
+  </a>
+  <div class="game soon">
+    <span class="chip">COMING LATER</span>
+    <h2>Barcade Battle</h2>
+    <p>Build the best pinball barcade in town: buy machines, draw crowds and outplay rival arcades.</p>
+  </div>
+</div>
+<footer>flippergames.ca</footer>
+</body>
+</html>

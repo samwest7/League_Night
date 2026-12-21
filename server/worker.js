@@ -10,10 +10,15 @@ const CODE_RE = /^[A-Z0-9]{3,14}$/;
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === '/' || url.pathname === '/health') {
+    if (url.pathname === '/health' || url.pathname === '/api/league-night/health') {
       return Response.json({ ok: true, game: 'league-night', proto: 1 }, { headers: cors(req) });
     }
-    const m = url.pathname.match(/^\/room\/([A-Za-z0-9]{3,14})$/);
+    // old or mistyped game addresses
+    const low = url.pathname.toLowerCase().replace(/\/+$/, '');
+    if (low === '/leaguenight' || low === '/league_night' || low === '/league-night' && !url.pathname.endsWith('/')) {
+      return Response.redirect(url.origin + '/league-night/' + url.search, 301);
+    }
+    const m = url.pathname.match(/^(?:\/api\/league-night)?\/room\/([A-Za-z0-9]{3,14})$/);
     if (m) {
       const code = m[1].toUpperCase();
       if (!CODE_RE.test(code)) return new Response('bad code', { status: 400 });
@@ -21,6 +26,7 @@ export default {
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       return stub.fetch(req);
     }
+    if (env.ASSETS) return env.ASSETS.fetch(req); // the website (portal and games)
     return new Response('not found', { status: 404, headers: cors(req) });
   },
 };

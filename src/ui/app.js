@@ -504,7 +504,8 @@ const IN_CLAUDE=typeof window.claude==='object'&&!!window.claude&&typeof window.
 let ROOM_P=null;
 // ---- Game server transport (Cloudflare). Speaks the same "room" shape as the PeerJS
 // shim above, but the room on the server is the host: it runs the game and the bots.
-const SRV_URL=(import.meta.env&&import.meta.env.VITE_SERVER)||'';
+// On flippergames.ca the game server is on the same address; elsewhere (the GitHub preview) use the build's server.
+const SRV_URL=/(^|\.)flippergames\.ca$/.test(location.hostname)?`wss://${location.host}/api/league-night`:((import.meta.env&&import.meta.env.VITE_SERVER)||'');
 function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)=>{
  const code=name.replace(/^ln-/,'').toUpperCase();
  let ws=null,hostPr=null,closed=false,tries=0,pingT=0,settled=false;const myPr={},peersH=[],connH=[];

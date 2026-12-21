@@ -1,9 +1,12 @@
 {
-  // League Night game server. Deployed by GitHub Actions from the `next` branch.
+  // flippergames.ca: one Worker serves the website (portal + games, from ./_cf)
+  // and the League Night game server (/api/league-night/room/<CODE>, also /room/<CODE> on workers.dev).
+  // Deployed by GitHub Actions; ./_cf is assembled there from both branches.
   "name": "league-night",
   "main": "server/worker.js",
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
+  "assets": { "directory": "./_cf", "binding": "ASSETS", "html_handling": "auto-trailing-slash" },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },
