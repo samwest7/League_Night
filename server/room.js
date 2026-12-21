@@ -4,7 +4,8 @@ import { DurableObject } from 'cloudflare:workers';
 import * as G from '../src/engine/game.ts';
 
 const MAX_PLAYERS = 4;
-const AWAY_MS = 120000;          // a dropped player's ball can be handed to a bot after this
+const AWAY_MS = 120000;
+const IDLE_MS = 60000;            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
 
@@ -47,7 +48,7 @@ export class Room extends DurableObject {
           const stale = !d.S || d.S.phase === 'over' || Date.now() - d.at > IDLE_CLOSE_MS;
           const ownerHere = d.owner && d.owner !== p.id && online.has(d.owner);
           if (!stale || ownerHere) { ws.send(JSON.stringify({ t: 'err', code: 'code_taken' })); ws.close(4000, 'code taken'); return; }
-          this.d = { code: d.code, owner: p.id, lobby: [], bots: 0, S: null, ak: {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now() };
+          this.d = { code: d.code, owner: p.id, lobby: [], bots: 0, S: null, ak: {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub };
         } else if (!this.d.S && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner)))) {
           ws.send(JSON.stringify({ t: 'err', code: 'no_host' })); ws.close(4001, 'no game'); return;
         }
@@ -58,6 +59,19 @@ export class Room extends DurableObject {
       return;
     }
     if (!att.id) return;
+    if (m.t === 'emo') { // emotes: a short reaction shown to everyone at the table
+      const now = Date.now();
+      if (now - (att.et || 0) < 1500 || !Number.isInteger(m.e) || m.e < 0 || m.e > 7) return;
+      att.et = now; ws.serializeAttachment(att);
+      const out = JSON.stringify({ t: 'emo', p: { id: att.id, e: m.e } });
+      for (const w of this.ctx.getWebSockets()) { try { w.send(out); } catch {} }
+      return;
+    }
+    if (m.t === 'back') { // an idle player takes their turn back from the bot
+      this.withGame(() => { const pl = G.S.players.find((x) => x.pid === att.id); if (pl && pl.idle) { pl.idle = false; pl.bot = false; this.toast(pl.name + ' is back'); } });
+      this.d.lastAct = Date.now();
+      return this.changed();
+    }
     if (m.t === 'start') return this.start(att, m.bots);
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
@@ -65,15 +79,18 @@ export class Room extends DurableObject {
     if (m.t === 'bots' && att.id === this.d.owner && !this.d.S) { this.d.bots = Math.max(0, Math.min(3, m.n | 0)); this.changed(); }
   }
 
-  async webSocketClose(ws) { this.left(); }
-  async webSocketError(ws) { this.left(); }
+  async webSocketClose(ws) { this.left(ws); }
+  async webSocketError(ws) { this.left(ws); }
 
   // ---- lobby
   joined(att) {
     const d = this.d;
     if (!d.S) {
-      if (!d.owner) d.owner = att.id;
-      if (!d.lobby.some((x) => x.id === att.id) && d.lobby.length < MAX_PLAYERS) d.lobby.push({ id: att.id, nm: att.nm });
+      const online = this.onlineIds();
+      d.lobby = d.lobby.filter((x) => online.has(x.id) || x.id === att.id);
+      if (!d.owner || !online.has(d.owner)) d.owner = att.id;
+      if (!d.lobby.some((x) => x.id === att.id) && d.lobby.length < MAX_PLAYERS) d.lobby.push({ id: att.id, nm: att.nm, uid: att.uid ? +att.uid.slice(1) : null });
+      if (d.pub && d.lobby.length >= MAX_PLAYERS) { this.start({ id: d.owner }, 0); return; }
     } else {
       this.withGame(() => {
         let pl = G.S.players.find((x) => x.pid === att.id);
@@ -82,13 +99,21 @@ export class Room extends DurableObject {
           pl = G.S.players.find((x) => x.pid && !online.has(x.pid) && x.name.toLowerCase() === att.nm.toLowerCase());
           if (pl) { pl.pid = att.id; this.toast(pl.name + ' rejoined'); }
         }
-        if (pl && pl.away) { pl.away = false; pl.bot = false; this.toast(pl.name + ' is back'); }
+        if (pl && (pl.away || pl.idle)) { pl.away = false; pl.idle = false; pl.bot = false; this.toast(pl.name + ' is back'); }
       });
     }
     this.changed();
   }
-  left() { this.changed(); }
-  onlineIds() { return new Set(this.ctx.getWebSockets().map((w) => (w.deserializeAttachment() || {}).id).filter(Boolean)); }
+  left(gone) {
+    const d = this.d;
+    if (d && !d.S) { // hand the table to someone still here
+      const online = this.onlineIds(gone);
+      d.lobby = d.lobby.filter((x) => online.has(x.id));
+      if (d.owner && !online.has(d.owner) && d.lobby.length) d.owner = d.lobby[0].id;
+    }
+    this.changed();
+  }
+  onlineIds(except) { return new Set(this.ctx.getWebSockets().filter((w) => w !== except && w.readyState !== 2 && w.readyState !== 3).map((w) => (w.deserializeAttachment() || {}).id).filter(Boolean)); }
 
   start(att, bots) {
     const d = this.d;
@@ -102,7 +127,9 @@ export class Room extends DurableObject {
       G.createGame(players.map((x, i) => ({ name: x.name, bot: x.bot, color: PCOL[i] })), {});
       lob.forEach((x, i) => { G.S.players[i].pid = x.id; });
     }, true);
-    d.ak = {};
+    d.ak = {}; d.rec = {}; d.lastAct = Date.now();
+    d.ranked = nb === 0 && lob.length >= 2;
+    if (d.pub) this.pub(null);
     this.changed();
   }
 
@@ -115,7 +142,7 @@ export class Room extends DurableObject {
       const pl = G.S.players.find((x) => x.pid === att.id);
       for (const a of q.slice(-12)) {
         if (!a || typeof a.n !== 'number' || a.n <= (d.ak[att.id] || 0)) continue;
-        d.ak[att.id] = a.n; changed = true;
+        d.ak[att.id] = a.n; changed = true; d.lastAct = Date.now();
         if (pl) G.applyAction(pl, String(a.f), a.x);
       }
     });
@@ -171,6 +198,14 @@ export class Room extends DurableObject {
       if (p && p.bot) { next = [700, () => G.botStep()]; return; }
       const auto = G.pendingAuto();
       if (auto) next = [auto[0], auto[1]];
+      // idle turns: only when at least two people are playing
+      const key = S.mi + ':' + S.cur + ':' + (p ? p.taken : 0);
+      if (d.tk !== key) { d.tk = key; d.lastAct = Date.now(); }
+      if (p && !gone && S.players.filter((x) => x.pid).length >= 2) {
+        const left = (d.lastAct || Date.now()) + (+this.env.IDLE_MS || IDLE_MS) - Date.now();
+        d.idleIn = left;
+        if (!next || left < next[0]) next = [Math.max(0, left), () => { const q = G.cur(); if (q && q === p && !q.bot) { q.bot = true; q.idle = true; this.toast(q.name + ' went idle, so a bot is playing for them. Tap \u201cI\u2019m back\u201d to take over.'); } }];
+      } else d.idleIn = null;
     });
     if (next) {
       const [ms, f] = next;
@@ -180,6 +215,7 @@ export class Room extends DurableObject {
 
   // Something changed: plan the next step, save, and tell every phone.
   changed() {
+    this.record();
     this.kick();
     const d = this.d; d.at = Date.now();
     this.ctx.storage.put('d', d).catch(() => {});
@@ -187,15 +223,48 @@ export class Room extends DurableObject {
     this.sendT = setTimeout(() => { this.sendT = null; this.broadcast(); }, 60);
   }
 
+  // The server records results itself; only these count for leaderboards and leagues.
+  record() {
+    const d = this.d;
+    if (!d || !d.S || !this.env.ACCOUNTS) return;
+    const S = d.S;
+    if (S.phase !== 'between' && S.phase !== 'over') return;
+    d.rec = d.rec || {};
+    const A = this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site'));
+    const uidOf = (p) => (p.pid && /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null);
+    const n = S.players.length, ranked = !!d.ranked;
+    if (!d.rec['m' + S.mi] && S.res) {
+      d.rec['m' + S.mi] = 1;
+      let machine = ''; this.withGame(() => { machine = G.mach().name; });
+      const players = S.players.map((p) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g }; });
+      A.recordMachine({ machine, ranked, n, players }).catch(() => {});
+    }
+    if (S.phase === 'over' && !d.rec.night) {
+      d.rec.night = 1;
+      const players = S.players.map((p) => ({ uid: uidOf(p), lp: p.lp, place: 1 + S.players.filter((q) => q.lp > p.lp).length, mb: p.mbTot || 0, wz: p.wzTot || 0 }));
+      A.recordNight({ ranked, n, players }).catch(() => {});
+    }
+  }
+  pub(info) {
+    if (!this.env.ACCOUNTS) return;
+    const sig = JSON.stringify(info);
+    if (sig === this.pubSig) return;
+    this.pubSig = sig;
+    this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).pubSet(this.d.code, info).catch(() => {});
+  }
+
   presence() {
     const d = this.d;
     const owner = d.lobby.find((x) => x.id === d.owner);
     const base = { ln: 1, r: 'h', srv: 1, nm: owner ? owner.nm : 'Host', own: d.owner, code: d.code, ak: Object.assign({}, d.ak) };
+    base.pub = !!d.pub;
     if (!d.S) {
       const online = this.onlineIds();
-      return Object.assign(base, { lob: d.lobby.filter((x) => online.has(x.id)), bots: d.bots, st: null });
+      const lob = d.lobby.filter((x) => online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm }));
+      if (d.pub) this.pub(lob.length ? { host: (owner || lob[0]).nm, names: lob.map((x) => x.nm), humans: lob.length, bots: d.bots } : null);
+      return Object.assign(base, { lob, bots: d.bots, st: null });
     }
-    return Object.assign(base, { lob: null, st: null, v: ++d.v, fx: d.fx, ts: d.ts });
+    return Object.assign(base, { lob: null, st: null, v: ++d.v, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
   }
 
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).

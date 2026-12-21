@@ -1,6 +1,7 @@
 // Stats, leaderboards, collectibles and analytics for flippergames.ca.
 import { cookies, currentUser } from './auth.js';
 import { COLLECTIBLES } from '../src/engine/game.ts';
+import qrcode from 'qrcode-generator';
 
 const acct = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site'));
 const json = (o, status = 200) => Response.json(o, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -15,20 +16,50 @@ export function weekStart(now = Date.now()) {
   return Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() - dow) + 4 * 3600e3;
 }
 
+// Months also start at midnight Atlantic time.
+export function times(now = Date.now()) {
+  const t = new Date(now - 4 * 3600e3);
+  const ws = weekStart(now);
+  return { weekStart: ws, week: Math.floor(ws / (7 * 864e5)) % 10000,
+    month: Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) + 4 * 3600e3, lastMonth: Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1) + 4 * 3600e3 };
+}
+const isAdmin = (env, user) => !!user && String(env.ADMIN_USER_IDS || '1').split(',').map((x) => +x.trim()).includes(user.id);
+
 export async function handleApi(req, env, url) {
   const p = url.pathname;
+  if (p === '/api/tables' && req.method === 'GET') return json({ tables: (await acct(env).pubList(Date.now())).filter((t) => t.humans < 4) });
+  const user = await currentUser(req, env).catch(() => null);
   if (p === '/api/leaderboard' && req.method === 'GET') {
     const lb = await acct(env).leaderboard(weekStart());
+    if (user) lb.friends = await acct(env).friendsBoard(user.id, weekStart());
     return json(lb);
   }
-  const user = await currentUser(req, env).catch(() => null);
+  if (p === '/api/leagues/near' && req.method === 'GET') { // the location is only compared, never stored
+    const lat = +url.searchParams.get('lat'), lng = +url.searchParams.get('lng');
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return json({ error: 'bad location' }, 400);
+    return json({ leagues: await acct(env).leaguesNear(lat, lng) });
+  }
+  if (p === '/api/league' && req.method === 'GET') {
+    const lg = await acct(env).leaguePage(url.searchParams.get('slug'), user ? user.id : null, times());
+    return lg ? json(lg) : json({ error: 'not found' }, 404);
+  }
+  if (req.method === 'GET' && (p === '/api/social' || p === '/api/profile')) {
+    if (!user) return json({ error: 'not signed in' }, 401);
+    if (p === '/api/social') return json(await acct(env).social(user.id, Date.now()));
+    const pr = await acct(env).profile(user.id, +url.searchParams.get('id') || user.id);
+    return pr ? json(pr) : json({ error: 'not found' }, 404);
+  }
+  if (p.startsWith('/api/admin/') && !isAdmin(env, user)) return json({ error: 'not allowed', signedIn: !!user }, 403);
+  if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });
+  if (p === '/api/admin/qr' && req.method === 'GET') {
+    const qr = qrcode(0, 'M'); qr.addData(String(url.searchParams.get('u') || '').slice(0, 300)); qr.make();
+    return new Response(qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true }), { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
+  }
   if (p === '/api/me/stats' && req.method === 'GET') {
     if (!user) return json({ error: 'not signed in' }, 401);
     return json(Object.assign({ user, collectibles: COLLECTIBLES }, await acct(env).myStats(user.id)));
   }
   if (p === '/api/admin/summary' && req.method === 'GET') {
-    const admins = String(env.ADMIN_USER_IDS || '1').split(',').map((x) => +x.trim());
-    if (!user || !admins.includes(user.id)) return json({ error: 'not allowed', signedIn: !!user }, 403);
     return json(await acct(env).adminSummary(Date.now()));
   }
   if (req.method !== 'POST') return new Response('not found', { status: 404 });
@@ -50,6 +81,19 @@ export async function handleApi(req, env, url) {
     await acct(env).addResult(uid, dev, { kind, mode: str(r.mode, 8), machine: str(r.machine), score: num(r.score, 0, 1e5), place: num(r.place, 1, 4),
       players: num(r.players, 1, 4), lp: num(r.lp, 0, 30), multiballs: num(r.multiballs, 0, 50), wizards: num(r.wizards, 0, 10) });
     return json({ ok: true });
+  }
+  if (p === '/api/admin/league') {
+    if (body.op === 'kick') return json(await acct(env).adminLeagueKick(str(body.slug), +body.uid));
+    return json(await acct(env).adminLeagueSave(body));
+  }
+  if (['/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave'].includes(p)) {
+    if (!user) return json({ error: 'Sign in first.' }, 401);
+    const A = acct(env);
+    if (p === '/api/friends') return json(await A.friendOp(user.id, str(body.op, 10), { id: body.id, code: str(body.code, 8) }));
+    if (p === '/api/invite') return json(/^[A-Z0-9]{3,14}$/.test(body.room) ? await A.invite(user.id, +body.to, body.room) : { error: 'bad room' });
+    if (p === '/api/invite/drop') return json({ ok: await A.dropInvite(user.id, +body.id) });
+    if (p === '/api/league/join') return json(await A.leagueJoin(user.id, str(body.slug), Number.isFinite(body.lat) ? body.lat : NaN, Number.isFinite(body.lng) ? body.lng : NaN, str(body.k, 20)));
+    return json(await A.leagueLeave(user.id, str(body.slug)));
   }
   if (p === '/api/collect') {
     if (!user) return json({ error: 'not signed in' }, 401);

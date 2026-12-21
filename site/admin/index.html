@@ -16,9 +16,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;colo
 .legend{font-size:12px;color:var(--muted)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
 .msg{color:#fff3d6;max-width:600px}.msg a{color:var(--gold)}.err{font-family:ui-monospace,monospace;font-size:12px;white-space:pre-wrap}
 .empty{color:var(--muted);font-size:13px}
+.lf{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lf label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}.lf label.w{grid-column:1/-1}.lf input{font:14px system-ui;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.btn{font:700 14px system-ui;padding:8px 14px;border-radius:999px;border:0;background:var(--ink);color:var(--gold);margin:8px 6px 0 0;cursor:pointer}.btn.sec{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
+.qr{display:flex;gap:12px;align-items:center;margin:10px 0}.qr img{width:132px;height:132px;background:#fff;border-radius:8px}.qr code{font-size:11px;word-break:break-all}
 </style></head><body>
 <h1>Flipper Games dashboard</h1><p class="sub" id="sub">Loading…</p>
 <div class="grid" id="g"></div>
+<h1 style="margin-top:22px">Leagues</h1><p class="sub">Only you can create or edit leagues. Players join from the QR code or link, or by being within the radius.</p>
+<div class="grid" id="lg"></div>
 <script>
 const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pts=n=>(Math.round(n||0)*10000).toLocaleString('en-US');
@@ -43,4 +48,21 @@ fetch('/api/admin/summary',{credentials:'same-origin'}).then(async r=>{const j=a
   card('Versions (7 days)',tbl([['Version','v'],['People','people',1],['Games','starts',1],['Errors','errors',1]],j.versions))+
   card('Recent errors',j.errors.length?j.errors.map(e=>`<div class="err">${new Date(e.ts).toLocaleString()} v${esc(e.v)} ${esc(e.d)}</div>`).join(''):'<p class="empty">No errors reported.</p>',1);
 }).catch(()=>{$('#sub').textContent='Couldn\u2019t load the dashboard.'});
+
+// ---- leagues
+const F=[['name','Name'],['venue','Venue (shown to players)',1],['lat','Latitude'],['lng','Longitude'],['radius','Join radius (km)'],['goal_n','Monthly multiball goal'],['night','League night (e.g. Thursdays 7 pm)',1]];
+const post=(b)=>fetch('/api/admin/league',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+function form(l,isNew){return `<div class="lf" data-slug="${esc(l.slug||'')}">${isNew?'<label class="w">Slug (short id used in links, e.g. flippins)<input name="slug"></label>':''}${F.map(f=>`<label class="${f[2]?'w':''}">${f[1]}<input name="${f[0]}" value="${esc(l[f[0]]??'')}"></label>`).join('')}</div>`}
+function loadLeagues(){fetch('/api/admin/leagues',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+ $('#lg').innerHTML=j.leagues.map(l=>{const link=`${j.origin}/league-night/?league=${l.slug}&k=${l.jkey}`;
+  return card(esc(l.name)+` <small style="text-transform:none">(${l.members.length} member${l.members.length===1?'':'s'})</small>`,form(l)+`<button class="btn" data-save="${esc(l.slug)}">Save</button><button class="btn sec" data-key="${esc(l.slug)}">New QR code</button>
+  <div class="qr"><img alt="QR code to join" src="/api/admin/qr?u=${encodeURIComponent(link)}"><div><b>Poster QR / join link</b><br><code>${esc(link)}</code><br><a href="/api/admin/qr?u=${encodeURIComponent(link)}" download="${esc(l.slug)}-qr.svg">Download QR</a></div></div>
+  <h2 style="margin-top:8px">Members</h2>${l.members.length?`<table>${l.members.map(m=>`<tr><td>${esc(m.name)}</td><td>${new Date(m.ts).toLocaleDateString()}</td><td class="n"><button class="btn sec" style="margin:0;padding:3px 10px" data-kick="${m.id}" data-slug="${esc(l.slug)}">Remove</button></td></tr>`).join('')}</table>`:'<p class="empty">No members yet.</p>'}`)}).join('')
+  +card('New league',form({radius:200,goal_n:100},1)+'<button class="btn" data-save="">Create league</button>')})}
+const val=(box)=>Object.fromEntries([...box.querySelectorAll('input')].map(i=>[i.name,i.value]));
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.save!=null){const box=b.previousElementSibling;const v=val(box);if(b.dataset.save)v.slug=b.dataset.save;post(v).then(r=>{if(r.error)alert(r.error);loadLeagues()})}
+ if(b.dataset.key){if(confirm('Make a new QR code? The old poster will stop working (location joins still work).'))post(Object.assign(val(b.parentElement.querySelector('.lf')),{slug:b.dataset.key,newKey:1})).then(loadLeagues)}
+ if(b.dataset.kick){if(confirm('Remove this member?'))post({op:'kick',slug:b.dataset.slug,uid:+b.dataset.kick}).then(loadLeagues)}});
+loadLeagues();
 </script></body></html>

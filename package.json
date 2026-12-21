@@ -16,5 +16,8 @@
     "vite": "^6.0.0",
     "vite-plugin-singlefile": "^2.0.0",
     "wrangler": "^4.176.1"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
   }
 }
