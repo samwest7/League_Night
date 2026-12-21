@@ -62,9 +62,15 @@ jobs:
               if curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" -d "{\"subdomain\":\"$c\"}" $API | jq -e .success >/dev/null; then SUB=$c; break; fi
             done
           fi
-          echo "workers.dev subdomain: $SUB"
+          mkdir -p ../_site/next
+          {
+            echo "deploy at $(date -u)"
+            echo "subdomain GET: $(curl -s -H "$AUTH" $API | jq -c '{success,errors,result}')"
+            echo "workers.dev subdomain: $SUB"
+          } > ../_site/next/deploy.txt
           test -n "$SUB"
-          npx wrangler deploy
+          npx wrangler deploy 2>&1 | tee -a ../_site/next/deploy.txt
+          test "${PIPESTATUS[0]}" = 0
           echo "url=wss://league-night.$SUB.workers.dev" >> "$GITHUB_OUTPUT"
       - name: Build preview (next)
         continue-on-error: true
