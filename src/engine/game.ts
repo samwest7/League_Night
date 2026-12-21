@@ -22,7 +22,7 @@ const DEF_M=[
  {id:'l2',n:'Lock ball 2',r:['SC','LR','DT'],p:3,after:'l1'},
  {id:'mb',n:'Start multiball',r:['RR','LO','SC'],p:5,after:'l2',mb:1},
  {id:'jp',n:'Jackpot',r:['LR','RR'],p:15,jp:1},
- {id:'m1',n:'Lantern Mode',r:['LO','RO','LO','RO'],p:8},
+ {id:'m1',n:'Lantern Mode',r:['LO','RO','LO','RO'],p:8,skill:1},
  {id:'m2',n:'Shipwreck',bx:1,r:['DT','DT','PB'],p:6},
  {id:'x3',n:'Ghost Ship',bx:3,after:'m2',r:['DT','DT','PB','CB'],p:4},
  {id:'el',n:'Light extra ball',r:['PB','SP'],p:2,el:1},
@@ -35,7 +35,7 @@ const DEF_M=[
  {id:'jp',n:'Ink Jackpot',r:['RR','SC'],p:15,jp:1},
  {id:'m1',n:'Port of Call',bx:1,r:['LR','RR','SC'],p:7},
  {id:'x3',n:"Captain's Bounty",bx:3,after:'m1',r:['LR','RR','SC','LO'],p:4},
- {id:'m2',n:'Whirlpool',r:['SP','PB','PB'],p:6},
+ {id:'m2',n:'Whirlpool',r:['SP','PB','PB'],p:6,skill:1},
  {id:'el',n:'Light extra ball',r:['DT','DT'],p:2,el:1},
  {id:'eb',n:'Collect extra ball',r:['DT','CB','RR'],p:3,eb:1,after:'el'},
  {id:'my',n:'Mystery',pw:'my',r:['SC','CB'],p:1},
@@ -48,7 +48,7 @@ const DEF_M=[
  {id:'jp',n:'Mirror Ball Jackpot',r:['SP','CB'],p:15,jp:1},
  {id:'m1',n:'Strobe Mode',bx:1,r:['PB','DT','DT'],p:6},
  {id:'x3',n:'Strobe Overdrive',bx:3,after:'m1',r:['PB','DT','DT','SP'],p:4},
- {id:'m2',n:'Soul Train',r:['LR','RR','LR','RR'],p:8},
+ {id:'m2',n:'Soul Train',r:['LR','RR','LR','RR'],p:8,skill:1},
  {id:'el',n:'Light extra ball',r:['DT','CB'],p:2,el:1},
  {id:'eb',n:'Collect extra ball',r:['SC','DT','LR'],p:3,eb:1,after:'el'},
  {id:'my',n:'Mystery',pw:'my',r:['SC','SP'],p:1},
@@ -57,7 +57,7 @@ const DEF_M=[
 {name:'Space Cowboy',obj:[
  {id:'mb',n:'Cosmic stampede',r:['LR','LR','LR','LR','LR'],p:10,mb:1},
  {id:'jp',n:'Stampede Jackpot',r:['CB','LR'],p:15,jp:1},
- {id:'m1',n:'Lasso Mode',r:['RO','RO','SP'],p:6},
+ {id:'m1',n:'Lasso Mode',r:['RO','RO','SP'],p:6,skill:1},
  {id:'m2',n:'Asteroid Rustlers',bx:1,r:['DT','PB','SP'],p:7},
  {id:'x3',n:'Meteor Shower',bx:3,after:'m2',r:['DT','PB','SP','RO'],p:4},
  {id:'el',n:'Light extra ball',r:['CB','PB'],p:2,el:1},
@@ -72,17 +72,17 @@ const BXM=o=>o.bx===3?3:o.bx?2:1;
 const kind=o=>o.pw?'pw':o.jp?'jp':o.mb?'mbs':/^l\d/.test(o.id)?'chain':o.eb||o.el?'eb':o.needs?'wz':'mode';
 // ---- machine config (editable in the Machine editor; saved per device)
 function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=(o,x?)=>Object.assign({n:o.n,r:o.r.slice(),p:o.p},x||{});
- return{name:m.name,locks:m.obj.filter(o=>/^l\d/.test(o.id)).map(cp),mb:cp(g('mb'),g('mb').slock?{slock:g('mb').slock}:null),jp:cp(g('jp')),modes:m.obj.filter(o=>/^m\d/.test(o.id)).map(o=>Object.assign(cp(o),{bx:!!o.bx})),el:cp(g('el')),eb:cp(g('eb')),x3:g('x3')?cp(g('x3')):null,powers:m.obj.filter(o=>o.pw).map(o=>Object.assign(cp(o),{pw:o.pw})),wz:cp(g('wz'))}}
+ return{name:m.name,locks:m.obj.filter(o=>/^l\d/.test(o.id)).map(cp),mb:cp(g('mb'),g('mb').slock?{slock:g('mb').slock}:null),jp:cp(g('jp')),modes:m.obj.filter(o=>/^m\d/.test(o.id)).map(o=>Object.assign(cp(o),{bx:!!o.bx},o.skill?{skill:1}:{})),el:cp(g('el')),eb:cp(g('eb')),x3:g('x3')?cp(g('x3')):null,powers:m.obj.filter(o=>o.pw).map(o=>Object.assign(cp(o),{pw:o.pw})),wz:cp(g('wz'))}}
 function cfgToMach(c){const obj=[];const cp=(o,x?)=>Object.assign({n:String(o.n||'Objective').slice(0,28),r:o.r.filter(t=>SH[t]).slice(0,5),p:Math.max(1,Math.min(100,+o.p||1))},x);
  c.locks.forEach((o,i)=>obj.push(cp(o,i?{id:'l'+(i+1),after:'l'+i}:{id:'l1'})));
  obj.push(cp(c.mb,Object.assign(c.locks.length?{id:'mb',after:'l'+c.locks.length,mb:1}:{id:'mb',mb:1},c.mb.slock?{slock:Math.max(2,Math.min(5,c.mb.slock|0))}:{})));
  obj.push(cp(c.jp,{id:'jp',jp:1}));
- c.modes.forEach((o,i)=>obj.push(cp(o,o.bx?{id:'m'+(i+1),bx:1}:{id:'m'+(i+1)})));
+ c.modes.forEach((o,i)=>obj.push(cp(o,Object.assign(o.bx?{id:'m'+(i+1),bx:1}:{id:'m'+(i+1)},o.skill?{skill:1}:{}))));
  if(c.x3){const bi=c.modes.findIndex(o=>o.bx);obj.push(cp(c.x3,bi>=0?{id:'x3',bx:3,after:'m'+(bi+1)}:{id:'x3',bx:3}))}(c.powers||[]).filter(o=>o&&PWN[o.pw]).forEach(o=>{if(!obj.some(q=>q.id===o.pw))obj.push(cp(o,{id:o.pw,pw:o.pw}))});obj.push(cp(c.el,{id:'el',el:1}));obj.push(cp(c.eb,{id:'eb',eb:1,after:'el'}));
  obj.push(cp(c.wz,{id:'wz',needs:['mb',...c.modes.map((_,i)=>'m'+(i+1))]}));
  obj.forEach(o=>{if(!o.r.length)o.r=['SC']});return{name:String(c.name||'Machine').slice(0,24),obj}}
 const DEF_DECK={copies:7,nudge:5,lazarus:3,ret:5,hand:6,balls:3};
-const defCfg=()=>({v:6,deck:Object.assign({},DEF_DECK),machines:DEF_M.map(machToCfg)});
+const defCfg=()=>({v:7,deck:Object.assign({},DEF_DECK),machines:DEF_M.map(machToCfg)});
 let CFG=defCfg(),M=DEF_M;
 function migCfg(c){if(c&&c.v===1&&Array.isArray(c.machines)){c.machines.forEach(m=>{if(!m)return;(m.locks||[]).forEach((o,i)=>{if(o&&o.p===(i?6:4))o.p=i?3:2});if(m.mb&&m.mb.p===8)m.mb.p=5;if(m.jp&&m.jp.p===8)m.jp.p=15;if(m.wz&&m.wz.p===25)m.wz.p=50});c.v=2}
  if(c&&c.v===2&&Array.isArray(c.machines)){c.machines.forEach((m,i)=>{if(!m||m.el)return;const d=DEF_M.find(x=>x.name===m.name)||DEF_M[i%DEF_M.length];const del=d.obj.find(o=>o.id==='el'),deb=d.obj.find(o=>o.id==='eb');m.el={n:del.n,r:del.r.slice(),p:del.p};if(m.eb&&m.eb.n==='Extra ball'){m.eb.n=deb.n;if(m.eb.r.join()===(({'Haunted Lighthouse':'CB,PB,SP','Kraken Cruise':'DT,DT,DT','Disco Inferno':'SC,DT,CB','Space Cowboy':'CB,CB'})[m.name]||'')){m.eb.r=deb.r.slice()}}});c.v=3}
@@ -91,8 +91,9 @@ function migCfg(c){if(c&&c.v===1&&Array.isArray(c.machines)){c.machines.forEach(
   if(!m.powers)m.powers=dc?dc.powers:[];
   if(dc&&m.name==='Space Cowboy'&&m.locks.length===2&&m.locks[0].n==='Corral 1'&&m.mb&&m.mb.n==='Cosmic stampede'&&m.mb.r.join()==='LO,RO,RR'){m.locks=[];m.mb=dc.mb}
   (m.modes||[]).forEach(o=>{if(o.n==='Lantern Mode'&&o.r.join()==='LO,RO,SP'){o.r=['LO','RO','LO','RO'];o.p=8}if(o.n==='Soul Train'&&o.r.join()==='LO,LR,RR'){o.r=['LR','RR','LR','RR'];o.p=8}})});c.v=5}
- if(c&&c.v===5&&Array.isArray(c.machines)){c.machines.forEach(m=>{if(m&&m.name==='Kraken Cruise'&&m.locks&&m.locks.length===2&&m.locks[0].n==='Grab tentacle 1'&&m.mb&&m.mb.n==='Release the Kraken'){m.locks=[];m.mb={n:'Lock a tentacle',r:['CB','SP','LO'],p:3,slock:3}}});c.v=6}return c}
-function validCfg(c){try{c=migCfg(c);return c&&c.v===6&&Array.isArray(c.machines)&&c.machines.length>=3&&c.machines.every(m=>m&&Array.isArray(m.locks)&&Array.isArray(m.modes)&&m.modes.length>=1&&m.mb&&m.jp&&m.el&&m.eb&&m.wz)}catch(e){return false}}
+ if(c&&c.v===5&&Array.isArray(c.machines)){c.machines.forEach(m=>{if(m&&m.name==='Kraken Cruise'&&m.locks&&m.locks.length===2&&m.locks[0].n==='Grab tentacle 1'&&m.mb&&m.mb.n==='Release the Kraken'){m.locks=[];m.mb={n:'Lock a tentacle',r:['CB','SP','LO'],p:3,slock:3}}});c.v=6}
+ if(c&&c.v===6&&Array.isArray(c.machines)){const SK={'Haunted Lighthouse':'Lantern Mode','Kraken Cruise':'Whirlpool','Disco Inferno':'Soul Train','Space Cowboy':'Lasso Mode'};c.machines.forEach(m=>{if(!m||!m.modes)return;const o=m.modes.find(x=>x.n===SK[m.name]);if(o)o.skill=1});c.v=7}return c}
+function validCfg(c){try{c=migCfg(c);return c&&c.v===7&&Array.isArray(c.machines)&&c.machines.length>=3&&c.machines.every(m=>m&&Array.isArray(m.locks)&&Array.isArray(m.modes)&&m.modes.length>=1&&m.mb&&m.jp&&m.el&&m.eb&&m.wz)}catch(e){return false}}
 function applyCfg(c){if(!validCfg(c))c=defCfg();CFG=c;M=c.machines.map(cfgToMach);const d=Object.assign({},DEF_DECK,c.deck||{});
  COPIES=d.copies;N_NU=d.nudge;N_LZ=d.lazarus;N_RL=d.ret;HAND=d.hand;BALLS=d.balls;LIMIT=Math.max(8,HAND+2)}
 const fmt=x=>Math.round(x*10)/10;
@@ -140,7 +141,8 @@ function complete(p,o){
  if(!canPlay()||!avail(p,o))return false;const a=alloc(p,o);if(!a.ok)return false;
  if(S.keepBonus&&a.laneVal){S.kept=(S.kept||0)+a.laneVal;log(`${p.name}'s used inlane cards keep their ${PK(a.laneVal)} bonus`)}
  removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used inlane cards worth ${PK(a.cost)} bonus`);
- const mbn=modeB(o),pgain=(o.p-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if(!o.jp&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
+ const sk=o.skill&&S.skillLive?2:1;S.skillHit=sk>1;S.skillLive=false;if(sk>1)log(`Skill shot! ${o.n} scores double for ${p.name}`);
+ const mbn=modeB(o)*sk,pgain=(o.p*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if(!o.jp&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
  if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===3?'tripled':'doubled'}!`)}
  const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
  if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
@@ -189,7 +191,7 @@ function flip(p){
  if(c==='LZ'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-2);S.lastFlip.res='lzr';S.lastFlip.had=was;S.lastFlip.pot=S.pot;log(`Lazarus flipped! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
  if(c==='RL'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-1);S.lastFlip.res='rl';S.lastFlip.pot=S.pot;log(`Return Lane! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
  S.lane.push(c);S.laneV.push(fv);syncPot();
- if(S.flips===1){const k=S.row.indexOf(c);if(k>=0){const t=S.row[k];p.hand.push(t);const n=deal1();if(n)S.row[k]=n;else S.row.splice(k,1);fixRow();sortHand(p);S.lastFlip.skill=1;log(`Skill shot! ${p.name} matched the Lineup and took a ${SH[t].n}`)}}}
+}
 function useLazarus(p,c,w){
  if(p.dsUsed)return;p.dsUsed=true;
  S.disc.push(c);S.warn-=w;S.lzAsk=null;if(S.lastFlip)S.lastFlip.res='saved';
@@ -298,17 +300,17 @@ export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAME
 // state (the server sends them to every phone), so they live here, not in the UI.
 {
  const _startBall=E.startBall;
- E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.newLane=false;_startBall()};
+ E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.newLane=false;S.skillLive=true;_startBall()};
  const _useRL=E.useRL;
  E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
  const _complete=E.complete;
  E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const r=_complete(p,o);
   if(r){S.ballRec&&S.ballRec.obj.push({n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
-   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed};S.resumed=0}
+   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed};S.resumed=0}
   return r};
  const _flip=E.flip;
  E.flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;S.newLane=S.lane.length>n;
-  if(lf.res==='lane')S.fx={t:lf.skill?'skill':'flip',bot:p.bot};else if(lf.res==='rl')S.fx={t:'rl',bot:p.bot};else if(lf.res==='lzr')S.fx={t:'lzr',bot:p.bot,had:lf.had};else if(lf.res==='saved')S.fx={t:'saved',bot:p.bot};else if(lf.res==='lzask')S.fx={t:'danger',bot:p.bot};
+  if(lf.res==='lane')S.fx={t:'flip',bot:p.bot};else if(lf.res==='rl')S.fx={t:'rl',bot:p.bot};else if(lf.res==='lzr')S.fx={t:'lzr',bot:p.bot,had:lf.had};else if(lf.res==='saved')S.fx={t:'saved',bot:p.bot};else if(lf.res==='lzask')S.fx={t:'danger',bot:p.bot};
   if(S.fx&&lf.w>0&&lf.res==='lane')S.fx.warn=S.warn};
  const _tilt=E.tilt;
  E.tilt=function(p){if(S.ballRec){S.ballRec.tilt=true;S.ballRec.lost=S.pot;S.ballRec.lostCards=S.lane.length}S.fx={t:'tilt',bot:p.bot,pid:p.pid||null};_tilt(p)};

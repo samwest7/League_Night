@@ -2,7 +2,7 @@ name: Test and deploy
 
 # Every push to main:
 #   - runs the engine tests and builds the game (one self-contained index.html + app files)
-#   - GitHub Pages: samwest7.github.io/League_Night/
+#   - GitHub Pages: samwest7.github.io/League_Night/ (forwards to flippergames.ca/league-night/)
 #   - Cloudflare (one Worker): flippergames.ca portal, flippergames.ca/league-night/,
 #     and the League Night game server (/api/league-night/...)
 
@@ -55,7 +55,8 @@ jobs:
         run: |
           npm run build
           node scripts/check.mjs
-          mkdir -p _site && cp -r dist/. _site/ && touch _site/.nojekyll
+          # the old GitHub address now just forwards to flippergames.ca
+          mkdir -p _site && cp -r redirect/. _site/ && touch _site/.nojekyll
           echo "game server for github.io: ${VITE_SERVER:-none}" >> _site/deploy.txt
 
       - name: Deploy flippergames.ca and the game server (Cloudflare)

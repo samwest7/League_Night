@@ -2,7 +2,7 @@
 
 A pinball league in a deck of cards.
 
-- **Also at**: https://samwest7.github.io/League_Night/ (GitHub Pages)
+- The old address https://samwest7.github.io/League_Night/ forwards there (see redirect/).
 - **Live**: https://flippergames.ca/league-night/ (Cloudflare) — the game server lives on the same Worker.
 
 ## Layout
