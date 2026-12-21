@@ -1,8 +1,13 @@
 name: Check and deploy to GitHub Pages
 
+# The site is built from BOTH branches on every push:
+#   main -> https://samwest7.github.io/League_Night/       (stable, what friends play)
+#   next -> https://samwest7.github.io/League_Night/next/  (preview of the in-progress rebuild)
+# A broken `next` never blocks the stable site: its steps are allowed to fail.
+
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   pull_request:
   workflow_dispatch:
 
@@ -16,32 +21,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with: { ref: main, path: main }
       - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - run: node scripts/check.mjs
+        with: { node-version: 22 }
+      - name: Check stable (main)
+        run: node main/scripts/check.mjs
+      - name: Collect stable site
+        run: |
+          mkdir -p _site
+          cp main/index.html _site/
+          touch _site/.nojekyll
+      - uses: actions/checkout@v5
+        continue-on-error: true
+        with: { ref: next, path: next }
+      - name: Test and build preview (next)
+        id: next
+        continue-on-error: true
+        working-directory: next
+        run: |
+          npm ci
+          npm test
+          npm run build
+          node scripts/check.mjs
+          mkdir -p ../_site/next
+          cp dist/index.html ../_site/next/index.html
+      - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with: { path: _site }
 
   deploy:
     if: github.event_name != 'pull_request'
-    needs: check
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Collect site files
-        run: |
-          mkdir -p _site
-          cp index.html _site/
-          touch _site/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
