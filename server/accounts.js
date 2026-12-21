@@ -34,6 +34,8 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS leagues (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, venue TEXT, lat REAL, lng REAL, radius REAL, night TEXT, goal_n INTEGER, jkey TEXT, created INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS lmembers (lid INTEGER, uid INTEGER, ts INTEGER, PRIMARY KEY (lid, uid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pub (code TEXT PRIMARY KEY, info TEXT, ts INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS live (who TEXT PRIMARY KEY, uid INTEGER, ts INTEGER, d TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS livegames (code TEXT PRIMARY KEY, info TEXT, ts INTEGER)`);
     if (!this.sql.exec('SELECT COUNT(*) n FROM leagues').toArray()[0].n) {
       this.sql.exec('INSERT INTO leagues (slug, name, venue, lat, lng, radius, night, goal_n, jkey, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         'flippins', 'Flippins League', 'Flippins Bar/Arcade, 375 King St, Fredericton', 45.9612, -66.6423, 200, 'Thursdays 7 pm', 100, rnd(10), Date.now());
@@ -177,6 +179,27 @@ export class Accounts extends DurableObject {
     return { ok: true };
   }
   async adminLeagueKick(slug, uid) { return this.leagueLeave(uid, slug); }
+
+  // ---- live view for the dashboard
+  async heartbeat(who, uid, d) {
+    const now = Date.now();
+    if (d === null) this.sql.exec('DELETE FROM live WHERE who = ?', who);
+    else this.sql.exec('INSERT OR REPLACE INTO live (who, uid, ts, d) VALUES (?, ?, ?, ?)', who, uid, now, JSON.stringify(d).slice(0, 1500));
+    if (Math.random() < 0.05) this.sql.exec('DELETE FROM live WHERE ts < ?', now - 3600e3);
+    return true;
+  }
+  async liveGame(code, info) {
+    if (info) this.sql.exec('INSERT OR REPLACE INTO livegames (code, info, ts) VALUES (?, ?, ?)', code, JSON.stringify(info), Date.now());
+    else this.sql.exec('DELETE FROM livegames WHERE code = ?', code);
+    return true;
+  }
+  async adminLive(now) {
+    this.sql.exec('DELETE FROM livegames WHERE ts < ?', now - 3 * 3600e3);
+    const users = this.q(`SELECT l.who, l.ts, l.d, u.name FROM live l LEFT JOIN users u ON u.id = l.uid WHERE l.ts > ? ORDER BY l.ts DESC`, now - 150e3)
+      .map((r) => Object.assign(JSON.parse(r.d), { who: r.who, name: r.name || 'Guest ' + r.who.slice(1, 5), signedIn: !!r.name, ts: r.ts }));
+    const games = this.q('SELECT code, info, ts FROM livegames WHERE ts > ? ORDER BY ts DESC', now - 30 * 60e3).map((r) => Object.assign(JSON.parse(r.info), { code: r.code, ts: r.ts }));
+    return { now, users, games };
+  }
 
   // ---- public tables (the game server keeps this list current)
   async pubSet(code, info) {

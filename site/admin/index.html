@@ -16,11 +16,19 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;colo
 .legend{font-size:12px;color:var(--muted)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
 .msg{color:#fff3d6;max-width:600px}.msg a{color:var(--gold)}.err{font-family:ui-monospace,monospace;font-size:12px;white-space:pre-wrap}
 .empty{color:var(--muted);font-size:13px}
+.big{font-size:44px;font-weight:800;line-height:1}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{background:#fff;border-radius:999px;padding:3px 10px;font-size:13px}
+.game{background:#fff;border-radius:12px;padding:10px;margin:8px 0}.game h3{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tag{font-size:11px;border-radius:999px;padding:1px 8px;background:#efe3cc;color:var(--muted);font-weight:600}.tag.rk{background:#dff0e3;color:#2f7d4a}.tag.pub{background:#dcecf7;color:#2c6c94}
+.game .st{font-size:13px;color:var(--muted);margin-bottom:6px}.pl{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}.pl.cur{font-weight:700}.pl.cur:before{content:'\25B6';color:var(--b);margin-right:4px;font-size:11px}.pl span{flex:1}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3fae5f;margin-right:5px}.dot.off{background:#c9b9a6}
+a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:var(--ink);color:var(--gold);text-decoration:none;margin-left:auto}
 .lf{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lf label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}.lf label.w{grid-column:1/-1}.lf input{font:14px system-ui;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
 .btn{font:700 14px system-ui;padding:8px 14px;border-radius:999px;border:0;background:var(--ink);color:var(--gold);margin:8px 6px 0 0;cursor:pointer}.btn.sec{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
 .qr{display:flex;gap:12px;align-items:center;margin:10px 0}.qr img{width:132px;height:132px;background:#fff;border-radius:8px}.qr code{font-size:11px;word-break:break-all}
 </style></head><body>
 <h1>Flipper Games dashboard</h1><p class="sub" id="sub">Loading…</p>
+<h1 style="margin-top:6px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small></h1>
+<div class="grid" id="live"></div>
+<h1 style="margin-top:22px">Summary</h1>
 <div class="grid" id="g"></div>
 <h1 style="margin-top:22px">Leagues</h1><p class="sub">Only you can create or edit leagues. Players join from the QR code or link, or by being within the radius.</p>
 <div class="grid" id="lg"></div>
@@ -48,6 +56,22 @@ fetch('/api/admin/summary',{credentials:'same-origin'}).then(async r=>{const j=a
   card('Versions (7 days)',tbl([['Version','v'],['People','people',1],['Games','starts',1],['Errors','errors',1]],j.versions))+
   card('Recent errors',j.errors.length?j.errors.map(e=>`<div class="err">${new Date(e.ts).toLocaleString()} v${esc(e.v)} ${esc(e.d)}</div>`).join(''):'<p class="empty">No errors reported.</p>',1);
 }).catch(()=>{$('#sub').textContent='Couldn\u2019t load the dashboard.'});
+
+// ---- live now (refreshes every 10 seconds)
+const W={menu:'On the menu',solo:'Solo',pass:'Pass & play',online:'Online game',lobby:'Waiting room',watch:'Watching'};
+const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<60?s+'s ago':Math.round(s/60)+' min ago'};
+const P=n=>(Math.round(n||0)*10000).toLocaleString('en-US');
+function loadLive(){fetch('/api/admin/live',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+ const by={};j.users.forEach(u=>{by[u.w]=(by[u.w]||0)+1});
+ const users=card('Active players (last 2 minutes)',`<div class="big">${j.users.length}</div><div class="chips">${Object.keys(by).map(k=>`<span class="chip">${W[k]||k}: <b>${by[k]}</b></span>`).join('')||'<span class="empty">Nobody right now.</span>'}</div>
+  ${j.users.length?`<table style="margin-top:10px"><tr><th>Player</th><th>Doing</th><th>Seen</th></tr>${j.users.map(u=>`<tr><td>${u.signedIn?'':'<span style="color:var(--muted)">'}${esc(u.name)}${u.signedIn?'':'</span>'}${u.pwa?' \u{1F4F1}':''}</td><td>${esc(W[u.w]||u.w)}${u.m?` \u00b7 ${esc(u.m)} (${u.mi+1}/3), ball ${u.ball}, ${P(u.sc)}`:''}${u.code?` \u00b7 ${esc(u.code)}`:''}${u.w==='solo'||u.w==='pass'?` \u00b7 ${u.n} players${u.bots?', '+u.bots+' bots':''}`:''}</td><td>${ago(u.ts)}</td></tr>`).join('')}</table>`:''}`);
+ const games=card(`Live online games (${j.games.length})`,j.games.length?j.games.map(g=>{
+  const tags=(g.pub?'<span class="tag pub">public</span>':'<span class="tag">private</span>')+(g.phase==='lobby'?'':g.ranked?'<span class="tag rk">ranked</span>':'<span class="tag">unranked</span>')+(g.watchers?`<span class="tag">\u{1F441} ${g.watchers}</span>`:'');
+  const st=g.phase==='lobby'?`Waiting room: ${g.names.map(esc).join(', ')||'empty'}${g.bots?' + '+g.bots+' bots':''}`:g.phase==='over'?'Night finished':g.phase==='between'?`Between machines (finished ${esc(g.machine)})`:`${esc(g.machine)} (machine ${g.mi+1}/3) \u00b7 ${esc(g.cur)}\u2019s ball ${g.ball}${g.warn?' \u00b7 '+g.warn+' warning'+(g.warn>1?'s':''):''}`;
+  return `<div class="game"><h3>${esc(g.code)} ${tags}<a class="watch" href="/league-night/#watch=${encodeURIComponent(g.code)}" target="_blank" rel="noopener">Watch</a></h3><div class="st">${st} \u00b7 updated ${ago(g.ts)}</div>
+  ${(g.players||[]).map(p=>`<div class="pl${g.phase==='play'&&p.n===g.cur?' cur':''}"><span><i class="dot${p.on?'':' off'}"></i>${esc(p.n)}${p.bot?' (bot)':p.idle?' (idle, bot playing)':p.away?' (away)':''}</span><b>${P(p.ms)}</b>&nbsp;<small>${p.lp} LP</small></div>`).join('')}</div>`}).join(''):'<p class="empty">No online games right now. Solo games show under Active players.</p>');
+ $('#live').innerHTML=users+games;$('#liveT').textContent='updated '+new Date().toLocaleTimeString()}).catch(()=>{})}
+loadLive();setInterval(loadLive,10000);
 
 // ---- leagues
 const F=[['name','Name'],['venue','Venue (shown to players)',1],['lat','Latitude'],['lng','Longitude'],['radius','Join radius (km)'],['goal_n','Monthly multiball goal'],['night','League night (e.g. Thursdays 7 pm)',1]];

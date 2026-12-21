@@ -50,6 +50,7 @@ export async function handleApi(req, env, url) {
     return pr ? json(pr) : json({ error: 'not found' }, 404);
   }
   if (p.startsWith('/api/admin/') && !isAdmin(env, user)) return json({ error: 'not allowed', signedIn: !!user }, 403);
+  if (p === '/api/admin/live' && req.method === 'GET') return json(await acct(env).adminLive(Date.now()));
   if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });
   if (p === '/api/admin/qr' && req.method === 'GET') {
     const qr = qrcode(0, 'M'); qr.addData(String(url.searchParams.get('u') || '').slice(0, 300)); qr.make();
@@ -80,6 +81,13 @@ export async function handleApi(req, env, url) {
     if (!kind) return json({ error: 'bad result' }, 400);
     await acct(env).addResult(uid, dev, { kind, mode: str(r.mode, 8), machine: str(r.machine), score: num(r.score, 0, 1e5), place: num(r.place, 1, 4),
       players: num(r.players, 1, 4), lp: num(r.lp, 0, 30), multiballs: num(r.multiballs, 0, 50), wizards: num(r.wizards, 0, 10) });
+    return json({ ok: true });
+  }
+  if (p === '/api/hb') { // "I'm here" every minute while the game is open
+    if (!dev) return json({ ok: false });
+    const d = body.d && typeof body.d === 'object' ? body.d : null;
+    const clip = d && { v: str(body.v, 10), w: str(d.w, 10), code: str(d.code, 14), m: str(d.m), mi: num(d.mi, 0, 3), ball: num(d.ball, 0, 9), sc: num(d.sc, 0, 1e5), n: num(d.n, 0, 4), bots: num(d.bots, 0, 4), pwa: d.pwa ? 1 : 0 };
+    await acct(env).heartbeat(dev, uid, clip);
     return json({ ok: true });
   }
   if (p === '/api/admin/league') {

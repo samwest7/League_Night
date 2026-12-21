@@ -55,7 +55,7 @@ const NET={mode:null,room:null,code:'',myId:store.get('ln_pid',null),myName:stor
 if(!NET.myId||!/^p[a-z0-9]+$/.test(NET.myId)){NET.myId='p'+Math.random().toString(36).slice(2,10);store.set('ln_pid',NET.myId)}
 function botDelay(ms){if(S.skip)return 40;if(SET.speed==='instant')return 60;if(SET.speed==='fast')return Math.round(ms*.4);return ms}
 const solo=()=>S.players&&S.players.filter(p=>!p.bot).length===1;
-function viewer(){if(NET.mode){return S.players.find(p=>p.pid===NET.myId)||S.players[0]}const c=cur();if(c&&!c.bot)return c;const i=S.lastHuman!=null?S.lastHuman:S.players.findIndex(p=>!p.bot);return S.players[Math.max(0,i)]}
+function viewer(){if(NET.spec&&S.players){return cur()||S.players[0]}if(NET.mode){return S.players.find(p=>p.pid===NET.myId)||S.players[0]}const c=cur();if(c&&!c.bot)return c;const i=S.lastHuman!=null?S.lastHuman:S.players.findIndex(p=>!p.bot);return S.players[Math.max(0,i)]}
 // the screen layout follows whose turn it is; taps are ignored while an action is still on its way to the server
 function myTurnView(){if(NET.mode)return S.phase==='play'&&!cur().bot&&cur().pid===NET.myId&&!S.recap;return myTurnNow()}
 function myTurnNow(){if(NET.mode)return S.phase==='play'&&!cur().bot&&cur().pid===NET.myId&&!S.recap&&!NET.pending;return S.phase==='play'&&!cur().bot&&S.passTo==null&&!S.recap}
@@ -567,7 +567,7 @@ function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)
    if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;resolve(api)}emit()}};
   ws.onclose=()=>{clearInterval(pingT);if(!opened&&!settled){settled=true;reject({code:'network'});return}if(closed)return;conn(false);setTimeout(open,Math.min(8000,500*2**tries++))}};
  // the first message must carry who we are: netConnect sets it right after join, so send it on open
- myPr.ln=1;myPr.r='g';myPr.id=NET.myId;myPr.nm=NET.myName;myPr.q=[];
+ myPr.ln=1;myPr.r='g';myPr.id=NET.myId;myPr.nm=NET.myName;myPr.q=[];if(NET.spec)myPr.spec=1;
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!closed&&ws&&ws.readyState>1)open()});
  open()})}}
 function getRoomApi(){if(SRV_URL)return Promise.resolve(serverRoomApi());if(ROOM_P)return ROOM_P;
@@ -645,6 +645,7 @@ function netApply(pl,a){return applyAction(pl,a.f,a.x)}
 function act(f,...x){
  if(ui.coachK&&S.tutSeen){S.tutSeen[S.cur+ui.coachK]=1;ui.coachK=null}
  if(NET.mode==='guest'){
+  if(NET.spec)return;
   if(NET.pending||NET.hostGone)return;if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});render();
   setTimeout(()=>{if(NET.pending&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
@@ -670,7 +671,7 @@ function netStart(){
  const lob=netLobbyPlayers();const nb=Math.min(ui.netBots,4-lob.length);
  newGame(lob.map(p=>p.nm),nb);lob.forEach((p,i)=>{S.players[i].pid=p.id});NET.ack={};render()}
 function netLeave(){
- const r=NET.room;wakeOff();if(NET.mode==='host')try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest')try{localStorage.removeItem('ln_guest')}catch(e){}Object.assign(NET,{mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
+ const r=NET.room;wakeOff();if(NET.mode==='host')try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest')try{localStorage.removeItem('ln_guest')}catch(e){}Object.assign(NET,{spec:false,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
  if(r)r.leave().catch(()=>{})}
 function netShare(){
  const link=SELF_HOSTED?`${NET_URL}#join=${NET.code}`:NET_URL;const txt=SELF_HOSTED?`Join my League Night pinball game! ${link} (code ${NET.code})`:`Join my League Night pinball game! Open ${link} , tap Play online, then enter code ${NET.code}`;
@@ -697,6 +698,7 @@ function lobbyHtml(){
   <p class="sub" style="margin:6px 0 0">Add bots?</p><div class="seg">${[0,1,2,3].map(n=>`<button class="${ui.netBots===n?'on':''}" data-nb="${n}" ${n>maxB?'disabled':''}>${n}</button>`).join('')}</div>
   <button class="hb pri" data-h="netstart" ${lob.length+ui.netBots<2?'disabled':''}>Start the night<small>${lob.length+ui.netBots} players</small></button>
   <button class="hb" data-h="netback">Cancel</button>${NET.status?`<p class="foot">${esc(NET.status)}</p>`:''}</div>`}
+ if(NET.spec){const lob=NET.lobby||[];return `<div class="hw"><h1 class="ttl">Watching ${esc(NET.code)}</h1><p class="sub">${NET.hostSeen?'Waiting for the table to start\u2026':'Connecting\u2026'}</p><div class="lobby">${lob.map((p,i)=>`<div class="lp"><span class="dot" style="background:${PCOL[i]}"></span>${esc(p.nm)}</div>`).join('')}</div><button class="hb" data-h="netback">Stop watching</button></div>`}
  if(NET.mode==='guest'&&NET.srv&&NET.lobOwner===NET.myId){const lob=NET.lobby||[];const maxB=4-lob.length;if(ui.netBots>maxB)ui.netBots=Math.max(0,maxB);
   return `<div class="hw"><h1 class="ttl">${NET.pub?'Public table':'Your game'}</h1><p class="sub">${NET.pub?'Anyone can join from Public tables. Starts on its own when 4 people are in.':'Friends tap Play online and enter'}</p><div class="bigcode">${esc(NET.code)}</div>
   <button class="hb" data-h="netshare">Share invite<small>code + link</small></button>${inviteBtn()}
@@ -945,6 +947,7 @@ function colToast(c){notify(c.m?'\u2726':'\u2605','Collectible earned',c.n,()=>{
 function syncCollectibles(){if(!ACCT.signedIn)return;acctPost('/api/collect',{keys:Object.keys(MYCOL)}).then(j=>{(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL)}).catch(()=>{})}
 // Called from render: notices game milestones once each and reports them.
 function statsWatch(){
+ if(NET.spec)return;
  if(!S.players||!S.phase||S.phase==='setup')return;
  const gid=(NET.code||'local')+':'+(S.order||[]).join('')+':'+S.players.map(p=>p.name).join('|');
  if(S.phase==='play'&&S.mi===0&&!(cur().taken)&&ui.gid!==gid){ui.gid=gid;ui.g0=Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM={};track('start',{mode:gameMode(),humans:S.players.filter(p=>!p.bot).length,bots:S.players.filter(p=>p.bot).length})}
@@ -1044,7 +1047,9 @@ function pubHtml(){if(!SITE||!SRV_URL)return '';const T=ui.pubT;
 function showEmote(p){if(!S.players)return;const pl=S.players.find(x=>x.pid===p.id)||(NET.lobby||[]).find(x=>x.id===p.id);const nm=pl?(pl.name||pl.nm):'Someone';
  const b=document.createElement('div');b.className='emob';b.innerHTML=`<b>${esc(nm)}</b><span>${esc(EMO[p.e]||'')}</span>`;document.body.appendChild(b);setTimeout(()=>b.remove(),2600)}
 function commUi(){
- let eb=$('emoBtn');const on=NET.srv&&NET.mode&&S.phase&&S.phase!=='setup'&&$('home').hidden;
+ let eb=$('emoBtn');const on=NET.srv&&NET.mode&&!NET.spec&&S.phase&&S.phase!=='setup'&&$('home').hidden;
+ let wb=$('watchBar');if(!wb&&NET.spec){wb=document.createElement('div');wb.id='watchBar';wb.className='idlebar watchbar';wb.onclick=e=>{if(e.target.closest('button')){netLeave();setS({phase:'setup'});showHome('main')}};document.body.appendChild(wb)}
+ if(wb){wb.hidden=!NET.spec;if(NET.spec)wb.innerHTML=`<span>\u{1F441} Watching ${esc(NET.code)}</span><button>Stop</button>`}
  if(!eb&&on){eb=document.createElement('button');eb.id='emoBtn';eb.className='emobtn';eb.textContent='\u{1F600}';eb.setAttribute('aria-label','Emotes');
   eb.onclick=()=>{let pop=$('emoPop');if(pop){pop.remove();return}pop=document.createElement('div');pop.id='emoPop';pop.className='emopop';pop.innerHTML=EMO.map((e,i)=>`<button data-e="${i}">${e}</button>`).join('');
    pop.onclick=ev=>{const t=ev.target.closest('[data-e]');if(!t)return;NET.room&&NET.room.cmd({t:'emo',e:+t.dataset.e});pop.remove()};document.body.appendChild(pop)};document.body.appendChild(eb)}
@@ -1055,6 +1060,21 @@ function commUi(){
  if(!ib&&show){ib=document.createElement('div');ib.id='idleBar';ib.className='idlebar';ib.onclick=e=>{if(e.target.closest('button'))NET.room&&NET.room.cmd({t:'back'})};document.body.appendChild(ib)}
  if(ib){ib.hidden=!show;if(show)ib.innerHTML=mineIdle?'<span>A bot is playing your turn</span><button>I\u2019m back</button>':`<span>Your turn \u00b7 a bot takes over in ${Math.max(0,left)}s</span>`}}
 setInterval(()=>{if(NET.srv&&NET.idleDl)try{commUi()}catch(e){}},1000);
+// ---- live presence for the site owner's dashboard: what this phone is doing, once a minute
+function hbData(){const home=!$('home').hidden;
+ if(NET.spec)return{w:'watch',code:NET.code};
+ if(NET.mode)return{w:S.phase==='setup'||home?'lobby':'online',code:NET.code,...hbGame()};
+ if(home||!S.players||S.phase==='setup'||S.phase==='over')return{w:'menu'};
+ return{w:S.players.filter(p=>!p.bot).length>1?'pass':'solo',...hbGame()}}
+function hbGame(){if(!S.players||S.phase==='setup')return{};const p=viewer();let m='';try{m=mach().name}catch(e){}
+ return{m,mi:S.mi,ball:p?Math.min(p.taken+1,3):0,sc:p?p.ms:0,n:S.players.length,bots:S.players.filter(x=>x.bot).length}}
+function hb(gone){if(!SITE)return;const body=JSON.stringify({dev:devId(),v:APP_V,d:gone?null:Object.assign(hbData(),{pwa:isStandalone()?1:0})});
+ try{if(gone&&navigator.sendBeacon){navigator.sendBeacon('/api/hb',new Blob([body],{type:'application/json'}));return}fetch('/api/hb',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+setInterval(()=>{if(document.visibilityState==='visible')hb()},60000);setTimeout(()=>hb(),1500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hb(true);else hb()});
+// watch a table from the dashboard: flippergames.ca/league-night/#watch=CODE
+(()=>{const m=/#watch=([A-Za-z0-9]{3,14})/.exec(location.hash);if(!m||!SITE)return;history.replaceState(null,'',location.pathname);
+ setTimeout(()=>{NET.spec=true;NET.myName='Watcher';NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;SET.tutDone=true;netConnect(m[1].toUpperCase(),false,false,{spec:true})},600)})();
 // ---- installable app (PWA)
 let INSTALL=null;
 const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};

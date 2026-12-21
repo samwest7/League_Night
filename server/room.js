@@ -40,6 +40,14 @@ export class Room extends DurableObject {
     if (m.t === 'ping') { ws.send('{"t":"pong"}'); return; }
     if (m.t === 'pr' && m.p && typeof m.p === 'object') {
       const p = m.p;
+      if (p.spec && !att.id) { // a spectator: sees the table, never plays
+        const admins = String(this.env.ADMIN_USER_IDS || '1').split(',').map((x) => 'u' + x.trim());
+        att.id = 's' + Math.random().toString(36).slice(2, 9); att.spec = true; att.admin = !!att.uid && admins.includes(att.uid); att.nm = 'Watcher';
+        ws.serializeAttachment(att);
+        this.changed();
+        return;
+      }
+      if (att.spec) return;
       // account ids (u123) only for the signed-in player they belong to
       if (typeof p.id === 'string' && /^u\d+$/.test(p.id) && p.id !== att.uid) return;
       if (typeof p.id === 'string' && p.id.length <= 40 && !att.id) {
@@ -58,7 +66,7 @@ export class Room extends DurableObject {
       if (att.id && Array.isArray(p.q)) this.actions(att, p.q);
       return;
     }
-    if (!att.id) return;
+    if (!att.id || att.spec) return;
     if (m.t === 'emo') { // emotes: a short reaction shown to everyone at the table
       const now = Date.now();
       if (now - (att.et || 0) < 1500 || !Number.isInteger(m.e) || m.e < 0 || m.e > 7) return;
@@ -105,6 +113,7 @@ export class Room extends DurableObject {
     this.changed();
   }
   left(gone) {
+    this.goneWs = gone;
     const d = this.d;
     if (d && !d.S) { // hand the table to someone still here
       const online = this.onlineIds(gone);
@@ -113,7 +122,8 @@ export class Room extends DurableObject {
     }
     this.changed();
   }
-  onlineIds(except) { return new Set(this.ctx.getWebSockets().filter((w) => w !== except && w.readyState !== 2 && w.readyState !== 3).map((w) => (w.deserializeAttachment() || {}).id).filter(Boolean)); }
+  onlineIds(except) { return new Set(this.ctx.getWebSockets().filter((w) => w !== except && w !== this.goneWs && w.readyState !== 2 && w.readyState !== 3).map((w) => w.deserializeAttachment() || {}).filter((a) => !a.spec).map((a) => a.id).filter(Boolean)); }
+  watchers() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1 && (w.deserializeAttachment() || {}).spec).length; }
 
   start(att, bots) {
     const d = this.d;
@@ -216,6 +226,7 @@ export class Room extends DurableObject {
   // Something changed: plan the next step, save, and tell every phone.
   changed() {
     this.record();
+    this.live();
     this.kick();
     const d = this.d; d.at = Date.now();
     this.ctx.storage.put('d', d).catch(() => {});
@@ -245,6 +256,29 @@ export class Room extends DurableObject {
       A.recordNight({ ranked, n, players }).catch(() => {});
     }
   }
+  // A short summary of this table for the site owner's live dashboard (at most every 3 s).
+  live(force) {
+    const d = this.d;
+    if (!d || !this.env.ACCOUNTS) return;
+    const now = Date.now();
+    if (!force && now - (this.liveAt || 0) < 3000) { if (!this.liveT) this.liveT = setTimeout(() => { this.liveT = null; this.live(true); }, 3000); return; }
+    this.liveAt = now;
+    const online = this.onlineIds();
+    let info;
+    if (!d.S) info = { phase: 'lobby', pub: !!d.pub, names: d.lobby.filter((x) => online.has(x.id)).map((x) => x.nm), bots: d.bots };
+    else {
+      const S = d.S, c = S.players[S.cur];
+      let machine = ''; this.withGame(() => { machine = G.mach().name; });
+      info = { phase: S.phase, pub: !!d.pub, ranked: !!d.ranked, machine, mi: S.mi, cur: c ? c.name : '', ball: c ? Math.min(c.taken + 1, 3) : 0, warn: S.warn,
+        players: S.players.map((p) => ({ n: p.name, ms: p.ms, lp: p.lp, bot: !!p.bot && !p.idle && !p.away, idle: !!p.idle, away: !!p.away, on: !p.pid || online.has(p.pid) })) };
+    }
+    info.watchers = this.watchers(); info.people = online.size;
+    if (!online.size && !info.watchers) info = null; // nobody at the table: drop it from the live list
+    const sig = JSON.stringify(info);
+    if (sig === this.liveSig) return;
+    this.liveSig = sig;
+    this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).liveGame(d.code, info).catch(() => {});
+  }
   pub(info) {
     if (!this.env.ACCOUNTS) return;
     const sig = JSON.stringify(info);
@@ -268,10 +302,10 @@ export class Room extends DurableObject {
   }
 
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
-  viewFor(id) {
+  viewFor(id, all) {
     const S = this.d.S;
     const v = Object.assign({}, S, { deck: [], deckN: S.deck.length });
-    v.players = S.players.map((p) => (p.pid === id ? p : Object.assign({}, p, { hand: [], handN: p.hand.length })));
+    v.players = S.players.map((p) => (p.pid === id || all ? p : Object.assign({}, p, { hand: [], handN: p.hand.length })));
     const c = S.players[S.cur];
     if (!c || c.pid !== id) { v.handIn = null; v.lzAsk = S.lzAsk ? { w: S.lzAsk.w } : S.lzAsk; }
     return G.packS(v);
@@ -282,7 +316,7 @@ export class Room extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) {
       try {
         const a = ws.deserializeAttachment() || {};
-        if (pr.v && this.d.S) pr.st = this.viewFor(a.id);
+        if (pr.v && this.d.S) pr.st = this.viewFor(a.id, a.admin);
         ws.send(JSON.stringify({ t: 'host', p: pr }));
       } catch {}
     }
