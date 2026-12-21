@@ -23,6 +23,21 @@ export function times(now = Date.now()) {
   return { weekStart: ws, week: Math.floor(ws / (7 * 864e5)) % 10000,
     month: Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) + 4 * 3600e3, lastMonth: Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1) + 4 * 3600e3 };
 }
+// Device type from the browser's user agent, e.g. "iPhone · Safari" or "Windows · Chrome".
+export function deviceOf(ua) {
+  const os = /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' + ((/Android[^;]*;\s*([^;)]+?)\s*(Build|\))/.exec(ua) || [])[1] && !/; wv/.test(ua) ? ' (' + /Android[^;]*;\s*([^;)]+?)\s*(Build|\))/.exec(ua)[1].slice(0, 18) + ')' : '')
+    : /Macintosh/.test(ua) ? (/Mobile/.test(ua) ? 'iPad' : 'Mac') : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'Other';
+  const br = /EdgA?\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser';
+  return os + ' \u00b7 ' + br;
+}
+// A short tag for the internet connection (same tag = same network), so the raw IP address is never stored.
+export async function netTag(req, env) {
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  if (!ip) return '';
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('fg-net:' + (env.GOOGLE_CLIENT_SECRET || 'local')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip)));
+  return [...sig.slice(0, 2)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
 const isAdmin = (env, user) => !!user && String(env.ADMIN_USER_IDS || '1').split(',').map((x) => +x.trim()).includes(user.id);
 
 export async function handleApi(req, env, url) {
@@ -43,6 +58,7 @@ export async function handleApi(req, env, url) {
     const lg = await acct(env).leaguePage(url.searchParams.get('slug'), user ? user.id : null, times());
     return lg ? json(lg) : json({ error: 'not found' }, 404);
   }
+  if (p === '/api/push/key' && req.method === 'GET') return json({ key: await acct(env).pushKey(), on: user ? (await acct(env).pushStatus(user.id)).n : 0 });
   if (req.method === 'GET' && (p === '/api/social' || p === '/api/profile')) {
     if (!user) return json({ error: 'not signed in' }, 401);
     if (p === '/api/social') return json(await acct(env).social(user.id, Date.now()));
@@ -50,7 +66,9 @@ export async function handleApi(req, env, url) {
     return pr ? json(pr) : json({ error: 'not found' }, 404);
   }
   if (p.startsWith('/api/admin/') && !isAdmin(env, user)) return json({ error: 'not allowed', signedIn: !!user }, 403);
-  if (p === '/api/admin/live' && req.method === 'GET') return json(await acct(env).adminLive(Date.now()));
+  if (p === '/api/admin/live' && req.method === 'GET') return json(Object.assign(await acct(env).adminLive(Date.now()), { myNet: await netTag(req, env) }));
+  if (p === '/api/admin/history' && req.method === 'GET') return json(await acct(env).adminHistory(Date.now(), url.searchParams.get('range')));
+  if (p === '/api/admin/reports' && req.method === 'GET') return json({ reports: await acct(env).adminReports() });
   if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });
   if (p === '/api/admin/qr' && req.method === 'GET') {
     const qr = qrcode(0, 'M'); qr.addData(String(url.searchParams.get('u') || '').slice(0, 300)); qr.make();
@@ -61,7 +79,8 @@ export async function handleApi(req, env, url) {
     return json(Object.assign({ user, collectibles: COLLECTIBLES }, await acct(env).myStats(user.id)));
   }
   if (p === '/api/admin/summary' && req.method === 'GET') {
-    return json(await acct(env).adminSummary(Date.now()));
+    const span = { '24h': 1, '7d': 7, '30d': 30, '90d': 90, '1y': 365 }[url.searchParams.get('range')] || 7;
+    return json(await acct(env).adminSummary(Date.now(), Date.now() - span * 864e5));
   }
   if (req.method !== 'POST') return new Response('not found', { status: 404 });
   if (req.headers.get('Origin') !== url.origin) return new Response('bad origin', { status: 403 });
@@ -86,14 +105,27 @@ export async function handleApi(req, env, url) {
   if (p === '/api/hb') { // "I'm here" every minute while the game is open
     if (!dev) return json({ ok: false });
     const d = body.d && typeof body.d === 'object' ? body.d : null;
-    const clip = d && { v: str(body.v, 10), w: str(d.w, 10), code: str(d.code, 14), m: str(d.m), mi: num(d.mi, 0, 3), ball: num(d.ball, 0, 9), sc: num(d.sc, 0, 1e5), n: num(d.n, 0, 4), bots: num(d.bots, 0, 4), pwa: d.pwa ? 1 : 0 };
+    const clip = d && { v: str(body.v, 10), w: str(d.w, 10), code: str(d.code, 14), m: str(d.m), mi: num(d.mi, 0, 3), ball: num(d.ball, 0, 9), sc: num(d.sc, 0, 1e5), n: num(d.n, 0, 4), bots: num(d.bots, 0, 4), pwa: d.pwa ? 1 : 0,
+      dev: deviceOf(req.headers.get('User-Agent') || ''), city: [req.cf && req.cf.city, req.cf && (req.cf.regionCode || req.cf.country)].filter(Boolean).join(', ').slice(0, 40), net: await netTag(req, env) };
     await acct(env).heartbeat(dev, uid, clip);
     return json({ ok: true });
   }
+  if (p === '/api/admin/mod') return json(await acct(env).adminMod(str(body.op, 8), +body.uid, +body.id));
+  if (p === '/api/report') return json(user ? await acct(env).report(user.id, +body.id, str(body.reason, 300)) : { error: 'Sign in first.' }, user ? 200 : 401);
   if (p === '/api/admin/league') {
     if (body.op === 'kick') return json(await acct(env).adminLeagueKick(str(body.slug), +body.uid));
     return json(await acct(env).adminLeagueSave(body));
   }
+  if (p === '/api/push/sub' || p === '/api/push/unsub') {
+    if (!user) return json({ error: 'Sign in first.' }, 401);
+    const sb = body.sub || {};
+    if (typeof sb.endpoint !== 'string' || !/^https:\/\//.test(sb.endpoint) || sb.endpoint.length > 600) return json({ error: 'bad subscription' }, 400);
+    if (p === '/api/push/unsub') return json(await acct(env).pushUnsub(user.id, sb.endpoint));
+    const k = sb.keys || {};
+    if (typeof k.p256dh !== 'string' || typeof k.auth !== 'string' || k.p256dh.length > 120 || k.auth.length > 40) return json({ error: 'bad keys' }, 400);
+    return json(await acct(env).pushSub(user.id, { endpoint: sb.endpoint, p256dh: k.p256dh, auth: k.auth }));
+  }
+  if (p === '/api/admin/pushtest') return json({ sent: await acct(env).notify(user.id, { title: 'League Night', body: 'Notifications are working \u{1F3B1}', url: '/league-night/', tag: 'test' }) });
   if (['/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave'].includes(p)) {
     if (!user) return json({ error: 'Sign in first.' }, 401);
     const A = acct(env);

@@ -253,7 +253,7 @@ function endMachine(){
   let sum=0;for(let k=i;k<=j;k++)sum+=t[k];const g=fmt(sum/(j-i+1));
   for(let k=i;k<=j;k++){const p=ps[srt[k]];p.lp=fmt(p.lp+g);if(i===0)p.wins++;res.push({name:p.name,color:p.color,ms:p.ms,place:i+1,g})}
   i=j+1}
- S.res=res;for(const p of ps)if(p.ms>=100)earn(p,'million');
+ S.res=res;for(const p of ps){if(p.ms>=100)earn(p,'million');(p.mss=p.mss||[])[S.mi]=p.ms}
  if(S.mi>=2){const top=Math.max(...ps.map(p=>p.lp));for(const p of ps){if(p.lp===top)earn(p,'win');if(!p.tilts)earn(p,'clean')}}
  S.phase=S.mi>=2?'over':'between';E.render()}
 

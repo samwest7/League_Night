@@ -16,6 +16,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;colo
 .legend{font-size:12px;color:var(--muted)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
 .msg{color:#fff3d6;max-width:600px}.msg a{color:var(--gold)}.err{font-family:ui-monospace,monospace;font-size:12px;white-space:pre-wrap}
 .empty{color:var(--muted);font-size:13px}
+.rng{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.rng button{font:700 13px system-ui;padding:6px 12px;border-radius:999px;border:1.5px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}.rng button.on{background:var(--gold);color:var(--ink)}
+.chart{position:relative;height:240px}.chart svg{width:100%;height:100%;display:block;overflow:visible}.leg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.leg button{font:600 12px system-ui;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;cursor:pointer;display:flex;align-items:center;gap:5px}.leg button.off{opacity:.4}.leg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff3d6;border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap;transform:translate(-50%,-100%);top:0}
+.net{font-size:11px;border-radius:999px;padding:1px 7px;background:#efe3cc;color:var(--muted);margin-left:4px;white-space:nowrap}.net.me{background:#ffe3a3;color:var(--ink);font-weight:700}
+td small{color:var(--muted);display:block;font-size:11px}
 .big{font-size:44px;font-weight:800;line-height:1}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{background:#fff;border-radius:999px;padding:3px 10px;font-size:13px}
 .game{background:#fff;border-radius:12px;padding:10px;margin:8px 0}.game h3{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tag{font-size:11px;border-radius:999px;padding:1px 8px;background:#efe3cc;color:var(--muted);font-weight:600}.tag.rk{background:#dff0e3;color:#2f7d4a}.tag.pub{background:#dcecf7;color:#2c6c94}
 .game .st{font-size:13px;color:var(--muted);margin-bottom:6px}.pl{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}.pl.cur{font-weight:700}.pl.cur:before{content:'\25B6';color:var(--b);margin-right:4px;font-size:11px}.pl span{flex:1}
@@ -26,10 +31,15 @@ a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:
 .qr{display:flex;gap:12px;align-items:center;margin:10px 0}.qr img{width:132px;height:132px;background:#fff;border-radius:8px}.qr code{font-size:11px;word-break:break-all}
 </style></head><body>
 <h1>Flipper Games dashboard</h1><p class="sub" id="sub">Loading…</p>
-<h1 style="margin-top:6px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small></h1>
+<h1 style="margin-top:6px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small> <button class="btn sec" style="font-size:12px;padding:4px 10px;vertical-align:4px" id="pushT">Send me a test notification</button></h1>
 <div class="grid" id="live"></div>
-<h1 style="margin-top:22px">Summary</h1>
+<h1 style="margin-top:22px">History</h1>
+<div class="rng" id="rng"><button data-r="24h">24 hours</button><button data-r="7d">7 days</button><button data-r="30d">30 days</button><button data-r="90d">90 days</button><button data-r="1y">1 year</button></div>
+<div class="grid"><div class="card" style="grid-column:1/-1"><div id="leg" class="leg"></div><div id="chart" class="chart"></div><p class="empty" id="chartNote"></p></div></div>
+<h1 style="margin-top:22px">Stats for <span id="rngName">the last 7 days</span></h1>
 <div class="grid" id="g"></div>
+<h1 style="margin-top:22px">Reports</h1><p class="sub">Players reported by others. Rename resets the name to "Player" plus a number; ban hides them from leaderboards and stops friend requests and invites.</p>
+<div class="grid" id="rep"></div>
 <h1 style="margin-top:22px">Leagues</h1><p class="sub">Only you can create or edit leagues. Players join from the QR code or link, or by being within the radius.</p>
 <div class="grid" id="lg"></div>
 <script>
@@ -37,25 +47,26 @@ const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/
 const pts=n=>(Math.round(n||0)*10000).toLocaleString('en-US');
 const card=(t,h,wide)=>`<div class="card"${wide?' style="grid-column:1/-1"':''}><h2>${t}</h2>${h}</div>`;
 const tbl=(cols,rows,fmt)=>rows.length?`<table><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td class="${c[2]?'n':''}">${esc(fmt&&fmt[c[1]]?fmt[c[1]](r[c[1]],r):r[c[1]])}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="empty">Nothing yet.</p>';
-fetch('/api/admin/summary',{credentials:'same-origin'}).then(async r=>{const j=await r.json();if(!r.ok){$('#sub').outerHTML=`<p class="msg">${j.signedIn?'This account isn\u2019t the site owner.':'Sign in first: open <a href="/league-night/">League Night</a>, tap Sign in with Google, then come back here.'}</p>`;return}
+let RANGE=(location.hash.match(/r=(\w+)/)||[])[1]||'7d';
+const RN={'24h':'the last 24 hours','7d':'the last 7 days','30d':'the last 30 days','90d':'the last 90 days','1y':'the last year'};
+function loadSummary(){fetch('/api/admin/summary?range='+RANGE,{credentials:'same-origin'}).then(async r=>{const j=await r.json();if(!r.ok){$('#sub').outerHTML=`<p class="msg">${j.signedIn?'This account isn\u2019t the site owner.':'Sign in first: open <a href="/league-night/">League Night</a>, tap Sign in with Google, then come back here.'}</p>`;return}
  $('#sub').textContent=`Updated ${new Date(j.now).toLocaleString()} · ${j.totals.users} accounts · ${j.totals.nights} nights finished by signed-in or guest players`;
- const k=(lab,a,b,suf)=>`<div class="kpi"><b>${a==null?'–':a}${suf||''}</b><small>${lab}</small><div class="wk">7 days: ${b==null?'–':b}${suf||''}</div></div>`;
+ const k=(lab,a,b,suf)=>`<div class="kpi"><b>${b==null?'–':b}${suf||''}</b><small>${lab}</small><div class="wk">last 24 h: ${a==null?'–':a}${suf||''}</div></div>`;const L=RN[RANGE].replace('the last ','');
  const T=j.today,W=j.week;
  const max=Math.max(1,...j.daily.map(d=>d.starts));
  const bars=j.daily.length?`<div class="bars">${j.daily.map(d=>`<div class="bar" title="${d.day}: ${d.starts} started, ${d.finished} finished, ${d.people} people"><i class="s" style="height:${Math.round(100*(d.starts-d.finished)/max)}px"></i><i class="f" style="height:${Math.round(100*d.finished/max)}px"></i><small>${d.day.slice(8)}</small></div>`).join('')}</div><div class="legend"><i style="background:var(--a)"></i>finished<i style="background:var(--gold)"></i>started, not finished</div>`:'<p class="empty">No games yet.</p>';
  const byM={};j.objs.forEach(o=>{(byM[o.machine]=byM[o.machine]||[]).push(o)});
  $('#g').innerHTML=
-  card('Today (last 24 hours)',`<div class="kpis">${k('people',T.people,W.people)}${k('games started',T.starts,W.starts)}${k('finished',T.finishRate,W.finishRate,'%')}${k('app opens',T.opens,W.opens)}${k('avg game',T.avgMinutes,W.avgMinutes,' min')}${k('signed-in players',T.signIns,W.signIns)}</div>`)+
-  card('Games per day (14 days)',bars)+
-  card('Where unfinished games stop (7 days)',tbl([['Machine','machine'],['Ball','ball',1],['Games','n',1]],j.quits))+
-  card('Most active (7 days)',tbl([['Player','name'],['Games','games',1]],j.active))+
-  card('Game modes (7 days)',tbl([['Mode','mode'],['Games','n',1]],j.modes))+
-  card('High scores (all time)',tbl([['Machine','machine'],['Player','name'],['Score','score',1]],j.highs,{score:pts}))+
-  card('Machine balance (30 days, per ball)',tbl([['Machine','machine'],['Balls','balls',1],['Avg ball','avgBall',1],['Tilt %','tiltPct',1]],j.balance,{avgBall:pts}))+
-  card('Objectives completed (30 days)',Object.keys(byM).length?Object.keys(byM).map(m=>`<p style="margin:6px 0 2px"><b>${esc(m)}</b></p>`+tbl([['Objective','obj'],['Times','n',1]],byM[m])).join(''):'<p class="empty">Nothing yet.</p>')+
-  card('Versions (7 days)',tbl([['Version','v'],['People','people',1],['Games','starts',1],['Errors','errors',1]],j.versions))+
+  card('Totals ('+L+')',`<div class="kpis">${k('people',T.people,W.people)}${k('games started',T.starts,W.starts)}${k('finished',T.finishRate,W.finishRate,'%')}${k('app opens',T.opens,W.opens)}${k('avg game',T.avgMinutes,W.avgMinutes,' min')}${k('signed-in players',T.signIns,W.signIns)}</div>`)+
+  card('Where unfinished games stop ('+L+')',tbl([['Machine','machine'],['Ball','ball',1],['Games','n',1]],j.quits))+
+  card('Most active ('+L+')',tbl([['Player','name'],['Games','games',1]],j.active))+
+  card('Game modes ('+L+')',tbl([['Mode','mode'],['Games','n',1]],j.modes))+
+  card('High scores ('+L+')',tbl([['Machine','machine'],['Player','name'],['Score','score',1]],j.highs,{score:pts}))+
+  card('Machine balance ('+L+', per ball)',tbl([['Machine','machine'],['Balls','balls',1],['Avg ball','avgBall',1],['Tilt %','tiltPct',1]],j.balance,{avgBall:pts}))+
+  card('Objectives completed ('+L+')',Object.keys(byM).length?Object.keys(byM).map(m=>`<p style="margin:6px 0 2px"><b>${esc(m)}</b></p>`+tbl([['Objective','obj'],['Times','n',1]],byM[m])).join(''):'<p class="empty">Nothing yet.</p>')+
+  card('Versions ('+L+')',tbl([['Version','v'],['People','people',1],['Games','starts',1],['Errors','errors',1]],j.versions))+
   card('Recent errors',j.errors.length?j.errors.map(e=>`<div class="err">${new Date(e.ts).toLocaleString()} v${esc(e.v)} ${esc(e.d)}</div>`).join(''):'<p class="empty">No errors reported.</p>',1);
-}).catch(()=>{$('#sub').textContent='Couldn\u2019t load the dashboard.'});
+}).catch(()=>{$('#sub').textContent='Couldn\u2019t load the dashboard.'})}
 
 // ---- live now (refreshes every 10 seconds)
 const W={menu:'On the menu',solo:'Solo',pass:'Pass & play',online:'Online game',lobby:'Waiting room',watch:'Watching'};
@@ -64,7 +75,7 @@ const P=n=>(Math.round(n||0)*10000).toLocaleString('en-US');
 function loadLive(){fetch('/api/admin/live',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
  const by={};j.users.forEach(u=>{by[u.w]=(by[u.w]||0)+1});
  const users=card('Active players (last 2 minutes)',`<div class="big">${j.users.length}</div><div class="chips">${Object.keys(by).map(k=>`<span class="chip">${W[k]||k}: <b>${by[k]}</b></span>`).join('')||'<span class="empty">Nobody right now.</span>'}</div>
-  ${j.users.length?`<table style="margin-top:10px"><tr><th>Player</th><th>Doing</th><th>Seen</th></tr>${j.users.map(u=>`<tr><td>${u.signedIn?'':'<span style="color:var(--muted)">'}${esc(u.name)}${u.signedIn?'':'</span>'}${u.pwa?' \u{1F4F1}':''}</td><td>${esc(W[u.w]||u.w)}${u.m?` \u00b7 ${esc(u.m)} (${u.mi+1}/3), ball ${u.ball}, ${P(u.sc)}`:''}${u.code?` \u00b7 ${esc(u.code)}`:''}${u.w==='solo'||u.w==='pass'?` \u00b7 ${u.n} players${u.bots?', '+u.bots+' bots':''}`:''}</td><td>${ago(u.ts)}</td></tr>`).join('')}</table>`:''}`);
+  ${j.users.length?`<table style="margin-top:10px"><tr><th>Player</th><th>Doing</th><th>Seen</th></tr>${j.users.map(u=>`<tr><td>${u.signedIn?'':'<span style="color:var(--muted)">'}${esc(u.name)}${u.signedIn?'':'</span>'}${u.pwa?' \u{1F4F1}':''}${u.net?`<span class="net${u.net===j.myNet?' me':''}" title="Same tag = same internet connection">${u.net===j.myNet?'your network':'net '+esc(u.net)}</span>`:''}<small>${esc(u.dev||'')}${u.city?' \u00b7 '+esc(u.city):''}</small></td><td>${esc(W[u.w]||u.w)}${u.m?` \u00b7 ${esc(u.m)} (${u.mi+1}/3), ball ${u.ball}, ${P(u.sc)}`:''}${u.code?` \u00b7 ${esc(u.code)}`:''}${u.w==='solo'||u.w==='pass'?` \u00b7 ${u.n} players${u.bots?', '+u.bots+' bots':''}`:''}</td><td>${ago(u.ts)}</td></tr>`).join('')}</table>`:''}`);
  const games=card(`Live online games (${j.games.length})`,j.games.length?j.games.map(g=>{
   const tags=(g.pub?'<span class="tag pub">public</span>':'<span class="tag">private</span>')+(g.phase==='lobby'?'':g.ranked?'<span class="tag rk">ranked</span>':'<span class="tag">unranked</span>')+(g.watchers?`<span class="tag">\u{1F441} ${g.watchers}</span>`:'');
   const st=g.phase==='lobby'?`Waiting room: ${g.names.map(esc).join(', ')||'empty'}${g.bots?' + '+g.bots+' bots':''}`:g.phase==='over'?'Night finished':g.phase==='between'?`Between machines (finished ${esc(g.machine)})`:`${esc(g.machine)} (machine ${g.mi+1}/3) \u00b7 ${esc(g.cur)}\u2019s ball ${g.ball}${g.warn?' \u00b7 '+g.warn+' warning'+(g.warn>1?'s':''):''}`;
@@ -72,6 +83,39 @@ function loadLive(){fetch('/api/admin/live',{credentials:'same-origin'}).then(r=
   ${(g.players||[]).map(p=>`<div class="pl${g.phase==='play'&&p.n===g.cur?' cur':''}"><span><i class="dot${p.on?'':' off'}"></i>${esc(p.n)}${p.bot?' (bot)':p.idle?' (idle, bot playing)':p.away?' (away)':''}</span><b>${P(p.ms)}</b>&nbsp;<small>${p.lp} LP</small></div>`).join('')}</div>`}).join(''):'<p class="empty">No online games right now. Solo games show under Active players.</p>');
  $('#live').innerHTML=users+games;$('#liveT').textContent='updated '+new Date().toLocaleTimeString()}).catch(()=>{})}
 loadLive();setInterval(loadLive,10000);
+
+// ---- history chart (range buttons drive the chart and the stats below)
+const SER=[['users','Active players','#c9553f'],['online','Playing online','#2c6c94'],['local','Playing solo / pass','#e7b84a'],['games','Online tables','#2f7d4a'],['started','Games started','#8a5cc2'],['finished','Games finished','#7a6050']];
+const OFF=new Set(['started','finished']);let HIST=null;
+function fmtT(t,step){const d=new Date(t);return step===1?d.toLocaleString([], {weekday:'short',hour:'numeric'}):step===24?d.toLocaleDateString([], {month:'short',day:'numeric'}):'Week of '+d.toLocaleDateString([], {month:'short',day:'numeric'})}
+function drawChart(){const H=HIST;if(!H)return;const el=$('#chart'),W=el.clientWidth||600,Ht=240,pl=30,pb=22,pt=8;const P=H.points,n=P.length;
+ $('#leg').innerHTML=SER.map(s=>`<button data-s="${s[0]}" class="${OFF.has(s[0])?'off':''}"><i style="background:${s[2]}"></i>${s[1]}</button>`).join('');
+ const on=SER.filter(s=>!OFF.has(s[0]));const max=Math.max(1,...P.flatMap(p=>on.map(s=>p[s[0]])));const top=max<=4?4:Math.ceil(max/4)*4;
+ const x=i=>pl+(n<2?0:i*(W-pl-6)/(n-1)),y=v=>pt+(Ht-pt-pb)*(1-v/top);
+ let g='';for(let k=0;k<=4;k++){const v=top*k/4;g+=`<line x1="${pl}" x2="${W-6}" y1="${y(v)}" y2="${y(v)}" stroke="#e2d3bc"/><text x="${pl-5}" y="${y(v)+4}" font-size="10" text-anchor="end" fill="#7a6050">${v}</text>`}
+ const lbl=Math.max(1,Math.ceil(n/6));for(let i=0;i<n;i+=lbl)g+=`<text x="${x(i)}" y="${Ht-6}" font-size="10" text-anchor="middle" fill="#7a6050">${esc(fmtT(P[i].t,H.step))}</text>`;
+ for(const s of on)g+=`<polyline fill="none" stroke="${s[2]}" stroke-width="2" stroke-linejoin="round" points="${P.map((p,i)=>x(i)+','+y(p[s[0]])).join(' ')}"/>`;
+ g+=`<line id="hov" y1="${pt}" y2="${Ht-pb}" stroke="#2b1714" stroke-dasharray="3 3" visibility="hidden"/>`;
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${Ht}" preserveAspectRatio="none">${g}<rect x="${pl}" y="0" width="${W-pl}" height="${Ht}" fill="transparent" id="hit"/></svg><div class="tip" hidden></div>`;
+ const tip=el.querySelector('.tip'),hov=el.querySelector('#hov');
+ el.querySelector('#hit').onmousemove=el.querySelector('#hit').ontouchstart=e=>{const r=el.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;const i=Math.max(0,Math.min(n-1,Math.round((cx-pl)/((W-pl-6)/Math.max(1,n-1)))));const p=P[i];
+  hov.setAttribute('x1',x(i));hov.setAttribute('x2',x(i));hov.setAttribute('visibility','visible');tip.hidden=false;tip.style.left=Math.min(W-90,Math.max(90,x(i)))+'px';
+  tip.innerHTML=`<b>${esc(fmtT(p.t,H.step))}</b><br>${SER.map(s=>`${s[1]}: <b>${p[s[0]]}</b>`).join('<br>')}${p.ranked?`<br>Ranked tables: <b>${p.ranked}</b>`:''}`};
+ el.querySelector('#hit').onmouseleave=()=>{tip.hidden=true;hov.setAttribute('visibility','hidden')};
+ const tot=P.reduce((a,p)=>a+p.users,0);$('#chartNote').textContent=tot?'Players are counted once per '+(H.step===1?'hour':H.step===24?'day':'week')+'. Tracking started with v0.19, so older periods are empty.':'No history yet. It fills in as people play (tracking started with v0.19).'}
+function loadHistory(){fetch('/api/admin/history?range='+RANGE,{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;HIST=j;drawChart()})}
+function setRange(r){RANGE=r;history.replaceState(null,'','#r='+r);document.querySelectorAll('#rng button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));$('#rngName').textContent=RN[r];loadHistory();loadSummary()}
+document.addEventListener('click',e=>{const b=e.target.closest('#rng button');if(b)setRange(b.dataset.r);const s=e.target.closest('#leg button');if(s){OFF.has(s.dataset.s)?OFF.delete(s.dataset.s):OFF.add(s.dataset.s);drawChart()}});
+addEventListener('resize',()=>drawChart());
+setRange(RANGE);setInterval(()=>{if(RANGE==='24h')loadHistory()},60000);
+
+document.addEventListener('click',e=>{if(e.target.id!=='pushT')return;fetch('/api/admin/pushtest',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(j=>alert(j.sent?'Sent to '+j.sent+' device'+(j.sent>1?'s':'')+'.':'No devices with notifications on. Turn them on in League Night: Friends, then Turn on.'))});
+// ---- reports
+function loadReports(){fetch('/api/admin/reports',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+ $('#rep').innerHTML=card(`Reports (${j.reports.filter(r=>!r.done).length} open)`,j.reports.length?`<table><tr><th>Player</th><th>Reason</th><th>By</th><th></th></tr>${j.reports.map(r=>`<tr style="${r.done?'opacity:.5':''}"><td>${esc(r.dname||'(deleted)')}${r.banned?' <span class="net">banned</span>':''}<small>${new Date(r.ts).toLocaleString()}</small></td><td>${esc(r.reason||'')}</td><td>${esc(r.src||'')}</td><td class="n">${r.dst?`<button class="btn sec" style="margin:2px;padding:3px 9px" data-mod="rename" data-uid="${r.dst}">Rename</button><button class="btn sec" style="margin:2px;padding:3px 9px" data-mod="${r.banned?'unban':'ban'}" data-uid="${r.dst}">${r.banned?'Unban':'Ban'}</button>`:''}${r.done?'':`<button class="btn" style="margin:2px;padding:3px 9px" data-mod="done" data-id="${r.id}">Done</button>`}</td></tr>`).join('')}</table>`:'<p class="empty">No reports.</p>',1)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(!b)return;if(b.dataset.mod==='ban'&&!confirm('Ban this player?'))return;
+ fetch('/api/admin/mod',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:b.dataset.mod,uid:+b.dataset.uid||0,id:+b.dataset.id||0})}).then(loadReports)});
+loadReports();
 
 // ---- leagues
 const F=[['name','Name'],['venue','Venue (shown to players)',1],['lat','Latitude'],['lng','Longitude'],['radius','Join radius (km)'],['goal_n','Monthly multiball goal'],['night','League night (e.g. Thursdays 7 pm)',1]];

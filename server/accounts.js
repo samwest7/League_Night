@@ -1,6 +1,8 @@
 // Player accounts (one Durable Object for the whole site, SQLite storage).
 // Stores only the Google account id and a display name. No email.
 import { DurableObject } from 'cloudflare:workers';
+import { safeName } from './names.js';
+import { makeVapid, sendPush } from './push.js';
 
 const SESSION_DAYS = 365;
 const rnd = (n) => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => A[b % A.length]).join(''); };
@@ -10,7 +12,7 @@ async function sha256(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff<>]/g, '').trim().slice(0, 14);
+const clean = (s) => safeName(String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff<>]/g, '').trim().slice(0, 14), '');
 
 export class Accounts extends DurableObject {
   constructor(ctx, env) {
@@ -26,16 +28,24 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, dev TEXT, v TEXT, t TEXT, d TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS events_ts ON events(ts)`);
     // community: ranked results, friends, invites, leagues, public tables
-    for (const q of ['ALTER TABLE results ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE nights ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN code TEXT']) { try { this.sql.exec(q); } catch {} }
+    for (const q of ['ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0',
+      'ALTER TABLE results ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE nights ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN code TEXT']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_code ON users(code)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS freq (src INTEGER, dst INTEGER, ts INTEGER, PRIMARY KEY (src, dst))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY AUTOINCREMENT, src INTEGER, dst INTEGER, room TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS leagues (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, venue TEXT, lat REAL, lng REAL, radius REAL, night TEXT, goal_n INTEGER, jkey TEXT, created INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS pushsubs (endpoint TEXT PRIMARY KEY, uid INTEGER, p256dh TEXT, auth TEXT, ts INTEGER)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS blocks (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, src INTEGER, dst INTEGER, reason TEXT, ts INTEGER, done INTEGER DEFAULT 0)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS lmembers (lid INTEGER, uid INTEGER, ts INTEGER, PRIMARY KEY (lid, uid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pub (code TEXT PRIMARY KEY, info TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS live (who TEXT PRIMARY KEY, uid INTEGER, ts INTEGER, d TEXT)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS livegames (code TEXT PRIMARY KEY, info TEXT, ts INTEGER)`);
+    // history for the dashboard graph: who was around each hour, and which online tables were running
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS seen_hour (hour INTEGER, who TEXT, w TEXT, PRIMARY KEY (hour, who, w))`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS game_hour (hour INTEGER, code TEXT, ranked INTEGER, PRIMARY KEY (hour, code))`);
     if (!this.sql.exec('SELECT COUNT(*) n FROM leagues').toArray()[0].n) {
       this.sql.exec('INSERT INTO leagues (slug, name, venue, lat, lng, radius, night, goal_n, jkey, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         'flippins', 'Flippins League', 'Flippins Bar/Arcade, 375 King St, Fredericton', 45.9612, -66.6423, 200, 'Thursdays 7 pm', 100, rnd(10), Date.now());
@@ -65,6 +75,8 @@ export class Accounts extends DurableObject {
     for (let i = 0; i < 20; i++) { const c = rnd(6); try { this.sql.exec('UPDATE users SET code = ? WHERE id = ?', c, uid); return c; } catch {} }
     return null;
   }
+  blocked(a, b) { return !!this.q('SELECT 1 FROM blocks WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', a, b, b, a)[0]; }
+  banned(uid) { return !!(this.q('SELECT banned FROM users WHERE id = ?', uid)[0] || {}).banned; }
   areFriends(a, b) { return !!this.q('SELECT 1 FROM friends WHERE a = ? AND b = ?', a, b)[0]; }
   shareLeague(a, b) { return !!this.q('SELECT 1 FROM lmembers x JOIN lmembers y ON x.lid = y.lid WHERE x.uid = ? AND y.uid = ?', a, b)[0]; }
   async social(uid, now) {
@@ -76,16 +88,29 @@ export class Accounts extends DurableObject {
     const sent = this.q('SELECT u.id, u.name FROM freq r JOIN users u ON u.id = r.dst WHERE r.src = ? ORDER BY r.ts', uid);
     const invites = this.q(`SELECT i.id, i.room, i.ts, u.name FROM invites i JOIN users u ON u.id = i.src WHERE i.dst = ? AND i.ts > ? ORDER BY i.ts DESC LIMIT 5`, uid, now - 15 * 60e3);
     const leagues = this.q('SELECT l.slug, l.name FROM lmembers m JOIN leagues l ON l.id = m.lid WHERE m.uid = ?', uid);
-    return { code: this.myCode(uid), friends, requests, sent, invites, leagues };
+    const blocked = this.q('SELECT u.id, u.name FROM blocks b JOIN users u ON u.id = b.b WHERE b.a = ?', uid);
+    const live = this.q(`SELECT u.id, u.name, l.d, l.ts, (SELECT 1 FROM friends f WHERE f.a = ?1 AND f.b = u.id) fr
+      FROM live l JOIN users u ON u.id = l.uid WHERE l.ts > ?2 AND l.uid != ?1 AND u.banned = 0
+      AND (l.uid IN (SELECT b FROM friends WHERE a = ?1) OR l.uid IN (SELECT y.uid FROM lmembers x JOIN lmembers y ON x.lid = y.lid WHERE x.uid = ?1))
+      AND l.uid NOT IN (SELECT b FROM blocks WHERE a = ?1) ORDER BY l.ts DESC LIMIT 12`, uid, now - 150e3)
+      .map((r) => { const d = JSON.parse(r.d); return { id: r.id, name: r.name, rel: r.fr ? 'friend' : 'league', w: d.w, code: d.w === 'online' || d.w === 'lobby' ? d.code : '', m: d.m, mi: d.mi, ball: d.ball }; })
+      .filter((x) => x.w !== 'menu');
+    return { code: this.myCode(uid), friends, requests, sent, invites, leagues, blocked, live, banned: this.banned(uid) };
   }
   async friendOp(uid, op, arg) {
     let id = +arg.id || 0;
     if (op === 'add') {
       if (arg.code) { const r = this.q('SELECT id FROM users WHERE code = ?', String(arg.code).toUpperCase())[0]; if (!r) return { error: 'No player has that friend code.' }; id = r.id; }
       if (!id || id === uid || !this.q('SELECT 1 FROM users WHERE id = ?', id)[0]) return { error: 'Player not found.' };
+      if (this.banned(uid)) return { error: 'Your account can\u2019t add friends right now.' };
+      if (this.blocked(uid, id)) return { ok: true, sent: true }; // quietly ignored
       if (this.areFriends(uid, id)) return { ok: true, already: true };
       if (this.q('SELECT 1 FROM freq WHERE src = ? AND dst = ?', id, uid)[0]) op = 'accept'; // they asked first
-      else { this.sql.exec('INSERT OR IGNORE INTO freq (src, dst, ts) VALUES (?, ?, ?)', uid, id, Date.now()); return { ok: true, sent: true }; }
+      else {
+        this.sql.exec('INSERT OR IGNORE INTO freq (src, dst, ts) VALUES (?, ?, ?)', uid, id, Date.now());
+        this.ctx.waitUntil(this.notify(id, { title: 'Friend request', body: this.nameOf(uid) + ' wants to be friends on League Night', url: '/league-night/?open=friends', tag: 'freq' }));
+        return { ok: true, sent: true };
+      }
     }
     if (op === 'accept') {
       if (!this.q('SELECT 1 FROM freq WHERE src = ? AND dst = ?', id, uid)[0]) return { error: 'No request.' };
@@ -93,19 +118,71 @@ export class Accounts extends DurableObject {
       this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', uid, id, now);
       this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', id, uid, now);
       this.sql.exec('DELETE FROM freq WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', id, uid, uid, id);
+      this.ctx.waitUntil(this.notify(id, { title: 'New friend', body: this.nameOf(uid) + ' accepted your friend request', url: '/league-night/?open=friends', tag: 'facc' }));
       return { ok: true, friends: true };
     }
     if (op === 'decline') { this.sql.exec('DELETE FROM freq WHERE src = ? AND dst = ?', id, uid); return { ok: true }; }
     if (op === 'cancel') { this.sql.exec('DELETE FROM freq WHERE src = ? AND dst = ?', uid, id); return { ok: true }; }
+    if (op === 'block') {
+      this.sql.exec('INSERT OR IGNORE INTO blocks (a, b, ts) VALUES (?, ?, ?)', uid, id, Date.now());
+      this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', uid, id, id, uid);
+      this.sql.exec('DELETE FROM freq WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', uid, id, id, uid);
+      this.sql.exec('DELETE FROM invites WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', uid, id, id, uid);
+      return { ok: true, blocked: true };
+    }
+    if (op === 'unblock') { this.sql.exec('DELETE FROM blocks WHERE a = ? AND b = ?', uid, id); return { ok: true }; }
     if (op === 'remove') { this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', uid, id, id, uid); return { ok: true }; }
     return { error: 'Unknown action.' };
   }
   async invite(uid, to, room) {
     if (!this.areFriends(uid, to)) return { error: 'You can only invite friends.' };
+    if (this.banned(uid)) return { error: 'Your account can\u2019t send invites right now.' };
     this.sql.exec('DELETE FROM invites WHERE src = ? AND dst = ?', uid, to);
     this.sql.exec('INSERT INTO invites (src, dst, room, ts) VALUES (?, ?, ?, ?)', uid, to, room, Date.now());
+    this.ctx.waitUntil(this.notify(to, { title: this.nameOf(uid) + ' invited you', body: 'Tap to join their League Night table', url: '/league-night/?join=' + room, tag: 'inv-' + room }));
     return { ok: true };
   }
+  async report(uid, id, reason) {
+    if (!id || id === uid) return { error: 'Player not found.' };
+    this.sql.exec('INSERT INTO reports (src, dst, reason, ts) VALUES (?, ?, ?, ?)', uid, id, String(reason || '').slice(0, 300), Date.now());
+    return { ok: true };
+  }
+  async adminReports() {
+    return this.q(`SELECT r.id, r.reason, r.ts, r.done, s.name src, d.id dst, d.name dname, d.banned FROM reports r LEFT JOIN users s ON s.id = r.src LEFT JOIN users d ON d.id = r.dst ORDER BY r.done, r.ts DESC LIMIT 50`);
+  }
+  async adminMod(op, uid, id) {
+    if (op === 'rename') this.sql.exec("UPDATE users SET name = 'Player' || id WHERE id = ?", uid);
+    if (op === 'ban') this.sql.exec('UPDATE users SET banned = 1 WHERE id = ?', uid);
+    if (op === 'unban') this.sql.exec('UPDATE users SET banned = 0 WHERE id = ?', uid);
+    if (op === 'done') this.sql.exec('UPDATE reports SET done = 1 WHERE id = ?', id);
+    return { ok: true };
+  }
+  // ---- push notifications
+  async vapid() {
+    const r = this.q("SELECT v FROM kv WHERE k = 'vapid'")[0];
+    if (r) return JSON.parse(r.v);
+    const v = await makeVapid();
+    this.sql.exec("INSERT OR IGNORE INTO kv (k, v) VALUES ('vapid', ?)", JSON.stringify(v));
+    return JSON.parse(this.q("SELECT v FROM kv WHERE k = 'vapid'")[0].v);
+  }
+  async pushKey() { return (await this.vapid()).pub; }
+  async pushSub(uid, sub) {
+    this.sql.exec('INSERT OR REPLACE INTO pushsubs (endpoint, uid, p256dh, auth, ts) VALUES (?, ?, ?, ?, ?)', sub.endpoint, uid, sub.p256dh, sub.auth, Date.now());
+    return { ok: true };
+  }
+  async pushUnsub(uid, endpoint) { this.sql.exec('DELETE FROM pushsubs WHERE endpoint = ? AND uid = ?', endpoint, uid); return { ok: true }; }
+  async pushStatus(uid) { return { n: this.q('SELECT COUNT(*) n FROM pushsubs WHERE uid = ?', uid)[0].n }; }
+  async notify(uid, data) {
+    const subs = this.q('SELECT endpoint, p256dh, auth FROM pushsubs WHERE uid = ?', uid);
+    if (!subs.length) return 0;
+    const v = await this.vapid();
+    let sent = 0;
+    await Promise.all(subs.map(async (s) => {
+      try { const st = await sendPush(s, data, v); if (st === 404 || st === 410) this.sql.exec('DELETE FROM pushsubs WHERE endpoint = ?', s.endpoint); else if (st < 300) sent++; } catch {}
+    }));
+    return sent;
+  }
+  nameOf(uid) { return (this.q('SELECT name FROM users WHERE id = ?', uid)[0] || {}).name || 'Someone'; }
   async dropInvite(uid, id) { this.sql.exec('DELETE FROM invites WHERE id = ? AND dst = ?', id, uid); return true; }
   async profile(viewer, id) {
     const u = this.q('SELECT id, name, created FROM users WHERE id = ?', id)[0];
@@ -149,7 +226,7 @@ export class Accounts extends DurableObject {
     const info = { slug: l.slug, name: l.name, venue: l.venue, night: l.night, members, joined: !!me, radius: l.radius, table: 'L' + l.id + 'W' + t.week };
     if (!me) return { info };
     const M = `JOIN lmembers m ON m.uid = x.uid AND m.lid = ${l.id | 0} JOIN users u ON u.id = x.uid`;
-    const standings = this.q(`SELECT u.id, u.name, ROUND(SUM(x.lp), 1) lp, COUNT(*) nights, SUM(x.place = 1) wins FROM nights x ${M} WHERE x.ranked = 1 AND x.ts >= ? GROUP BY x.uid ORDER BY lp DESC LIMIT 25`, t.month);
+    const standings = this.q(`SELECT u.id, u.name, ROUND(SUM(x.lp), 1) lp, COUNT(*) nights, SUM(x.place = 1) wins FROM nights x ${M} WHERE x.ranked = 1 AND u.banned = 0 AND x.ts >= ? GROUP BY x.uid ORDER BY lp DESC LIMIT 25`, t.month);
     const weekRows = this.q(`SELECT x.machine, u.name, MAX(x.score) score FROM results x ${M} WHERE x.ranked = 1 AND x.ts >= ? GROUP BY x.machine, x.uid ORDER BY x.machine, score DESC`, t.weekStart);
     const week = {};
     for (const r of weekRows) (week[r.machine] = week[r.machine] || []).length < 3 && week[r.machine].push({ name: r.name, score: r.score });
@@ -184,15 +261,41 @@ export class Accounts extends DurableObject {
   async heartbeat(who, uid, d) {
     const now = Date.now();
     if (d === null) this.sql.exec('DELETE FROM live WHERE who = ?', who);
-    else this.sql.exec('INSERT OR REPLACE INTO live (who, uid, ts, d) VALUES (?, ?, ?, ?)', who, uid, now, JSON.stringify(d).slice(0, 1500));
-    if (Math.random() < 0.05) this.sql.exec('DELETE FROM live WHERE ts < ?', now - 3600e3);
+    else {
+      this.sql.exec('INSERT OR REPLACE INTO live (who, uid, ts, d) VALUES (?, ?, ?, ?)', who, uid, now, JSON.stringify(d).slice(0, 1500));
+      const w = d.w === 'lobby' || d.w === 'online' ? 'online' : d.w === 'solo' || d.w === 'pass' ? 'local' : d.w === 'watch' ? 'watch' : 'menu';
+      this.sql.exec('INSERT OR IGNORE INTO seen_hour (hour, who, w) VALUES (?, ?, ?)', Math.floor(now / 3600e3), who, w);
+    }
+    if (Math.random() < 0.05) { this.sql.exec('DELETE FROM live WHERE ts < ?', now - 3600e3); this.sql.exec('DELETE FROM seen_hour WHERE hour < ?', Math.floor(now / 3600e3) - 24 * 400); this.sql.exec('DELETE FROM game_hour WHERE hour < ?', Math.floor(now / 3600e3) - 24 * 400); }
     return true;
   }
   async liveGame(code, info) {
-    if (info) this.sql.exec('INSERT OR REPLACE INTO livegames (code, info, ts) VALUES (?, ?, ?)', code, JSON.stringify(info), Date.now());
+    if (info) {
+      this.sql.exec('INSERT OR REPLACE INTO livegames (code, info, ts) VALUES (?, ?, ?)', code, JSON.stringify(info), Date.now());
+      if (info.phase !== 'lobby' && info.phase !== 'over') this.sql.exec('INSERT OR IGNORE INTO game_hour (hour, code, ranked) VALUES (?, ?, ?)', Math.floor(Date.now() / 3600e3), code, info.ranked ? 1 : 0);
+    }
     else this.sql.exec('DELETE FROM livegames WHERE code = ?', code);
     return true;
   }
+  // Players and games over time. Buckets: hours for a day or a week, days for a month or 3 months, weeks for a year (Atlantic time).
+  async adminHistory(now, range) {
+    const R = { '24h': [24, 1], '7d': [168, 1], '30d': [720, 24], '90d': [2160, 24], '1y': [8760, 168] }[range] || [168, 1];
+    const [hours, step] = R, h0 = Math.floor(now / 3600e3) - hours + 1;
+    const bucket = (h) => step === 1 ? h : Math.floor((h - 4) / step); // shift so days start at midnight Atlantic
+    const rows = new Map();
+    const get = (b) => { if (!rows.has(b)) rows.set(b, { b, users: new Set(), online: new Set(), local: new Set(), games: new Set(), ranked: new Set(), started: 0, finished: 0 }); return rows.get(b); };
+    for (const r of this.q('SELECT hour, who, w FROM seen_hour WHERE hour >= ?', h0)) { const x = get(bucket(r.hour)); x.users.add(r.who); if (r.w === 'online') x.online.add(r.who); if (r.w === 'local') x.local.add(r.who); }
+    for (const r of this.q('SELECT hour, code, ranked FROM game_hour WHERE hour >= ?', h0)) { const x = get(bucket(r.hour)); x.games.add(r.code); if (r.ranked) x.ranked.add(r.code); }
+    for (const r of this.q("SELECT CAST(ts / 3600000 AS INTEGER) hour, t, COUNT(*) n FROM events WHERE ts >= ? AND t IN ('start', 'end') GROUP BY hour, t", h0 * 3600e3)) { const x = get(bucket(r.hour)); if (r.t === 'start') x.started += r.n; else x.finished += r.n; }
+    const out = [];
+    for (let b = bucket(h0); b <= bucket(Math.floor(now / 3600e3)); b++) {
+      const x = rows.get(b);
+      const startHour = step === 1 ? b : b * step + 4;
+      out.push({ t: startHour * 3600e3, users: x ? x.users.size : 0, online: x ? x.online.size : 0, local: x ? x.local.size : 0, games: x ? x.games.size : 0, ranked: x ? x.ranked.size : 0, started: x ? x.started : 0, finished: x ? x.finished : 0 });
+    }
+    return { range, step, points: out };
+  }
+
   async adminLive(now) {
     this.sql.exec('DELETE FROM livegames WHERE ts < ?', now - 3 * 3600e3);
     const users = this.q(`SELECT l.who, l.ts, l.d, u.name FROM live l LEFT JOIN users u ON u.id = l.uid WHERE l.ts > ? ORDER BY l.ts DESC`, now - 150e3)
@@ -244,18 +347,18 @@ export class Accounts extends DurableObject {
   async leaderboard(since) {
     const q = (sql, ...a) => this.sql.exec(sql, ...a).toArray();
     const best = q(`SELECT r.machine, u.name, MAX(r.score) score FROM results r JOIN users u ON u.id = r.uid
-                    WHERE r.ts >= ? AND r.uid IS NOT NULL AND r.ranked = 1 GROUP BY r.machine, r.uid ORDER BY r.machine, score DESC`, since);
+                    WHERE r.ts >= ? AND r.uid IS NOT NULL AND r.ranked = 1 AND u.banned = 0 GROUP BY r.machine, r.uid ORDER BY r.machine, score DESC`, since);
     const byMachine = {};
     for (const r of best) (byMachine[r.machine] = byMachine[r.machine] || []).length < 5 && byMachine[r.machine].push({ name: r.name, score: r.score });
     const lp = q(`SELECT u.name, SUM(n.lp) lp, COUNT(*) nights, SUM(n.place = 1) wins FROM nights n JOIN users u ON u.id = n.uid
-                  WHERE n.ts >= ? AND n.ranked = 1 GROUP BY n.uid ORDER BY lp DESC LIMIT 10`, since);
+                  WHERE n.ts >= ? AND n.ranked = 1 AND u.banned = 0 GROUP BY n.uid ORDER BY lp DESC LIMIT 10`, since);
     return { since, byMachine, lp };
   }
 
   // ---- private dashboard for the site owner
-  async adminSummary(now) {
+  async adminSummary(now, since) {
     const q = (sql, ...a) => this.sql.exec(sql, ...a).toArray();
-    const day = 864e5, d1 = now - day, d7 = now - 7 * day;
+    const day = 864e5, d1 = now - day, d7 = since || now - 7 * day;
     const who = (alias) => `COALESCE(${alias}.uid, ${alias}.dev)`;
     const period = (since) => {
       const ev = q(`SELECT t, COUNT(*) n, COUNT(DISTINCT ${who('e')}) people FROM events e WHERE ts >= ? GROUP BY t`, since);
@@ -273,11 +376,11 @@ export class Accounts extends DurableObject {
     const active = q(`SELECT COALESCE(u.name, 'Guest ' || substr(e.dev, 2, 4)) name, COUNT(*) games FROM events e LEFT JOIN users u ON u.id = e.uid
                       WHERE e.t = 'start' AND e.ts >= ? GROUP BY ${who('e')} ORDER BY games DESC LIMIT 10`, d7);
     const highs = q(`SELECT r.machine, COALESCE(u.name, 'Guest ' || substr(r.dev, 2, 4)) name, MAX(r.score) score FROM results r LEFT JOIN users u ON u.id = r.uid
-                     GROUP BY r.machine ORDER BY r.machine`);
+                     WHERE r.ts >= ? GROUP BY r.machine ORDER BY r.machine`, d7);
     const balance = q(`SELECT json_extract(d, '$.machine') machine, COUNT(*) balls, ROUND(AVG(json_extract(d, '$.score'))) avgBall,
-                       ROUND(100.0 * SUM(json_extract(d, '$.tilt')) / COUNT(*)) tiltPct FROM events WHERE t = 'ball' AND ts >= ? GROUP BY machine ORDER BY machine`, now - 30 * day);
+                       ROUND(100.0 * SUM(json_extract(d, '$.tilt')) / COUNT(*)) tiltPct FROM events WHERE t = 'ball' AND ts >= ? GROUP BY machine ORDER BY machine`, d7);
     const objs = q(`SELECT json_extract(e.d, '$.machine') machine, j.value obj, COUNT(*) n FROM events e, json_each(json_extract(e.d, '$.objs')) j
-                    WHERE e.t = 'ball' AND e.ts >= ? GROUP BY machine, obj ORDER BY machine, n DESC`, now - 30 * day);
+                    WHERE e.t = 'ball' AND e.ts >= ? GROUP BY machine, obj ORDER BY machine, n DESC`, d7);
     const versions = q(`SELECT v, COUNT(DISTINCT ${who('e')}) people, SUM(t = 'start') starts, SUM(t = 'error') errors FROM events e WHERE ts >= ? GROUP BY v ORDER BY v DESC LIMIT 6`, d7);
     const errors = q(`SELECT ts, v, d FROM events WHERE t = 'error' ORDER BY ts DESC LIMIT 15`);
     const totals = { users: q('SELECT COUNT(*) n FROM users')[0].n, nights: q('SELECT COUNT(*) n FROM nights')[0].n, results: q('SELECT COUNT(*) n FROM results')[0].n };
@@ -324,7 +427,7 @@ export class Accounts extends DurableObject {
     if (!u) return false;
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', u.id);
     for (const t of ['DELETE FROM collect WHERE uid = ?', 'DELETE FROM lmembers WHERE uid = ?', 'DELETE FROM friends WHERE a = ?1 OR b = ?1', 'DELETE FROM freq WHERE src = ?1 OR dst = ?1',
-      'DELETE FROM invites WHERE src = ?1 OR dst = ?1', 'UPDATE results SET uid = NULL WHERE uid = ?', 'UPDATE nights SET uid = NULL WHERE uid = ?', 'UPDATE events SET uid = NULL WHERE uid = ?']) this.sql.exec(t, u.id);
+      'DELETE FROM invites WHERE src = ?1 OR dst = ?1', 'DELETE FROM blocks WHERE a = ?1 OR b = ?1', 'DELETE FROM pushsubs WHERE uid = ?', 'UPDATE results SET uid = NULL WHERE uid = ?', 'UPDATE nights SET uid = NULL WHERE uid = ?', 'UPDATE events SET uid = NULL WHERE uid = ?']) this.sql.exec(t, u.id);
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     return true;
   }

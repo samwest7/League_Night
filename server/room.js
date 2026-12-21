@@ -2,6 +2,7 @@
 // Durable Object's storage after every change, so a restart picks up where it left off.
 import { DurableObject } from 'cloudflare:workers';
 import * as G from '../src/engine/game.ts';
+import { safeName } from './names.js';
 
 const MAX_PLAYERS = 4;
 const AWAY_MS = 120000;
@@ -60,7 +61,7 @@ export class Room extends DurableObject {
         } else if (!this.d.S && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner)))) {
           ws.send(JSON.stringify({ t: 'err', code: 'no_host' })); ws.close(4001, 'no game'); return;
         }
-        att.id = p.id; att.nm = clean(p.nm) || 'Player'; ws.serializeAttachment(att);
+        att.id = p.id; att.nm = safeName(clean(p.nm) || 'Player'); ws.serializeAttachment(att);
         this.joined(att);
       }
       if (att.id && Array.isArray(p.q)) this.actions(att, p.q);
