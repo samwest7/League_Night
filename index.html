@@ -472,7 +472,7 @@ const RULES=`<ul>
 <li><b>Objectives:</b> play an objective's full set of cards at once, from your hand and inlane together. Nothing half-built carries over. Multiball steps carry over once completed: Lock 1, then Lock 2, then Start multiball. Starting multiball (or Wizard Mode) draws you <b>3 random cards</b> and puts the ball back in play: you can flip again (not after a tilt). Multiball also clears your warnings; Wizard Mode keeps them as they were. Multiball lasts the rest of that ball, and its Jackpot can be shot again and again while it runs. When the ball ends, the locks reset and you can build to multiball again. Wizard Mode unlocks after multiball and both modes. Extra ball takes two steps: Light extra ball (it stays lit for the rest of the machine), then Collect extra ball for a 4th ball.</li>
 <li><b>Discards</b> score nothing, but they make room for fresh cards when you refill next ball.</li>
 <li><b>Bank shot:</b> when completing an objective, 3 of the same shot (from your hand, inlane, or both) count as one wild shot. You don't take a card; the 3 are discarded with the set.</li>
-<li><b>Shooting:</b> play objectives from your hand and inlane together; inlane cards used this way still count toward your bonus (a Settings option can turn this off). When you tap End ball, your whole ball bonus is banked and the inlane is discarded. Some objectives are marked <b>2\u00d7 ball bonus</b>: completing one doubles that ball's banked bonus. Once it's done, a harder <b>3\u00d7 ball bonus</b> objective unlocks that triples it. The bonus display shows the base value with the \u00d72 or \u00d73 beside it. Hand limit is 8 at the end of your ball.</li>
+<li><b>Shooting:</b> play objectives from your hand and inlane together; inlane cards used this way still count toward your bonus (a Settings option can turn this off). When you tap End ball, your whole ball bonus is banked and the inlane is discarded. Some objectives are marked <b>2\u00d7 ball bonus</b>: completing one doubles that ball's banked bonus. Once it's done, a harder <b>3\u00d7 ball bonus</b> objective unlocks that triples it. Both reset when the ball ends, so you earn the 2\u00d7 again each ball before the 3\u00d7 opens (the 2\u00d7 mode still counts toward Wizard Mode once you've done it). The bonus display shows the base value with the \u00d72 or \u00d73 beside it. Hand limit is 8 at the end of your ball.</li>
 <li><b>Special cards:</b> <b>Nudge</b> is wild (one per set). <b>Return Lane</b>: play it any time, now or on a later ball, to remove 1 warning. <b>Lazarus</b>: like a Return Lane but removes 2 warnings (flipped, it clears 2 on the spot and is discarded with no bonus).</li>
 <li><b>Death Save:</b> each player gets one per machine. When a flip would tilt you, use it to discard that card and keep your ball, or take the tilt and save it for a later ball. The green \u271a by your name shows it's still available.</li>
 <li>Each machine's ranking pays league points (7/5/3/1 with 4 players). Most league points after 3 machines wins.</li></ul>`;
@@ -497,7 +497,7 @@ const busy=()=>!!(S.lzAsk||S.trim>0);
 const canPlay=()=>!busy()&&(S.anyTime||!(S.flips>0&&!S.drained));
 const modeB=o=>S.modeBonus&&/^m\d/.test(o.id)?Math.round(o.p*.43):0;
 const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.indexOf(p)?S.lane.map((c,i)=>({z:'l',i,c})):[]);
-const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!p.done[x];
+const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!(p.done[x]||(p.ever&&p.ever[x]));
 function avail(p,o){
  if(o.jp)return p.mbLeft>0;
  if(p.done[o.id])return false;
@@ -589,6 +589,7 @@ function endBall(p){
  finishBall(p)}
 function finishBall(p){
  S.trim=0;
+ {const x3=objById('x3');if(x3&&x3.after){let r=0;for(const k of [x3.after,'x3'])if(p.done[k]){p.ever=p.ever||{};p.ever[k]=1;delete p.done[k];r=1}if(r)log(`${p.name}'s bonus multipliers reset for the next ball`)}}
  if(p.mbLeft>0){p.mbLeft--;if(!p.mbLeft){for(const k in p.done)if(/^l\d/.test(k)||k==='mb')delete p.done[k];log(`${p.name}'s multiball is over: the locks are open again`)}}
  p.ballsLeft--;p.taken++;
  const n=S.players.length;
@@ -602,7 +603,7 @@ function startGame(nb){
  rulesOpen=false;startMachine()}
 function startMachine(){
  S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(M[S.order[S.mi]]));if(!S.mnames)S.mnames=S.order.map(i=>M[i].name);S.deck=newDeck();S.disc=[];S.log=[];S.res=null;
- for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=BALLS;p.taken=0}
+ for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=BALLS;p.taken=0}
  S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);startBall()}
@@ -1289,7 +1290,7 @@ function edMachHtml(m,mi){
  ${edCard(m,'jp','Jackpot (repeatable during multiball)','jp')}
  <div class="edsec">Modes <small>any time, any order</small></div>
  ${modes}${m.modes.length<3?'<button class="edadd" data-ed="addmode">+ Add a mode</button>':''}
- ${m.x3?`<div class="edsec">Triple bonus</div>${edCard(m,'x3','3\u00d7 ball bonus','mode','<div class="edhint">Unlocks after the 2\u00d7 bonus mode. Triples that ball\u2019s bonus.</div>')}`:''}<div class="edsec">Extra ball</div>${edCard(m,'el','Light extra ball','eb','<div class="edhint">Step 1. Stays lit for the rest of this machine.</div>')}<div class="edarr">\u25bc</div>${edCard(m,'eb','Collect extra ball','eb','<div class="edhint">Step 2. Gives the player one more ball on this machine.</div>')}
+ ${m.x3?`<div class="edsec">Triple bonus</div>${edCard(m,'x3','3\u00d7 ball bonus','mode','<div class="edhint">Unlocks after the 2\u00d7 bonus mode on the same ball. Triples that ball\u2019s bonus. Both reset each ball.</div>')}`:''}<div class="edsec">Extra ball</div>${edCard(m,'el','Light extra ball','eb','<div class="edhint">Step 1. Stays lit for the rest of this machine.</div>')}<div class="edarr">\u25bc</div>${edCard(m,'eb','Collect extra ball','eb','<div class="edhint">Step 2. Gives the player one more ball on this machine.</div>')}
  <div class="edsec">Finale</div>${edCard(m,'wz','Wizard Mode','wz',`<div class="edhint">Opens after multiball and ${m.modes.length===1?'the mode':m.modes.length===2?'both modes':'all '+m.modes.length+' modes'}.</div>`)}
  ${ED.stats&&ED.stats[m.name]?`<p class="edfoot">Bots average <b>${PF(+ED.stats[m.name].avg)}</b> points here, over ${ED.stats[m.name].plays} player-games.</p>`:''}
  <div class="edbtns"><button class="hb" data-ed="dupm">Duplicate machine</button>${CFG.machines.length>3?'<button class="hb" data-ed="delm">Delete machine</button>':''}<button class="hb" data-ed="resetm">Reset to default</button></div>`}
