@@ -125,13 +125,14 @@ function alloc(p,o){
  const pool=p.hand.map((c,i)=>({z:'h',i,c})).concat(S.lane.map((c,i)=>({z:'l',i,c,v:(S.laneV||[])[i]||0})));
  const used=new Set(),pick=[],cover=o.r.map(()=>false);
  o.r.forEach((t,k)=>{const e=pool.findIndex((x,j)=>!used.has(j)&&x.c===t);if(e>=0){used.add(e);pick.push(pool[e]);cover[k]=true}});
- let bank=null;const bankAt=[];let nuAt=-1;
- if(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e>=0){used.add(e);pick.push(pool[e]);nuAt=cover.indexOf(false);cover[nuAt]=true}}
+ let bank=null;const bankAt=[],nuAts=[];
+ while(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e<0)break;used.add(e);pick.push(pool[e]);const k=cover.indexOf(false);cover[k]=true;nuAts.push(k)}
+ const nuAt=nuAts.length?nuAts[0]:-1;
  while(cover.includes(false)){
   let bestT=null,bestCost=1e9;
   for(const t of SHOTS){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}}
   if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
- const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,nuAt,laneVal,cost:S.keepBonus?0:laneVal}}
+ const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,nuAt,nuAts,laneVal,cost:S.keepBonus?0:laneVal}}
 function removeCards(p,list){
  const ls=list.filter(x=>x.z==='l').map(x=>x.i).sort((a,b)=>b-a),hs=list.filter(x=>x.z==='h').map(x=>x.i).sort((a,b)=>b-a);
  const out=[];ls.forEach(i=>{out.push(S.lane.splice(i,1)[0]);S.laneV.splice(i,1)});hs.forEach(i=>out.push(p.hand.splice(i,1)[0]));if(ls.length)syncPot();return out}

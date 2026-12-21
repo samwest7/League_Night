@@ -33,7 +33,7 @@ const RULES=`<ul>
 <li><b>Discards</b> score nothing, but they make room for fresh cards when you refill next ball.</li>
 <li><b>Bank shot:</b> when completing an objective, 3 of the same shot (from your hand, inlane, or both) count as one wild shot. You don't take a card; the 3 are discarded with the set.</li>
 <li><b>Shooting:</b> play objectives from your hand and inlane together; inlane cards used this way still count toward your bonus (a Settings option can turn this off). When you tap End ball, your whole ball bonus is banked and the inlane is discarded. Some objectives are marked <b>2\u00d7 ball bonus</b>: completing one doubles that ball's banked bonus. Once it's done, a harder <b>3\u00d7 ball bonus</b> objective unlocks that triples it. Both reset when the ball ends, so you earn the 2\u00d7 again each ball before the 3\u00d7 opens (the 2\u00d7 mode still counts toward Wizard Mode once you've done it). The bonus display shows the base value with the \u00d72 or \u00d73 beside it. Hand limit is 8 at the end of your ball.</li>
-<li><b>Special cards:</b> <b>Nudge</b> is wild (one per set). <b>Return Lane</b>: play it any time, now or on a later ball, to remove 1 warning. <b>Lazarus</b>: like a Return Lane but removes 2 warnings (flipped, it clears 2 on the spot and is discarded with no bonus).</li>
+<li><b>Special cards:</b> <b>Nudge</b> is wild, and you can use as many as you like in one set. <b>Return Lane</b>: play it any time, now or on a later ball, to remove 1 warning. <b>Lazarus</b>: like a Return Lane but removes 2 warnings (flipped, it clears 2 on the spot and is discarded with no bonus).</li>
 <li><b>Death Save:</b> each player gets one per machine. When a flip would tilt you, use it to discard that card and keep your ball, or take the tilt and save it for a later ball. The green \u271a by your name shows it's still available.</li>
 <li>Each machine's ranking pays league points (7/5/3/1 with 4 players). Most league points after 3 machines wins.</li></ul>`;
 
@@ -147,7 +147,7 @@ function cardHtml(c,cls,attrs,val){
  const v=val?`<i class="valm">+${PK(val)}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB'};
-function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
+function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
 function ptsHtml(o){const b=modeB(o),m=S&&S.pfx>1?S.pfx:1;return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)} bonus</em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnNow()&&cur()===p;
@@ -162,7 +162,7 @@ function tileHtml(o,p,opt){
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
  const tag=ready?'button':'div';
- return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PF(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.ok?a.nuAt:-1)}</div>${ptsHtml(o)}</${tag}>`}
+ return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PF(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>${ptsHtml(o)}</${tag}>`}
 function objectivesHtml(p){
  const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
  let chain;
@@ -294,7 +294,7 @@ const TUT={
  warn:['#wm','Warning','Each red ! card adds one. A 3rd warning tilts your ball.'],
  dsave:['#dsave','Death Save','Next warning tilts. Once per machine, this can cancel a tilt. You choose when.'],
  heal:['#hand .suggest','Remove warnings','Tap a green-arrow card. Return Lane \u22121, Lazarus \u22122.'],
- wild:['#objs .wdstar','\u2605 Wild','Your Nudge fills the starred shot. One Nudge covers one objective.','.tile'],
+ wild:['#objs .wdstar','\u2605 Wild','Each \u2605 shot is filled by one of your Nudges. You can use several on one objective.','.tile'],
  bank:['#objs .bkstar','3\u00d7 Bank shot','Three of the same shot count as one wild.','.tile'],
  mb:['#objs [data-id="jp"]','Multiball!','Warnings are reset. Jackpots are open until this ball ends.']};
 const SOFT={refill:1,warn:1,dsave:1,heal:1,wild:1,bank:1,mb:1};
@@ -834,7 +834,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='rules'||a==='settings'||a==='stats'||a==='changes'){ui.modal=a;showModal()}});
 hot?.snapshot?.(()=>S);
 // debugging / test hook (read-only views)
-try{window.__ln={get NET(){return NET},get S(){return S},get ui(){return ui}}}catch(e){}
+try{window.__ln={get NET(){return NET},get S(){return S},get ui(){return ui},render:()=>render()}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main')}}
