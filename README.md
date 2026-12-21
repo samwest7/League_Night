@@ -8,8 +8,10 @@ A pinball league in a deck of cards.
 ## Layout
 
 ```
-src/engine/game.js   rules, machines, bots. No DOM: runs in browsers, Node and (soon) the game server
-src/ui/app.js        screens, input, effects, online play (PeerJS for now)
+src/engine/game.ts   rules, machines, bots (TypeScript, no DOM): runs in browsers, Node and the game server
+src/engine/types.ts  shapes of a game: cards, objectives, machines, players, state
+server/              Cloudflare Worker + Durable Object rooms (game server), serves site/ and the game
+src/ui/app.js        screens, input, effects, online play
 src/main.js          entry
 index.html           markup + styles; Vite inlines everything into dist/index.html
 test/                node --test; plays full bot nights through the engine

@@ -1,3 +1,4 @@
+import type { GameState, Player, Objective, Machine, Card } from './types.ts';
 
 const SH={
  LO:{n:'Left Orbit',s:'L Orbit',c:'#86a4e6'},RO:{n:'Right Orbit',s:'R Orbit',c:'#6bbcca'},
@@ -70,9 +71,9 @@ const PWN={my:'Mystery',kb:'Light kickback',pf:'2\u00d7 Playfield'};
 const BXM=o=>o.bx===3?3:o.bx?2:1;
 const kind=o=>o.pw?'pw':o.jp?'jp':o.mb?'mbs':/^l\d/.test(o.id)?'chain':o.eb||o.el?'eb':o.needs?'wz':'mode';
 // ---- machine config (editable in the Machine editor; saved per device)
-function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=o=>({n:o.n,r:o.r.slice(),p:o.p});
+function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=(o,x?)=>Object.assign({n:o.n,r:o.r.slice(),p:o.p},x||{});
  return{name:m.name,locks:m.obj.filter(o=>/^l\d/.test(o.id)).map(cp),mb:cp(g('mb'),g('mb').slock?{slock:g('mb').slock}:null),jp:cp(g('jp')),modes:m.obj.filter(o=>/^m\d/.test(o.id)).map(o=>Object.assign(cp(o),{bx:!!o.bx})),el:cp(g('el')),eb:cp(g('eb')),x3:g('x3')?cp(g('x3')):null,powers:m.obj.filter(o=>o.pw).map(o=>Object.assign(cp(o),{pw:o.pw})),wz:cp(g('wz'))}}
-function cfgToMach(c){const obj=[];const cp=(o,x)=>Object.assign({n:String(o.n||'Objective').slice(0,28),r:o.r.filter(t=>SH[t]).slice(0,5),p:Math.max(1,Math.min(100,+o.p||1))},x);
+function cfgToMach(c){const obj=[];const cp=(o,x?)=>Object.assign({n:String(o.n||'Objective').slice(0,28),r:o.r.filter(t=>SH[t]).slice(0,5),p:Math.max(1,Math.min(100,+o.p||1))},x);
  c.locks.forEach((o,i)=>obj.push(cp(o,i?{id:'l'+(i+1),after:'l'+i}:{id:'l1'})));
  obj.push(cp(c.mb,Object.assign(c.locks.length?{id:'mb',after:'l'+c.locks.length,mb:1}:{id:'mb',mb:1},c.mb.slock?{slock:Math.max(2,Math.min(5,c.mb.slock|0))}:{})));
  obj.push(cp(c.jp,{id:'jp',jp:1}));
@@ -95,8 +96,8 @@ function validCfg(c){try{c=migCfg(c);return c&&c.v===6&&Array.isArray(c.machines
 function applyCfg(c){if(!validCfg(c))c=defCfg();CFG=c;M=c.machines.map(cfgToMach);const d=Object.assign({},DEF_DECK,c.deck||{});
  COPIES=d.copies;N_NU=d.nudge;N_LZ=d.lazarus;N_RL=d.ret;HAND=d.hand;BALLS=d.balls;LIMIT=Math.max(8,HAND+2)}
 const fmt=x=>Math.round(x*10)/10;
-export let S={phase:'setup'};
-export function setS(v){S=v}
+export let S: GameState = {phase:'setup'} as GameState;
+export function setS(v: GameState){S=v}
 export function setCfg(v){CFG=v}
 const mach=()=>S.cm||M[S.order[S.mi]];
 const objById=id=>mach().obj.find(o=>o.id===id);
@@ -157,7 +158,7 @@ function powerUp(p,o){
   else if(k==='nudge'){let i=S.deck.indexOf('NU'),src=S.deck;if(i<0){i=S.disc.indexOf('NU');src=S.disc}if(i>=0){src.splice(i,1);p.hand.push('NU');sortHand(p);S.pwTxt='Free Nudge (wild)'}else{S.kept=(S.kept||0)+2;syncPot();S.pwTxt='+20K bonus'}}
   else{S.kept=(S.kept||0)+2;syncPot();S.pwTxt='+20K bonus'}
   log(`Mystery award for ${p.name}: ${S.pwTxt}`)}}
-function discardCards(p,list,forced){
+function discardCards(p,list,forced?){
  const out=removeCards(p,list);out.forEach(c=>S.disc.push(c));S.sel=[];
  log(`${p.name} discarded ${out.map(c=>SH[c].n).join(', ')}`);
  if(S.trim>0){S.trim=Math.max(0,S.trim-out.length);if(!S.trim)E.finishBall(p)}}
@@ -165,7 +166,7 @@ function useRL(p,x){
  const out=removeCards(p,[x]);S.disc.push(out[0]);const was=S.warn,lz=out[0]==='LZ';S.warn=Math.max(0,S.warn-(lz?2:1));S.sel=[];
  log(`${p.name} played a ${lz?'Lazarus':'Return Lane'}${was?': warnings '+was+' \u2192 '+S.warn:''}`)}
 const COST2={NU:1,LZ:1};
-function fixRow(){let t=0,did=false;while(t<4&&S.row.length>=4){const cnt={};S.row.forEach(c=>{cnt[c]=(cnt[c]||0)+1});const mx=Math.max(...Object.values(cnt));if(mx<4)break;
+function fixRow(){let t=0,did: any=false;while(t<4&&S.row.length>=4){const cnt={};S.row.forEach(c=>{cnt[c]=(cnt[c]||0)+1});const mx=Math.max(...(Object.values(cnt) as number[]));if(mx<4)break;
   const same=Object.keys(cnt).find(k=>cnt[k]===mx);S.row.forEach(c=>S.disc.push(c));S.row=[];for(let i=0;i<5;i++){const c=deal1();if(c)S.row.push(c)}t++;did=same}
  if(did){log(`The Shot Lineup had ${4}+ ${SH[did].n} cards, so it was reshuffled`);S.rowShuf=(S.rowShuf||0)+1}return did}
 function takeRow(p,i){
@@ -227,7 +228,7 @@ function startGame(nb){
  const bankOpt=!!S.bankOpt;
  S={phase:'play',bankOpt,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[]};
  for(let i=0;i<=nb;i++)S.players.push({name:NAMES[i],color:COLS[i],bot:i>0,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0});
- rulesOpen=false;startMachine()}
+ startMachine()}
 function startMachine(){
  S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(M[S.order[S.mi]]));if(!S.mnames)S.mnames=S.order.map(i=>M[i].name);S.deck=newDeck();S.disc=[];S.log=[];S.res=null;
  for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=BALLS;p.taken=0}
@@ -264,7 +265,7 @@ function need(p,c){
  return s}
 function botStep(){
  if(S.phase!=='play')return;const p=cur();if(!p.bot)return;
- const again=ms=>{E.render();E.schedule(botStep,ms||700)};
+ const again=(ms?)=>{E.render();E.schedule(botStep,ms||700)};
  if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
  if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}
  if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;const a=alloc(p,o);const val=o.p+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0);if(a.ok&&val>=a.cost*S.mult&&(!best||o.p>best.p))best=o}
@@ -283,13 +284,13 @@ function botStep(){
  endBall(p);E.render()}
 
 
-export function createGame(players,opts={}){
+export function createGame(players: any[], opts: any = {}){
  setS({phase:'play',bankOpt:!!opts.bank,order:shuffle(M.map((_,i)=>i)).slice(0,3),mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
  players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0}));
  S.anyTime=opts.anyTime!==false;S.modeBonus=opts.modeBonus!==false;S.keepBonus=opts.keepBonus!==false;
  startMachine();return S}
 
-export const E={render(){},schedule(){},cancel(){},complete,useRL,takeRow,takeDeck,flip,tilt,finishBall,startBall,endMachine};
+export const E: any={render(){},schedule(_f?,_ms?){},cancel(){},complete,useRL,takeRow,takeDeck,flip,tilt,finishBall,startBall,endMachine};
 export {SH,SHOTS,ORDER,WARN,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAMES,BOLD,DEF_M,PU,PF,PK,PWD,PWN,BXM,kind,machToCfg,cfgToMach,DEF_DECK,defCfg,CFG,M,migCfg,validCfg,applyCfg,fmt,mach,objById,cur,shuffle,newDeck,deal1,sortHand,log,gain,syncPot,busy,canPlay,modeB,cardsOf,needDone,avail,alloc,removeCards,complete,powerUp,discardCards,useRL,COST2,fixRow,takeRow,fixTakes,takeDeck,canFlip,flip,useLazarus,refuseLazarus,tilt,drain,endBall,finishBall,startGame,startMachine,startBall,endMachine,need,botStep};
 
 // ---------------------------------------------------------------------------
@@ -363,4 +364,4 @@ export function encS(v){if(Array.isArray(v)){if(v.length&&v.every(x=>typeof x===
 export function decS(v){if(typeof v==='string'&&v[0]==='~')return [...v.slice(1)].map(c=>CK[CC.indexOf(c)]);if(Array.isArray(v))return v.map(decS);
  if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=decS(v[k]);return o}return v}
 export const NOSEND={log:1,sel:1,tut:1,tips:1,tutSeen:1,tutP:1,skip:1,fx:1,ballRec:1,lastHuman:1,passTo:1,recapOk:1,botNote:1};
-export function packS(st=S){const o={};for(const k in st)if(!NOSEND[k])o[k]=st[k];o.log=[];return encS(o)}
+export function packS(st=S){const o:any={};for(const k in st)if(!NOSEND[k])o[k]=st[k];o.log=[];return encS(o)}

@@ -1,4 +1,4 @@
-import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,ACTIONS,applyAction,readyObjs,botBallText,encS,decS,packS,NOSEND} from '../engine/game.js';
+import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,ACTIONS,applyAction,readyObjs,botBallText,encS,decS,packS,NOSEND} from '../engine/game.ts';
 const I={
  orbit:'<path d="M27 31a12 12 0 1 1 5-14"/><path d="M33 8v9h-9"/>',
  ramp:'<path d="M6 33h8l18-22"/><path d="M24 10h9v9"/>',

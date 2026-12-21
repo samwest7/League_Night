@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.mjs"
+    "test": "tsc -p . && node --experimental-strip-types --no-warnings --test test/*.test.mjs",
+    "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "^5.9.3",
     "vite": "^6.0.0",
     "vite-plugin-singlefile": "^2.0.0",
     "wrangler": "^4.176.1"

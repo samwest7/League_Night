@@ -1,7 +1,7 @@
 // The rules engine must run with no browser: this is what the game server will run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from '../src/engine/game.js';
+import * as G from '../src/engine/game.ts';
 
 function playBotNight(n = 4) {
   const q = [];
@@ -31,6 +31,6 @@ test('2- and 3-player nights finish too', () => {
 });
 
 test('engine never touches the DOM', async () => {
-  const src = (await import('node:fs')).readFileSync(new URL('../src/engine/game.js', import.meta.url), 'utf8');
+  const src = (await import('node:fs')).readFileSync(new URL('../src/engine/game.ts', import.meta.url), 'utf8');
   for (const bad of ['document.', 'window.', 'localStorage', 'setTimeout(']) assert.ok(!src.includes(bad), 'engine uses ' + bad);
 });

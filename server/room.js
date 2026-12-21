@@ -1,7 +1,7 @@
 // One game room. State lives in memory while the room is active and is saved to the
 // Durable Object's storage after every change, so a restart picks up where it left off.
 import { DurableObject } from 'cloudflare:workers';
-import * as G from '../src/engine/game.js';
+import * as G from '../src/engine/game.ts';
 
 const MAX_PLAYERS = 4;
 const AWAY_MS = 120000;          // a dropped player's ball can be handed to a bot after this
