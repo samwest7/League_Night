@@ -227,6 +227,7 @@ button:disabled{cursor:default}
 .dmdwarn{border-radius:10px;border-width:2px}.dmdwarn b{font-size:26px;letter-spacing:3px}.dmdwarn small{font-size:10px;letter-spacing:1.2px}
 @keyframes nudgeshk{18%{transform:translateX(-3px) rotate(-.25deg)}42%{transform:translateX(3px) rotate(.25deg)}66%{transform:translateX(-1.5px)}100%{transform:none}}
 #wtxt{font:700 11px Barlow,sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#e0a04a}#wtxt.danger{color:#ff6a55}
+#app.slapshk{animation:slapshk .6s cubic-bezier(.3,.7,.4,1)}@keyframes slapshk{0%{transform:none}10%{transform:translate(-9px,3px) rotate(-1.2deg)}22%{transform:translate(8px,-2px) rotate(1deg)}36%{transform:translate(-6px,2px) rotate(-.7deg)}52%{transform:translate(4px,-1px) rotate(.4deg)}70%{transform:translate(-2px,0)}100%{transform:none}}
 #lanewarn{font:800 11px Barlow,sans-serif;letter-spacing:1px;padding:2px 7px;border-radius:6px;background:#e0a04a;color:#2b1714;opacity:0;transform:scale(.6);transition:opacity .2s,transform .2s;margin-left:4px;white-space:nowrap}#lanewarn.danger{background:#ff5a45;color:#fff}#lanewarn.on{opacity:1;transform:scale(1);animation:lwblink .4s steps(1) 3}
 @keyframes lwblink{50%{opacity:.25}}
 #lane.warnflash{animation:lanewarn .5s ease-out 2}#lane.dangerflash{animation:lanedanger .5s ease-out 3}@keyframes lanewarn{50%{border-color:#e0a04a;box-shadow:0 0 14px rgba(224,160,74,.55)}}@keyframes lanedanger{50%{border-color:#ff5a45;box-shadow:0 0 16px rgba(255,90,69,.6)}}
@@ -915,7 +916,7 @@ function playFx(){
  else if(f.t==='skill'){snd('rl');toast('Skill shot! Matched the Lineup.')}
  else if(f.t==='rl'){snd('rl');rlAnim(f)}
  else if(f.t==='lzr'){snd('saved');rlAnim(f);if(!f.bot)buzz(30)}
- else if(f.t==='saved'){snd('saved');hero('LAZARUS!','Ball saved')}
+ else if(f.t==='saved'){snd('tilt');setTimeout(()=>snd('saved'),380);hero('DEATH SAVE!','Ball saved');const app=$('app');app.classList.remove('nudgeshk','slapshk');void app.offsetWidth;app.classList.add('slapshk');setTimeout(()=>app.classList.remove('slapshk'),700);if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([120,60,90,60,200])}
  else if(f.t==='danger'){snd('tilt');buzz([60,40,60])}
  else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
   const big=()=>{if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Jackpots open \u00b7 Keep flipping!':'+3 cards \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 The ball is back in play!':'+3 cards \u00b7 You beat the machine!',true)};
