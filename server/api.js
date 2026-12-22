@@ -8,7 +8,8 @@ import qrcode from 'qrcode-generator';
 
 const acct = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site'));
 const json = (o, status = 200) => Response.json(o, { status, headers: { 'Cache-Control': 'no-store' } });
-const KEYS = new Set(COLLECTIBLES.map((c) => c.k));
+const KEYS = new Set(COLLECTIBLES.filter((c) => !c.streak).map((c) => c.k)); // streak awards come from the server only
+const STREAKS = COLLECTIBLES.filter((c) => c.streak).map((c) => [c.k, c.streak]);
 const str = (s, n = 40) => (typeof s === 'string' ? s.slice(0, n) : '');
 const num = (x, lo, hi) => (Number.isFinite(+x) ? Math.max(lo, Math.min(hi, +x)) : 0);
 
@@ -180,7 +181,8 @@ export async function handleApi(req, env, url) {
     const score = replayDaily(row.day, body.log);
     if (score == null) return json({ ok: false, error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     await acct(env).dailyFinish(row.day, who, tok, score);
-    return json({ ok: true, official: true, score });
+    const aw = await acct(env).streakAwards(who, uid, row.day, STREAKS);
+    return json({ ok: true, official: true, score, streak: aw.streak, earned: aw.earned });
   }
   if (p === '/api/ev') {
     const evs = (Array.isArray(body.events) ? body.events : []).slice(0, 40)

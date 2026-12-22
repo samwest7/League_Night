@@ -106,6 +106,15 @@ export class Accounts extends DurableObject {
     return { official: !!r && r.code === code };
   }
   async dailyRow(who, code) { return this.q('SELECT day, done FROM dailies WHERE who = ? AND code = ? ORDER BY ts DESC LIMIT 1', who, code)[0] || null; }
+  // daily streak collectibles are only given by the server, when a daily is finished
+  async streakAwards(who, uid, day, steps) {
+    const n = this.streakOf(who, day), out = [];
+    for (const [k, need] of steps) if (n >= need) {
+      if (uid) { const had = this.q('SELECT 1 FROM collect WHERE uid = ? AND k = ?', uid, k).length; if (!had) { this.sql.exec('INSERT OR IGNORE INTO collect (uid, k, ts) VALUES (?, ?, ?)', uid, k, Date.now()); out.push(k); } }
+      else out.push(k);
+    }
+    return { streak: n, earned: out };
+  }
   async dailyFinish(day, who, code, score) {
     this.sql.exec('UPDATE dailies SET score = ?, done = 1, ts = ? WHERE day = ? AND who = ? AND code = ? AND done = 0', score | 0, Date.now(), day, who, code);
     return true;

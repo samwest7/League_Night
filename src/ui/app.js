@@ -460,8 +460,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.32';
+const APP_V='0.33';
 const CHANGES=[
+ ['0.33','Dec 22',['Daily streak collectibles at 7 days, 30 days, 3 months, 6 months and a full year','The machines on the bar wall now have their flippers down at rest']],
  ['0.32','Dec 22',['End of ball: the bonus now counts up in the centre display like a real machine (each shot, then the multiplier, then into your score). Tap to skip. The next player shows after it finishes, and the ball summary pop-up is gone','Weekly challenge: one ball on one machine, the exact same deck order for everyone all week, best of 3 tries','See past daily and weekly leaderboards','Take-your-time online games: give each player 1 to 24 hours per turn, get a notification when it\u2019s yours, and see all your games on the Play screen. Start one from Play online or from a friend']],
  ['0.31','Dec 22',['City Tour: you\u2019re now a pinball rolling from city to city, and the intro has it rising out of the sea off Halifax']],
  ['0.30','Dec 22',['New players get a quick first game: one machine, two bots, and glowing hints that show what to tap','New bar wall: swipe along a row of machine cabinets to try one, or pick three for your own night','City Tour machines join your free play list once you win that city','Send feedback from the main menu, the end of a night, or the \u2630 menu','The daily challenge now plays on your phone, so a bad signal can\u2019t interrupt it. Your first try still counts once it\u2019s checked']],
@@ -1399,7 +1400,7 @@ function startDailyLocal(){if(NET.mode&&!confirm('Leave the game you\u2019re in?
   go(day,(seedOf('m'+day)>>>0)%M.length,false,null);toast('No signal, so this is a practice round. It won\u2019t count.')})}
 function dailySubmit(){if(!S.daily||!S.dtok||S.dsent)return;S.dsent=1;const tok=S.dtok,log=S.dlog||[];
  const wk=S.daily.kind==='week';const send=n=>fetch(wk?'/api/weekly/finish':'/api/daily/finish',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),tok,log})}).then(r=>r.json()).then(j=>{
-  if(j&&j.ok===false)toast(j.error||'That score couldn\u2019t be checked.');else if(wk&&j&&j.newBest)toast('New best this week!');if(wk)loadWeekly();else loadDaily()}).catch(()=>{if(n<3)setTimeout(()=>send(n+1),4000*(n+1));else toast('Couldn\u2019t send your daily score. Check your signal.')});send(0)}
+  if(j&&j.earned&&j.earned.length)gotCollectibles(j.earned);if(j&&j.ok===false)toast(j.error||'That score couldn\u2019t be checked.');else if(wk&&j&&j.newBest)toast('New best this week!');if(wk)loadWeekly();else loadDaily()}).catch(()=>{if(n<3)setTimeout(()=>send(n+1),4000*(n+1));else toast('Couldn\u2019t send your daily score. Check your signal.')});send(0)}
 function startDaily(){let custom=false;try{custom=!!localStorage.getItem('ln_cfg')}catch(e){}if(SITE&&!custom){startDailyLocal();return}
  if(!SITE||!SRV_URL){toast('The daily challenge needs the game server');return}if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();
  ui.modal=null;showModal();NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
@@ -1748,7 +1749,7 @@ function cabSvg(e){const c=e.col||'#e7b84a',era=e.era,nm=esc(e.name.length>16?e.
  const legs='<path d="M20,178 L22,200 M100,178 L98,200 M34,178 L35,196 M86,178 L85,196" stroke="#888" stroke-width="3"/>';
  const body={em:'#7a4a24',ss:'#161616',dmd:'#1c1c22',modern:'#121226'}[era]||'#1c1c22';
  const trim={em:'#d9d9d9',ss:c,dmd:'#555',modern:c}[era];
- const pf=`<path d="M10,146 L110,146 L94,104 L26,104Z" fill="${c}" opacity=".9"/><path d="M26,104 L94,104 L110,146 L10,146Z" fill="url(#pfg)" opacity=".45"/><path d="M26,104 L10,146 M94,104 L110,146" stroke="${trim}" stroke-width="2"/><path d="M47,141 L57,136 M73,141 L63,136" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="60" cy="126" r="2.6" fill="#ddd"/>
+ const pf=`<path d="M10,146 L110,146 L94,104 L26,104Z" fill="${c}" opacity=".9"/><path d="M26,104 L94,104 L110,146 L10,146Z" fill="url(#pfg)" opacity=".45"/><path d="M26,104 L10,146 M94,104 L110,146" stroke="${trim}" stroke-width="2"/><path d="M45,133 L55,139 M75,133 L65,139" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="60" cy="126" r="2.6" fill="#ddd"/>
   <g class="ins"><circle cx="42" cy="114" r="2.4"/><circle cx="60" cy="110" r="2.4"/><circle cx="78" cy="114" r="2.4"/><circle cx="48" cy="124" r="2"/><circle cx="72" cy="124" r="2"/></g>`;
  const cab=`<path d="M10,146 L110,146 L104,178 L16,178Z" fill="${body}" stroke="${trim}" stroke-width="1.5"/><path d="M10,146 L16,178 L19,178 L14,146Z" fill="#0004"/>
   ${era==='ss'?`<path d="M22,152 L44,176 M80,150 L100,172" stroke="${c}" stroke-width="3" opacity=".7"/>`:''}${era==='modern'?`<path d="M11,147 L17,177" class="blade" stroke="${c}" stroke-width="2.5"/><path d="M109,147 L103,177" class="blade" stroke="${c}" stroke-width="2.5"/>`:''}
