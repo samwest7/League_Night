@@ -247,6 +247,14 @@ function newGame(humans,bots){
  S.tut=!SET.tutDone;S.tips=S.tut;S.tutSeen={};
  ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro';render()}}
 
+// ---- taps that survive re-renders: if the element pressed is replaced before the click lands
+// (a server update re-drew that part of the screen), deliver the tap to whatever is now under the finger.
+{const TAP='button,[data-a],[data-h],[data-c],[data-bb],[data-pl],[data-id],[data-t],[data-s],.tile,.cardx,#lane';let down=null;
+ document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest(TAP);down=el?{el,x:e.clientX,y:e.clientY,t:Date.now(),clicked:false}:null},true);
+ document.addEventListener('click',()=>{if(down)down.clicked=true},true);
+ document.addEventListener('pointerup',e=>{const d=down;if(!d)return;setTimeout(()=>{if(d.clicked||d.el.isConnected||Date.now()-d.t>1500)return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>12)return;
+  const now=document.elementFromPoint(e.clientX,e.clientY);const el=now&&now.closest&&now.closest(TAP);if(el&&!el.disabled)el.click()},30)},true)}
+
 // ---- small helpers
 function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn,t:String(t).slice(0,200)};const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');noteTop(true);box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),2600)}
 function cardHtml(c,cls,attrs,val){
@@ -402,11 +410,12 @@ function showModal(){
  const isRes=/^(between|over|tour)/.test(r.k);
  if(isRes&&!mm.classList.contains('open')&&ui.resHold>Date.now()){clearTimeout(ui.resHoldT);ui.resHoldT=setTimeout(showModal,ui.resHold-Date.now()+30);return}
  if(isRes){const rc=$('recapc');if(rc)rc.hidden=true;document.querySelectorAll('.bcnt').forEach(e=>e.remove())}
- b.innerHTML=r.h;b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
+ if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.25';
+const APP_V='0.26';
 const CHANGES=[
+ ['0.26','Dec 22',['Fixed: buttons sometimes needing a second tap. A screen update landing mid-tap used to swallow it, most often on pop-ups like the bank shot choice','Death Save now shows a skull']],
  ['0.25','Dec 22',['Tutorial reworked: your first game runs on your phone so tips show up right on time, tips wait for big effects to finish, and they come in a clearer order','Your first 3 flips in the tutorial are always safe, so you learn flipping before the danger','Every pop-up now matches the game’s dark scoreboard look','Tilt incoming is now one quick choice: Death Save and keep going, or tilt and lose your bonus']],
  ['0.24','Dec 22',['End-of-ball bonus now counts into your score on the scoreboard, with the multiplier stamp, like a real machine','Smaller ball summary that never covers the scoreboard; tap to close','New dark scoreboard-style results after each machine and at the end of the night','Removed the warning explainer line to free up room for objectives','Fixed: tapping Next machine twice could crash the game']],
  ['0.22','Dec 21',['Fixed taps sometimes needing a second click in online and server games','Skip now fast-forwards all the bots until it\u2019s your turn','A tilt ends the ball: no more objectives after it (unless you use your Death Save)','Your first card isn\u2019t flipped for you any more, and the ball can\u2019t end before one flip. Tap anywhere in the empty lane to flip','If a Nudge or a bank shot could fill the same slot, you choose which to use','\u201cPlay solo\u201d is now \u201cStandard\u201d (you vs bots)']],
