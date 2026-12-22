@@ -2,6 +2,7 @@
 import { cookies, currentUser } from './auth.js';
 import * as G from '../src/engine/game.ts';
 import { safeName } from './names.js';
+import { TOUR_MACHINES } from '../src/engine/tour.ts';
 const { COLLECTIBLES, seedOf, M } = G;
 import qrcode from 'qrcode-generator';
 
@@ -64,6 +65,27 @@ export async function handleApi(req, env, url) {
     }
   }
   if (p === '/api/daily' && req.method === 'GET' && url.searchParams.get('today')) return json({ day: dailyDay() });
+  if (p === '/api/daily' && req.method === 'GET' && url.searchParams.get('day')) { // a past day's board
+    const day = String(url.searchParams.get('day'));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > dailyDay()) return json({ error: 'bad day' }, 400);
+    const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
+    return json(Object.assign(await acct(env).dailyBoard(day, user ? 'u' + user.id : dev), { machine: M[(seedOf('m' + day) >>> 0) % M.length].name }));
+  }
+  if (p === '/api/daily/days' && req.method === 'GET') {
+    const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
+    const days = await acct(env).dailyDays(user ? 'u' + user.id : dev, dailyDay());
+    return json({ days: days.map((d) => Object.assign(d, { machine: M[(seedOf('m' + d.day) >>> 0) % M.length].name })) });
+  }
+  if (p === '/api/slow' && req.method === 'GET') return json(user ? { games: await acct(env).slowMine(user.id) } : { games: [] });
+  if (p === '/api/weekly' && req.method === 'GET') {
+    const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
+    let wk = String(url.searchParams.get('week') || weekKey());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(wk) || wk > weekKey()) wk = weekKey();
+    const b = await acct(env).weeklyBoard(wk, user ? 'u' + user.id : dev);
+    const out = Object.assign(b, { machine: weekDefs()[weekMachine(wk)].name, tries: WEEK_TRIES, current: wk === weekKey(), ends: weekEnds(wk) });
+    if (!url.searchParams.get('week')) out.weeks = (await acct(env).weeklyWeeks(user ? 'u' + user.id : dev, wk)).map((w) => Object.assign(w, { machine: weekDefs()[weekMachine(w.week)].name }));
+    return json(out);
+  }
   if (p === '/api/daily' && req.method === 'GET') { // today's challenge: machine, leaderboard, your result and streak
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
@@ -134,6 +156,23 @@ export async function handleApi(req, env, url) {
     const { official } = await acct(env).dailyStart(day, who, uid, nm, tok);
     return json({ ok: true, day, mi, official, tok });
   }
+  if (p === '/api/slow/hide') { if (!user) return json({ error: 'Sign in first.' }, 401); return json({ ok: await acct(env).slowLeave(user.id, str(body.code, 14)) }); }
+  if (p === '/api/weekly/start') {
+    const who = user ? 'u' + user.id : dev;
+    if (!who) return json({ error: 'no device' }, 400);
+    const wk = weekKey(), tok = 'W' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    const nm = safeName(String((user && user.name) || body.nm || 'Player').slice(0, 20)) || 'Player';
+    const r = await acct(env).weeklyStart(wk, who, uid, nm, tok, WEEK_TRIES);
+    return json({ ok: true, week: wk, mi: weekMachine(wk), official: r.official, tok: r.official ? tok : null, left: r.left });
+  }
+  if (p === '/api/weekly/finish') {
+    const who = user ? 'u' + user.id : dev, tok = str(body.tok, 14);
+    const run = who && tok ? await acct(env).weeklyRun(who, tok) : null;
+    if (!run || run.done) return json({ ok: true, official: false });
+    const score = replayRun({ seed: seedOf('w' + run.week), mdefs: weekDefs(), mi: weekMachine(run.week), balls: 1, daily: { day: run.week, kind: 'week', official: true } }, body.log);
+    if (score == null) return json({ ok: false, error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
+    return json(Object.assign({ ok: true, official: true, score }, await acct(env).weeklyFinish(run.week, who, tok, score)));
+  }
   if (p === '/api/daily/finish') { // replay the taps on the server, so only the real score counts
     const who = user ? 'u' + user.id : dev, tok = str(body.tok, 14);
     const row = who && tok ? await acct(env).dailyRow(who, tok) : null;
@@ -201,12 +240,14 @@ export async function handleApi(req, env, url) {
 const dailyDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
 // Rebuild a phone daily from its taps. The same seed and the same taps always give the same game.
 export function replayDaily(day, log) {
+  return replayRun({ seed: seedOf('d' + day), mi: (seedOf('m' + day) >>> 0) % M.length, daily: { day, official: true } }, log);
+}
+export function replayRun(g, log) {
   if (!Array.isArray(log) || log.length > 6000) return null;
-  const mi = (seedOf('m' + day) >>> 0) % M.length;
   const keep = [G.E.render, G.E.cancel, G.E.schedule];
   G.E.render = () => {}; G.E.cancel = () => {}; G.E.schedule = () => {};
   try {
-    G.createGame([{ name: 'You', bot: false, color: '#e8b84a' }], { seed: seedOf('d' + day), machines: [mi], nm: 1, daily: { day, official: true } });
+    G.createGame([{ name: 'You', bot: false, color: '#e8b84a' }], { seed: g.seed, machines: [g.mi], nm: 1, balls: g.balls, mdefs: g.mdefs, daily: g.daily });
     for (const a of log) {
       if (!Array.isArray(a) || typeof a[0] !== 'string') return null;
       const S = G.S;
@@ -220,3 +261,15 @@ export function replayDaily(day, log) {
     return G.S.phase === 'over' ? G.S.players[0].ms | 0 : null;
   } catch (e) { return null; } finally { [G.E.render, G.E.cancel, G.E.schedule] = keep; }
 }
+
+// ---- weekly challenge: one ball on one machine, the same deck order for everyone, best of 3 official tries
+const WEEK_TRIES = 3;
+const weekDefs = () => M.concat(TOUR_MACHINES);
+// the Monday (Halifax time) that starts the week
+function weekKey(t = Date.now()) {
+  const d = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax' }).format(t) + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+const weekMachine = (wk) => (seedOf('wm' + wk) >>> 0) % weekDefs().length;
+const weekEnds = (wk) => { const d = new Date(wk + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); };

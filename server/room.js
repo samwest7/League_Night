@@ -9,6 +9,7 @@ const AWAY_MS = 120000;
 const IDLE_MS = 60000;
 const SPEED = { normal: 700, fast: 260, instant: 60 }; // bot step delay for solo games
 const dayKey = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
+const SLOW_HRS = [1, 4, 12, 24]; // take-your-time games: hours each player gets for a turn
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
 
@@ -56,12 +57,15 @@ export class Room extends DurableObject {
       if (typeof p.id === 'string' && p.id.length <= 40 && !att.id) {
         if (p.own) { // someone is creating a new game with this code
           const d = this.d, online = this.onlineIds();
-          const stale = !d.S || d.S.phase === 'over' || Date.now() - d.at > IDLE_CLOSE_MS;
+          const stale = !d.S || d.S.phase === 'over' || (!d.slow && Date.now() - d.at > IDLE_CLOSE_MS);
           const ownerHere = d.owner && d.owner !== p.id && online.has(d.owner);
           if (!stale || ownerHere) { ws.send(JSON.stringify({ t: 'err', code: 'code_taken' })); ws.close(4000, 'code taken'); return; }
-          this.d = { code: d.code, owner: p.id, lobby: [], bots: 0, S: null, ak: {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
+          if (p.slow && !att.uid) { ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return; }
+          this.d = { code: d.code, owner: p.id, slow: p.slow && SLOW_HRS.includes(p.slow.hrs) && !p.solo && !p.daily ? { hrs: p.slow.hrs } : null, lobby: [], bots: 0, S: null, ak: {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
             solo: p.solo && typeof p.solo === 'object' ? { bots: Math.max(1, Math.min(3, p.solo.bots | 0)) } : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal' };
-        } else if (!this.d.S && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner)))) {
+        } else if (this.d.slow && !att.uid) {
+          ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return;
+        } else if (!this.d.S && !this.d.slow && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner)))) {
           ws.send(JSON.stringify({ t: 'err', code: 'no_host' })); ws.close(4001, 'no game'); return;
         }
         att.id = p.id; att.nm = safeName(clean(p.nm) || 'Player'); ws.serializeAttachment(att);
@@ -103,8 +107,8 @@ export class Room extends DurableObject {
     const d = this.d;
     if (!d.S) {
       const online = this.onlineIds();
-      d.lobby = d.lobby.filter((x) => online.has(x.id) || x.id === att.id);
-      if (!d.owner || !online.has(d.owner)) d.owner = att.id;
+      if (!d.slow) d.lobby = d.lobby.filter((x) => online.has(x.id) || x.id === att.id);
+      if (!d.owner || (!d.slow && !online.has(d.owner))) d.owner = att.id;
       if (!d.lobby.some((x) => x.id === att.id) && d.lobby.length < MAX_PLAYERS) d.lobby.push({ id: att.id, nm: att.nm, uid: att.uid ? +att.uid.slice(1) : null });
       if (d.pub && d.lobby.length >= MAX_PLAYERS) { this.start({ id: d.owner }, 0); return; }
     } else {
@@ -124,7 +128,7 @@ export class Room extends DurableObject {
   left(gone) {
     this.goneWs = gone;
     const d = this.d;
-    if (d && !d.S) { // hand the table to someone still here
+    if (d && !d.S && !d.slow) { // hand the table to someone still here
       const online = this.onlineIds(gone);
       d.lobby = d.lobby.filter((x) => online.has(x.id));
       if (d.owner && !online.has(d.owner) && d.lobby.length) d.owner = d.lobby[0].id;
@@ -138,7 +142,7 @@ export class Room extends DurableObject {
     const d = this.d;
     if (d.S || att.id !== d.owner) return;
     const online = this.onlineIds();
-    const lob = d.lobby.filter((x) => online.has(x.id)).slice(0, MAX_PLAYERS);
+    const lob = d.lobby.filter((x) => d.slow || online.has(x.id)).slice(0, MAX_PLAYERS);
     const nb = Math.max(0, Math.min(Number.isInteger(bots) ? bots : d.bots, MAX_PLAYERS - lob.length));
     if (lob.length + nb < 2) return;
     const players = lob.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true })));
@@ -147,7 +151,7 @@ export class Room extends DurableObject {
       lob.forEach((x, i) => { G.S.players[i].pid = x.id; });
     }, true);
     d.ak = {}; d.rec = {}; d.lastAct = Date.now();
-    d.ranked = nb === 0 && lob.length >= 2;
+    d.ranked = !d.slow && nb === 0 && lob.length >= 2;
     if (d.pub) this.pub(null);
     this.changed();
   }
@@ -202,7 +206,7 @@ export class Room extends DurableObject {
       for (const a of q.slice(-12)) {
         if (!a || typeof a.n !== 'number' || a.n <= (d.ak[att.id] || 0)) continue;
         d.ak[att.id] = a.n; changed = true; d.lastAct = Date.now();
-        if (pl && !pl.left) G.applyAction(pl, String(a.f), a.x);
+        if (pl && !pl.left) { G.applyAction(pl, String(a.f), a.x); pl.miss = 0; }
       }
     });
     if (changed) this.changed();
@@ -245,6 +249,7 @@ export class Room extends DurableObject {
     if (!d || !d.S) return;
     let next = null;
     if (d.dead) return;
+    if (d.slow) return this.kickSlow();
     this.withGame(() => {
       const S = G.S;
       if (S.phase !== 'play') return;
@@ -278,6 +283,7 @@ export class Room extends DurableObject {
   changed() {
     this.record();
     this.live();
+    if (this.d && this.d.slow) this.slowList();
     this.kick();
     const d = this.d; d.at = Date.now();
     this.ctx.storage.put('d', d).catch(() => {});
@@ -352,10 +358,10 @@ export class Room extends DurableObject {
     const d = this.d;
     const owner = d.lobby.find((x) => x.id === d.owner);
     const base = { ln: 1, r: 'h', srv: 1, nm: owner ? owner.nm : 'Host', own: d.owner, code: d.code, ak: Object.assign({}, d.ak) };
-    base.pub = !!d.pub; base.solo = !!(d.solo || d.daily); base.speed = d.speed; base.skip = !!d.skipAll;
+    base.pub = !!d.pub; base.solo = !!(d.solo || d.daily); base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
     if (!d.S) {
       const online = this.onlineIds();
-      const lob = d.lobby.filter((x) => online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm }));
+      const lob = d.lobby.filter((x) => d.slow || online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm, off: !online.has(x.id) }));
       if (d.pub) this.pub(lob.length ? { host: (owner || lob[0]).nm, names: lob.map((x) => x.nm), humans: lob.length, bots: d.bots } : null);
       return Object.assign(base, { lob, bots: d.bots, st: null });
     }
@@ -383,7 +389,91 @@ export class Room extends DurableObject {
     }
   }
 
-  async alarm() {}
+  // ---- take-your-time games: each person gets hours for a turn, a push when it's theirs,
+  // a reminder with an hour left, and a bot plays the ball if time runs out.
+  hr() { return +this.env.SLOW_HOUR_MS || 3600e3; } // an hour (tests shrink it)
+  kickSlow() {
+    const d = this.d, now = Date.now();
+    let next = null, notify = null, overFor = null;
+    this.withGame(() => {
+      const S = G.S;
+      if (S.phase === 'between') { next = [this.onlineIds().size ? 2500 : 0, () => G.startMachine()]; return; }
+      if (S.phase === 'over' && !d.overSent) { d.overSent = true; overFor = S.players.filter((x) => !x.left && x.pid); }
+      if (S.phase !== 'play') { d.due = null; return; }
+      const p = G.cur();
+      if (!p) return;
+      if (p.bot) {
+        // nobody watching: play bot balls straight through; otherwise at a watchable pace
+        if (!this.onlineIds().size) { let g = 0; while (G.S.phase === 'play' && G.cur() && G.cur().bot && g++ < 2000) G.botStep(); next = [0, () => {}]; }
+        else next = [700, () => G.botStep()];
+        return;
+      }
+      const auto = G.pendingAuto();
+      if (auto) next = [auto[0], auto[1]];
+      const key = S.mi + ':' + S.cur + ':' + p.taken;
+      if (d.tk !== key) { d.tk = key; d.due = now + d.slow.hrs * this.hr(); d.reminded = false; notify = p; }
+    });
+    if (notify && !this.onlineIds().has(notify.pid)) this.slowPush(notify, 'turn');
+    if (overFor && this.env.ACCOUNTS) {
+      const top = [...d.S.players].sort((a, b) => b.lp - a.lp)[0];
+      for (const p of overFor) { const uid = /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null; if (uid && !this.onlineIds().has(p.pid)) this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'League Night game over', body: (top === p ? 'You won the night!' : top.name + ' won the night.') + ' Tap to see the final standings.', url: '/league-night/?join=' + d.code, tag: 'slow-' + d.code }).catch(() => {}); }
+    }
+    if (d.due) this.ctx.storage.setAlarm(!d.reminded && d.slow.hrs > 1 ? d.due - this.hr() : d.due).catch(() => {});
+    if (next) {
+      const [ms, f] = next;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => { this.timer = null; this.withGame(f); this.changed(); }, ms);
+    }
+  }
+  slowPush(p, kind) {
+    const uid = p && p.pid && /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null;
+    if (!uid || !this.env.ACCOUNTS) return;
+    const S = this.d.S, left = Math.max(0, Math.round((this.d.due - Date.now()) / this.hr()));
+    let machine = ''; this.withGame(() => { machine = G.mach().name; });
+    const body = kind === 'remind' ? `About an hour left to play your ball on ${machine}.` : `Ball ${Math.min(p.taken + 1, 3)} on ${machine} \u00b7 ${left}h to play`;
+    const msg = { title: kind === 'remind' ? 'Your turn is almost up' : 'Your turn in League Night', body, url: '/league-night/?join=' + this.d.code, tag: 'slow-' + this.d.code };
+    this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, msg).catch(() => {});
+  }
+  slowList() {
+    const d = this.d;
+    const uidOf = (id) => (id && /^u\d+$/.test(id) ? +id.slice(1) : null);
+    let info;
+    if (!d.S) info = { phase: 'lobby', hrs: d.slow.hrs, owner: uidOf(d.owner), names: d.lobby.map((x) => x.nm) };
+    else {
+      let machine = ''; this.withGame(() => { machine = G.mach().name; });
+      const S = d.S, c = S.players[S.cur];
+      info = { phase: S.phase, hrs: d.slow.hrs, machine, mi: S.mi, nm: S.nm, due: d.due || null, cur: c ? c.name : '', curUid: c && !c.bot ? uidOf(c.pid) : null, ball: c ? Math.min(c.taken + 1, 3) : 0,
+        players: S.players.map((p) => ({ n: p.name, ms: p.ms, lp: p.lp, bot: !!p.bot && !p.away, away: !!p.away, uid: uidOf(p.pid), left: !!p.left })) };
+    }
+    const uids = d.S ? d.S.players.filter((p) => !p.left).map((p) => uidOf(p.pid)).filter(Boolean) : d.lobby.map((x) => x.uid).filter(Boolean);
+    const sig = JSON.stringify([info, uids]);
+    if (sig === this.slowSig) return;
+    this.slowSig = sig;
+    this.env.ACCOUNTS && this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).slowSet(d.code, info, uids).catch(() => {});
+  }
+  async alarm() {
+    await this.ready;
+    const d = this.d;
+    if (!d || !d.slow || !d.S || !d.due || d.S.phase !== 'play') return;
+    const now = Date.now();
+    if (now < d.due - 1000) { // the one-hour reminder
+      if (!d.reminded) { d.reminded = true; let p = null; this.withGame(() => { p = G.cur(); }); if (p && !p.bot && !this.onlineIds().has(p.pid)) this.slowPush(p, 'remind'); }
+      this.ctx.storage.setAlarm(d.due).catch(() => {});
+      this.ctx.storage.put('d', d).catch(() => {});
+      return;
+    }
+    // time's up: a bot plays this ball. Two missed turns in a row and the bot keeps the seat until they come back.
+    this.withGame(() => {
+      const p = G.cur();
+      if (!p || p.bot) return;
+      p.miss = (p.miss || 0) + 1;
+      p.bot = true;
+      let g = 0; while (G.S.phase === 'play' && G.cur() === p && g++ < 2000) G.botStep();
+      if (p.miss >= 2) { p.away = true; this.toast(p.name + ' missed two turns, so a bot is playing for them until they\u2019re back.'); }
+      else { p.bot = false; this.toast(p.name + '\u2019s time ran out, so a bot played that ball.'); }
+    });
+    this.changed();
+  }
 }
 
 const PCOL = ['#7cc4c8', '#e7b84a', '#b9a3ff', '#f0847a'];

@@ -648,6 +648,25 @@ img,svg{-webkit-user-drag:none}
 .linkb.fbl{display:block;margin:6px auto 0;font-weight:700}
 /* ===== mini tile (admin watch-all grid) ===== */
 body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{display:none!important}
+/* ===== end-of-ball bonus count in the centre display ===== */
+.dmdwarn.bcnt2{border-color:var(--pc);animation:none;pointer-events:auto;cursor:pointer}.dmdwarn.bcnt2 b{color:#ffd166;text-shadow:0 0 10px rgba(255,190,60,.9);font-size:26px;font-variant-numeric:tabular-nums}
+.dmdwarn.bcnt2 small{color:#f6e7c8;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:94%}.dmdwarn.bcnt2.mx b{color:#ff9ad5;text-shadow:0 0 12px rgba(255,120,200,.95);animation:bcpop .3s ease-out}
+.dmdwarn.bcnt2.sc b{color:var(--pc);text-shadow:0 0 12px var(--pc)}.dmdwarn.bcnt2.danger b{color:#ff5a45;text-shadow:0 0 12px rgba(255,70,50,.95)}.dmdwarn.bcnt2.out{opacity:0;transition:opacity .3s}
+.dmdwarn.bcnt2 em{position:absolute;right:8px;bottom:3px;font:600 9px Barlow,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#d9a25a99;font-style:normal}@keyframes bcpop{50%{transform:scale(1.15)}}
+/* ===== challenges: tabs, past days, weekly tries ===== */
+.chtabs{display:flex;gap:6px;margin:0 0 10px}.chtabs button{flex:1;padding:8px 0;border-radius:999px;border:1.5px solid #e7b84a66;background:transparent;color:#fff3d6;font:700 14px system-ui,sans-serif}.chtabs button.on{background:#e7b84a;color:#1a0b08;border-color:#e7b84a}
+.pastl{display:flex;flex-direction:column;gap:6px}.pastr{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff1c;color:#fff3d6;width:100%}
+.pastr .pd{flex:1;min-width:0;display:flex;flex-direction:column}.pastr .pd b{font-size:14px}.pastr small{font-size:12px;opacity:.7}.pastr .pw{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;white-space:nowrap}.pastr .pw b{color:#e7b84a}.pastr i{font-style:normal;opacity:.5;font-size:20px}
+.trydots{display:flex;align-items:center;gap:6px;margin:6px 0 10px;font-size:13px;opacity:.9}.trydots i{width:12px;height:12px;border-radius:50%;background:#e7b84a;box-shadow:0 0 6px #e7b84a88}.trydots i.used{background:#ffffff22;box-shadow:none}.trydots span{margin-left:4px}
+.dycard.wk{border-color:#b39dff}
+/* ===== take-your-time games ===== */
+.turnpick .seg button{min-width:0;flex:1}.slowtag{display:inline-block;margin:0 auto 6px;padding:4px 12px;border-radius:999px;background:#b39dff22;border:1px solid #b39dff;color:#d9ccff;font:700 13px system-ui,sans-serif}
+.slowl{display:flex;flex-direction:column;gap:6px}.slowr{display:flex;align-items:center;gap:8px;text-align:left;padding:9px 11px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff1c;color:#fff3d6;width:100%}
+.slowr span{flex:1;min-width:0;display:flex;flex-direction:column}.slowr b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slowr small{font-size:12px;opacity:.8}.slowr small b{color:#e7b84a;font-size:12px}.slowr i{font-style:normal;opacity:.5;font-size:20px}
+.slowr.mine{border-color:#e7b84a;box-shadow:0 0 0 1px #e7b84a55}
+#rktag.slw{color:#d9ccff;border-color:#b39dff;white-space:nowrap}
+#slowBarX{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:40;background:#1a0f0ce8;border:1px solid #b39dff88;color:#e8deff;border-radius:999px;padding:5px 14px;font:700 12px system-ui,sans-serif;display:flex;gap:8px;align-items:center;pointer-events:none;white-space:nowrap}
+#slowBar small{font-weight:500;opacity:.7}#slowBar.mine{border-color:#e7b84a;color:#ffe3a1}
 </style>
 <div id="table">
 <div class="steps" id="steps"></div>

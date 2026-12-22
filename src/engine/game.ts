@@ -256,7 +256,7 @@ function startGame(nb){
  startMachine()}
 function startMachine(){
  const src=S.mdefs||M;S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(src[S.order[S.mi]]));syncRules();if(!S.mnames)S.mnames=S.order.map(i=>src[i].name);S.deck=newDeck();S.raceBy={};S.disc=[];S.log=[];S.res=null;
- for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=BALLS;p.taken=0}
+ for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=S.ballsN||BALLS;p.taken=0}
  S.slocks=0;S.lockBy=[];S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);E.startBall()}
@@ -313,8 +313,8 @@ function botStep(){
 
 
 export function createGame(players: any[], opts: any = {}){
- setS({phase:'play',rs:typeof opts.seed==='number'?opts.seed:undefined,nm:opts.nm||3,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
- players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,bold:x.bold,cap:x.cap,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:BALLS,taken:0}));
+ setS({phase:'play',rs:typeof opts.seed==='number'?opts.seed:undefined,nm:opts.nm||3,ballsN:opts.balls||undefined,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
+ players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,bold:x.bold,cap:x.cap,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:S.ballsN||BALLS,taken:0}));
  if(opts.mdefs)S.mdefs=opts.mdefs;
  S.order=opts.machines?opts.machines.slice(0,S.nm):shuffle((S.mdefs||M).map((_,i)=>i)).slice(0,S.nm);
  S.anyTime=opts.anyTime!==false;S.modeBonus=opts.modeBonus!==false;S.keepBonus=opts.keepBonus!==false;
