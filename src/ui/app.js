@@ -460,8 +460,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.33';
+const APP_V='0.34';
 const CHANGES=[
+ ['0.34','Dec 22',['Weekly challenge: one official try every day, and your best of the week counts. The leaderboard shows each player\u2019s try for every day']],
  ['0.33','Dec 22',['Daily streak collectibles at 7 days, 30 days, 3 months, 6 months and a full year','The machines on the bar wall now have their flippers down at rest']],
  ['0.32','Dec 22',['End of ball: the bonus now counts up in the centre display like a real machine (each shot, then the multiplier, then into your score). Tap to skip. The next player shows after it finishes, and the ball summary pop-up is gone','Weekly challenge: one ball on one machine, the exact same deck order for everyone all week, best of 3 tries','See past daily and weekly leaderboards','Take-your-time online games: give each player 1 to 24 hours per turn, get a notification when it\u2019s yours, and see all your games on the Play screen. Start one from Play online or from a friend']],
  ['0.31','Dec 22',['City Tour: you\u2019re now a pinball rolling from city to city, and the intro has it rising out of the sea off Halifax']],
@@ -1364,14 +1365,21 @@ const lbList=(top,emptyTxt)=>top&&top.length?`<ol class="lb">${top.map(r=>`<li${
 function pastRows(list,key,act){return list&&list.length?`<div class="pastl">${list.map(d=>`<button class="pastr" data-a="${act}" data-v="${d[key]}"><span class="pd"><b>${key==='week'?'Week of '+dShort(d[key]).replace(/^\w+, /,''):dShort(d[key])}</b><small>${esc(d.machine)} \u00b7 ${d.players} played</small></span><span class="pw">${d.top?`\u{1F3C6} ${esc(d.top.name)} <b>${PF(d.top.score)}</b>`:''}${d.me!=null?`<small>you ${PF(d.me)}</small>`:''}</span><i>\u203a</i></button>`).join('')}</div>`:'<p class="lbe">Nothing here yet.</p>'}
 function pastDayModal(){const D=ui.dayView;if(!D||!D.top)return '<p>Loading\u2026</p>';
  return `<button class="linkb" data-a="pastback">\u2039 Today</button><p class="lbnote">${esc(dShort(D.day))} \u00b7 ${esc(D.machine)} \u00b7 ${D.players} played</p>${D.me&&D.me.done?`<p>Your score: <b>${PF(D.me.score)}</b>${D.me.rank?` \u00b7 <b>#${D.me.rank}</b>`:''}</p>`:''}<h3 class="lbh">Top scores</h3>${lbList(D.top,'No signed-in players that day.')}`}
+// the 7 days of a challenge week, each with that day's try (score, practice-free) if there was one
+function weekDays(wk){const d=new Date(wk+'T12:00:00Z');return Array.from({length:7},(_,i)=>{const x=new Date(d.getTime()+i*864e5);return x.toISOString().slice(0,10)})}
+function weekStrip(wk,runs,today,big){const by={};(runs||[]).forEach(r=>by[r.day]=r);const best=Math.max(-1,...(runs||[]).filter(r=>r.score!=null).map(r=>r.score));
+ return `<div class="wstrip${big?' big':''}">${weekDays(wk).map(d=>{const r=by[d],lt='MTWTFSS'[(new Date(d+'T12:00:00Z').getUTCDay()+6)%7];
+  const cls=r?(r.score==null?'gone':r.score===best?'best':'done'):d===today?'today':today&&d>today?'later':'miss';
+  return `<span class="${cls}"><i>${lt}</i><b>${r?(r.score==null?'\u2013':PK(r.score)):''}</b></span>`}).join('')}</div>`}
+function weekBoard(W,emptyTxt){return W.top&&W.top.length?`<ol class="lb wlb">${W.top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><div class="wlr"><span>${esc(r.name)}</span><b>${PF(r.score)}</b></div>${weekStrip(W.week,r.runs,W.current?W.today:null)}</li>`).join('')}</ol>`:`<p class="lbe">${emptyTxt}</p>`}
 function weeklyModal(){const W=ui.weekView||ui.weekly;if(!W)return '<p>Loading\u2026</p>';
- if(ui.weekView)return `<button class="linkb" data-a="weekback">\u2039 This week</button><p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ${esc(W.machine)} \u00b7 ${W.players} played</p>${W.me&&W.me.best!=null?`<p>Your best: <b>${PF(W.me.best)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>`:''}<h3 class="lbh">Top scores</h3>${lbList(W.top,'No signed-in players that week.')}`;
- const used=W.me?W.me.used:0,left=Math.max(0,W.tries-used);
- return `<p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ends ${esc(dShort(W.ends))} \u00b7 ${W.players} played</p><div class="dycard wk"><b>${esc(W.machine)}</b><span>One ball. Everyone gets the exact same deck order all week. ${W.tries} official tries, and your best one counts.</span></div>
+ if(ui.weekView)return `<button class="linkb" data-a="weekback">\u2039 This week</button><p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ${esc(W.machine)} \u00b7 ${W.players} played</p>${W.me&&W.me.best!=null?`<p>Your best: <b>${PF(W.me.best)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>${weekStrip(W.week,W.me.runs,null,true)}`:''}<h3 class="lbh">Top scores</h3>${weekBoard(W,'No signed-in players that week.')}`;
+ const usedToday=W.me&&W.me.today;
+ return `<p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ends ${esc(dShort(W.ends))} \u00b7 ${W.players} played</p><div class="dycard wk"><b>${esc(W.machine)}</b><span>One ball. Everyone gets the exact same deck order all week. One official try a day, and your best of the week counts.</span></div>
   ${W.me&&W.me.best!=null?`<p>Your best this week: <b>${PF(W.me.best)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>`:''}
-  <div class="trydots">${Array.from({length:W.tries},(_,i)=>`<i class="${i<used?'used':''}"></i>`).join('')}<span>${left?`${left} official ${left===1?'try':'tries'} left`:'No official tries left this week'}</span></div>
-  <button class="hb pri" data-a="weekplay">${left?'Play one ball':'Practice'}<small>${left?'uses one try':'doesn\u2019t count'}</small></button>
-  <h3 class="lbh">This week\u2019s top scores</h3>${lbList(W.top,'No scores yet this week. Be the first!')}
+  ${weekStrip(W.week,W.me&&W.me.runs,W.today,true)}<p class="lbnote" style="margin-top:4px">${usedToday?'Today\u2019s try is used. Your next one is tomorrow.':'Today\u2019s official try is ready.'}</p>
+  <button class="hb pri" data-a="weekplay">${usedToday?'Practice':'Play today\u2019s ball'}<small>${usedToday?'doesn\u2019t count':'your official try for today'}</small></button>
+  <h3 class="lbh">This week\u2019s top scores</h3>${weekBoard(W,'No scores yet this week. Be the first!')}
   <h3 class="lbh">Past weeks</h3>${pastRows(W.weeks,'week','pastweek')}
   ${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the leaderboard.</p>'}`}
 function startWeekly(){if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();

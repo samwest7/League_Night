@@ -82,8 +82,8 @@ export async function handleApi(req, env, url) {
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
     let wk = String(url.searchParams.get('week') || weekKey());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(wk) || wk > weekKey()) wk = weekKey();
-    const b = await acct(env).weeklyBoard(wk, user ? 'u' + user.id : dev);
-    const out = Object.assign(b, { machine: weekDefs()[weekMachine(wk)].name, tries: WEEK_TRIES, current: wk === weekKey(), ends: weekEnds(wk) });
+    const b = await acct(env).weeklyBoard(wk, user ? 'u' + user.id : dev, dailyDay());
+    const out = Object.assign(b, { machine: weekDefs()[weekMachine(wk)].name, tries: WEEK_TRIES, current: wk === weekKey(), ends: weekEnds(wk), today: dailyDay() });
     if (!url.searchParams.get('week')) out.weeks = (await acct(env).weeklyWeeks(user ? 'u' + user.id : dev, wk)).map((w) => Object.assign(w, { machine: weekDefs()[weekMachine(w.week)].name }));
     return json(out);
   }
@@ -163,8 +163,8 @@ export async function handleApi(req, env, url) {
     if (!who) return json({ error: 'no device' }, 400);
     const wk = weekKey(), tok = 'W' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
     const nm = safeName(String((user && user.name) || body.nm || 'Player').slice(0, 20)) || 'Player';
-    const r = await acct(env).weeklyStart(wk, who, uid, nm, tok, WEEK_TRIES);
-    return json({ ok: true, week: wk, mi: weekMachine(wk), official: r.official, tok: r.official ? tok : null, left: r.left });
+    const r = await acct(env).weeklyStart(wk, who, uid, nm, tok, dailyDay());
+    return json({ ok: true, week: wk, mi: weekMachine(wk), official: r.official, tok: r.official ? tok : null });
   }
   if (p === '/api/weekly/finish') {
     const who = user ? 'u' + user.id : dev, tok = str(body.tok, 14);
@@ -264,8 +264,8 @@ export function replayRun(g, log) {
   } catch (e) { return null; } finally { [G.E.render, G.E.cancel, G.E.schedule] = keep; }
 }
 
-// ---- weekly challenge: one ball on one machine, the same deck order for everyone, best of 3 official tries
-const WEEK_TRIES = 3;
+// ---- weekly challenge: one ball on one machine, the same deck order for everyone, one official try a day, best counts
+const WEEK_TRIES = 7; // one official try a day
 const weekDefs = () => M.concat(TOUR_MACHINES);
 // the Monday (Halifax time) that starts the week
 function weekKey(t = Date.now()) {

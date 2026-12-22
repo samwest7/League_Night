@@ -667,6 +667,11 @@ body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{displ
 #rktag.slw{color:#d9ccff;border-color:#b39dff;white-space:nowrap}
 #slowBarX{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:40;background:#1a0f0ce8;border:1px solid #b39dff88;color:#e8deff;border-radius:999px;padding:5px 14px;font:700 12px system-ui,sans-serif;display:flex;gap:8px;align-items:center;pointer-events:none;white-space:nowrap}
 #slowBar small{font-weight:500;opacity:.7}#slowBar.mine{border-color:#e7b84a;color:#ffe3a1}
+.wstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0 2px}.wstrip span{display:flex;flex-direction:column;align-items:center;border-radius:6px;padding:2px 0;background:#ffffff08;border:1px solid #ffffff14;min-width:0}
+.wstrip i{font:700 9px/1.2 system-ui,sans-serif;font-style:normal;opacity:.6}.wstrip b{font:700 10px/1.3 system-ui,sans-serif;color:#fff3d6;min-height:13px;white-space:nowrap}
+.wstrip .best{background:#e7b84a26;border-color:#e7b84a}.wstrip .best b{color:#e7b84a}.wstrip .today{border-color:#b39dff;box-shadow:0 0 0 1px #b39dff66}.wstrip .later,.wstrip .miss{opacity:.45}.wstrip .gone b{opacity:.6}
+.wstrip.big span{padding:5px 0;border-radius:8px}.wstrip.big i{font-size:11px}.wstrip.big b{font-size:12px;min-height:16px}
+.wlb li{display:list-item}.wlb .wstrip span{display:flex;min-width:0}.wlb .wstrip b{float:none;font-weight:700}.wlb .wlr span{min-width:0}.wlb .wlr b{float:none}.wlb .wlr{display:flex;justify-content:space-between;gap:8px}
 </style>
 <div id="table">
 <div class="steps" id="steps"></div>

@@ -43,6 +43,7 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS slow_members (code TEXT, uid INTEGER, PRIMARY KEY (code, uid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS weeklies (week TEXT, who TEXT, uid INTEGER, name TEXT, best INTEGER DEFAULT 0, tries INTEGER DEFAULT 0, done INTEGER DEFAULT 0, ts INTEGER, PRIMARY KEY (week, who))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS weekly_runs (tok TEXT PRIMARY KEY, week TEXT, who TEXT, done INTEGER DEFAULT 0, ts INTEGER)`);
+    for (const q of ['ALTER TABLE weekly_runs ADD COLUMN day TEXT', 'ALTER TABLE weekly_runs ADD COLUMN score INTEGER']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS dailies (day TEXT, who TEXT, uid INTEGER, name TEXT, code TEXT, score INTEGER DEFAULT 0, done INTEGER DEFAULT 0, ts INTEGER, PRIMARY KEY (day, who))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pushsubs (endpoint TEXT PRIMARY KEY, uid INTEGER, p256dh TEXT, auth TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS blocks (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
@@ -149,28 +150,30 @@ export class Accounts extends DurableObject {
       return { day: d.day, players: d.n, top, me: me ? me.score : null };
     });
   }
-  async weeklyStart(week, who, uid, name, tok, max) {
+  async weeklyStart(week, who, uid, name, tok, day) { // one official try a day; the best of the week counts
     this.sql.exec('INSERT OR IGNORE INTO weeklies (week, who, uid, name, ts) VALUES (?, ?, ?, ?, ?)', week, who, uid, name, Date.now());
-    const r = this.q('SELECT tries FROM weeklies WHERE week = ? AND who = ?', week, who)[0];
-    if (r.tries >= max) return { official: false, left: 0 };
+    if (this.q('SELECT 1 FROM weekly_runs WHERE week = ? AND who = ? AND day = ?', week, who, day).length) return { official: false };
     this.sql.exec('UPDATE weeklies SET tries = tries + 1, name = ?, uid = ? WHERE week = ? AND who = ?', name, uid, week, who);
-    this.sql.exec('INSERT INTO weekly_runs (tok, week, who, ts) VALUES (?, ?, ?, ?)', tok, week, who, Date.now());
-    return { official: true, left: max - r.tries - 1 };
+    this.sql.exec('INSERT INTO weekly_runs (tok, week, who, ts, day) VALUES (?, ?, ?, ?, ?)', tok, week, who, Date.now(), day);
+    return { official: true };
   }
   async weeklyRun(who, tok) { return this.q('SELECT week, done FROM weekly_runs WHERE tok = ? AND who = ?', tok, who)[0] || null; }
   async weeklyFinish(week, who, tok, score) {
-    this.sql.exec('UPDATE weekly_runs SET done = 1 WHERE tok = ?', tok);
+    this.sql.exec('UPDATE weekly_runs SET done = 1, score = ? WHERE tok = ?', score | 0, tok);
     const r = this.q('SELECT best, done FROM weeklies WHERE week = ? AND who = ?', week, who)[0];
     const better = !r.done || score > r.best;
     if (better) this.sql.exec('UPDATE weeklies SET best = ?, done = 1, ts = ? WHERE week = ? AND who = ?', score | 0, Date.now(), week, who);
     return { best: better ? score : r.best, newBest: better };
   }
-  async weeklyBoard(week, who) {
-    const top = this.q(`SELECT x.name, x.best AS score, x.uid FROM weeklies x JOIN users u ON u.id = x.uid WHERE x.week = ? AND x.done = 1 AND u.banned = 0 ORDER BY x.best DESC, x.ts LIMIT 20`, week);
+  async weeklyBoard(week, who, today) {
+    const top = this.q(`SELECT x.who, x.name, x.best AS score, x.uid FROM weeklies x JOIN users u ON u.id = x.uid WHERE x.week = ? AND x.done = 1 AND u.banned = 0 ORDER BY x.best DESC, x.ts LIMIT 20`, week);
+    const runsOf = (w) => this.q('SELECT day, score, done FROM weekly_runs WHERE week = ? AND who = ? AND day IS NOT NULL ORDER BY day', week, w).map((r) => ({ day: r.day, score: r.done ? r.score : null }));
+    for (const r of top) { r.runs = runsOf(r.who); delete r.who; }
     const me = who ? this.q('SELECT best, tries, done FROM weeklies WHERE week = ? AND who = ?', week, who)[0] || null : null;
     const rank = me && me.done ? this.q('SELECT COUNT(*) n FROM weeklies x JOIN users u ON u.id = x.uid WHERE x.week = ? AND x.done = 1 AND x.best > ?', week, me.best)[0].n + 1 : null;
     const players = this.q('SELECT COUNT(*) n FROM weeklies WHERE week = ? AND done = 1', week)[0].n;
-    return { week, top, me: me ? { best: me.done ? me.best : null, used: me.tries, rank } : null, players };
+    const runs = who ? runsOf(who) : [];
+    return { week, top, me: me ? { best: me.done ? me.best : null, used: runs.length, rank, runs, today: runs.some((r) => r.day === today) } : null, players };
   }
   async weeklyWeeks(who, cur) {
     return this.q('SELECT week, COUNT(*) n FROM weeklies WHERE done = 1 AND week < ? GROUP BY week ORDER BY week DESC LIMIT 12', cur).map((w) => {
