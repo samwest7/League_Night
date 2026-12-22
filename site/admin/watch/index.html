@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>All tables · Flipper Games</title>
+<style>
+:root{--bg:#1d110d;--panel:#2b1a15;--ink:#fff3d6;--gold:#e7b84a;--muted:#b49c86;--line:#4a3128;--hot:#ff7a59}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#150b08ee;border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+h1{font-size:18px;margin:0;color:var(--gold)}.cnt{color:var(--muted)}a{color:var(--gold)}
+.seg{display:flex;border:1.5px solid var(--gold);border-radius:999px;overflow:hidden}.seg button{font:700 12px system-ui;padding:5px 11px;border:0;background:transparent;color:var(--gold);cursor:pointer}.seg button.on{background:var(--gold);color:#1a0b08}
+label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer}.sp{flex:1}
+main{display:flex;flex-wrap:wrap;gap:14px;padding:14px 16px 40px;align-items:flex-start}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.tile.turn{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}.tile.ended{opacity:.55}
+.th{padding:8px 10px 6px;display:flex;flex-direction:column;gap:4px}
+.tr{display:flex;align-items:center;gap:6px}.code{font:800 14px ui-monospace,monospace;letter-spacing:1px}.tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted)}
+.tag.rk{border-color:var(--gold);color:var(--gold)}.tag.live{border-color:#3fbf6b;color:#7be29a}.tr .sp{flex:1}
+.tr button,.tr a{font:700 11px system-ui;padding:3px 8px;border-radius:7px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);cursor:pointer;text-decoration:none}
+.mach{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl{display:grid;grid-template-columns:1fr auto auto;gap:1px 8px;font-size:12px}.pl .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pl .n i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.pl .cur{color:var(--gold);font-weight:700}.pl .num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.fw{position:relative;overflow:hidden;background:#000}.fw iframe{position:absolute;left:0;top:0;width:400px;height:860px;border:0;transform-origin:0 0;pointer-events:none}
+.tile.focus .fw iframe{pointer-events:auto}
+.empty{color:var(--muted);padding:40px 16px;max-width:560px}
+</style></head><body>
+<header><h1>All tables</h1><span class="cnt" id="cnt">Loading…</span><span class="sp"></span>
+<label><input type="checkbox" id="lob"> Lobbies</label>
+<div class="seg" id="size"><button data-s="0.38">S</button><button data-s="0.5" class="on">M</button><button data-s="0.7">L</button></div>
+<a href="/admin">Dashboard</a></header>
+<main id="grid"></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PF=n=>(Math.round(n||0)*10000).toLocaleString('en-US');
+let SCALE=+(localStorage.getItem('ln_wscale')||0.5),FOCUS=null,LOB=localStorage.getItem('ln_wlob')==='1';
+const T=new Map(); // code -> {el, info (from the list), live (from the tile itself), seen}
+const MAX=12;
+$('#lob').checked=LOB;
+document.querySelectorAll('#size button').forEach(b=>{b.classList.toggle('on',+b.dataset.s===SCALE);b.onclick=()=>{SCALE=+b.dataset.s;localStorage.setItem('ln_wscale',SCALE);document.querySelectorAll('#size button').forEach(x=>x.classList.toggle('on',x===b));layout()}});
+$('#lob').onchange=e=>{LOB=e.target.checked;localStorage.setItem('ln_wlob',LOB?'1':'0');load()};
+function layout(){for(const [code,t] of T){const s=FOCUS===code?1:SCALE;const w=Math.round(400*s),h=Math.round(860*s);
+ t.el.style.width=w+'px';t.el.querySelector('.fw').style.cssText=`width:${w}px;height:${h}px`;t.el.querySelector('iframe').style.transform=`scale(${s})`;t.el.classList.toggle('focus',FOCUS===code);
+ t.el.querySelector('[data-f]').textContent=FOCUS===code?'Shrink':'Enlarge'}
+ if(FOCUS&&T.has(FOCUS))$('#grid').prepend(T.get(FOCUS).el)}
+function head(t,code){const i=t.live||{},l=t.info||{};const pl=(i.players&&i.players.length?i.players:(l.players||[]).map(p=>({n:p.n,ms:p.ms,lp:p.lp,bot:p.bot})));
+ const ph=i.phase||l.phase||'';const playing=ph==='play'||ph==='between';const ended=t.ended||ph==='over'||ph==='gone';
+ t.el.classList.toggle('ended',ended);
+ const mach=i.machine||l.machine;const mline=ph==='lobby'||ph==='setup'?'In the lobby: '+esc((i.lobby&&i.lobby.length?i.lobby:l.names||[]).join(', ')||'waiting'):ended?'Game over':esc(mach||'')+(i.nm?` \u00b7 machine ${i.mi+1} of ${i.nm}`:'')+(i.cur?` \u00b7 ${esc(i.cur)}, ball ${i.ball}`+(i.warn?` \u00b7 ${'!'.repeat(i.warn)}`:''):'');
+ t.el.querySelector('.hd').innerHTML=`<div class="tr"><span class="code">${esc(code)}</span>${l.ranked?'<span class="tag rk">Ranked</span>':''}${l.pub?'<span class="tag">Public</span>':''}${playing&&!ended?'<span class="tag live">Live</span>':''}${l.watchers?`<span class="tag">\u{1F441} ${l.watchers}</span>`:''}<span class="sp"></span></div>
+  <div class="mach">${mline}</div>
+  <div class="pl">${pl.map(p=>`<span class="n ${i.cur===p.n&&playing?'cur':''}"><i style="background:${esc(p.c||'#888')}"></i>${esc(p.n)}${p.bot?' \u{1F916}':''}</span><span class="num">${PF(p.ms)}</span><span class="num">${p.lp||0} LP</span>`).join('')}</div>`}
+function add(code){const el=document.createElement('div');el.className='tile';
+ el.innerHTML=`<div class="th"><div class="hd"></div><div class="tr" style="margin-top:2px"><button data-f>Enlarge</button><a href="/league-night/#watch=${encodeURIComponent(code)}" target="_blank" rel="noopener">Open</a><button data-x>Hide</button></div></div><div class="fw"><iframe title="Table ${esc(code)}" loading="lazy" src="/league-night/#watch=${encodeURIComponent(code)}&mini=1"></iframe></div>`;
+ el.querySelector('[data-f]').onclick=()=>{FOCUS=FOCUS===code?null:code;layout()};
+ el.querySelector('[data-x]').onclick=()=>{HID.add(code);drop(code)};
+ const t={el,info:null,live:null,seen:Date.now()};T.set(code,t);$('#grid').appendChild(el);return t}
+const HID=new Set();
+function drop(code){const t=T.get(code);if(!t)return;t.el.remove();T.delete(code);if(FOCUS===code)FOCUS=null;count()}
+function count(){const n=[...T.values()].filter(t=>!t.ended).length;$('#cnt').textContent=n?`${n} table${n>1?'s':''} \u00b7 updates live`:'No tables right now';
+ if(!T.size&&!$('.empty'))$('#grid').innerHTML='<p class="empty">No online games are being played right now. Tables show up here on their own when people start playing, and leave a minute after they finish.</p>';
+ else if(T.size)$('.empty')?.remove()}
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.t!=='ln-watch')return;const t=T.get(e.data.code);if(!t)return;t.live=e.data;
+ if(e.data.phase==='over'||e.data.phase==='gone'){t.ended=t.ended||Date.now()}head(t,e.data.code)});
+async function load(){let j;try{const r=await fetch('/api/admin/live',{credentials:'same-origin'});if(r.status===403){$('#cnt').textContent='';$('#grid').innerHTML='<p class="empty">Sign in as the site owner on the <a href="/admin">dashboard</a> first.</p>';return}j=await r.json()}catch(e){return}
+ const now=Date.now();const want=(j.games||[]).filter(g=>now-g.ts<10*60e3&&g.phase!=='over'&&(LOB||g.phase!=='lobby')&&!HID.has(g.code)).slice(0,MAX);
+ for(const g of want){const t=T.get(g.code)||add(g.code);t.info=g;t.seen=now;if(!t.live||t.live.phase!=='over')t.ended=0;head(t,g.code)}
+ for(const [code,t] of T){if(t.seen<now-1000){t.ended=t.ended||now;head(t,code)}if(t.ended&&now-t.ended>60e3&&FOCUS!==code)drop(code)}
+ layout();count()}
+load();setInterval(load,8000);
+</script></body></html>

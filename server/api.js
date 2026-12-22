@@ -91,6 +91,11 @@ export async function handleApi(req, env, url) {
   if (p === '/api/admin/live' && req.method === 'GET') return json(Object.assign(await acct(env).adminLive(Date.now()), { myNet: await netTag(req, env) }));
   if (p === '/api/admin/history' && req.method === 'GET') return json(await acct(env).adminHistory(Date.now(), url.searchParams.get('range')));
   if (p === '/api/admin/reports' && req.method === 'GET') return json({ reports: await acct(env).adminReports() });
+  if (p === '/api/admin/journeys' && req.method === 'GET') {
+    const span = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 }[url.searchParams.get('range')] || 7;
+    return json(await acct(env).adminJourneys(Date.now(), span));
+  }
+  if (p === '/api/admin/journey' && req.method === 'GET') return json(await acct(env).adminJourney(str(url.searchParams.get('who'), 20)));
   if (p === '/api/admin/feedback' && req.method === 'GET') return json({ feedback: await acct(env).adminFeedback() });
   if (p === '/api/admin/feedback' && req.method === 'POST') { if (req.headers.get('Origin') !== url.origin) return json({ error: 'bad origin' }, 403); const b = await req.json().catch(() => ({})); return json({ ok: await acct(env).feedbackDone(num(b.id, 0, 1e9), !!b.done) }); }
   if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });

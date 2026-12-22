@@ -33,15 +33,28 @@ a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:
 .fbitem{border:1px solid #ffffff1a;border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#ffffff06}.fbitem.done{opacity:.5}
 .fbh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fbface{font-size:22px}.fbcat{font-size:12px;border:1px solid #ffffff2a;border-radius:999px;padding:2px 8px}.fbts{margin-left:auto;font-size:12px;opacity:.7}.fbh button{border-radius:8px;padding:4px 10px;cursor:pointer}
 .fbt{margin:6px 0;white-space:pre-wrap;font-size:15px;line-height:1.4}.fbc{display:flex;flex-wrap:wrap;gap:4px}
+.jgrid{display:grid;grid-template-columns:minmax(300px,1.3fr) minmax(260px,1fr);gap:12px}@media(max-width:760px){.jgrid{grid-template-columns:1fr}}
+.fn{display:flex;flex-direction:column;gap:3px}.fnr{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:8px;font-size:13px}.fnb{height:22px;background:#e9dcc4;border-radius:6px;overflow:hidden}.fnb i{display:block;height:100%;background:linear-gradient(90deg,#e7b84a,#d79a2b);border-radius:6px}
+.fnr .pc{text-align:right;font-variant-numeric:tabular-nums}.fnd{font-size:11px;color:var(--b);padding-left:158px;margin:-1px 0 1px}
+.ret{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.ptab tr{cursor:pointer}.ptab tr:hover td{background:#fff}.ptab tr.on td{background:#fff3d0}.ptab .nm{white-space:nowrap}.ptab .nm small{color:var(--muted);font-size:11px;margin-left:4px}
+.far{font-size:12px;border-radius:999px;background:#efe3cb;padding:1px 8px;white-space:nowrap}
+.jp{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:12px}.jp h3{margin:0 0 4px}.jp .x{float:right;border:0;background:none;font-size:18px;cursor:pointer}
+.ses{margin:10px 0 0}.ses>b{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line)}.tl li{position:relative;padding:2px 0 2px 8px;font-size:13px}.tl li::before{content:'';position:absolute;left:-19px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--k,#c9b89c)}
+.tl li time{color:var(--muted);font-size:11px;margin-right:6px;font-variant-numeric:tabular-nums}.tl li.hi{font-weight:600}.tl li.bad{color:var(--b)}
 </style></head><body>
 <h1>Flipper Games dashboard</h1><p class="sub" id="sub">Loading…</p>
-<h1 style="margin-top:6px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small> <button class="btn sec" style="font-size:12px;padding:4px 10px;vertical-align:4px" id="pushT">Send me a test notification</button></h1>
+<h1 style="margin-top:6px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small> <a class="btn" style="font-size:12px;padding:4px 10px;vertical-align:4px;text-decoration:none;display:inline-block" href="/admin/watch/">📺 Watch all tables</a> <button class="btn sec" style="font-size:12px;padding:4px 10px;vertical-align:4px" id="pushT">Send me a test notification</button></h1>
 <div class="grid" id="live"></div>
 <h1 style="margin-top:22px">History</h1>
 <div class="rng" id="rng"><button data-r="24h">24 hours</button><button data-r="7d">7 days</button><button data-r="30d">30 days</button><button data-r="90d">90 days</button><button data-r="1y">1 year</button></div>
 <div class="grid"><div class="card" style="grid-column:1/-1"><div id="leg" class="leg"></div><div id="chart" class="chart"></div><p class="empty" id="chartNote"></p></div></div>
 <h1 style="margin-top:22px">Stats for <span id="rngName">the last 7 days</span></h1>
 <div class="grid" id="g"></div>
+<h1 style="margin-top:22px">Players &amp; journeys</h1><p class="sub">How far people get and where they stop. A guest's history joins their account once they sign in on that device.</p>
+<div class="rng" id="jrng"><button data-r="24h">24h</button><button data-r="7d" class="on">7 days</button><button data-r="30d">30 days</button><button data-r="90d">90 days</button></div>
+<div id="jny" style="max-width:1100px"></div>
 <h1 style="margin-top:22px">Reports</h1><p class="sub">Players reported by others. Rename resets the name to "Player" plus a number; ban hides them from leaderboards and stops friend requests and invites.</p>
 <div id="fbk"></div>
 <div class="grid" id="rep"></div>
@@ -127,6 +140,56 @@ function loadFeedback(){fetch('/api/admin/feedback',{credentials:'same-origin'})
 document.addEventListener('click',e=>{const c=e.target.closest('[data-fbf]');if(c){FBF=c.dataset.fbf;loadFeedback();return}const d=e.target.closest('[data-fbd]');if(!d)return;
  fetch('/api/admin/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:+d.dataset.fbd,done:d.dataset.v==='1'})}).then(loadFeedback)});
 loadFeedback();setInterval(loadFeedback,120000);
+// ---- players & journeys
+let JR='7d',JSEL=null;
+document.querySelectorAll('#jrng button').forEach(b=>b.onclick=()=>{JR=b.dataset.r;document.querySelectorAll('#jrng button').forEach(x=>x.classList.toggle('on',x===b));loadJourneys()});
+const dt=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'\u2013';
+function loadJourneys(){fetch('/api/admin/journeys?range='+JR,{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+ const top=j.steps[0].n||1;let prev=null;
+ const fn=j.steps.map(s=>{const drop=prev!=null&&prev>s.n?`<div class="fnd">\u2193 ${prev-s.n} didn\u2019t go on (${pct(prev-s.n,prev)})</div>`:'';prev=s.n;
+  return drop+`<div class="fnr"><span>${esc(s.l)}</span><span class="fnb"><i style="width:${Math.max(2,100*s.n/top)}%"></i></span><span class="pc"><b>${s.n}</b> \u00b7 ${pct(s.n,top)}</span></div>`}).join('');
+ const r=j.ret;
+ const ret=`<div class="ret"><div class="kpi"><b>${r.newN}</b><small>new players</small></div><div class="kpi"><b>${pct(r.back1,r.elig1)}</b><small>back the next day${r.elig1?` (${r.back1} of ${r.elig1})`:''}</small></div><div class="kpi"><b>${pct(r.back7,r.elig7)}</b><small>back within a week${r.elig7?` (${r.back7} of ${r.elig7})`:''}</small></div></div>`;
+ const stops=j.stops.length?`<table><tr><th>Last thing before leaving</th><th class="n">Visits</th></tr>${j.stops.map(([l,n])=>`<tr><td>${esc(l)}</td><td class="n">${n}</td></tr>`).join('')}</table>`:'<p class="empty">Not enough visits yet.</p>';
+ const pl=`<table class="ptab"><tr><th>Player</th><th>Last seen</th><th class="n">Visits</th><th class="n">Games</th><th>Got as far as</th><th class="n">\u{1F4AC}</th></tr>${j.players.map(p=>`<tr data-k="${esc(p.key)}" class="${JSEL===p.key?'on':''}"><td class="nm">${esc(p.name)}${p.isNew?'<small>new</small>':''}${p.signedIn?'':'<small>guest</small>'}</td><td>${dt(p.last)}</td><td class="n">${p.visits}</td><td class="n">${p.games}</td><td><span class="far">${esc(p.far)}</span></td><td class="n">${p.fb||''}</td></tr>`).join('')}</table>`;
+ $('#jny').innerHTML=`<div class="jgrid"><div class="card"><h2>Funnel \u00b7 ${j.steps[0].n} players</h2><div class="fn">${fn}</div></div><div class="card"><h2>Coming back</h2>${ret}<h2 style="margin-top:6px">Where people stop</h2>${stops}</div></div>
+  <div class="card" style="margin-top:12px"><h2>Players (${j.players.length}) \u00b7 tap one to see their journey</h2><div style="max-height:460px;overflow:auto">${pl}</div></div><div id="jp"></div>`;
+ if(JSEL)openJourney(JSEL);
+})}
+document.addEventListener('click',e=>{const tr=e.target.closest('.ptab tr[data-k]');if(tr){JSEL=tr.dataset.k;document.querySelectorAll('.ptab tr').forEach(x=>x.classList.toggle('on',x===tr));openJourney(JSEL);return}if(e.target.closest('#jp .x')){JSEL=null;$('#jp').innerHTML='';document.querySelectorAll('.ptab tr.on').forEach(x=>x.classList.remove('on'))}});
+const K={open:'#9fb7c9',start:'#e7b84a',end:'#2f7d4a',machine:'#2f7d4a',quit:'#c9553f',error:'#c9553f',tour:'#6b5bd6',daily:'#2f9fb0',fb:'#d6569a',collect:'#e7b84a',wall:'#a5742d'};
+function evText(e){const d=e.d||{};const K1=(n)=>Math.round((n||0)*10).toLocaleString('en-US')+'K';
+ switch(e.t){
+  case 'open':return 'Opened the game'+(d.standalone?' (home screen app)':'');
+  case 'screen':return 'Went to '+({play:'Play',tour:'City Tour',tourcity:'a tour city',testbench:'Test bench',leader:'Leaderboard',friends:'Friends',leagues:'Leagues',settings:'Settings',daily:'Daily challenge',pickm:'machine picker',tourbench:'tour machine wall',rules:'How to play',collect:'Collection'}[d.s]||d.s);
+  case 'start':return 'Started a game ('+(d.mode||'?')+')';
+  case 'tut':return d.s==='gameover'?'Finished the first game':'First-game hint: '+d.s;
+  case 'ball':return `Ball ${d.ball} on ${d.machine||'?'}: ${K1(d.score)}`;
+  case 'machine':return `Finished ${d.machine||'a machine'}: ${K1(d.score)}, ${d.place?'#'+d.place+' of '+d.players:''}`;
+  case 'end':return 'Finished the night'+(d.min!=null?` (${d.min} min)`:'');
+  case 'quit':return 'Left mid-game'+(d.machine?' on '+d.machine:'');
+  case 'tour':return d.cs?`Maritime Championship: ${d.stage}`:d.champ?`${d.city} champion match: ${d.win?'won':'lost'}`:`City Tour ${d.city}, night ${(d.night||0)}: ${d.place?'#'+d.place:''}`;
+  case 'daily':return 'Daily challenge'+(d.official?' (official try)':' (practice)');
+  case 'collect':return 'Earned '+(d.keys||[]).join(', ');
+  case 'fb':return 'Sent feedback';
+  case 'wall':return d.pick?'Picked machines: '+d.pick:'Tried a machine: '+(d.tryit||'').replace(/^o:/,'');
+  case 'testbench':return 'Opened the Test bench';
+  case 'error':return 'Hit an error'+(d.msg?': '+String(d.msg).slice(0,80):'');
+  default:return e.t}}
+function openJourney(k){fetch('/api/admin/journey?who='+encodeURIComponent(k),{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||j.error||JSEL!==k)return;
+ const ev=j.ev.filter(e=>e.t!=='ball'||true);const ses=[];let cur=null;
+ for(const e of ev){if(!cur||e.ts-cur.end>30*60e3){cur={start:e.ts,end:e.ts,ev:[]};ses.push(cur)}cur.end=e.ts;cur.ev.push(e)}
+ const fbs=(j.fb||[]).map(f=>({ts:f.ts,t:'fbtext',d:f}));
+ const html=ses.reverse().map(s=>{const items=s.ev.concat(fbs.filter(f=>f.ts>=s.start-6e4&&f.ts<=s.end+30*60e3)).sort((a,b)=>a.ts-b.ts);
+  // collapse runs of ball events
+  const out=[];for(const e of items){const p=out[out.length-1];if(e.t==='ball'&&p&&p.t==='ball'){p.n=(p.n||1)+1;p.last=e;continue}out.push(Object.assign({},e))}
+  return `<div class="ses"><b>${dt(s.start)} \u00b7 ${Math.max(1,Math.round((s.end-s.start)/60000))} min</b><ul class="tl">${out.map(e=>{const txt=e.t==='fbtext'?`\u{1F4AC} \u201c${esc(String(e.d.text||'').slice(0,160))}\u201d`:e.t==='ball'&&e.n?`${e.n} balls played on ${esc(e.d.machine||'?')}`:esc(evText(e));
+   return `<li style="--k:${K[e.t]||K[e.t==='fbtext'?'fb':'']||'#c9b89c'}" class="${['end','machine','tour','fbtext'].includes(e.t)?'hi':''}${['quit','error'].includes(e.t)?' bad':''}"><time>${new Date(e.ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time>${txt}</li>`}).join('')}</ul></div>`}).join('');
+ $('#jp').innerHTML=`<div class="jp"><button class="x" aria-label="Close">\u00d7</button><h3>${esc(j.name)}</h3><p class="sub" style="color:var(--muted);margin:0">${j.signedIn?'Signed in':'Guest'} \u00b7 ${ses.length} visit${ses.length===1?'':'s'} in the last 90 days</p>${html||'<p class="empty">No activity yet.</p>'}</div>`;
+ $('#jp').scrollIntoView({behavior:'smooth',block:'nearest'})})}
+loadJourneys();
+
 
 // ---- reports
 function loadReports(){fetch('/api/admin/reports',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;

@@ -409,6 +409,85 @@ export class Accounts extends DurableObject {
     return this.q('SELECT code, info, ts FROM pub ORDER BY ts').map((r) => Object.assign({ code: r.code }, JSON.parse(r.info)));
   }
 
+  // ---- player journeys (admin): who came, how far they got, where they stopped
+  // A person is an account ('u12') or, for guests, a device ('pab12'). A device's guest history
+  // joins the account once it signs in on that device.
+  journeyData(since) {
+    const rows = this.q('SELECT ts, uid, dev, t, d FROM events WHERE ts > ? ORDER BY ts, id', since);
+    const devUid = {};
+    for (const r of this.q('SELECT dev, uid FROM events WHERE uid IS NOT NULL AND dev IS NOT NULL GROUP BY dev')) devUid[r.dev] = r.uid;
+    const names = {};
+    for (const u of this.q('SELECT id, name FROM users')) names[u.id] = u.name;
+    const P = new Map();
+    for (const r of rows) {
+      const uid = r.uid || (r.dev && devUid[r.dev]) || null;
+      const key = uid ? 'u' + uid : r.dev;
+      if (!key) continue;
+      let p = P.get(key);
+      if (!p) { p = { key, uid, name: uid ? names[uid] || 'Player ' + uid : 'Guest ' + String(r.dev).slice(1, 5), ev: [] }; P.set(key, p); }
+      let d = {}; try { d = JSON.parse(r.d || '{}'); } catch {}
+      p.ev.push({ ts: r.ts, t: r.t, d });
+    }
+    return P;
+  }
+  async adminJourneys(now, span) {
+    const since = now - span * 864e5;
+    const P = this.journeyData(since);
+    const first = {};
+    for (const r of this.q('SELECT uid, dev, MIN(ts) AS f FROM events GROUP BY uid, dev')) { const k = r.uid ? 'u' + r.uid : r.dev; if (k && (!first[k] || r.f < first[k])) first[k] = r.f; }
+    const fbN = {};
+    for (const r of this.q('SELECT uid, dev, COUNT(*) AS n FROM feedback GROUP BY uid, dev')) { const k = r.uid ? 'u' + r.uid : r.dev; if (k) fbN[k] = (fbN[k] || 0) + r.n; }
+    const STEPS = [['open', 'Opened the game'], ['start', 'Started a game'], ['game1', 'Finished a first game'], ['night', 'Played a full night'], ['back', 'Came back another day'], ['tour', 'Tried the City Tour'], ['city', 'Won a city']];
+    const day = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax' }).format(t);
+    const funnel = Object.fromEntries(STEPS.map(([k]) => [k, 0]));
+    const stops = {}, players = [];
+    let newN = 0, back1 = 0, back7 = 0, elig1 = 0, elig7 = 0;
+    for (const p of P.values()) {
+      const ev = p.ev, has = {};
+      const days = new Set(ev.map((e) => day(e.ts)));
+      let machines = 0, games = 0, nights = 0;
+      for (const e of ev) {
+        if (e.t === 'open') has.open = 1;
+        if (e.t === 'start') { has.start = 1; games++; }
+        if (e.t === 'machine') machines++;
+        if (e.t === 'machine' || e.t === 'end' || (e.t === 'tut' && e.d.s === 'gameover')) has.game1 = 1;
+        if (e.t === 'end' && (e.d.nm >= 3 || e.d.nm == null && machines >= 3)) { has.night = 1; nights++; }
+        if (e.t === 'tour' || (e.t === 'screen' && e.d.s === 'tour')) has.tour = 1;
+        if (e.t === 'tour' && e.d.champ && e.d.win) has.city = 1;
+      }
+      if (days.size > 1) has.back = 1;
+      has.open = has.open || ev.length ? 1 : 0;
+      for (const [k] of STEPS) if (has[k]) funnel[k]++;
+      let far = STEPS[0][1]; for (const [k, l] of STEPS) if (has[k]) far = l;
+      // sessions: a gap of 30 minutes starts a new one; the last thing in each is where they stopped
+      let n = 0;
+      for (let i = 0; i < ev.length; i++) {
+        const last = i === ev.length - 1 || ev[i + 1].ts - ev[i].ts > 30 * 60e3;
+        if (i === 0 || ev[i].ts - ev[i - 1].ts > 30 * 60e3) n++;
+        if (last && now - ev[i].ts > 30 * 60e3) { const l = stopLabel(ev, i); stops[l] = (stops[l] || 0) + 1; }
+      }
+      const f = first[p.key] || ev[0].ts;
+      if (f > since) {
+        newN++;
+        const d0 = day(f), later = [...days].filter((d) => d > d0).sort();
+        const dayN = (d) => Math.round((Date.parse(d) - Date.parse(d0)) / 864e5);
+        if (now - f > 2 * 864e5) { elig1++; if (later.some((d) => dayN(d) === 1)) back1++; }
+        if (now - f > 8 * 864e5) { elig7++; if (later.some((d) => dayN(d) >= 1 && dayN(d) <= 7)) back7++; }
+      }
+      players.push({ key: p.key, name: p.name, signedIn: !!p.uid, first: f, last: ev[ev.length - 1].ts, visits: n, days: days.size, games, nights, far, fb: fbN[p.key] || 0, isNew: f > since });
+    }
+    players.sort((a, b) => b.last - a.last);
+    return { steps: STEPS.map(([k, l]) => ({ k, l, n: funnel[k] })), stops: Object.entries(stops).sort((a, b) => b[1] - a[1]).slice(0, 12), players: players.slice(0, 500),
+      ret: { newN, back1, elig1, back7, elig7 } };
+  }
+  async adminJourney(key) {
+    const P = this.journeyData(Date.now() - 90 * 864e5);
+    const p = P.get(String(key));
+    if (!p) return { error: 'not found' };
+    const fb = this.q('SELECT ts, rating, cat, text FROM feedback WHERE ' + (p.uid ? 'uid = ?' : 'dev = ? AND uid IS NULL'), p.uid || p.key);
+    return { key: p.key, name: p.name, signedIn: !!p.uid, ev: p.ev.slice(-1500), fb };
+  }
+
   // ---- analytics events (raw events kept 90 days)
   async logEvents(uid, dev, v, evs) {
     const now = Date.now();
@@ -525,4 +604,19 @@ export class Accounts extends DurableObject {
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     return true;
   }
+}
+
+// what someone was doing when a visit ended
+function stopLabel(ev, i) {
+  const e = ev[i];
+  let inGame = null;
+  for (let j = i; j >= 0 && j > i - 400; j--) { const x = ev[j]; if (x.t === 'end' || x.t === 'quit' || (x.t === 'tut' && x.d.s === 'gameover')) break; if (x.t === 'start') { inGame = x; break; } }
+  if (e.t === 'quit') return 'Left mid-game' + (e.d.machine ? ' (' + e.d.machine + ')' : '');
+  if (inGame) { const b = [...ev.slice(0, i + 1)].reverse().find((x) => x.t === 'ball' || x.t === 'machine'); return 'Closed the app mid-game' + (b && b.d.machine ? ' (' + b.d.machine + ')' : ''); }
+  if (e.t === 'tut') return 'In the first game: ' + (e.d.s || 'tutorial');
+  if (e.t === 'end' || e.t === 'machine') return 'After finishing a game';
+  if (e.t === 'screen') return 'On the ' + e.d.s + ' screen';
+  if (e.t === 'open') return 'Right after opening';
+  if (e.t === 'tour') return 'After a City Tour game';
+  return 'After: ' + e.t;
 }

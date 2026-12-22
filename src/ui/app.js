@@ -440,8 +440,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.30';
+const APP_V='0.31';
 const CHANGES=[
+ ['0.31','Dec 22',['City Tour: you\u2019re now a pinball rolling from city to city, and the intro has it rising out of the sea off Halifax']],
  ['0.30','Dec 22',['New players get a quick first game: one machine, two bots, and glowing hints that show what to tap','New bar wall: swipe along a row of machine cabinets to try one, or pick three for your own night','City Tour machines join your free play list once you win that city','Send feedback from the main menu, the end of a night, or the \u2630 menu','The daily challenge now plays on your phone, so a bad signal can\u2019t interrupt it. Your first try still counts once it\u2019s checked']],
  ['0.29','Dec 22',['Games against bots run on your phone again: no network hiccups, and their scores count for the weekly high scores','Online games: a tap the server didn’t get is resent automatically, then the connection is rebuilt if needed. Tapping again while the first is on its way no longer doubles up','Coming back to the app checks the connection right away and reconnects if it dropped','Players are only marked idle after 90 seconds without doing anything','No more text highlighting or look-up pop-ups when you tap or hold game pieces']],
  ['0.28','Dec 22',['New Test bench on the home screen: try the City Tour campaign early, or play a single game on any of the 13 new tour machines','City Tour: an intro at sea, and a level-select map where your tour van drives between cities']],
@@ -509,7 +510,7 @@ function homeHtml(){
  ${acctHtml()}${installHtml()}
  <button class="betab" data-h="changes"><span class="beta">BETA</span> v${APP_V} \u00b7 still in development, expect bugs and frequent changes <u>What\u2019s new</u></button></div>`}
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){document.body.dataset.era='';{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal();initWalls()}
+function showHome(v){document.body.dataset.era='';if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal();initWalls()}
 
 // ---- coach (guided first ball)
 const TUT={
@@ -1209,7 +1210,7 @@ setTimeout(acctLoad,0);
 // ---- stats, collectibles and analytics (flippergames.ca only)
 const EVQ=[];let EVT=0;
 function devId(){const d=store.get('ln_pid','');return /^p[a-z0-9]+$/.test(d)?d:null}
-function track(t,d){if(!SITE)return;EVQ.push({t,d:d||{}});if(EVQ.length>=20)flushEv();else if(!EVT)EVT=setTimeout(flushEv,8000)}
+function track(t,d){if(!SITE||ui.mini)return;EVQ.push({t,d:d||{}});if(EVQ.length>=20)flushEv();else if(!EVT)EVT=setTimeout(flushEv,8000)}
 function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const body=JSON.stringify({dev:devId(),v:APP_V,events:EVQ.splice(0,40)});
  try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
 function postResult(r){if(!SITE)return;try{fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})})}catch(e){}}
@@ -1244,7 +1245,7 @@ function statsWatch(){
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
    localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode&&!S.tour)postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
    if(NET.mode&&localHumans().length)gotCollectibles(['online']);
-   track('end',{mode:gameMode(),min:Math.round((Date.now()-(ui.g0||Date.now()))/60000),players:S.players.length});flushEv()}}}
+   track('end',{nm:S.mnames?S.mnames.length:0,tour:S.tour?1:0,mode:gameMode(),min:Math.round((Date.now()-(ui.g0||Date.now()))/60000),players:S.players.length});flushEv()}}}
 try{window.addEventListener('pagehide',()=>{if(S.phase==='play'&&ui.gid){const p=cur();track('quit',{machine:mach().name,mi:S.mi,ball:p?Math.min(p.taken+1,9):0,who:p&&p.bot?'bot':'human',mode:gameMode()})}flushEv(true)});
  let errN=0;window.addEventListener('error',e=>{if(errN++<5)track('error',{m:String(e.message||'').slice(0,200),l:String(e.filename||'').split('/').pop()+':'+e.lineno})})}catch(e){}
 setTimeout(()=>track('open',{standalone:isStandalone()?1:0,ios:isIOS()?1:0,android:/android/i.test(navigator.userAgent)?1:0}),500);
@@ -1419,7 +1420,7 @@ function pubHtml(){if(!SITE||!SRV_URL)return '';const T=ui.pubT;
 // emotes and idle turns
 function showEmote(p){if(!S.players)return;const pl=S.players.find(x=>x.pid===p.id)||(NET.lobby||[]).find(x=>x.id===p.id);const nm=pl?(pl.name||pl.nm):'Someone';
  const b=document.createElement('div');b.className='emob';b.innerHTML=`<b>${esc(nm)}</b><span>${esc(EMO[p.e]||'')}</span>`;document.body.appendChild(b);setTimeout(()=>b.remove(),2600)}
-function commUi(){
+function commUi(){miniReport();
  let eb=$('emoBtn');const on=NET.srv&&NET.mode&&!NET.spec&&S.phase&&S.phase!=='setup'&&$('home').hidden&&S.players&&S.players.filter(p=>p.pid&&!p.left).length>=2;
  let wb=$('watchBar');if(!wb&&NET.spec){wb=document.createElement('div');wb.id='watchBar';wb.className='idlebar watchbar';wb.onclick=e=>{if(e.target.closest('button')){netLeave();setS({phase:'setup'});showHome('main')}};document.body.appendChild(wb)}
  if(wb){wb.hidden=!NET.spec;if(NET.spec)wb.innerHTML=`<span>\u{1F441} Watching ${esc(NET.code)}</span><button>Stop</button>`}
@@ -1441,14 +1442,21 @@ function hbData(){const home=!$('home').hidden;
  return{w:S.players.filter(p=>!p.bot).length>1?'pass':'solo',...hbGame()}}
 function hbGame(){if(!S.players||S.phase==='setup')return{};const p=viewer();let m='';try{m=mach().name}catch(e){}
  return{m,mi:S.mi,ball:p?Math.min(p.taken+1,3):0,sc:p?p.ms:0,n:S.players.length,bots:S.players.filter(x=>x.bot).length}}
-function hb(gone){if(!SITE)return;const body=JSON.stringify({dev:devId(),v:APP_V,d:gone?null:Object.assign(hbData(),{pwa:isStandalone()?1:0})});
+function hb(gone){if(ui.mini)return;if(!SITE)return;const body=JSON.stringify({dev:devId(),v:APP_V,d:gone?null:Object.assign(hbData(),{pwa:isStandalone()?1:0})});
  try{if(gone&&navigator.sendBeacon){navigator.sendBeacon('/api/hb',new Blob([body],{type:'application/json'}));return}fetch('/api/hb',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
 setInterval(()=>{if(document.visibilityState==='visible')hb()},60000);setTimeout(()=>hb(),1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hb(true);else hb()});
 // watch a table from the dashboard: flippergames.ca/league-night/#watch=CODE
 function watchTable(code){if(NET.mode&&!confirm('Leave the game you\u2019re in to watch this table?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
  NET.spec=true;NET.myName=NET.myName||'Watcher';NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;netConnect(String(code).toUpperCase(),false,false,{spec:true})}
-(()=>{const m=/#watch=([A-Za-z0-9]{3,14})/.exec(location.hash);if(!m||!SITE)return;history.replaceState(null,'',location.pathname);setTimeout(()=>watchTable(m[1]),600)})();
+(()=>{const m=/#watch=([A-Za-z0-9]{3,14})/.exec(location.hash);if(!m||!SITE)return;
+ // &mini=1: one tile in the admin "watch all tables" grid: no sound, no bars, reports the score to the grid
+ if(/[&#]mini=1/.test(location.hash)){ui.mini=true;SET.sound=false;document.body.classList.add('mini');SET.tutDone=true}
+ else history.replaceState(null,'',location.pathname);setTimeout(()=>watchTable(m[1]),ui.mini?100:600)})();
+function miniReport(){if(!ui.mini||!parent||parent===window)return;let info;try{const c=S.players&&S.players[S.cur];
+ info={t:'ln-watch',code:NET.code,phase:NET.hostGone?'gone':S.phase||'setup',machine:S.players&&S.phase!=='setup'?mach().name:'',mi:S.mi,nm:S.mnames?S.mnames.length:0,cur:c?c.name:'',ball:c?Math.min((c.taken||0)+1,3):0,warn:S.warn||0,
+  players:(S.players||[]).map(p=>({n:p.name,ms:p.ms||0,lp:p.lp||0,bot:!!p.bot,c:p.color})),lobby:(NET.lobby||[]).map(x=>x.nm)}}catch(e){return}
+ const sig=JSON.stringify(info);if(sig===ui.miniSig)return;ui.miniSig=sig;parent.postMessage(info,location.origin)}
 // ---- City Tour (hidden: site owner only while it's being built)
 const tourOn=()=>!!(ACCT.user&&ACCT.user.admin)||store.get('ln_tourdev',false);
 // ================= CITY TOUR: campaign =================
@@ -1551,21 +1559,22 @@ function mapSvg(t){const anim=t.anim;let segs='',pins='';const L=MAP_LAND,W=MAP_
   <g transform="translate(30,266) scale(.85)" class="compass"><circle r="15"/><circle r="11" class="ci"/><path d="M0,-20 L3.5,0 L0,3 L-3.5,0Z" class="cn"/><path d="M0,20 L3.5,0 L0,-3 L-3.5,0Z"/><path d="M-20,0 L0,-2.5 L2,0 L0,2.5Z M20,0 L0,-2.5 L-2,0 L0,2.5Z" class="ce"/><text y="-23" text-anchor="middle">N</text></g>
   <g transform="translate(${W-14-MAP_KM100},${H-16})" class="scale"><rect width="${MAP_KM100/2}" height="3"/><rect x="${MAP_KM100/2}" width="${MAP_KM100/2}" height="3" class="w"/><text y="-3">0</text><text x="${MAP_KM100}" y="-3" text-anchor="end">100 km</text></g>
   <g class="lhouse" transform="translate(${MAP_LH[0]},${MAP_LH[1]})"><path d="M-2,0 L2,0 L1.2,-9 L-1.2,-9Z" fill="#fff3d6"/><rect x="-1.6" y="-11" width="3.2" height="2" fill="#e0533f"/><path d="M0,-10 L-26,-18 L-26,-2Z" class="beam"/></g>
-  ${segs}${pins}${carSvg(t)}
+  ${segs}${pins}<defs><radialGradient id="pbChrome" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#d7dde3"/><stop offset=".7" stop-color="#7d8791"/><stop offset="1" stop-color="#2c333a"/></radialGradient></defs>${carSvg(t)}
   <g class="clouds"><g class="cloud c1"><ellipse cx="0" cy="0" rx="22" ry="7"/><ellipse cx="10" cy="-5" rx="12" ry="7"/><ellipse cx="-9" cy="-3" rx="10" ry="6"/></g><g class="cloud c2"><ellipse cx="0" cy="0" rx="18" ry="6"/><ellipse cx="8" cy="-4" rx="10" ry="6"/></g><g class="cloud c3"><ellipse cx="0" cy="0" rx="26" ry="8"/><ellipse cx="-10" cy="-5" rx="13" ry="7"/><ellipse cx="12" cy="-4" rx="11" ry="6"/></g></g>
   <rect x="3" y="3" width="${W-6}" height="${H-6}" class="frame"/><rect x="6" y="6" width="${W-12}" height="${H-12}" class="frame in"/></svg>`}
 
 const MAP_LH=[248,226];
 const tPos=()=>{const t=tourGet();return t.pos&&tOpen(t.pos)?t.pos:t.at};
 function carSvg(t){const k=tPos(),[x,y]=mapPt(k);
- return `<g id="tcar" transform="translate(${x.toFixed(1)},${(y-11).toFixed(1)})"><g class="carbob"><g transform="scale(1.25)"><g id="tcarw">
-  <ellipse cx="0" cy="8.5" rx="10" ry="2.2" class="cshadow"/>
-  <path d="M-11,4 L-11,-2 Q-11,-5 -8,-5 L-4,-5 L-1,-10 L7,-10 Q9,-10 10,-7 L12,-2 L12,4Z" class="cbody"/>
-  <path d="M0,-9 L6.5,-9 Q8,-9 8.7,-7 L10,-3.5 L0,-3.5Z" class="cwin"/><path d="M-3,-4.5 L-1,-9 L-1,-3.5 L-3,-3.5Z" class="cwin"/>
-  <rect x="-11" y="0" width="23" height="1.6" class="cstripe"/>
-  <circle cx="-4" cy="-13.5" r="3.2" class="cball"/><circle cx="-5" cy="-14.6" r="1" fill="#fff"/><rect x="-7" y="-10.6" width="6" height="1.4" rx=".7" class="crack"/>
-  <g class="wheel" transform="translate(-6,4.5)"><circle r="3.6"/><path d="M-2.4,0 L2.4,0 M0,-2.4 L0,2.4"/></g><g class="wheel" transform="translate(7,4.5)"><circle r="3.6"/><path d="M-2.4,0 L2.4,0 M0,-2.4 L0,2.4"/></g>
-  <circle cx="11.4" cy="0.5" r="1.1" class="clight"/></g></g></g></g>`}
+ // the player marker: a chrome pinball rolling from city to city
+ return `<g id="tcar" transform="translate(${x.toFixed(1)},${(y-9).toFixed(1)})"><g class="carbob"><g id="tcarw">
+  <ellipse cx="0" cy="9.5" rx="8.5" ry="2.2" class="cshadow"/>
+  <g class="ptrail"><path d="M-9,-4 L-24,-6 M-9,0 L-28,0 M-9,4 L-24,6"/></g>
+  <circle r="9" fill="url(#pbChrome)" class="pball"/>
+  <g class="pspin"><path d="M-8.6,2.6 Q0,6.2 8.6,2.6" class="pseam"/></g>
+  <ellipse cx="-3.2" cy="-3.6" rx="3.4" ry="2.3" fill="#fff" opacity=".9" transform="rotate(-30 -3.2 -3.6)"/>
+  <circle cx="3.6" cy="4" r="1" fill="#fff" opacity=".5"/>
+  <circle r="9" fill="none" class="pring"/></g></g></g>`}
 function carTravel(from,to,done){const ia=TOUR_ROUTE.indexOf(from),ib=TOUR_ROUTE.indexOf(to);if(ia<0||ib<0||ia===ib){done&&done();return}
  const segs=[];if(ib>ia)for(let i=ia;i<ib;i++)segs.push([i,1]);else for(let i=ia-1;i>=ib;i--)segs.push([i,-1]);
  const parts=segs.map(([i,d])=>{const el=$('rt'+i);return{el,d,len:el?el.getTotalLength():0}}).filter(p=>p.el);const total=parts.reduce((a,p)=>a+p.len,0);if(!total){done&&done();return}
@@ -1574,7 +1583,7 @@ function carTravel(from,to,done){const ia=TOUR_ROUTE.indexOf(from),ib=TOUR_ROUTE
  const at=dist=>{let d=dist;for(const p of parts){if(d<=p.len){const L=p.d>0?d:p.len-d;return{pt:p.el.getPointAtLength(L),pt2:p.el.getPointAtLength(Math.min(p.len,Math.max(0,L+p.d*1.5)))}}d-=p.len}const p=parts[parts.length-1];const L=p.d>0?p.len:0;return{pt:p.el.getPointAtLength(L),pt2:p.el.getPointAtLength(L)}};
  const step=ts=>{if(!car.isConnected){ui.carBusy=0;return}if(t0==null)t0=ts;const k=Math.min(1,(ts-t0)/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const{pt,pt2}=at(total*e);
   const dx=pt2.x-pt.x,dy=pt2.y-pt.y;let a=Math.atan2(dy,dx)*180/Math.PI;const flip=dx<-0.01?-1:1;if(flip<0)a=180-a;if(a>180)a-=360;a=Math.max(-35,Math.min(35,a));
-  car.setAttribute('transform',`translate(${pt.x.toFixed(1)},${(pt.y-11).toFixed(1)})`);if(Math.abs(dx)+Math.abs(dy)>.05)cw.setAttribute('transform',`scale(${flip},1) rotate(${(a*flip).toFixed(1)})`);
+  car.setAttribute('transform',`translate(${pt.x.toFixed(1)},${(pt.y-9).toFixed(1)})`);{const sp=cw.querySelector('.pspin'),tr=cw.querySelector('.ptrail');if(sp)sp.setAttribute('transform',`rotate(${((total*e)*6.4%360).toFixed(1)})`);if(tr&&Math.abs(dx)+Math.abs(dy)>.05)tr.setAttribute('transform',`rotate(${(Math.atan2(dy,dx)*180/Math.PI).toFixed(1)})`)}
   if(k<1)requestAnimationFrame(step);else{car.classList.remove('driving');car.classList.add('arrive');setTimeout(()=>car.classList.remove('arrive'),500);ui.carBusy=0;done&&done()}};requestAnimationFrame(step)}
 function levelCard(k){const t=tourGet(),c=tCity(k),cs=tourCityS(k),ph=tourPhase(k);const pl=tourTable(k).findIndex(r=>r.key==='you')+1;
  const line=ph==='season'?`League night ${cs.night+1} of ${c.nights}`+(cs.night?` \u00b7 you\u2019re ${ord(pl)}`:''):ph==='champ'?`Champion match vs ${RIVALS[c.champ].name}`:ph==='missed'?'Season over: replay to qualify':'City champion \u00b7 trophy won';
@@ -1589,7 +1598,7 @@ function tourIntro(onDone){const ov=document.createElement('div');ov.className='
  const bld=[[20,60],[34,90],[48,70],[60,120],[74,84],[88,104],[100,66],[112,140],[126,96],[140,78],[152,110],[166,88],[180,64],[194,100],[208,124],[222,82],[236,96],[250,70],[264,112],[278,86],[292,74],[306,98],[320,62],[334,88],[348,76],[362,104],[376,70]].map(([x,h])=>`<rect x="${x}" y="${420-h}" width="13" height="${h}"/>`).join('');
  const lights=Array.from({length:46},(_,i)=>`<rect x="${22+((i*37)%350)}" y="${300+((i*53)%110)}" width="2.2" height="2.6" style="animation-delay:${(i%9)*.3}s"/>`).join('');
  ov.innerHTML=`<svg viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="isky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050b1a"/><stop offset=".55" stop-color="#12304a"/><stop offset="1" stop-color="#1d4a5e"/></linearGradient>
-   <linearGradient id="isea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3346"/><stop offset="1" stop-color="#04121c"/></linearGradient><radialGradient id="ifog"><stop offset="0" stop-color="#c9d6dc" stop-opacity=".95"/><stop offset="1" stop-color="#c9d6dc" stop-opacity="0"/></radialGradient></defs>
+   <linearGradient id="isea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3346"/><stop offset="1" stop-color="#04121c"/></linearGradient><radialGradient id="ichrome" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#dfe6ec"/><stop offset=".68" stop-color="#7b8894"/><stop offset="1" stop-color="#1c252d"/></radialGradient><clipPath id="iwater"><rect x="-60" y="-80" width="120" height="82"/></clipPath><radialGradient id="ifog"><stop offset="0" stop-color="#c9d6dc" stop-opacity=".95"/><stop offset="1" stop-color="#c9d6dc" stop-opacity="0"/></radialGradient></defs>
   <rect width="400" height="700" fill="url(#isky)"/>${Array.from({length:40},(_,i)=>`<circle cx="${(i*71)%400}" cy="${(i*37)%260}" r="${i%3?0.8:1.3}" class="star" style="animation-delay:${(i%7)*.4}s"/>`).join('')}
   <circle cx="352" cy="58" r="15" fill="#f4eccb" opacity=".8"/>
   <g class="icity"><g fill="#0a1a26">${bld}<path d="M150,420 L150,300 L160,288 L170,300 L170,420Z"/><rect x="155" y="270" width="10" height="20"/><circle cx="160" cy="280" r="3.5" fill="#f4eccb"/></g>
@@ -1598,14 +1607,19 @@ function tourIntro(onDone){const ov=document.createElement('div');ov.className='
   <g class="ilh" transform="translate(300,440)"><path d="M-5,0 L5,0 L3,-26 L-3,-26Z" fill="#e6e0cf"/><rect x="-4" y="-31" width="8" height="5" fill="#e0533f"/><path d="M0,-28 L-90,-44 L-90,-12Z" class="ibeam"/></g>
   <rect y="420" width="400" height="280" fill="url(#isea)"/>
   <g class="iwaves">${Array.from({length:9},(_,i)=>`<path d="M-40,${440+i*28} q20,-6 40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0 t40,0" class="iw" style="animation-duration:${5+i%3}s;opacity:${.25+i*.07}"/>`).join('')}</g>
-  <g class="iboat" transform="translate(200,600)"><g class="ibob"><path d="M-48,0 L48,0 L36,18 L-36,18Z" fill="#2b1714"/><rect x="-18" y="-20" width="34" height="20" fill="#3a2a22"/><rect x="-12" y="-15" width="8" height="7" fill="#ffd77a"/><rect x="2" y="-15" width="8" height="7" fill="#ffd77a"/><rect x="-26" y="-6" width="10" height="6" fill="#3a2a22"/><path d="M14,-20 L14,-44" stroke="#2b1714" stroke-width="2.5"/><path d="M14,-42 L30,-36 L14,-31" fill="#e0533f"/><path d="M-48,0 L48,0" stroke="#fff3d633" stroke-width="1"/></g></g></g>
+  <g class="iboat" transform="translate(200,600)"><g class="isurf"><g class="ibob">
+   <ellipse cx="0" cy="2" rx="56" ry="9" fill="#04121c" opacity=".55"/>
+   <g clip-path="url(#iwater)"><circle cx="0" cy="-22" r="34" fill="url(#ichrome)"/><path d="M-30,-6 Q0,8 30,-6" fill="none" stroke="#ffffff55" stroke-width="2"/>
+    <ellipse cx="-11" cy="-36" rx="11" ry="7" fill="#fff" opacity=".85" transform="rotate(-28 -11 -36)"/><circle cx="14" cy="-12" r="3" fill="#ffd77a" opacity=".7"/><path d="M-24,-44 Q-34,-26 -26,-8" fill="none" stroke="#ffffff66" stroke-width="1.5"/></g>
+   <g class="iripple"><ellipse cx="0" cy="2" rx="40" ry="5" fill="none" stroke="#bfe6ee88" stroke-width="1.4"/><ellipse cx="0" cy="3" rx="58" ry="8" fill="none" stroke="#bfe6ee44" stroke-width="1.2"/></g>
+   <path d="M-34,0 q8,-4 17,0 t17,0 t17,0 t17,0" fill="none" stroke="#fff3d688" stroke-width="1.6"/></g></g></g></g>
   <g class="ifog f1"><ellipse cx="120" cy="420" rx="260" ry="90" fill="url(#ifog)"/><ellipse cx="320" cy="380" rx="230" ry="80" fill="url(#ifog)"/></g>
   <g class="ifog f2"><ellipse cx="260" cy="470" rx="280" ry="100" fill="url(#ifog)"/><ellipse cx="40" cy="360" rx="200" ry="90" fill="url(#ifog)"/></g>
   <g class="ifog f3"><ellipse cx="200" cy="300" rx="320" ry="160" fill="url(#ifog)"/></g></svg>
   <div class="icap c1">Somewhere off the coast of Nova Scotia\u2026</div>
   <div class="icap c2"><b>HALIFAX</b><span>First stop on the Maritime Pinball League Tour</span></div>
   <button class="iskip">Skip \u203a</button>`;
- document.body.appendChild(ov);setTimeout(()=>snd('horn'),2600);let ended=false;
+ document.body.appendChild(ov);setTimeout(()=>snd('mb'),2600);let ended=false;
  const end=()=>{if(ended)return;ended=true;ov.classList.add('out');setTimeout(()=>{ov.remove();onDone&&onDone()},600)};
  ov.querySelector('.iskip').onclick=end;setTimeout(end,10200)}
 function tourMapScreen(){const t=tourGet();const anim=t.anim;if(anim)setTimeout(()=>{if(TOUR&&TOUR.anim===anim){TOUR.anim=null;tourSave();if(ui.home==='tour'&&$('tcar')&&tPos()!==anim)tourPin(anim)}},3300);
@@ -1707,15 +1721,15 @@ function fbContext(){const me=S.players&&S.players.find(p=>!p.bot);const t=store
   score:me?PF(me.tt||me.ms)+' \u00b7 '+me.lp+' LP':'',place:me&&S.phase==='over'?String(1+[...S.players].sort((a,b)=>b.lp-a.lp).indexOf(me)):'',
   tour:t&&t.fmt===2?Object.keys(t.c||{}).filter(k=>t.c[k].won).length+'/4 cities'+(t.hard?' hard':''):'',tut:SET.tutDone?'tutorial done':'in tutorial',w:innerWidth+'x'+innerHeight}}
 function fbSend(){const f=ui.fb;if(!f)return;const txt=(($('fbtext')||{}).value||f.text||'').trim();
- const done=ok=>{if(ok){ui.fb=null;ui.modal=null;render();if(!$('home').hidden)showModal();toast('Thanks! Sam reads every one.')}else toast('Couldn\u2019t send right now. Try again in a bit.')};
+ const done=ok=>{if(ok){track('fb',{r:f.rating,cat:f.cat});ui.fb=null;ui.modal=null;render();if(!$('home').hidden)showModal();toast('Thanks! Sam reads every one.')}else toast('Couldn\u2019t send right now. Try again in a bit.')};
  if(!SITE){done(true);return}
  fetch('/api/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),rating:f.rating,cat:f.cat,text:txt,ctx:fbContext()})}).then(r=>r.json()).then(j=>{if(j&&j.ok)done(true);else{toast(j&&j.error||'Couldn\u2019t send.')}}).catch(()=>done(false))}
-function startPicked(){const L=ui.lineup||[];const defs=ALL_DEFS();const pool=freePlayList();const idx=k=>defs.findIndex(d=>(d.deck?d.key:'o:'+d.name)===k);
+function startPicked(){const L=ui.lineup||[];track('wall',{pick:L.join(',').slice(0,120)});const defs=ALL_DEFS();const pool=freePlayList();const idx=k=>defs.findIndex(d=>(d.deck?d.key:'o:'+d.name)===k);
  const chosen=L.map(idx).filter(i=>i>=0);const rest=shuffle(pool.map(e=>idx(e.key)).filter(i=>i>=0&&!chosen.includes(i)));while(chosen.length<3&&rest.length)chosen.push(rest.shift());
  clearTimeout(timer);const all=[{name:'You',bot:false}].concat(NAMES.slice(1,1+ui.homeBots).map(n=>({name:n,bot:true})));
  createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:chosen,nm:chosen.length});
  S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)}
-function startWallMachine(k){const defs=ALL_DEFS();const i=defs.findIndex(d=>!d.deck&&'o:'+d.name===k);if(i<0)return;clearTimeout(timer);
+function startWallMachine(k){track('wall',{tryit:k});const defs=ALL_DEFS();const i=defs.findIndex(d=>!d.deck&&'o:'+d.name===k);if(i<0)return;clearTimeout(timer);
  createGame([{name:'You',bot:false,color:PCOL[0]},{name:NAMES[1],bot:true,color:PCOL[1]},{name:NAMES[2],bot:true,color:PCOL[2]}],{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:[i],nm:1});
  S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;$('home').hidden=true;render()}
 

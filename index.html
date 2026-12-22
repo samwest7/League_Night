@@ -555,7 +555,9 @@ body[data-era=modern] .rsc{font:800 18px 'Barlow Condensed',sans-serif;color:#ff
 @keyframes carbob{50%{transform:translateY(-1.5px)}}@keyframes carvib{50%{transform:translateY(-.8px)}}
 #tcar.arrive .carbob{animation:carhop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes carhop{40%{transform:translateY(-6px)}}
 #tcar.drop .carbob{animation:cardrop .8s cubic-bezier(.3,1.4,.5,1)}@keyframes cardrop{0%{transform:translateY(-60px);opacity:0}60%{opacity:1}}
-#tcar .cshadow{fill:#00000066}#tcar .cbody{fill:#e0533f;stroke:#2b1714;stroke-width:1.2;stroke-linejoin:round}#tcar .cwin{fill:#bfe6ee;stroke:#2b1714;stroke-width:.8}#tcar .cstripe{fill:#ffd166}
+#tcar .cshadow{fill:#00000066}#tcar .pring{stroke:#1d1410;stroke-width:1}#tcar .pseam{fill:none;stroke:#00000033;stroke-width:1.1}#tcar .ptrail{opacity:0;transition:opacity .2s}#tcar .ptrail path{stroke:#fff3d6;stroke-width:1.6;stroke-linecap:round;opacity:.7}#tcar.driving .ptrail{opacity:1}#tcar.driving .carbob{animation:none}
+.tintro .isurf{animation:isurf 2.4s .3s cubic-bezier(.2,.9,.3,1.15) both}@keyframes isurf{from{transform:translateY(46px)}}.tintro .iripple{transform-origin:0 2px;animation:iripple 2.2s ease-out infinite}@keyframes iripple{from{transform:scale(.6);opacity:1}to{transform:scale(1.5);opacity:0}}
+#tcar .cbody{fill:#e0533f;stroke:#2b1714;stroke-width:1.2;stroke-linejoin:round}#tcar .cwin{fill:#bfe6ee;stroke:#2b1714;stroke-width:.8}#tcar .cstripe{fill:#ffd166}
 #tcar .cball{fill:#d9dde2;stroke:#2b1714;stroke-width:.9}#tcar .crack{fill:#2b1714}#tcar .clight{fill:#fff3b0}
 #tcar .wheel circle{fill:#1d1410;stroke:#cfc6b0;stroke-width:1.1}#tcar .wheel path{stroke:#cfc6b0;stroke-width:.8}#tcar.driving .wheel{animation:none}
 .tmap .clouds{pointer-events:none}.tmap .cloud ellipse{fill:#ffffff}.tmap .cloud{opacity:.55;filter:drop-shadow(0 4px 2px #0004)}
@@ -644,6 +646,8 @@ img,svg{-webkit-user-drag:none}
 #fbtext{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #ffffff2a;background:#0d0705;color:#fff3d6;font:500 15px/1.35 system-ui,sans-serif;padding:10px;resize:vertical;min-height:90px}
 #fbtext:focus{outline:2px solid var(--gold);outline-offset:1px}
 .linkb.fbl{display:block;margin:6px auto 0;font-weight:700}
+/* ===== mini tile (admin watch-all grid) ===== */
+body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{display:none!important}
 </style>
 <div id="table">
 <div class="steps" id="steps"></div>
