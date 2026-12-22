@@ -9,7 +9,7 @@ import { handleApi } from './api.js';
 export { Room, Accounts };
 
 const API = new Set(['/api/ev', '/api/results', '/api/collect', '/api/me/stats', '/api/leaderboard', '/api/admin/summary', '/api/tables', '/api/leagues/near', '/api/league', '/api/social', '/api/profile',
-  '/api/admin/leagues', '/api/admin/live', '/api/daily', '/api/push/key', '/api/push/sub', '/api/push/unsub', '/api/admin/pushtest', '/api/admin/reports', '/api/admin/mod', '/api/report', '/api/admin/history', '/api/hb', '/api/admin/qr', '/api/admin/league', '/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave']);
+  '/api/admin/leagues', '/api/admin/live', '/api/daily', '/api/tour', '/api/push/key', '/api/push/sub', '/api/push/unsub', '/api/admin/pushtest', '/api/admin/reports', '/api/admin/mod', '/api/report', '/api/admin/history', '/api/hb', '/api/admin/qr', '/api/admin/league', '/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave']);
 const CODE_RE = /^[A-Z0-9]{3,14}$/;
 
 export default {

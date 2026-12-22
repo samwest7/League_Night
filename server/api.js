@@ -49,6 +49,18 @@ export async function handleApi(req, env, url) {
     if (user) lb.friends = await acct(env).friendsBoard(user.id, weekStart());
     return json(lb);
   }
+  if (p === '/api/tour') { // City Tour save: signed-in players only
+    if (!user) return json({ error: 'sign in' }, 401);
+    if (req.method === 'GET') return json(await acct(env).tourGet(user.id));
+    if (req.method === 'DELETE') return json({ ok: await acct(env).tourDel(user.id) });
+    if (req.method === 'POST') {
+      const txt = await req.text();
+      if (txt.length > 40000) return json({ error: 'too big' }, 413);
+      let d; try { d = JSON.parse(txt); } catch (e) { return json({ error: 'bad json' }, 400); }
+      if (!d || typeof d !== 'object' || d.v !== 1) return json({ error: 'bad save' }, 400);
+      return json({ ok: await acct(env).tourPut(user.id, d) });
+    }
+  }
   if (p === '/api/daily' && req.method === 'GET') { // today's challenge: machine, leaderboard, your result and streak
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;

@@ -128,6 +128,7 @@ const _endMachine=E.endMachine;
 E.endMachine=function(){setTimeout(()=>{if(S.phase==='over')try{localStorage.removeItem('ln_host');localStorage.removeItem('ln_guest')}catch(e){}},0);_endMachine();
  if(solo()){const me=S.players.find(p=>!p.bot);STATS.best=Math.max(STATS.best,me.ms);
   if(S.phase==='over'){STATS.nights++;const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];if(!w.bot)STATS.wins++}saveStats()}
+ if(S.tour&&S.tour.city){if(S.tour.kind==='champ')S.players.forEach(p=>p.tt=(p.tt||0)+p.ms);if(S.phase==='over')tourRecord()}
  if(S.phase==='over')store.set('ln_save',null)};
 const _takeRow=E.takeRow,_takeDeck=E.takeDeck;
 E.takeRow=function(p,i){const r=_takeRow(p,i);if(r&&!p.bot)snd('take');return r};
@@ -140,6 +141,7 @@ function autoFirstFlip(){
  S.autoFlip=true;setTimeout(()=>{S.autoFlip=false;if(S.phase==='play'&&cur()===p&&!p.bot&&S.takes===0&&S.flips===0&&!S.drained&&canFlip()){E.flip(p);S.fx=S.fx||{t:'flip'};render()}},S.passTo!=null?50:650)}
 function recapMine(r){if(!r)return false;return NET.mode?r.pid===NET.myId:!(S.players[r.pi]&&S.players[r.pi].bot)}
 function showRecapCard(r){
+ if(!$('home').hidden||(S.phase==='over'&&S.tour&&S.tour.city))return;
  const objPts=r.obj.reduce((a,x)=>a+x.p,0),tot=objPts+r.bonus;const box=$('recapc');
  box.innerHTML=`<button class="rcx" aria-label="Close recap">\u00d7</button><div class="rch"><span>${esc(r.name==='You'?'Your':r.name+"'s")} ball ${r.ball}</span><b>+${PK(tot)}</b></div>
  <div class="rcl">${r.obj.map(x=>`<div><span>${esc(x.n)}${x.bp?` <i>+${PK(x.bp)} bonus</i>`:''}</span><b>+${PK(x.p)}</b></div>`).join('')}${r.tilt?`<div class="bad"><span>Tilt: lost a ${PK(r.lost)} bonus</span><b>0</b></div>`:`<div><span>Inlane bonus${r.mult>1?' \u00d72':''}</span><b>+${PK(r.bonus)}</b></div>`}</div>
@@ -279,6 +281,7 @@ function modalHtml(){
   <div class="btns"><button data-a="recapok">${S.players[S.recapP].ballsLeft>1||S.players.some((q,i)=>i!==S.recapP&&q.ballsLeft>0)?'Next player':'See results'}</button></div></div>`}}
  if(S.lzAsk&&myTurnView()){const k=S.flips+':'+S.lzAsk.w+':'+S.deck.length+':'+S.cur;if(ui.lzKey!==k){ui.lzKey=k;ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}}
  if(S.lzAsk&&myTurnView()&&!(ui.lzHold>Date.now()))return{k:'lz',h:`<div class="bh">Tilt incoming!</div><div class="bb"><p>${SH[S.lzAsk.c].n} would tilt you. Use your <b>Death Save</b>? You get one per machine${cur().ballsLeft>1?', so you could save it for a later ball':''}. Taking the tilt loses your ${PK(S.pot*(S.mult||1))} bonus and inlane.</p><div class="btns"><button data-a="lzuse">\u271a Death Save</button><button class="alt" data-a="lzno">Take the tilt</button></div></div>`};
+ if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true;return tourOverModal()}
  if(S.phase==='between'||S.phase==='over'){
   const rows=S.res.map(r=>`<tr><td>#${r.place}</td><td><span class="dot" style="background:${r.color}"></span> ${esc(r.name)}</td><td>${PF(r.ms)}</td><td>+${r.g} LP</td></tr>`).join('');
   const st=`<p><b>League standings</b></p><table>${[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins).map(p=>`<tr><td><span class="dot" style="background:${p.color}"></span> ${esc(p.name)}</td><td>${p.lp} LP</td><td>${p.wins} win${p.wins===1?'':'s'}</td></tr>`).join('')}</table>`;
@@ -368,7 +371,7 @@ function homeHtml(){
   <p class="sub" style="margin:6px 0 0">Add bots?</p><div class="seg">${[0,1,2].map(n=>`<button class="${ui.passBots===n?'on':''}" data-pb="${n}" ${ui.passNames.length+n>4?'disabled':''}>${n}</button>`).join('')}</div>
   <button class="hb pri" data-h="startpass">Start the night<small>${ui.passNames.length+ui.passBots} players</small></button><button class="hb" data-h="toplay">Back</button></div>`;
  if(ui.home==='online')return onlineHtml();
- if(ui.home==='tour')return tourBench();
+ if(ui.home==='tour')return tourMapScreen();if(ui.home==='tourcity')return tourCityHtml();if(ui.home==='tourbench')return tourBench();
  if(ui.home==='editor')return editorHtml();
  if(ui.home==='lobby')return lobbyHtml();
  if(ui.home==='play')return `<div class="hw">${ART}<h1 class="ttl">New game</h1><p class="sub">Three machines make a night</p>
@@ -387,14 +390,14 @@ function homeHtml(){
  return `<div class="hw">${ART}<h1 class="ttl">League Night</h1><p class="sub">A pinball league in a deck of cards</p>
  ${hasSave?`<button class="hb pri" data-h="resume">Resume game<small>${esc(M[saved.order[saved.mi]]?.name||'')} \u00b7 machine ${saved.mi+1}/${saved.nm||3}</small></button><button class="linkb disc" data-h="discard">Discard saved game</button>`:''}
  ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">${so.guest.solo?'Resume game<small>your table on the game server':'Rejoin online game<small>code '+esc(so.guest.code)}</small></button><button class="linkb disc" data-h="discardnet">${so.guest.solo?'Discard it':'Forget this game'}</button>`:'')})()}
- <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>${tourOn()?'<button class="hb tourb" data-h="tour">City Tour <span class="beta">PREVIEW</span><small>only you can see this</small></button>':''}${dailyBtn()}
+ <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>${tourOn()?'<button class="hb tourb" data-h="tour">City Tour <span class="beta">PREVIEW</span><small>'+tourHomeSub()+'</small></button>':''}${dailyBtn()}
  <div class="hrow"><button class="hb" data-h="rules">How to play</button><button class="hb tutt${SET.tutDone?'':' on'}" data-h="tuttoggle" aria-pressed="${!SET.tutDone}">Tutorial<small>${SET.tutDone?'Off':'On'}</small></button></div>
  ${SITE?'<div class="hrow2"><button class="hb sm" data-h="leaders">Leaderboard<small>this week</small></button><button class="hb sm" data-h="collection">Collection<small>'+Object.keys(MYCOL).length+'/'+COLLECTIBLES.length+'</small></button></div><div class="hrow2"><button class="hb sm" data-h="friends">Friends'+(SOC.requests.length+SOC.invites.length?'<span class="badge">'+(SOC.requests.length+SOC.invites.length)+'</span>':'')+'<small>'+(ACCT.signedIn?SOC.friends.filter(f=>f.online).length+' online':'invite and compare')+'</small></button><button class="hb sm" data-h="leagues">Leagues<small>'+((SOC.leagues||[]).length?esc(SOC.leagues[0].name):'local groups')+'</small></button></div>':''}
  ${liveHtml()}<button class="hb setb" data-h="more">\u2699 Settings</button>
  ${acctHtml()}${installHtml()}
  <button class="betab" data-h="changes"><span class="beta">BETA</span> v${APP_V} \u00b7 still in development, expect bugs and frequent changes <u>What\u2019s new</u></button></div>`}
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){document.body.dataset.era='';ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal()}
+function showHome(v){document.body.dataset.era='';{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal()}
 
 // ---- coach (guided first ball)
 const TUT={
@@ -472,7 +475,7 @@ function render(){
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
    return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${p.dsUsed?'\u2620':'\u271a'}</b><em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${p.ms>=100?' lg':''}">${PF(p.ms)}</span></button>`};
   const ballNo=cp.taken+1;
-  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${ERA_NAME[m.era]}</div>`:''}<div class="bball">BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>${SITE&&!NET.spec?`<i class="rktag${S.daily?' dy':NET.ranked?' on':''}">${S.daily?'DAILY':NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
+  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.ranked?' on':''}">${S.daily?'DAILY':NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  document.body.dataset.era=m.era||'dmd';
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
@@ -561,7 +564,7 @@ function render(){
  else{H(mb).innerHTML=`Stop flipping<small>&amp; play cards</small>`;mb.disabled=!myTurn||B||S.takes>0||S.flips===0}
  // pass screen
  const ps=$('pass');if(S.passTo!=null&&S.phase==='play'){ps.hidden=false;H(ps).innerHTML=`<div><h2>Pass to ${esc(S.players[S.passTo].name)}</h2><p>Hand the phone over. Your cards stay hidden until you tap.</p><button data-pass="1">I'm ${esc(S.players[S.passTo].name)}, show my hand</button></div>`}else ps.hidden=true;
- if(S.lastRec&&S.lastRec.n!==ui.recSeen){if(ui.recSeen!=null&&recapMine(S.lastRec))showRecapCard(S.lastRec);ui.recSeen=S.lastRec.n}else if(ui.recSeen==null)ui.recSeen=S.lastRec?S.lastRec.n:0;
+ if(S.lastRec&&S.lastRec.n!==ui.recSeen){if(ui.recSeen!=null&&recapMine(S.lastRec))showRecapCard(S.lastRec);ui.recSeen=S.lastRec.n}else if(ui.recSeen==null)ui.recSeen=S.lastRec?S.lastRec.n:0;if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true}
  showModal();playFx();renderCoach();if(S.phase==='play'&&S.passTo==null&&!ui.modal)autoFirstFlip();if(NET.mode==='host')netSync();if(NET.mode)netAwayCheck();
  // autosave
  clearTimeout(ui.saveT);if(!NET.mode)ui.saveT=setTimeout(()=>{if(S.phase==='play'||S.phase==='between')store.set('ln_save',S)},400)}
@@ -927,6 +930,7 @@ $('mbox').addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
  if(a==='acctdelete'){if(confirm('Delete your League Night account? Your name and sign-in are removed. This can\u2019t be undone.'))acctPost('/api/me/delete').then(()=>{ACCT.signedIn=false;ACCT.user=null;toast('Account deleted');setTimeout(()=>location.reload(),800)});return}
  if(a==='ecshoot'){ui.modal=null;showModal();shootObj(b.dataset.id);return}
+ if(a==='tourgo'||a==='tourback'||a==='tourmapgo'){const k=S.tour&&S.tour.city;ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(a==='tourgo'&&k){ui.tourCity=k;tourPlay(k)}else if(a==='tourmapgo')tourOpen();else{ui.tourCity=k;showHome('tourcity')}return}
  if(a==='bankgo'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id,ui.bankPref==='choose'?'bank':undefined);return}
  if(a==='nudgego'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
  if(a==='ecend'){ui.modal=null;showModal();if(mine())act('end');return}
@@ -961,7 +965,7 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='recapok'){act('recapok')}
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
- else if(a==='next'){if(NET.srv&&NET.room)NET.room.cmd({t:'next'});else if(NET.mode!=='guest')startMachine()}
+ else if(a==='next'){if(NET.srv&&NET.room)NET.room.cmd({t:'next'});else if(NET.mode!=='guest'&&S.phase==='between')startMachine()}
  else if(a==='again'&&NET.soloGame&&!S.daily){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots;netLeave();setS({phase:'setup'});if(!startServerSolo(nb))newGame(['You'],nb)}
  else if(a==='again'&&NET.srv&&NET.room){ui.modal=null;NET.room.cmd({t:'again'});showHome('lobby')}
  else if(a==='again'){ui.modal=null;const wasNet=!!NET.mode;netLeave();setS({phase:'setup'});showHome(wasNet?'main':'play')}
@@ -1012,7 +1016,12 @@ $('home').addEventListener('click',e=>{
  else if(a==='startbots'){if(!startServerSolo(ui.homeBots))newGame(['You'],ui.homeBots)}
  else if(a==='startbotsoff')newGame(['You'],ui.homeBots);
  else if(a==='daily')openDaily();
- else if(a==='tour')showHome('tour');
+ else if(a==='tour'||a==='tourmap')tourOpen();
+ else if(a==='tourcity'){if(!b.dataset.k)return;ui.tourCity=b.dataset.k;showHome('tourcity');$('home').scrollTop=0}
+ else if(a==='tourgo')tourPlay(ui.tourCity||tourGet().at);
+ else if(a==='tourreplay'){const k=ui.tourCity,s=tourCityS(k);if(!confirm('Replay the '+tCity(k).name+' season from night 1?'))return;const w=s.won,tr=s.tries;tourGet().c[k]={night:0,pts:{},sc:{},log:[],qual:null,tries:tr||0,won:w||0};tourSave();showHome('tourcity')}
+ else if(a==='tourreset'){if(confirm('Start the whole City Tour over? Trophies and standings are cleared.')){TOUR=tourNew();tourSave();showHome('tour')}}
+ else if(a==='tourbench')showHome('tourbench');
  else if(a==='tourplay')startTourMachine(b.dataset.k);
  else if(a==='discard'){if(confirm('Discard the saved game?')){store.set('ln_save',null);showHome('main')}}
  else if(a==='discardnet'){store.set('ln_guest',null);try{localStorage.removeItem('ln_guest')}catch(e){}showHome('main')}
@@ -1071,9 +1080,9 @@ function statsWatch(){
  const r=S.lastRec;if(r&&r.n!==ui.seenRec){ui.seenRec=r.n;const p=S.players[r.pi];if(p&&localHumans().includes(p))track('ball',{machine:r.mname,ball:r.ball,score:r.obj.reduce((a,x)=>a+x.p,0)+(r.bonus||0),bonus:r.bonus||0,tilt:r.tilt?1:0,objs:r.obj.map(x=>x.id).filter(Boolean),mode:gameMode()})}
  // a machine just ended
  if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=mach().name;
-  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;if(!NET.mode)postResult({kind:'machine',mode:gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
+  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;if(!NET.mode&&!S.tour)postResult({kind:'machine',mode:gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
-   localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode)postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
+   localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode&&!S.tour)postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
    if(NET.mode&&localHumans().length)gotCollectibles(['online']);
    track('end',{mode:gameMode(),min:Math.round((Date.now()-(ui.g0||Date.now()))/60000),players:S.players.length});flushEv()}}}
 try{window.addEventListener('pagehide',()=>{if(S.phase==='play'&&ui.gid){const p=cur();track('quit',{machine:mach().name,mi:S.mi,ball:p?Math.min(p.taken+1,9):0,who:p&&p.bot?'bot':'human',mode:gameMode()})}flushEv(true)});
@@ -1269,16 +1278,179 @@ function watchTable(code){if(NET.mode&&!confirm('Leave the game you\u2019re in t
 (()=>{const m=/#watch=([A-Za-z0-9]{3,14})/.exec(location.hash);if(!m||!SITE)return;history.replaceState(null,'',location.pathname);setTimeout(()=>watchTable(m[1]),600)})();
 // ---- City Tour (hidden: site owner only while it's being built)
 const tourOn=()=>!!(ACCT.user&&ACCT.user.admin)||store.get('ln_tourdev',false);
-function tourBench(){const city=k=>CITIES.find(c=>c.key===k);
- return `<div class="hw tourw"><h1 class="ttl">City Tour</h1><p class="sub">Preview: test each machine against that city\u2019s rivals. Only you can see this.</p>
- ${CITIES.map(c=>`<div class="tcity"><div class="tch"><b>${esc(c.name)}</b><small>${esc(c.venue)}</small></div><p class="lbnote">${esc(c.blurb)} Rivals: ${c.rivals.map(r=>esc(RIVALS[r].name)).join(', ')}; champion ${esc(RIVALS[c.champ].name)}.</p>
+// ================= CITY TOUR: campaign =================
+// Save shape: {v:1, ts, start, at, unlocked:[city keys], anim:city|null, done, c:{[city]:{night, pts:{}, sc:{}, log:[], qual, tries, won}}}
+const TCOL={hfx:'#3fb8c8',mct:'#f08a3c',sj:'#93a6dc',fct:'#e8b84a'};
+const TOUR_ROUTE=['hfx','mct','sj','fct'];
+let TOUR=null,tourSyncT=null;
+function tourHomeSub(){const t=store.get('ln_tour',null);return t&&t.c&&Object.keys(t.c).length?(t.done?'Maritime champion':'Continue in '+esc(tCity(t.at).name)):'Only you can see this preview'}
+function tourNew(){return{v:1,ts:0,start:Date.now(),at:'hfx',unlocked:['hfx'],anim:null,done:0,c:{}}}
+function tourGet(){if(!TOUR){const t=store.get('ln_tour',null);TOUR=t&&t.v===1?t:tourNew()}return TOUR}
+function tourCityS(k){const t=tourGet();return t.c[k]||(t.c[k]={night:0,pts:{},sc:{},log:[],qual:null,tries:0,won:0})}
+function tourSave(){const t=tourGet();t.ts=Date.now();if(ACCT.signedIn&&ACCT.user)t.uid=ACCT.user.id;store.set('ln_tour',t);
+ if(SITE&&ACCT.signedIn){clearTimeout(tourSyncT);tourSyncT=setTimeout(()=>{fetch('/api/tour',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(t)}).catch(()=>{})},600)}}
+function tourPull(){if(!SITE||!ACCT.signedIn)return Promise.resolve(false);
+ return fetch('/api/tour',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{let loc=tourGet();
+  if(loc.uid&&ACCT.user&&loc.uid!==ACCT.user.id){TOUR=loc=tourNew();store.set('ln_tour',loc)}
+  const srv=j&&j.data&&j.data.v===1?j.data:null;
+  if(srv&&(srv.ts||0)>(loc.ts||0)){TOUR=srv;store.set('ln_tour',TOUR);return true}
+  if(loc.ts&&(!srv||(srv.ts||0)<loc.ts))tourSave();return false}).catch(()=>false)}
+function tourOpen(){tourGet();showHome('tour');tourPull().then(ch=>{if(ch&&/^tour/.test(ui.home||''))showHome(ui.home)})}
+const tCity=k=>CITIES.find(c=>c.key===k);
+const rivalKey=name=>Object.keys(RIVALS).find(k=>RIVALS[k].name===name);
+function tourPhase(k){const c=tCity(k),s=tourCityS(k);if(s.won)return 'done';if(s.night<c.nights)return 'season';return s.qual?'champ':'missed'}
+function tourTable(k){const c=tCity(k),s=tourCityS(k);
+ return ['you'].concat(c.rivals).map(key=>({key,name:key==='you'?tourMe():RIVALS[key].name,pts:s.pts[key]||0,sc:s.sc[key]||0})).sort((a,b)=>b.pts-a.pts||b.sc-a.sc)}
+const tourMe=()=>ACCT.user&&ACCT.user.name?ACCT.user.name:'You';
+const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+
+// ---- portraits: small flat cartoon faces, drawn per rival
+const FACE={you:{sk:1,h:'cap',hc:'#2b6f7a',bg:'#7cc4c8'},marina:{sk:0,h:'long',hc:'#a0482d'},gus:{sk:1,h:'bald',hc:'#9a9a9a',beard:1},pearl:{sk:0,h:'bun',hc:'#e8e4dc',gl:1},mac:{sk:0,h:'captain',hc:'#f2f2f2',beard:1},
+ remi:{sk:2,h:'short',hc:'#1d1410'},chantal:{sk:1,h:'bob',hc:'#5a3a22'},dede:{sk:3,h:'curly',hc:'#1d1410'},josee:{sk:2,h:'long',hc:'#2b1d14'},
+ brick:{sk:1,h:'buzz',hc:'#b4532a',beard:1},sully:{sk:0,h:'beanie',hc:'#3d6b3a'},wren:{sk:4,h:'bob',hc:'#e0b85a'},freddy:{sk:1,h:'beanie',hc:'#c2552b',beard:1,bc:'#c2552b'},
+ ivy:{sk:3,h:'long',hc:'#141010'},theo:{sk:1,h:'short',hc:'#6b4423',gl:1},nadia:{sk:2,h:'bun',hc:'#1d1410'},prof:{sk:0,h:'bald',hc:'#cfcfcf',gl:1,beard:1}};
+const SKIN=['#f6d3b3','#e5b08a','#c48a5c','#8d5a3b','#f2c7a0'];
+function faceSvg(key,cls){const f=FACE[key]||FACE.you;const c=key==='you'?null:Object.values(CITIES).find(x=>x.rivals.includes(key)||x.champ===key);
+ const shirt=c?TCOL[c.key]:'#2b6f7a',bg=f.bg||(c?TCOL[c.key]+'55':'#7cc4c8'),sk=SKIN[f.sk],hc=f.hc;let back='',front='';
+ const fr='<path d="M19,27 C20,16 44,16 45,27 C40,21 35,20 32,20 C27,20 23,21 19,27Z" fill="'+hc+'"/>';
+ if(f.h==='long'){back='<path d="M17,30 C15,12 49,12 47,30 L48,48 L39,44 L39,28 L25,28 L25,44 L16,48Z" fill="'+hc+'"/>';front=fr}
+ else if(f.h==='bob'){back='<path d="M17,30 C16,11 48,11 47,30 L47,39 L17,39Z" fill="'+hc+'"/>';front='<path d="M19,27 C21,16 43,16 45,27 C38,21 26,21 19,27Z" fill="'+hc+'"/>'}
+ else if(f.h==='bun')front=fr+'<circle cx="32" cy="13" r="5.5" fill="'+hc+'"/>';
+ else if(f.h==='short')front='<path d="M19,28 C18,14 46,14 45,28 C43,22 38,19 31,20 C25,20 21,23 19,28Z" fill="'+hc+'"/>';
+ else if(f.h==='buzz')front='<path d="M20,25 C21,15 43,15 44,25 C38,21 26,21 20,25Z" fill="'+hc+'" opacity=".85"/>';
+ else if(f.h==='curly')front=[[22,20],[27,16],[33,15],[39,17],[43,22],[20,26],[44,27]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+hc+'"/>').join('');
+ else if(f.h==='bald')front='<path d="M19,30 C19,24 21,22 22,22 L22,31Z M45,30 C45,24 43,22 42,22 L42,31Z" fill="'+hc+'"/>';
+ else if(f.h==='beanie')front='<path d="M18,25 C18,9 46,9 46,25Z" fill="'+hc+'"/><rect x="17" y="22" width="30" height="5" rx="2.5" fill="'+hc+'" stroke="#00000033"/>';
+ else if(f.h==='captain')front='<path d="M18,21 L46,21 L44,12 C39,8 25,8 20,12Z" fill="#1f2f52"/><rect x="18" y="18" width="28" height="3.5" fill="#e8b84a"/><ellipse cx="32" cy="22.5" rx="16" ry="2.6" fill="#141d33"/><circle cx="32" cy="14" r="2" fill="#e8b84a"/>';
+ else if(f.h==='cap')front='<path d="M18,24 C18,12 46,12 46,24Z" fill="'+hc+'"/><path d="M40,23 L54,25 L52,27 L40,26Z" fill="'+hc+'"/><text x="32" y="22" font-size="7" text-anchor="middle" fill="#fff3d6" font-family="Bungee,sans-serif">LN</text>';
+ const beard=f.beard?'<path d="M20,30 C21,44 43,44 44,30 C41,37 36,38 32,38 C28,38 23,37 20,30Z" fill="'+(f.bc||hc)+'"/>':'';
+ const gl=f.gl?'<g fill="none" stroke="#2b1714" stroke-width="1.4"><circle cx="27" cy="29" r="3.6"/><circle cx="37" cy="29" r="3.6"/><path d="M30.6,29 L33.4,29"/></g>':'';
+ return '<svg class="face '+(cls||'')+'" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="'+bg+'"/><clipPath id="fc'+key+'"><circle cx="32" cy="32" r="32"/></clipPath><g clip-path="url(#fc'+key+')">'+back+
+  '<path d="M8,66 C10,50 21,45 32,45 C43,45 54,50 56,66Z" fill="'+shirt+'"/><rect x="28" y="38" width="8" height="8" fill="'+sk+'"/><circle cx="32" cy="28" r="13" fill="'+sk+'"/>'+beard+
+  '<circle cx="27" cy="29" r="1.7" fill="#2b1714"/><circle cx="37" cy="29" r="1.7" fill="#2b1714"/>'+(f.beard?'':'<path d="M28,34 Q32,37.5 36,34" fill="none" stroke="#2b1714" stroke-width="1.5" stroke-linecap="round"/><circle cx="24" cy="33" r="2" fill="#f08a7a" opacity=".35"/><circle cx="40" cy="33" r="2" fill="#f08a7a" opacity=".35"/>')+gl+front+'</g></svg>'}
+
+// ---- trophies
+function trophySvg(k,won,cls){const c=tCity(k);const g=won?'url(#tg'+k+')':'#4a3a33';
+ return '<svg class="trophy '+(won?'won ':'')+(cls||'')+'" viewBox="0 0 80 96" aria-hidden="true"><defs><linearGradient id="tg'+k+'" x1="0" x2="1"><stop offset="0" stop-color="#b8862a"/><stop offset=".45" stop-color="#ffe08a"/><stop offset="1" stop-color="#c9952f"/></linearGradient></defs>'+
+  '<path d="M18,10 C6,10 4,30 22,36" fill="none" stroke="'+g+'" stroke-width="5"/><path d="M62,10 C74,10 76,30 58,36" fill="none" stroke="'+g+'" stroke-width="5"/>'+
+  '<path d="M16,6 L64,6 L62,24 C60,40 50,48 40,50 C30,48 20,40 18,24Z" fill="'+g+'"/><rect x="36" y="49" width="8" height="14" fill="'+g+'"/><path d="M24,63 L56,63 L60,74 L20,74Z" fill="'+g+'"/>'+
+  '<rect x="16" y="74" width="48" height="16" rx="2" fill="'+(won?'#3a2418':'#3a2c27')+'"/><text x="40" y="85" font-size="7.5" text-anchor="middle" fill="'+(won?'#ffe08a':'#7a6a62')+'" font-family="Bungee,sans-serif">'+esc(c.name.toUpperCase())+'</text>'+
+  (won?'<path d="M28,14 L32,30" stroke="#fff8" stroke-width="3" stroke-linecap="round"/><text x="40" y="34" font-size="13" text-anchor="middle" fill="#8a5a12" font-family="Bungee,sans-serif">'+(TOUR_ROUTE.indexOf(k)+1)+'</text>':'<text x="40" y="34" font-size="14" text-anchor="middle" fill="#6a5a52" font-family="Bungee,sans-serif">?</text>')+'</svg>'}
+
+// ---- the map of the Maritimes
+const MAP_LAND={nb:'M0,30 C30,22 60,10 100,14 C130,18 150,8 175,16 C195,24 190,40 205,50 C215,60 205,80 214,95 C220,110 222,130 232,146 L226,156 C214,154 206,162 196,166 C176,176 160,184 140,192 C120,200 100,206 80,210 C60,214 40,220 20,226 L0,230 Z',
+ ns:'M226,156 L232,146 C250,148 268,150 288,146 C310,142 330,140 348,130 C360,122 372,108 386,100 C396,96 402,104 398,116 C392,132 378,146 362,158 C356,180 350,200 344,214 C338,232 326,244 306,254 C280,266 250,276 220,286 C196,294 170,300 150,298 C138,294 136,282 144,272 C160,258 178,244 196,226 C208,212 214,196 218,180 C220,170 222,162 226,156 Z',
+ pei:'M262,112 C280,104 300,108 318,102 C334,98 346,104 340,112 C326,118 306,116 290,122 C276,126 258,122 262,112 Z',
+ me:'M0,230 L20,226 C30,240 26,262 12,274 L0,280 Z',qc:'M0,0 L150,0 C120,8 70,6 30,12 C16,15 6,20 0,22 Z'};
+const mapPt=k=>{const c=tCity(k);return[c.x*400,c.y*300]};
+function routeD(a,b){const[x1,y1]=mapPt(a),[x2,y2]=mapPt(b);const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1;const cx=mx-dy*.22,cy=my+dx*.22;return`M${x1.toFixed(1)},${y1.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`}
+function mapSvg(t){const anim=t.anim;let segs='',pins='';
+ for(let i=0;i<TOUR_ROUTE.length-1;i++){const a=TOUR_ROUTE[i],b=TOUR_ROUTE[i+1],d=routeD(a,b),open=t.unlocked.includes(b);
+  if(open&&anim===b)segs+=`<mask id="rm${i}"><path d="${d}" pathLength="1" class="rdraw" stroke="#fff" stroke-width="10" fill="none"/></mask><path d="${d}" class="route rnew" mask="url(#rm${i})"/><circle r="5.5" class="rball"><animateMotion dur="2.4s" begin="0.5s" fill="freeze" path="${d}" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .4 1"/></circle>`;
+  else segs+=`<path d="${d}" class="route ${open?'':'rlock'}"/>`}
+ TOUR_ROUTE.forEach((k,i)=>{const c=tCity(k),[x,y]=mapPt(k),s=t.c[k]||{},open=t.unlocked.includes(k),st=s.won?'won':!open?'lock':t.at===k?'cur':'open';
+  const left=x>300,lx=left?-14:14,anc=left?'end':'start';
+  pins+=`<g class="pin st-${st}${anim===k?' popin':''}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" data-h="${open?'tourcity':''}" data-k="${k}" style="--pc:${TCOL[k]}">${st==='cur'?'<circle r="11" class="pulse"/>':''}<circle r="11" class="pb"/><circle r="4" class="pd"/>
+   ${st==='won'?'<path d="M-5,-21 L5,-21 L4,-15 C3,-12 -3,-12 -4,-15Z M-1.5,-12 h3 v3 h-3Z M-4,-9 h8 v2 h-8Z" class="ptro"/>':''}${st==='lock'?'<path d="M-3.5,-1 v-2 a3.5,3.5 0 0 1 7,0 v2 M-5,-1 h10 v6 h-10Z" class="plock"/>':''}
+   <text x="${lx}" y="-2" text-anchor="${anc}" class="pn">${esc(c.name)}</text><text x="${lx}" y="9" text-anchor="${anc}" class="pv">${esc(c.venue)}</text></g>`});
+ return `<svg class="tmap" viewBox="0 0 400 300" role="img" aria-label="Map of the Maritimes tour route"><defs><pattern id="wv" width="24" height="12" patternUnits="userSpaceOnUse"><path d="M0,8 q6,-5 12,0 t12,0" fill="none" stroke="#ffffff14" stroke-width="1.2"/></pattern>
+  <filter id="ls" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#06222b" flood-opacity=".6"/></filter></defs>
+  <rect width="400" height="300" class="water"/><rect width="400" height="300" fill="url(#wv)"/>
+  <g filter="url(#ls)"><path d="${MAP_LAND.qc}" class="land far"/><path d="${MAP_LAND.me}" class="land far"/><path d="${MAP_LAND.nb}" class="land"/><path d="${MAP_LAND.ns}" class="land"/><path d="${MAP_LAND.pei}" class="land"/></g>
+  <text x="96" y="66" class="prov">NEW BRUNSWICK</text><text x="268" y="214" class="prov" transform="rotate(-27 268 214)">NOVA SCOTIA</text><text x="300" y="94" class="prov sm">P.E.I.</text>
+  <text x="150" y="236" class="sea" transform="rotate(-26 150 236)">Bay of Fundy</text><text x="300" y="44" class="sea">Gulf of St. Lawrence</text><text x="318" y="288" class="sea">Atlantic Ocean</text><text x="4" y="246" class="sea sm">MAINE</text>
+  <g transform="translate(70,276)" class="compass"><circle r="13"/><path d="M0,-17 L4,0 L0,4 L-4,0Z" class="cn"/><path d="M0,17 L4,0 L0,-4 L-4,0Z"/><text y="-20" text-anchor="middle">N</text></g>
+  ${segs}${pins}</svg>`}
+
+function tourMapScreen(){const t=tourGet();const anim=t.anim;if(anim)setTimeout(()=>{if(TOUR&&TOUR.anim===anim){TOUR.anim=null;tourSave()}},3500);
+ const won=TOUR_ROUTE.filter(k=>t.c[k]&&t.c[k].won).length;const cur=tCity(t.at),cs=tourCityS(t.at),ph=tourPhase(t.at);
+ const curLine=t.done?'You conquered the Maritimes. Replay any city for fun.':ph==='season'?`League night ${cs.night+1} of ${cur.nights}`+(cs.night?` \u00b7 you\u2019re ${ord(tourTable(t.at).findIndex(r=>r.key==='you')+1)}`:''):ph==='champ'?`Champion match vs ${RIVALS[cur.champ].name}`:ph==='missed'?'Season over: replay to qualify':'City won';
+ const stops=TOUR_ROUTE.map((k,i)=>{const c=tCity(k),s=t.c[k]||{},open=t.unlocked.includes(k);const chip=s.won?'<i class="tchip won">TROPHY</i>':!open?'<i class="tchip">LOCKED</i>':t.at===k?'<i class="tchip cur">NOW PLAYING</i>':'<i class="tchip">OPEN</i>';
+  return `<button class="tstop${open?'':' locked'}" ${open?`data-h="tourcity" data-k="${k}"`:'disabled'} style="--pc:${TCOL[k]}"><span class="tsn">${i+1}</span><span class="tst"><b>${esc(c.name)}</b><small>${open?esc(c.venue)+' \u00b7 '+c.machines.length+' machines':'Win '+esc(tCity(TOUR_ROUTE[i-1]).name)+' to unlock'}</small></span>${chip}</button>`}).join('');
+ return `<div class="hw tourw"><div class="thead"><div class="tkick">MARITIME PINBALL LEAGUE</div><h1 class="tttl">City Tour</h1><div class="tsub">${won}/4 cities \u00b7 ${TOUR_MACHINES.length} machines \u00b7 16 rivals</div></div>
+  <div class="tmapcard">${mapSvg(t)}${anim?`<div class="tunlock" style="--pc:${TCOL[anim]}"><small>NEW CITY UNLOCKED</small><b>${esc(tCity(anim).name)}</b></div>`:''}</div>
+  ${t.done?'':`<button class="tcur" data-h="tourcity" data-k="${t.at}" style="--pc:${TCOL[t.at]}"><span class="tcurl"><small>NEXT UP \u00b7 ${esc(cur.name.toUpperCase())}</small><b>${esc(cur.venue)}</b><em>${curLine}</em></span><span class="tgo">Enter \u203a</span></button>`}
+  <div class="tstops">${stops}</div>
+  <div class="tshelf"><div class="tshl">Trophy shelf</div><div class="tshr">${TOUR_ROUTE.map(k=>trophySvg(k,!!(t.c[k]&&t.c[k].won))).join('')}</div></div>
+  <div class="tfoot"><button class="hb" data-h="back">Back</button><button class="lnk" data-h="tourreset">Start the tour over</button>${ACCT.user&&ACCT.user.admin?'<button class="lnk" data-h="tourbench">Machine test bench</button>':''}</div>
+  <p class="lbnote tsave">${SITE&&ACCT.signedIn?'Progress is saved to your account.':'Progress is saved on this device. Sign in to keep it across devices.'}</p></div>`}
+
+function tourCityHtml(){const k=ui.tourCity||tourGet().at,c=tCity(k),s=tourCityS(k),ph=tourPhase(k),t=tourGet();const ch=RIVALS[c.champ];
+ const pips=Array.from({length:c.nights},(_,i)=>`<span class="tpip ${i<s.night?'done':i===s.night&&ph==='season'?'now':''}">${i+1}</span>`).join('<i class="tpl"></i>')+`<i class="tpl"></i><span class="tpip crown ${ph==='champ'?'now':s.won?'done':''}">\u265B</span>`;
+ const mcard=mk=>{const m=tourMachine(mk);return `<div class="tmini era-${m.era}" style="--mc:${m.col}"><span class="tmart">${tourArt(m)}</span><span><b>${esc(m.name)}</b><small>${m.year} \u00b7 ${ERA_NAME[m.era]}</small></span></div>`};
+ const saved=store.get('ln_save',null),cont=saved&&saved.tour&&saved.tour.city===k&&saved.phase!=='over';
+ let cta;
+ if(ph==='season'){const mk=c.machines[s.night%c.machines.length],m=tourMachine(mk);
+  cta=`<div class="tcta"><div class="tctah"><small>LEAGUE NIGHT ${s.night+1} OF ${c.nights}</small><b>Tonight\u2019s machine</b></div>
+   <div class="tmbig era-${m.era}" style="--mc:${m.col}"><span class="tmart">${tourArt(m)}</span><span class="tmtx"><b>${esc(m.name)}</b><small>${m.year} \u00b7 ${ERA_NAME[m.era]}</small><em>${esc(m.blurb)}</em></span></div>
+   <div class="tvs"><span class="tfaces">${faceSvg('you')}${c.rivals.map(r=>faceSvg(r)).join('')}</span><span>You vs ${c.rivals.map(r=>esc(RIVALS[r].name)).join(', ')}</span></div>
+   <button class="hb pri tplay" data-h="tourgo">${cont?'Continue tonight\u2019s game':'Play League Night '+(s.night+1)}</button></div>`}
+ else if(ph==='champ')cta=`<div class="tcta champ"><div class="tctah"><small>YOU QUALIFIED</small><b>Champion match</b></div>
+   <div class="tversus"><div>${faceSvg('you','big')}<b>${esc(tourMe())}</b></div><i>VS</i><div class="tcrown">${faceSvg(c.champ,'big')}<b>${esc(ch.name)}</b><small>${esc(c.name)} champion</small></div></div>
+   <p class="tquote">\u201c${esc(ch.style)}.\u201d</p><p class="lbnote">Head to head on all ${c.machines.length} machines. Most league points takes the ${esc(c.name)} trophy.${s.tries?` Attempts so far: ${s.tries}.`:''}</p>
+   <button class="hb pri tplay" data-h="tourgo">${cont?'Continue the match':s.tries?'Rematch':'Play the champion match'}</button></div>`;
+ else if(ph==='missed'){const pl=tourTable(k).findIndex(r=>r.key==='you')+1;cta=`<div class="tcta"><div class="tctah"><small>SEASON OVER</small><b>You finished ${ord(pl)}</b></div><p class="lbnote">Only the top 2 qualify for the champion match. Run the season again: your rivals are waiting.</p><button class="hb pri tplay" data-h="tourreplay">Replay the season</button></div>`}
+ else{const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];cta=`<div class="tcta won"><div class="tctah"><small>CITY CHAMPION</small><b>${esc(c.name)} is yours</b></div><div class="twon">${trophySvg(k,true,'big')}</div><p class="lbnote">Won ${new Date(s.won).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}${s.tries>1?` after ${s.tries} tries`:''}.</p>${nx?`<button class="hb pri tplay" data-h="tourcity" data-k="${nx}">Next stop: ${esc(tCity(nx).name)} \u203a</button>`:''}<button class="lnk" data-h="tourreplay">Replay this season for fun</button></div>`}
+ const tb=tourTable(k);const rows=tb.map((r,i)=>`<tr class="${r.key==='you'?'me':''}${i===1?' qline':''}"><td class="trk">${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.name)}${i<2&&s.night>0?'<i class="tq">Q</i>':''}</td><td class="tpt">${r.pts}<small>LP</small></td><td class="tsc">${PK(r.sc)}</td></tr>`).join('');
+ const rv=c.rivals.map(r=>`<div class="trv">${faceSvg(r)}<span><b>${esc(RIVALS[r].name)}</b><em>${esc(RIVALS[r].style)}</em></span></div>`).join('');
+ return `<div class="hw tourw tcityw" style="--pc:${TCOL[k]}"><button class="tback" data-h="tourmap">\u2039 Map</button>
+  <div class="thero"><div class="tcityn">${esc(c.name.toUpperCase())}</div><div class="neon">${esc(c.venue)}</div><p>${esc(c.blurb)}</p><div class="tpips">${pips}</div></div>
+  ${cta}
+  <div class="tsec"><div class="tsech">Season standings<small>${s.night}/${c.nights} nights \u00b7 top 2 qualify</small></div><table class="tstand">${rows}</table></div>
+  <div class="tsec"><div class="tsech">The regulars</div><div class="trvs">${rv}<div class="trv champ">${faceSvg(c.champ)}<span><b>\u265B ${esc(ch.name)}</b><em>${esc(c.name)} champion. ${esc(ch.style)}</em></span></div></div></div>
+  <div class="tsec"><div class="tsech">Machines at ${esc(c.venue)}</div><div class="tminis">${c.machines.map(mcard).join('')}</div></div>
+  ${t.unlocked.length<2&&!s.night?'<p class="lbnote">Each league night is one game on one machine against the three regulars. League points add up over the season. Finish top 2 and you face the city champion.</p>':''}</div>`}
+
+function tourBench(){
+ return `<div class="hw tourw"><button class="tback" data-h="tourmap">\u2039 Map</button><h1 class="ttl">Machine test bench</h1><p class="sub">Play any tour machine once against that city\u2019s rivals. Doesn\u2019t affect tour progress.</p>
+ ${CITIES.map(c=>`<div class="tcity"><div class="tch"><b>${esc(c.name)}</b><small>${esc(c.venue)}</small></div>
   ${c.machines.map(k=>{const m=tourMachine(k);return `<button class="tmach era-${m.era}" data-h="tourplay" data-k="${k}" style="--mc:${m.col}"><span class="tmart">${tourArt(m)}</span><span class="tmtx"><b>${esc(m.name)}</b><small>${m.year} \u00b7 ${ERA_NAME[m.era]}</small><em>${esc(m.blurb)}</em></span></button>`}).join('')}</div>`).join('')}
- <button class="hb" data-h="back">Back</button></div>`}
+ <button class="hb" data-h="tourmap">Back</button></div>`}
 function tourArt(m){const keep=S.cm;S.cm={name:m.name,key:m.key};try{return machArt(m.name)}finally{S.cm=keep}}
-function startTourMachine(k){const mi=TOUR_MACHINES.findIndex(m=>m.key===k);const m=TOUR_MACHINES[mi];const c=CITIES.find(x=>x.key===m.city);clearTimeout(timer);
- const ps=[{name:'You',bot:false,color:PCOL[0]}].concat(c.rivals.map((r,i)=>({name:RIVALS[r].name,bot:true,color:PCOL[i+1],bold:RIVALS[r].bold,cap:RIVALS[r].cap})));
- createGame(ps,{mdefs:TOUR_MACHINES,machines:[mi],nm:1,bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus});
- S.tour={k};S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;render()}
+function tourBegin(ps,mis,tour){clearTimeout(timer);
+ createGame(ps,{mdefs:TOUR_MACHINES,machines:mis,nm:mis.length,bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus});
+ S.tour=tour;S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;ui.recSeen=0;ui.seenM={};$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)}
+const rivalP=(r,i)=>({name:RIVALS[r].name,bot:true,color:PCOL[(i%3)+1],bold:RIVALS[r].bold,cap:RIVALS[r].cap});
+function startTourMachine(k){const mi=TOUR_MACHINES.findIndex(m=>m.key===k);const c=tCity(TOUR_MACHINES[mi].city);
+ tourBegin([{name:'You',bot:false,color:PCOL[0]}].concat(c.rivals.map(rivalP)),[mi],{k,test:1})}
+function tourPlay(k){const c=tCity(k),s=tourCityS(k),ph=tourPhase(k);const sv=store.get('ln_save',null);
+ if(sv&&sv.players&&sv.tour&&sv.tour.city===k&&sv.phase!=='over'){setS(sv);S.passTo=S.passTo??null;ui.seenM={};$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,600);return}
+ if(sv&&sv.players&&!sv.tour&&sv.phase!=='over'&&!confirm('Starting a tour game replaces your saved game. Continue?'))return;
+ const me={name:tourMe(),bot:false,color:PCOL[0]};const idx=mk=>TOUR_MACHINES.findIndex(m=>m.key===mk);
+ if(ph==='season'){const mk=c.machines[s.night%c.machines.length];tourBegin([me].concat(c.rivals.map(rivalP)),[idx(mk)],{city:k,kind:'night',night:s.night,k:mk})}
+ else if(ph==='champ')tourBegin([me,Object.assign(rivalP(c.champ,0),{color:'#ffd166'})],c.machines.map(idx),{city:k,kind:'champ'})}
+function tourRecord(){const T=S.tour;if(!T||!T.city||T.rec)return;T.rec=1;const k=T.city,c=tCity(k),s=tourCityS(k),t=tourGet();
+ const key=p=>p.bot?rivalKey(p.name):'you';
+ if(T.kind==='night'){if(T.night!==s.night){return}
+  const res=S.players.map(p=>({key:key(p),lp:p.lp,ms:p.ms})).sort((a,b)=>b.lp-a.lp||b.ms-a.ms);
+  T.before=tourTable(k).map(r=>r.key);
+  res.forEach(r=>{s.pts[r.key]=(s.pts[r.key]||0)+r.lp;s.sc[r.key]=(s.sc[r.key]||0)+r.ms});
+  s.log.push({n:s.night,mk:T.k,res,ts:Date.now()});s.night++;
+  if(s.night>=c.nights)s.qual=tourTable(k).findIndex(r=>r.key==='you')<2;
+  tourSave();track('tour',{city:k,night:T.night,place:1+res.findIndex(r=>r.key==='you')});return}
+ if(T.kind==='champ'){const me=S.players.find(p=>!p.bot),ch=S.players.find(p=>p.bot);s.tries=(s.tries||0)+1;
+  const win=me.lp!==ch.lp?me.lp>ch.lp:me.wins!==ch.wins?me.wins>ch.wins:(me.tt||0)>=(ch.tt||0);T.win=win;T.score=[me.lp,ch.lp];
+  if(win){s.won=Date.now();const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];if(nx){if(!t.unlocked.includes(nx))t.unlocked.push(nx);t.at=nx;t.anim=nx}else t.done=Date.now()}
+  tourSave();track('tour',{city:k,champ:1,win:win?1:0})}}
+function confettiHtml(){const cols=['#ffd166','#ef476f','#06d6a0','#7cc4c8','#b9a3ff','#f08a3c'];let h='';for(let i=0;i<34;i++)h+=`<i style="left:${(i*29)%100}%;background:${cols[i%6]};animation-delay:${((i*7)%20)/10}s;animation-duration:${2.2+(i%5)*.35}s;transform:rotate(${i*37}deg)"></i>`;return `<div class="confetti">${h}</div>`}
+function tourOverModal(){const T=S.tour,k=T.city,c=tCity(k),s=tourCityS(k);
+ if(T.kind==='night'){const n=(T.night||0)+1,m=tourMachine(T.k);
+  const res=S.players.map(p=>({p,key:p.bot?rivalKey(p.name):'you'})).sort((a,b)=>b.p.lp-a.p.lp||b.p.ms-a.p.ms);
+  const rows=res.map((r,i)=>`<tr class="${r.key==='you'?'me':''}"><td>#${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.p.name)}</td><td>${PF(r.p.ms)}</td><td>+${r.p.lp} LP</td></tr>`).join('');
+  const before=T.before||[];const tb=tourTable(k);
+  const st=tb.map((r,i)=>{const b=before.indexOf(r.key),mv=b<0||b===i?'':b>i?'<i class="mvu">\u25B2</i>':'<i class="mvd">\u25BC</i>';return `<tr class="${r.key==='you'?'me':''}${i===1?' qline':''}"><td>${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.name)} ${mv}</td><td>${r.pts} LP</td></tr>`}).join('');
+  const over=s.night>=c.nights,myPl=tb.findIndex(r=>r.key==='you')+1;
+  const msg=!over?`<p class="tnext">Next: League Night ${s.night+1} on <b>${esc(tourMachine(c.machines[s.night%c.machines.length]).name)}</b>.</p>`:s.qual?`<div class="tqual">You qualified in ${ord(myPl)}! Next: the champion match against <b>${esc(RIVALS[c.champ].name)}</b>.</div>`:`<div class="tmiss">You finished ${ord(myPl)}. Only the top 2 qualify. Replay the season to try again.</div>`;
+  return{k:'tourover'+n,h:`<div class="bh">Night ${n}: ${esc(m.name)}</div><div class="bb"><table class="tres">${rows}</table><p><b>${esc(c.name)} season standings</b> \u00b7 ${s.night}/${c.nights} nights</p><table class="tres">${st}</table>${msg}
+   <div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+ const ch=RIVALS[c.champ],sc=T.score||[0,0];
+ if(T.win){const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];
+  return{k:'tourwin',h:`<div class="bh twinh">${nx?esc(c.name)+' champion!':'Maritime champion!'}</div><div class="bb twinb">${confettiHtml()}<div class="twon">${trophySvg(k,true,'big')}</div>
+   <p class="tbig">You beat <b>${esc(ch.name)}</b> ${sc[0]}\u2013${sc[1]}.</p><p class="lbnote">${nx?`The ${esc(c.name)} trophy is on your shelf. ${esc(tCity(nx).name)} is open: ${esc(tCity(nx).venue)} awaits.`:'You won every city on the tour. The full Maritime Championship tournament at Flippins arrives in a coming update.'}</p>
+   <div class="btns"><button data-a="tourmapgo">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Back to the map'}</button></div></div>`}}
+ return{k:'tourlose',h:`<div class="bh">${esc(ch.name)} keeps the title</div><div class="bb"><div class="tversus sm"><div>${faceSvg('you','big')}<b>${sc[0]} LP</b></div><i>VS</i><div class="tcrown">${faceSvg(c.champ,'big')}<b>${sc[1]} LP</b></div></div>
+  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+
 // ---- installable app (PWA)
 let INSTALL=null;
 const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};

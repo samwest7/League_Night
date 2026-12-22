@@ -38,6 +38,7 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY AUTOINCREMENT, src INTEGER, dst INTEGER, room TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS leagues (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, venue TEXT, lat REAL, lng REAL, radius REAL, night TEXT, goal_n INTEGER, jkey TEXT, created INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS tour (uid INTEGER PRIMARY KEY, data TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS dailies (day TEXT, who TEXT, uid INTEGER, name TEXT, code TEXT, score INTEGER DEFAULT 0, done INTEGER DEFAULT 0, ts INTEGER, PRIMARY KEY (day, who))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pushsubs (endpoint TEXT PRIMARY KEY, uid INTEGER, p256dh TEXT, auth TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS blocks (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
@@ -87,6 +88,11 @@ export class Accounts extends DurableObject {
     }
     return { ok: true, deltas, ratings };
   }
+
+  // ---- City Tour progress (one save per account)
+  async tourGet(uid) { const r = this.q('SELECT data, ts FROM tour WHERE uid = ?', uid)[0]; return r ? { data: JSON.parse(r.data), ts: r.ts } : { data: null, ts: 0 }; }
+  async tourPut(uid, data) { this.sql.exec('INSERT INTO tour (uid, data, ts) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET data = excluded.data, ts = excluded.ts', uid, JSON.stringify(data), Date.now()); return true; }
+  async tourDel(uid) { this.sql.exec('DELETE FROM tour WHERE uid = ?', uid); return true; }
 
   // ---- daily challenge: the first table someone starts each day is their official try
   async dailyStart(day, who, uid, name, code) {
