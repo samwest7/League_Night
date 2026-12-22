@@ -478,6 +478,34 @@ export class Accounts extends DurableObject {
     return this.q('SELECT code, info, ts FROM pub ORDER BY ts').map((r) => Object.assign({ code: r.code }, JSON.parse(r.info)));
   }
 
+  // ---- activity feed (admin): the big moments, newest first
+  async adminFeed(now, colNames) {
+    const since = now - 14 * 864e5, out = [];
+    const names = {}, made = {}; for (const u of this.q('SELECT id, name, created FROM users')) { names[u.id] = u.name; made[u.id] = u.created; }
+    const who = (uid, dev) => (uid ? names[uid] || 'Player ' + uid : 'Guest ' + String(dev || '').slice(1, 5));
+    const cn = (k) => colNames[k] || k;
+    const add = (ts, kind, icon, text, sub) => out.push({ ts, kind, icon, text, sub: sub || '' });
+    for (const u of this.q('SELECT id, name, created FROM users WHERE created > ?', since)) add(u.created, 'player', '\u{1F389}', `${u.name} signed up with Google`, 'New account');
+    for (const r of this.q('SELECT uid, k, ts FROM collect WHERE ts > ?', since)) add(r.ts, 'milestone', /^st\d/.test(r.k) ? '\u{1F525}' : /^tour_/.test(r.k) ? '\u{1F3C6}' : '\u2605', `${who(r.uid)} earned ${cn(r.k)}`, 'Collectible');
+    // guests' collectibles, City Tour wins and new players come from the event log
+    const firsts = {};
+    for (const r of this.q("SELECT dev, MIN(ts) AS f FROM events WHERE dev IS NOT NULL GROUP BY dev HAVING f > ?", since)) firsts[r.dev] = r.f;
+    for (const e of this.q("SELECT ts, uid, dev, t, d FROM events WHERE ts > ? AND t IN ('collect','tour','open') ORDER BY ts", since)) {
+      let d = {}; try { d = JSON.parse(e.d || '{}'); } catch {}
+      if (e.t === 'collect' && !e.uid) for (const k of d.keys || []) add(e.ts, 'milestone', '\u2605', `${who(null, e.dev)} earned ${cn(k)}`, 'Collectible \u00b7 guest');
+      if (e.t === 'tour' && d.champ && d.win) add(e.ts, 'milestone', '\u{1F3C6}', `${who(e.uid, e.dev)} won the ${({ hfx: 'Halifax', mct: 'Moncton', sj: 'Saint John', fct: 'Fredericton' })[d.city] || d.city} league`, 'City Tour');
+      if (e.t === 'tour' && d.cs && d.stage === 'won') add(e.ts, 'milestone', '\u265B', `${who(e.uid, e.dev)} became Maritime Champion`, 'City Tour');
+      if (e.t === 'open' && firsts[e.dev] && e.ts - firsts[e.dev] < 6e4 && (firsts[e.dev] = 0) === 0 && !(e.uid && made[e.uid] < e.ts - 864e5)) add(e.ts, 'player', '\u{1F44B}', `New player: ${who(e.uid, e.dev)}`, (d.standalone ? 'home screen app' : 'browser') + (d.ios ? ' \u00b7 iPhone' : ''));
+    }
+    for (const r of this.q('SELECT day, name, score, ts FROM dailies WHERE done = 1 AND ts > ?', since)) add(r.ts, 'challenge', '\u{1F4C5}', `${r.name} played the daily: ${(r.score * 10).toLocaleString('en-US')}K`, 'Daily ' + r.day);
+    for (const r of this.q('SELECT r.ts, r.score, w.name, r.week FROM weekly_runs r JOIN weeklies w ON w.week = r.week AND w.who = r.who WHERE r.done = 1 AND r.ts > ?', since)) add(r.ts, 'challenge', '\u{1F5D3}', `${r.name} played the weekly: ${(r.score * 10).toLocaleString('en-US')}K`, 'Weekly');
+    for (const r of this.q('SELECT ts, uid, dev, rating, cat, text FROM feedback WHERE ts > ?', since)) add(r.ts, 'feedback', '\u{1F4AC}', `Feedback from ${who(r.uid, r.dev)}${r.text ? ': \u201c' + String(r.text).slice(0, 120) + '\u201d' : ''}`, [r.cat, r.rating ? r.rating + '/5' : ''].filter(Boolean).join(' \u00b7 '));
+    for (const r of this.q('SELECT src, dst, reason, ts FROM reports WHERE ts > ?', since)) add(r.ts, 'feedback', '\u{1F6A9}', `${who(r.src)} reported ${who(r.dst)}`, String(r.reason || '').slice(0, 80));
+    for (const r of this.q('SELECT a, b, ts FROM friends WHERE a < b AND ts > ?', since)) add(r.ts, 'player', '\u{1F91D}', `${who(r.a)} and ${who(r.b)} are now friends`, 'Friends');
+    out.sort((a, b) => b.ts - a.ts);
+    return { items: out.slice(0, 400) };
+  }
+
   // ---- player journeys (admin): who came, how far they got, where they stopped
   // A person is an account ('u12') or, for guests, a device ('pab12'). A device's guest history
   // joins the account once it signs in on that device.

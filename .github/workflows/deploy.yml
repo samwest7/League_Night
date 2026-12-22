@@ -29,6 +29,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -74,6 +75,8 @@ jobs:
           tail -20 /tmp/wr.txt >> $LOG; echo "wrangler exit: $RC" >> $LOG
           [ $RC = 0 ] || exit 1
           if [ -n "$GOOGLE_CLIENT_SECRET" ]; then printf '%s' "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET > /tmp/ws.txt 2>&1; echo "google secret put exit: $?" >> $LOG; fi
+          # read-only analytics token for the dashboard's usage panel (optional)
+          if [ -n "$CF_ANALYTICS_TOKEN" ]; then printf '%s' "$CF_ANALYTICS_TOKEN" | npx wrangler secret put CF_ANALYTICS_TOKEN > /tmp/ws2.txt 2>&1; echo "analytics token put exit: $?" >> $LOG; fi
 
       - name: Connect flippergames.ca to the Worker
         continue-on-error: true

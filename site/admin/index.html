@@ -43,9 +43,21 @@ a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:
 .ses{margin:10px 0 0}.ses>b{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
 .tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line)}.tl li{position:relative;padding:2px 0 2px 8px;font-size:13px}.tl li::before{content:'';position:absolute;left:-19px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--k,#c9b89c)}
 .tl li time{color:var(--muted);font-size:11px;margin-right:6px;font-variant-numeric:tabular-nums}.tl li.hi{font-weight:600}.tl li.bad{color:var(--b)}
+.topgrid{display:grid;grid-template-columns:minmax(320px,1.4fr) minmax(280px,1fr);gap:12px;max-width:1100px;margin-bottom:6px}@media(max-width:760px){.topgrid{grid-template-columns:1fr}}
+.feed{max-height:420px;overflow:auto;margin:0 -4px}.fi{display:grid;grid-template-columns:28px 1fr auto;gap:6px;align-items:start;padding:6px 4px;border-bottom:1px solid var(--line)}.fi:last-child{border:0}
+.fi .ic{font-size:18px;line-height:1.2;text-align:center}.fi .tx{font-size:14px;line-height:1.3}.fi .tx small{display:block;color:var(--muted);font-size:12px}.fi time{font-size:11px;color:var(--muted);white-space:nowrap}
+.fi.new{background:#fff7e0}.fi.new .tx::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--b);margin-right:6px;vertical-align:1px}
+.fday{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);padding:8px 4px 2px}
+#feedn b{background:var(--b);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;letter-spacing:0;margin-left:4px}
+.fchips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}.fchips button{border-radius:999px;padding:3px 10px;border:1px solid var(--line);background:#fff;cursor:pointer;font:600 12px system-ui}.fchips button.on{background:var(--gold);border-color:var(--gold)}
+.um{margin:8px 0}.um .ul{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px}.um .ul b{font-variant-numeric:tabular-nums}.um .ub{height:10px;border-radius:999px;background:#eadfca;overflow:hidden}.um .ub i{display:block;height:100%;border-radius:999px;background:var(--a)}
+.um.warn .ub i{background:#d99a1f}.um.bad .ub i{background:var(--b)}.um small{color:var(--muted);font-size:11px}
+.uwk{display:flex;gap:3px;align-items:flex-end;height:46px;margin-top:6px}.uwk i{flex:1;background:var(--gold);border-radius:3px 3px 0 0;min-height:2px}.uwkl{display:flex;gap:3px;font-size:10px;color:var(--muted)}.uwkl span{flex:1;text-align:center}
 </style></head><body>
 <h1>Flipper Games dashboard</h1><p class="sub" id="sub">Loading…</p>
-<h1 style="margin-top:6px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small> <a class="btn" style="font-size:12px;padding:4px 10px;vertical-align:4px;text-decoration:none;display:inline-block" href="/admin/watch/">📺 Watch all tables</a> <button class="btn sec" style="font-size:12px;padding:4px 10px;vertical-align:4px" id="pushT">Send me a test notification</button></h1>
+<div class="topgrid"><div class="card" id="feedc"><h2>What’s new <span id="feedn"></span></h2><div class="fchips" id="feedf"></div><div id="feed" class="feed"><p class="empty">Loading…</p></div></div>
+<div class="card" id="usec"><h2>Free plan usage <small id="useT" style="text-transform:none;letter-spacing:0;font-weight:400"></small></h2><div id="use"><p class="empty">Loading…</p></div></div></div>
+<h1 style="margin-top:18px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small> <a class="btn" style="font-size:12px;padding:4px 10px;vertical-align:4px;text-decoration:none;display:inline-block" href="/admin/watch/">📺 Watch all tables</a> <button class="btn sec" style="font-size:12px;padding:4px 10px;vertical-align:4px" id="pushT">Send me a test notification</button></h1>
 <div class="grid" id="live"></div>
 <h1 style="margin-top:22px">History</h1>
 <div class="rng" id="rng"><button data-r="24h">24 hours</button><button data-r="7d">7 days</button><button data-r="30d">30 days</button><button data-r="90d">90 days</button><button data-r="1y">1 year</button></div>
@@ -140,6 +152,37 @@ function loadFeedback(){fetch('/api/admin/feedback',{credentials:'same-origin'})
 document.addEventListener('click',e=>{const c=e.target.closest('[data-fbf]');if(c){FBF=c.dataset.fbf;loadFeedback();return}const d=e.target.closest('[data-fbd]');if(!d)return;
  fetch('/api/admin/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:+d.dataset.fbd,done:d.dataset.v==='1'})}).then(loadFeedback)});
 loadFeedback();setInterval(loadFeedback,120000);
+// ---- what's new: the big moments (sign-ups, collectibles, wins, challenges, feedback)
+let FEED=[],FF='all';const FSEEN=+(localStorage.getItem('ln_feedseen')||0);
+const FK={all:'All',player:'Players',milestone:'Milestones',challenge:'Challenges',feedback:'Feedback'};
+function drawFeed(){const nNew=FEED.filter(x=>x.ts>FSEEN).length;$('#feedn').innerHTML=nNew?`<b>${nNew} new</b>`:'';
+ $('#feedf').innerHTML=Object.entries(FK).map(([k,l])=>`<button class="${FF===k?'on':''}" data-ff="${k}">${l}</button>`).join('');
+ const list=FEED.filter(x=>FF==='all'||x.kind===FF);let lastDay='';
+ $('#feed').innerHTML=list.length?list.map(x=>{const d=new Date(x.ts).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});const hd=d!==lastDay?`<div class="fday">${d}</div>`:'';lastDay=d;
+  return hd+`<div class="fi${x.ts>FSEEN?' new':''}"><span class="ic">${x.icon}</span><span class="tx">${esc(x.text)}${x.sub?`<small>${esc(x.sub)}</small>`:''}</span><time>${new Date(x.ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time></div>`}).join(''):'<p class="empty">Nothing in the last two weeks.</p>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ff]');if(b){FF=b.dataset.ff;drawFeed()}});
+function loadFeed(){fetch('/api/admin/feed',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;FEED=j.items||[];drawFeed();
+ // seen when you leave the page, so the dots stay while you read
+ if(FEED[0])window.__feedTop=FEED[0].ts})}
+window.addEventListener('pagehide',()=>{if(window.__feedTop)localStorage.setItem('ln_feedseen',window.__feedTop)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window.__feedTop)localStorage.setItem('ln_feedseen',window.__feedTop)});
+loadFeed();setInterval(loadFeed,60000);
+
+// ---- free plan usage (Cloudflare analytics, today in UTC; limits reset at 8pm Halifax time)
+const nfmt=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e4?Math.round(n/1e3)+'K':Math.round(n).toLocaleString();
+function meter(label,v,max,note){const p=Math.min(100,100*v/max);return `<div class="um${p>=80?' bad':p>=50?' warn':''}"><div class="ul"><span>${label}</span><b>${nfmt(v)} / ${nfmt(max)} \u00b7 ${p<1&&v>0?'<1':Math.round(p)}%</b></div><div class="ub"><i style="width:${Math.max(p,v>0?1:0)}%"></i></div>${note?`<small>${note}</small>`:''}</div>`}
+function loadUsage(){fetch('/api/admin/usage',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const F=j.free;
+ if(!j.connected){$('#use').innerHTML=`<p class="empty">Not connected yet. Add a read-only Cloudflare token named <b>CF_ANALYTICS_TOKEN</b> to the GitHub repository secrets (permission: Account Analytics, Read), then run the deploy. Limits on the free plan: ${nfmt(F.workerReq)} requests a day, ${nfmt(F.doGBs)} GB-s of game server time a day.</p>`;return}
+ if(j.error){$('#use').innerHTML=`<p class="empty">Couldn\u2019t read usage: ${esc(j.error)}</p>`;return}
+ const t=j.days.find(d=>d.date===j.today)||{workerReq:0,doReq:0,doGBs:0,rowsRead:0,rowsWritten:0};
+ const reset=new Date();reset.setUTCHours(24,0,0,0);const hrs=Math.max(0,Math.round((reset-Date.now())/36e5));
+ $('#useT').textContent=`today (UTC) \u00b7 resets in ${hrs}h`;
+ const wk=[...j.days].reverse();const top=Math.max(1,...wk.map(d=>d.workerReq));
+ $('#use').innerHTML=meter('Site requests',t.workerReq,F.workerReq,'Every page load and game action through the site')+meter('Game server requests',t.doReq,F.doReq)+meter('Game server time',t.doGBs,F.doGBs,'GB-seconds: how long tables stay awake')
+  +meter('Database reads',t.rowsRead,F.rowsRead)+meter('Database writes',t.rowsWritten,F.rowsWritten)+(j.storageGB!=null?meter('Stored data',j.storageGB*1000,F.storageGB*1000,'MB, out of 5 GB total'):'')
+  +`<div class="legend" style="margin-top:8px">Site requests, last ${wk.length} days</div><div class="uwk">${wk.map(d=>`<i style="height:${100*d.workerReq/top}%" title="${d.date}: ${d.workerReq}"></i>`).join('')}</div><div class="uwkl">${wk.map(d=>`<span>${new Date(d.date+'T12:00:00Z').toLocaleDateString([],{weekday:'narrow'})}</span>`).join('')}</div>`})}
+loadUsage();setInterval(loadUsage,5*60000);
+
 // ---- players & journeys
 let JR='7d',JSEL=null;
 document.querySelectorAll('#jrng button').forEach(b=>b.onclick=()=>{JR=b.dataset.r;document.querySelectorAll('#jrng button').forEach(x=>x.classList.toggle('on',x===b));loadJourneys()});

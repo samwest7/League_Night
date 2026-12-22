@@ -114,6 +114,8 @@ export async function handleApi(req, env, url) {
   if (p === '/api/admin/live' && req.method === 'GET') return json(Object.assign(await acct(env).adminLive(Date.now()), { myNet: await netTag(req, env) }));
   if (p === '/api/admin/history' && req.method === 'GET') return json(await acct(env).adminHistory(Date.now(), url.searchParams.get('range')));
   if (p === '/api/admin/reports' && req.method === 'GET') return json({ reports: await acct(env).adminReports() });
+  if (p === '/api/admin/feed' && req.method === 'GET') return json(await acct(env).adminFeed(Date.now(), Object.fromEntries(COLLECTIBLES.map((c) => [c.k, c.n]))));
+  if (p === '/api/admin/usage' && req.method === 'GET') return json(await cfUsage(env));
   if (p === '/api/admin/journeys' && req.method === 'GET') {
     const span = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 }[url.searchParams.get('range')] || 7;
     return json(await acct(env).adminJourneys(Date.now(), span));
@@ -275,3 +277,35 @@ function weekKey(t = Date.now()) {
 }
 const weekMachine = (wk) => (seedOf('wm' + wk) >>> 0) % weekDefs().length;
 const weekEnds = (wk) => { const d = new Date(wk + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); };
+
+// ---- free-plan usage (admin): Cloudflare's own analytics, read with a read-only token
+const CF_ACCOUNT = 'abface02f4f00506fdc7b3cc08af711a';
+const FREE = { workerReq: 100000, doReq: 100000, doGBs: 13000, rowsRead: 5000000, rowsWritten: 100000, storageGB: 5 };
+let usageCache = null;
+async function cfUsage(env) {
+  if (!env.CF_ANALYTICS_TOKEN) return { connected: false, free: FREE };
+  if (usageCache && Date.now() - usageCache.at < 5 * 60e3) return usageCache.v;
+  const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const query = `query($a:String!,$d:Date!){viewer{accounts(filter:{accountTag:$a}){
+    w:workersInvocationsAdaptive(limit:200,filter:{date_geq:$d}){sum{requests errors} dimensions{date}}
+    r:durableObjectsInvocationsAdaptiveGroups(limit:200,filter:{date_geq:$d}){sum{requests} dimensions{date}}
+    p:durableObjectsPeriodicGroups(limit:200,filter:{date_geq:$d}){sum{activeTime rowsRead rowsWritten} dimensions{date}}
+    s:durableObjectsSqlStorageGroups(limit:1,filter:{date_geq:$d},orderBy:[date_DESC]){max{storedBytes} dimensions{date}}
+  }}}`;
+  try {
+    const res = await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: 'Bearer ' + env.CF_ANALYTICS_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { a: CF_ACCOUNT, d: since } }) });
+    const j = await res.json();
+    const acc = j && j.data && j.data.viewer && j.data.viewer.accounts && j.data.viewer.accounts[0];
+    if (!acc) return { connected: true, error: (j.errors && j.errors[0] && j.errors[0].message) || 'No data', free: FREE };
+    const days = {};
+    const day = (d) => (days[d] = days[d] || { date: d, workerReq: 0, errors: 0, doReq: 0, doGBs: 0, rowsRead: 0, rowsWritten: 0 });
+    for (const x of acc.w || []) { day(x.dimensions.date).workerReq += x.sum.requests; days[x.dimensions.date].errors += x.sum.errors; }
+    for (const x of acc.r || []) day(x.dimensions.date).doReq += x.sum.requests;
+    for (const x of acc.p || []) { const o = day(x.dimensions.date); o.doGBs += (x.sum.activeTime / 1e6) * 0.128; o.rowsRead += x.sum.rowsRead; o.rowsWritten += x.sum.rowsWritten; }
+    const list = Object.values(days).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const storageGB = acc.s && acc.s[0] ? acc.s[0].max.storedBytes / 1e9 : null;
+    const v = { connected: true, today: new Date().toISOString().slice(0, 10), days: list, storageGB, free: FREE, at: Date.now() };
+    usageCache = { at: Date.now(), v };
+    return v;
+  } catch (e) { return { connected: true, error: String(e).slice(0, 200), free: FREE }; }
+}

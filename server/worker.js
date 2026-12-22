@@ -8,7 +8,7 @@ import { handleAuth, currentUser } from './auth.js';
 import { handleApi } from './api.js';
 export { Room, Accounts };
 
-const API = new Set(['/api/ev', '/api/feedback', '/api/admin/feedback', '/api/admin/journeys', '/api/admin/journey', '/api/results', '/api/collect', '/api/me/stats', '/api/leaderboard', '/api/admin/summary', '/api/tables', '/api/leagues/near', '/api/league', '/api/social', '/api/profile',
+const API = new Set(['/api/ev', '/api/feedback', '/api/admin/feedback', '/api/admin/journeys', '/api/admin/feed', '/api/admin/usage', '/api/admin/journey', '/api/results', '/api/collect', '/api/me/stats', '/api/leaderboard', '/api/admin/summary', '/api/tables', '/api/leagues/near', '/api/league', '/api/social', '/api/profile',
   '/api/admin/leagues', '/api/admin/live', '/api/daily', '/api/daily/start', '/api/daily/finish', '/api/daily/days', '/api/weekly', '/api/slow', '/api/slow/hide', '/api/weekly/start', '/api/weekly/finish', '/api/tour', '/api/push/key', '/api/push/sub', '/api/push/unsub', '/api/admin/pushtest', '/api/admin/reports', '/api/admin/mod', '/api/report', '/api/admin/history', '/api/hb', '/api/admin/qr', '/api/admin/league', '/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave']);
 const CODE_RE = /^[A-Z0-9]{3,14}$/;
 
