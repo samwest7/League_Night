@@ -57,6 +57,7 @@ export async function handleAuth(req, env, url) {
 
   if (p === '/api/me' && req.method === 'GET') {
     const u = await currentUser(req, env);
+    if (u) u.admin = String(env.ADMIN_USER_IDS || '1').split(',').map((x) => x.trim()).includes(String(u.id));
     return json(u ? { signedIn: true, user: u, google: !!env.GOOGLE_CLIENT_ID } : { signedIn: false, google: !!env.GOOGLE_CLIENT_ID });
   }
   if (req.method !== 'POST') return new Response('not found', { status: 404 });

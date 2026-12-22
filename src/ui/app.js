@@ -1,4 +1,5 @@
 import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES} from '../engine/game.ts';
+import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 const I={
  orbit:'<path d="M27 31a12 12 0 1 1 5-14"/><path d="M33 8v9h-9"/>',
  ramp:'<path d="M6 33h8l18-22"/><path d="M24 10h9v9"/>',
@@ -9,7 +10,15 @@ const I={
  CB:'<path d="M12 5v30M28 5v30"/><circle cx="20" cy="23" r="6" fill="currentColor"/>',
  NU:'<path d="M20 5l4.3 9.3 10.2 1.1-7.6 6.9 2.1 10L20 27.2 11 32.3l2.1-10-7.6-6.9 10.2-1.1z"/>',
  LZ:'<path d="M10 33c0-9 4-15 10-15s10 6 10 15"/><path d="M20 22V5"/><path d="M13 12l7-7 7 7"/>',
- RL:'<path d="M28 34V17a8 8 0 0 0-16 0v5"/><path d="M7 18l5 5 5-5"/>'};
+ RL:'<path d="M28 34V17a8 8 0 0 0-16 0v5"/><path d="M7 18l5 5 5-5"/>',
+ TL:'<path d="M8 6v15M16 6v15M24 6v15M32 6v15"/><circle cx="12" cy="29" r="2.6" fill="currentColor"/><circle cx="20" cy="29" r="2.6" fill="currentColor"/><circle cx="28" cy="29" r="2.6" fill="currentColor"/>',
+ ST:'<rect x="13" y="7" width="14" height="19" rx="2"/><path d="M20 26v8M13 34h14"/><path d="M17 14h6" opacity=".6"/>',
+ KH:'<ellipse cx="20" cy="27" rx="9" ry="6"/><path d="M20 21V5M14.5 10.5L20 5l5.5 5.5"/>',
+ BT:'<circle cx="20" cy="20" r="13"/><circle cx="20" cy="20" r="7"/><circle cx="20" cy="20" r="2.2" fill="currentColor"/>',
+ MG:'<path d="M9 6v14a11 11 0 0 0 22 0V6h-7v14a4 4 0 0 1-8 0V6z"/><path d="M9 11h7M24 11h7"/>',
+ UF:'<path d="M9 27l21-9a3 3 0 0 0-1.5-5.7L8.5 20"/><circle cx="9" cy="23.5" r="3.8"/><path d="M27 31l5 3" opacity=".6"/>',
+ TY:'<rect x="7" y="15" width="26" height="17" rx="3"/><path d="M13 15l7-9 7 9"/><circle cx="20" cy="23.5" r="3.5"/>',
+ SW:'<path d="M7 31V19a13 13 0 0 1 26 0v12"/><path d="M20 11v13M14.5 18.5L20 24l5.5-5.5"/>'};
 function icon(c){
  let g=c==='LO'||c==='RO'?I.orbit:c==='LR'||c==='RR'?I.ramp:I[c];
  if(c==='RO'||c==='LR')g=`<g transform="translate(40 0) scale(-1 1)">${g}</g>`;
@@ -149,12 +158,26 @@ function shootObj(id){const p=mine();const o=objById(id);if(!p||!o||busy())retur
  ui.bankPref=null;
  if(a.ok&&!a.bank&&a.nuAts.length&&b.ok&&b.bank){ui.bankId=id;ui.bankPref='choose';ui.modal='bank';showModal();return} // a Nudge or a bank shot could fill the same slot
  if(a.ok&&a.bank){ui.bankId=id;ui.modal='bank';showModal();return}act('obj',id)}
-function machColor(n){n=String(n).toLowerCase();return /haunt|light/.test(n)?'#8fc7ff':/kraken|sea|cruise/.test(n)?'#3fd1c0':/disco/.test(n)?'#ff6ad5':/space|cowboy/.test(n)?'#ffb347':'#e7b84a'}
+function machColor(n){if(S.cm&&S.cm.col&&S.cm.name===n)return S.cm.col;n=String(n).toLowerCase();return /haunt|light/.test(n)?'#8fc7ff':/kraken|sea|cruise/.test(n)?'#3fd1c0':/disco/.test(n)?'#ff6ad5':/space|cowboy/.test(n)?'#ffb347':'#e7b84a'}
 function machArt(n){n=String(n).toLowerCase();const S0='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
  if(/haunt|light/.test(n))return S0+'<path d="M19 42h10l-2-24h-6z"/><path d="M18 18h12l-2-5h-8z"/><path d="M24 13V9"/><path d="M8 12l9 3M40 12l-9 3M7 20l10-1M41 20l-10-1" opacity=".7"/><path d="M14 42h20"/></svg>';
  if(/kraken|sea|cruise/.test(n))return S0+'<path d="M16 22a8 8 0 1 1 16 0v4H16z"/><circle cx="21" cy="21" r="1.2" fill="currentColor"/><circle cx="27" cy="21" r="1.2" fill="currentColor"/><path d="M17 26c-3 4-7 5-9 3M21 26c-1 5-4 9-7 9M27 26c1 5 4 9 7 9M31 26c3 4 7 5 9 3"/></svg>';
  if(/disco/.test(n))return S0+'<path d="M24 4v6"/><circle cx="24" cy="24" r="13"/><path d="M11 24h26M24 11v26M14 16h20M14 32h20M18 12c-3 7-3 17 0 24M30 12c3 7 3 17 0 24" opacity=".75"/></svg>';
  if(/space|cowboy/.test(n))return S0+'<path d="M8 30c4 3 28 3 32 0"/><path d="M15 29c0-9 3-14 9-14s9 5 9 14"/><path d="M15 23h18" opacity=".7"/><path d="M38 9l1.5 3 3 .5-2.2 2 .6 3-2.9-1.5-2.9 1.5.6-3-2.2-2 3-.5z" stroke-width="1.8"/></svg>';
+ const A={ferry:'<path d="M6 30h36l-5 9H11z"/><path d="M14 30v-8h18v8M18 22v-6h10v6"/><path d="M4 43c4-2 8-2 12 0s8 2 12 0 8-2 12 0" opacity=".7"/>',
+  citadel:'<path d="M8 40V22h6v-6h20v6h6v18z"/><path d="M8 22h32M20 40v-8h8v8"/><path d="M34 10l6-4" /><circle cx="40" cy="6" r="1.5" fill="currentColor"/>',
+  schooner:'<path d="M8 36h32l-4 6H12z"/><path d="M22 36V6l14 26H22M20 10L10 30h10"/>',
+  rail:'<rect x="10" y="14" width="22" height="16" rx="2"/><path d="M32 22h6v8h-6M14 14V8h8v6"/><circle cx="15" cy="34" r="4"/><circle cx="29" cy="34" r="4"/><path d="M4 41h40" opacity=".7"/>',
+  hill:'<path d="M4 40c10-18 18-26 40-30"/><rect x="18" y="20" width="12" height="7" rx="2" transform="rotate(-28 24 24)"/><path d="M30 9l3-3M34 13l4-2" opacity=".7"/>',
+  speedway:'<path d="M6 32l4-9h20l8 5h4v4z"/><circle cx="14" cy="33" r="4"/><circle cx="34" cy="33" r="4"/><path d="M4 18h12M8 13h12" opacity=".7"/>',
+  steps:'<path d="M6 42h8v-8h8v-8h8v-8h8v-8h6"/><path d="M6 42h38" opacity=".6"/>',
+  fog:'<path d="M12 30a7 7 0 0 1 1-14 10 10 0 0 1 19 2 6 6 0 0 1 2 12z"/><path d="M8 36h30M14 41h22" opacity=".7"/>',
+  port:'<rect x="6" y="26" width="16" height="10"/><rect x="22" y="26" width="16" height="10"/><rect x="14" y="16" width="16" height="10"/><path d="M38 6v20M30 6h14M36 6l-8 8" opacity=".8"/>',
+  bridge:'<path d="M4 38h40M8 38V22l16-10 16 10v16"/><path d="M8 22h32M16 38V26h16v12" opacity=".75"/>',
+  garrison:'<path d="M16 14h16v20H16z"/><path d="M14 14h20l-3-9H17z"/><path d="M18 34v8M30 34v8M16 22h16" opacity=".75"/>',
+  fiddle:'<path d="M24 42V24"/><path d="M24 24c0-8 10-8 10-14a6 6 0 0 0-12 0c0 3 3 4 5 3"/><path d="M24 32c-4-1-9 0-12 4M24 28c4-2 9-1 12 2" opacity=".75"/>',
+  blues:'<path d="M18 36V10l18-4v24"/><circle cx="14" cy="36" r="4"/><circle cx="32" cy="30" r="4"/><path d="M18 16l18-4" opacity=".7"/>'};
+ const k=S.cm&&S.cm.name&&String(S.cm.name).toLowerCase()===n&&S.cm.key;if(k&&A[k])return S0+A[k]+'</svg>';
  return S0+'<circle cx="24" cy="15" r="6"/><path d="M8 36l12-4M40 36l-12-4"/><path d="M10 42h28" opacity=".6"/></svg>'}
 function newGame(humans,bots){
  clearTimeout(timer);
@@ -169,24 +192,26 @@ function cardHtml(c,cls,attrs,val){
  const w=WARN[c]?`<i class="wn">${'!'.repeat(WARN[c])}</i>`:c==='RL'?'<i class="wn calm">-1</i>':c==='LZ'?'<i class="wn calm">-2</i>':'';
  const v=val?`<i class="valm">+${PK(val)}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
-const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB'};
-function slotsHtml(o,cover,show,bankAt,nuAt){return o.r.map((t,i)=>{const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
+const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB',TL:'TL',ST:'ST',KH:'KH',BT:'BT',MG:'MG',UF:'UF',TY:'TY',SW:'SW'};
+function slotsHtml(o,cover,show,bankAt,nuAt){const vp=S.players?viewer():null,fogR=o.fog&&vp?((vp.fogR||{})[o.id]||[]):[];return o.r.map((t,i)=>{if(o.fog&&i>=o.r.length-o.fog&&!fogR.includes(i)&&!(show&&cover[i]))return `<span class="sl fogsl" title="Hidden in the fog: flip this shot to reveal it">?</span>`;const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
 function ptsHtml(o){const sk=o.skill&&S&&S.skillLive&&S.phase==='play'&&!cur().done[o.id]?2:1,b=modeB(o)*sk,m=(S&&S.pfx>1?S.pfx:1);o={...o,p:o.p*sk};return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnView()&&cur()===p;
  if(opt.preview){
-  const why=o.after?`Next \u00b7 after ${objById(o.after).n}`:o.jp?'Next \u00b7 during multiball':o.needs?`Locked \u00b7 ${o.needs.filter(x=>needDone(p,x)).length}/${o.needs.length}: multiball + ${o.needs.length===2?'the mode':o.needs.length===3?'both modes':'all modes'}`:'Next';
+  const why=o.after?`Next \u00b7 after ${objById(o.after).n}`:o.jp?'Next \u00b7 during multiball':o.needs?(mach().deck?`Locked \u00b7 ${o.needs.filter(x=>needDone(p,x)).length}/${o.needs.length}: ${o.needs.map(x=>x==='mb'?'multiball':x==='sj'?'super jackpot':(objById(x)||{n:x}).n).join(' + ')}`:`Locked \u00b7 ${o.needs.filter(x=>needDone(p,x)).length}/${o.needs.length}: multiball + ${o.needs.length===2?'the mode':o.needs.length===3?'both modes':'all modes'}`):'Next';
   return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsHtml(o)}</div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
- let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):''].join('');
+ let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',o.hurry?tb(cur()===p&&S.flips>o.hurry?'NEXT BALL':`HURRY \u2264${o.hurry} FLIPS`,'hu'):'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lp'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
  else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
+ else if(o.sj)sub=p.mbLeft>0?((S.jpBall||0)>=o.sj?tb('SUPER LIT','go'):tb(`AFTER ${o.sj} JACKPOTS`,'st')):tb('SUPER \u00b7 MULTIBALL','st');
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
  const tag=ready?'button':'div';
  return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PF(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>${ptsHtml(o)}</${tag}>`}
 function objectivesHtml(p){
+ if(mach().deck)return tourObjHtml(p);
  const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
  let chain;
  if(si>=0){const nxt=si<ids.length-1?ids[si+1]:'jp';const so=objById(ids[si]);chain=tileHtml(so,p,{label:so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball'})+tileHtml(objById(nxt),p,{preview:true})}
@@ -194,10 +219,42 @@ function objectivesHtml(p){
  const wz=objById('wz');
  const wzTile=si<0?'':(avail(p,wz)||p.done.wz?tileHtml(wz,p,{label:'Finale'}):tileHtml(wz,p,{preview:true}));
  return `<div class="full">${chain}</div>${ob.filter(o=>/^m\d/.test(o.id)).map(o=>{const x3=objById('x3');if(x3&&x3.after===o.id)return p.done[o.id]?tileHtml(x3,p,{label:'Step 2/2'}):tileHtml(o,p,{label:'Step 1/2'});return tileHtml(o,p)}).join('')}${p.done.el?tileHtml(objById('eb'),p,{label:'Step 2/2'}):tileHtml(objById('el'),p,{label:'Step 1/2'})}${wzTile||`<div class="tile next" style="--band:${KIND.mbs}"><span class="t">Multiball</span><span class="k">${p.mbLeft>0?'Live! Jackpots open':'Completed'}</span></div>`}${(()=>{const pw=ob.filter(o=>o.pw);return pw.length?`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`:''})()}`}
+function tourObjHtml(p){
+ const ob=mach().obj,by=id=>ob.find(o=>o.id===id),wz=by('wz'),x3=by('x3'),em=mach().era==='em';
+ const out=[];const used=new Set(['wz','x3','el','eb']);
+ // multiball chain and jackpots
+ if(by('mb')){const ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'];ids.forEach(i=>used.add(i));used.add('jp');used.add('sj');const si=ids.findIndex(id=>!p.done[id]);
+  if(si>=0){const so=by(ids[si]);out.push(`<div class="full">${tileHtml(so,p,{label:so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball'})}${by('jp')?tileHtml(by('jp'),p,{preview:true}):''}</div>`)}
+  else out.push(`<div class="full">${by('jp')?tileHtml(by('jp'),p):''}${by('sj')?tileHtml(by('sj'),p):`<div class="tile next" style="--band:${KIND.mbs}"><span class="t">Multiball</span><span class="k">${p.mbLeft>0?'Live! Jackpots open':'Completed'}</span></div>`}</div>`)}
+ // step chains (timetables and ladders): show the next step
+ const heads=ob.filter(o=>!o.after&&!used.has(o.id)&&ob.some(q=>q.after===o.id&&q.id!=='x3'&&q.id!=='eb'));
+ for(const h of heads){const chain=[h];let c=h;while((c=ob.find(q=>q.after===c.id&&q.id!=='x3'&&q.id!=='eb')))chain.push(c);chain.forEach(c=>used.add(c.id));
+  const si=chain.findIndex(c=>!p.done[c.id]);out.push(`<div class="full">${si<0?tileHtml(chain[chain.length-1],p):tileHtml(chain[si],p,{label:`Step ${si+1}/${chain.length}`})}${si>=0&&si<chain.length-1?tileHtml(chain[si+1],p,{preview:true}):''}</div>`)}
+ // modes and everything else
+ for(const o of ob){if(used.has(o.id)||o.pw)continue;used.add(o.id);
+  if(x3&&x3.after===o.id){out.push(p.done[o.id]?tileHtml(x3,p,{label:'Step 2/2'}):tileHtml(o,p,{label:'Step 1/2'}));continue}out.push(tileHtml(o,p))}
+ if(by('el'))out.push(p.done.el?tileHtml(by('eb'),p,{label:'Step 2/2'}):tileHtml(by('el'),p,{label:'Step 1/2'}));
+ if(wz)out.push(avail(p,wz)||p.done.wz?tileHtml(wz,p,{label:em?'Special':'Wizard'}):tileHtml(wz,p,{preview:true}));
+ const pw=ob.filter(o=>o.pw);if(pw.length)out.push(`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`);
+ return out.join('')}
+const ERA_NAME={em:'Electromechanical',ss:'Solid-state',dmd:'Dot matrix',modern:'Modern'};
+function deckHtml(){const dk=mach().deck;if(!dk)return '';const tot=Object.values(dk.cards).reduce((a,b)=>a+b,0);
+ return `<h3 class="lbh">This machine\u2019s deck: ${tot} cards</h3><div class="deckl">${Object.keys(dk.cards).map(k=>`<span style="--c:${SH[k].c}"><i>${icon(k)}</i>${esc(SH[k].s)} <b>\u00d7${dk.cards[k]}</b>${dk.warn[k]?`<em>${'!'.repeat(dk.warn[k])}</em>`:''}</span>`).join('')}</div><p class="lbnote">! = warnings when flipped. Every machine on the City Tour has its own deck.</p>`}
+function tourMapHtml(p){
+ const ob=mach().obj,by=id=>ob.find(o=>o.id===id),t=o=>avail(p,o)||(p.done[o.id]&&!o.jp)?tileHtml(o,p):tileHtml(o,p,{preview:true}),arr='<span class="maparr">\u203a</span>';
+ const used=new Set(['wz','x3','el','eb']);const sec=[];
+ if(by('mb')){const ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb','jp','sj'].filter(by);ids.forEach(i=>used.add(i));sec.push(['Multiball path (steps carry over between balls)',ids.map(i=>t(by(i))).join(arr)])}
+ for(const h of ob.filter(o=>!o.after&&!used.has(o.id)&&ob.some(q=>q.after===o.id&&q.id!=='x3'&&q.id!=='eb'))){const ch=[h];let c=h;while((c=ob.find(q=>q.after===c.id&&q.id!=='x3'&&q.id!=='eb')))ch.push(c);ch.forEach(c=>used.add(c.id));sec.push(['Step by step (in order)',ch.map(t).join(arr)])}
+ const x3=by('x3');const rest=ob.filter(o=>!used.has(o.id)&&!o.pw);
+ sec.push(['Modes and extras (any time)',rest.map(o=>t(o)+(x3&&x3.after===o.id?arr+t(x3):'')).join('')+(by('el')?t(by('el'))+arr+t(by('eb')):'')]);
+ if(ob.some(o=>o.pw))sec.push(['Powers (once per ball)',ob.filter(o=>o.pw).map(t).join('')]);
+ const wz=by('wz');if(wz)sec.push([`${mach().era==='em'?'Special':'Wizard mode'}: needs ${wz.needs.map(x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':by(x).n).join(', ')}`,t(wz)]);
+ return `<p class="lbnote">${esc(mach().year)} \u00b7 ${ERA_NAME[mach().era]} \u00b7 ${esc(mach().blurb)}</p>${deckHtml()}${sec.map(([h,b])=>`<div class="mapsec">${h}</div><div class="maprow">${b}</div>`).join('')}`}
 function mapHtml(p){
+ if(mach().deck)return tourMapHtml(p);
  const t=id=>{const o=objById(id);return avail(p,o)||(p.done[o.id]&&!o.jp)?tileHtml(o,p):tileHtml(o,p,{preview:true})};
  const arr='<span class="maparr">\u203a</span>';
- return `<p>The order of everything on <b>${esc(mach().name)}</b>. Locked objectives show what opens them.</p>
+ return `${mach().blurb?`<p class="lbnote">${esc(mach().year)} \u00b7 ${ERA_NAME[mach().era]} \u00b7 ${esc(mach().blurb)}</p>`:''}${deckHtml()}<p>The order of everything on <b>${esc(mach().name)}</b>. Locked objectives show what opens them.</p>
  <div class="mapsec">Multiball path (steps carry over between balls)</div><div class="maprow">${[...mach().obj.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb','jp'].map(t).join(arr)}</div>
  <div class="mapsec">Modes and extra ball (any time)</div><div class="maprow">${mach().obj.filter(o=>/^m\d/.test(o.id)).map(o=>t(o.id)+(objById('x3')&&objById('x3').after===o.id?'<span class="maparr">\u203a</span>'+t('x3'):'')).join('')}${t('el')}<span class="maparr">\u203a</span>${t('eb')}</div>
  ${mach().obj.some(o=>o.pw)?`<div class="mapsec">Powers (once per ball)</div><div class="maprow">${mach().obj.filter(o=>o.pw).map(o=>t(o.id)).join('')}</div>`:''}
@@ -277,7 +334,7 @@ function showModal(){
  b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.22';
+const APP_V='0.23';
 const CHANGES=[
  ['0.22','Dec 21',['Fixed taps sometimes needing a second click in online and server games','Skip now fast-forwards all the bots until it\u2019s your turn','A tilt ends the ball: no more objectives after it (unless you use your Death Save)','Your first card isn\u2019t flipped for you any more, and the ball can\u2019t end before one flip. Tap anywhere in the empty lane to flip','If a Nudge or a bank shot could fill the same slot, you choose which to use','\u201cPlay solo\u201d is now \u201cStandard\u201d (you vs bots)']],
  ['0.21','Dec 21',['Leave a game for good from the \u2630 menu (now bigger). Free against bots or in casual games; in ranked games it counts as last place','Solo games now run on the game server: they keep going if you close the app and resume on any phone. No signal? It plays offline','Casual and Ranked labels on the scoreboard','Daily challenge: everyone gets the same machine and shuffle each day, with a leaderboard and streaks','Ratings for ranked games','League night reminders by notification']],
@@ -311,6 +368,7 @@ function homeHtml(){
   <p class="sub" style="margin:6px 0 0">Add bots?</p><div class="seg">${[0,1,2].map(n=>`<button class="${ui.passBots===n?'on':''}" data-pb="${n}" ${ui.passNames.length+n>4?'disabled':''}>${n}</button>`).join('')}</div>
   <button class="hb pri" data-h="startpass">Start the night<small>${ui.passNames.length+ui.passBots} players</small></button><button class="hb" data-h="toplay">Back</button></div>`;
  if(ui.home==='online')return onlineHtml();
+ if(ui.home==='tour')return tourBench();
  if(ui.home==='editor')return editorHtml();
  if(ui.home==='lobby')return lobbyHtml();
  if(ui.home==='play')return `<div class="hw">${ART}<h1 class="ttl">New game</h1><p class="sub">Three machines make a night</p>
@@ -329,14 +387,14 @@ function homeHtml(){
  return `<div class="hw">${ART}<h1 class="ttl">League Night</h1><p class="sub">A pinball league in a deck of cards</p>
  ${hasSave?`<button class="hb pri" data-h="resume">Resume game<small>${esc(M[saved.order[saved.mi]]?.name||'')} \u00b7 machine ${saved.mi+1}/${saved.nm||3}</small></button><button class="linkb disc" data-h="discard">Discard saved game</button>`:''}
  ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">${so.guest.solo?'Resume game<small>your table on the game server':'Rejoin online game<small>code '+esc(so.guest.code)}</small></button><button class="linkb disc" data-h="discardnet">${so.guest.solo?'Discard it':'Forget this game'}</button>`:'')})()}
- <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>${dailyBtn()}
+ <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>${tourOn()?'<button class="hb tourb" data-h="tour">City Tour <span class="beta">PREVIEW</span><small>only you can see this</small></button>':''}${dailyBtn()}
  <div class="hrow"><button class="hb" data-h="rules">How to play</button><button class="hb tutt${SET.tutDone?'':' on'}" data-h="tuttoggle" aria-pressed="${!SET.tutDone}">Tutorial<small>${SET.tutDone?'Off':'On'}</small></button></div>
  ${SITE?'<div class="hrow2"><button class="hb sm" data-h="leaders">Leaderboard<small>this week</small></button><button class="hb sm" data-h="collection">Collection<small>'+Object.keys(MYCOL).length+'/'+COLLECTIBLES.length+'</small></button></div><div class="hrow2"><button class="hb sm" data-h="friends">Friends'+(SOC.requests.length+SOC.invites.length?'<span class="badge">'+(SOC.requests.length+SOC.invites.length)+'</span>':'')+'<small>'+(ACCT.signedIn?SOC.friends.filter(f=>f.online).length+' online':'invite and compare')+'</small></button><button class="hb sm" data-h="leagues">Leagues<small>'+((SOC.leagues||[]).length?esc(SOC.leagues[0].name):'local groups')+'</small></button></div>':''}
  ${liveHtml()}<button class="hb setb" data-h="more">\u2699 Settings</button>
  ${acctHtml()}${installHtml()}
  <button class="betab" data-h="changes"><span class="beta">BETA</span> v${APP_V} \u00b7 still in development, expect bugs and frequent changes <u>What\u2019s new</u></button></div>`}
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal()}
+function showHome(v){document.body.dataset.era='';ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal()}
 
 // ---- coach (guided first ball)
 const TUT={
@@ -414,7 +472,8 @@ function render(){
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
    return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${p.dsUsed?'\u2620':'\u271a'}</b><em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${p.ms>=100?' lg':''}">${PF(p.ms)}</span></button>`};
   const ballNo=cp.taken+1;
-  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div><div class="bball">BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>${SITE&&!NET.spec?`<i class="rktag${S.daily?' dy':NET.ranked?' on':''}">${S.daily?'DAILY':NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
+  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${ERA_NAME[m.era]}</div>`:''}<div class="bball">BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>${SITE&&!NET.spec?`<i class="rktag${S.daily?' dy':NET.ranked?' on':''}">${S.daily?'DAILY':NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
+ document.body.dataset.era=m.era||'dmd';
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
  $('ohead').textContent=watching?`${cp.name}'s objectives`:'Your objectives';
@@ -953,6 +1012,8 @@ $('home').addEventListener('click',e=>{
  else if(a==='startbots'){if(!startServerSolo(ui.homeBots))newGame(['You'],ui.homeBots)}
  else if(a==='startbotsoff')newGame(['You'],ui.homeBots);
  else if(a==='daily')openDaily();
+ else if(a==='tour')showHome('tour');
+ else if(a==='tourplay')startTourMachine(b.dataset.k);
  else if(a==='discard'){if(confirm('Discard the saved game?')){store.set('ln_save',null);showHome('main')}}
  else if(a==='discardnet'){store.set('ln_guest',null);try{localStorage.removeItem('ln_guest')}catch(e){}showHome('main')}
  else if(a==='startpass')newGame(ui.passNames.map((n,i)=>n.trim().slice(0,14)||'Player '+(i+1)),ui.passBots);
@@ -1206,6 +1267,18 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function watchTable(code){if(NET.mode&&!confirm('Leave the game you\u2019re in to watch this table?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
  NET.spec=true;NET.myName=NET.myName||'Watcher';NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;netConnect(String(code).toUpperCase(),false,false,{spec:true})}
 (()=>{const m=/#watch=([A-Za-z0-9]{3,14})/.exec(location.hash);if(!m||!SITE)return;history.replaceState(null,'',location.pathname);setTimeout(()=>watchTable(m[1]),600)})();
+// ---- City Tour (hidden: site owner only while it's being built)
+const tourOn=()=>!!(ACCT.user&&ACCT.user.admin)||store.get('ln_tourdev',false);
+function tourBench(){const city=k=>CITIES.find(c=>c.key===k);
+ return `<div class="hw tourw"><h1 class="ttl">City Tour</h1><p class="sub">Preview: test each machine against that city\u2019s rivals. Only you can see this.</p>
+ ${CITIES.map(c=>`<div class="tcity"><div class="tch"><b>${esc(c.name)}</b><small>${esc(c.venue)}</small></div><p class="lbnote">${esc(c.blurb)} Rivals: ${c.rivals.map(r=>esc(RIVALS[r].name)).join(', ')}; champion ${esc(RIVALS[c.champ].name)}.</p>
+  ${c.machines.map(k=>{const m=tourMachine(k);return `<button class="tmach era-${m.era}" data-h="tourplay" data-k="${k}" style="--mc:${m.col}"><span class="tmart">${tourArt(m)}</span><span class="tmtx"><b>${esc(m.name)}</b><small>${m.year} \u00b7 ${ERA_NAME[m.era]}</small><em>${esc(m.blurb)}</em></span></button>`}).join('')}</div>`).join('')}
+ <button class="hb" data-h="back">Back</button></div>`}
+function tourArt(m){const keep=S.cm;S.cm={name:m.name,key:m.key};try{return machArt(m.name)}finally{S.cm=keep}}
+function startTourMachine(k){const mi=TOUR_MACHINES.findIndex(m=>m.key===k);const m=TOUR_MACHINES[mi];const c=CITIES.find(x=>x.key===m.city);clearTimeout(timer);
+ const ps=[{name:'You',bot:false,color:PCOL[0]}].concat(c.rivals.map((r,i)=>({name:RIVALS[r].name,bot:true,color:PCOL[i+1],bold:RIVALS[r].bold,cap:RIVALS[r].cap})));
+ createGame(ps,{mdefs:TOUR_MACHINES,machines:[mi],nm:1,bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus});
+ S.tour={k};S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;render()}
 // ---- installable app (PWA)
 let INSTALL=null;
 const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
