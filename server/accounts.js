@@ -426,7 +426,7 @@ export class Accounts extends DurableObject {
   async leaderboard(since) {
     const q = (sql, ...a) => this.sql.exec(sql, ...a).toArray();
     const best = q(`SELECT r.machine, u.name, MAX(r.score) score FROM results r JOIN users u ON u.id = r.uid
-                    WHERE r.ts >= ? AND r.uid IS NOT NULL AND r.ranked = 1 AND u.banned = 0 GROUP BY r.machine, r.uid ORDER BY r.machine, score DESC`, since);
+                    WHERE r.ts >= ? AND r.uid IS NOT NULL AND (r.ranked = 1 OR r.mode = 'solo') AND u.banned = 0 GROUP BY r.machine, r.uid ORDER BY r.machine, score DESC`, since);
     const byMachine = {};
     for (const r of best) (byMachine[r.machine] = byMachine[r.machine] || []).length < 5 && byMachine[r.machine].push({ name: r.name, score: r.score });
     const lp = q(`SELECT u.name, SUM(n.lp) lp, COUNT(*) nights, SUM(n.place = 1) wins FROM nights n JOIN users u ON u.id = n.uid

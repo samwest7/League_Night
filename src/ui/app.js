@@ -406,7 +406,7 @@ function modalHtml(){
   const tabs=lb&&lb.friends?`<div class="seg lbtabs"><button class="${ui.lbTab!=='f'?'on':''}" data-a="lbtab" data-v="e">Everyone</button><button class="${ui.lbTab==='f'?'on':''}" data-a="lbtab" data-v="f">Friends</button></div>`:'';
   if(lb&&lb.friends&&ui.lbTab==='f'){const by={};lb.friends.forEach(r=>{(by[r.machine]=by[r.machine]||[]).push(r)});
    return{k:m+'f',h:`<div class="bh">Leaderboard ${close}</div><div class="bb">${tabs}<p class="lbnote">You and your friends this week, solo games included.</p>${Object.keys(by).length?Object.keys(by).sort().map(mm=>`<h3 class="lbh">${esc(mm)}</h3><ol class="lb">${by[mm].map(r=>`<li${r.me?' class="me"':''}><span>${esc(r.name)}${r.ranked?'':' <small>solo</small>'}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`).join(''):'<p class="lbe">No scores from you or your friends yet this week.</p>'}</div>`}}
-  const body=!lb?'<p>Loading\u2026</p>':lb.err?'<p>Couldn\u2019t load the leaderboard. Check your connection.</p>':`${tabs}<p class="lbnote">Week of ${ws} \u00b7 resets Monday. Ranked online games only: no bots, 2+ people, signed in.</p>${M.map(mm=>{const rows=(lb.byMachine||{})[mm.name]||[];return `<h3 class="lbh">${esc(mm.name)}</h3>${rows.length?`<ol class="lb">${rows.map(r=>`<li><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet this week.</p>'}`}).join('')}<h3 class="lbh">League points this week</h3>${(lb.lp||[]).length?`<ol class="lb">${lb.lp.map(r=>`<li><span>${esc(r.name)} <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${+(+r.lp).toFixed(1)} LP</b></li>`).join('')}</ol>`:'<p class="lbe">No finished nights yet this week.</p>'}${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the board.</p>'}`;
+  const body=!lb?'<p>Loading\u2026</p>':lb.err?'<p>Couldn\u2019t load the leaderboard. Check your connection.</p>':`${tabs}<p class="lbnote">Week of ${ws} \u00b7 resets Monday. High scores count games against bots too; league points are online games with 2+ people. Sign in to appear.</p>${M.map(mm=>{const rows=(lb.byMachine||{})[mm.name]||[];return `<h3 class="lbh">${esc(mm.name)}</h3>${rows.length?`<ol class="lb">${rows.map(r=>`<li><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet this week.</p>'}`}).join('')}<h3 class="lbh">League points this week</h3>${(lb.lp||[]).length?`<ol class="lb">${lb.lp.map(r=>`<li><span>${esc(r.name)} <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${+(+r.lp).toFixed(1)} LP</b></li>`).join('')}</ol>`:'<p class="lbe">No finished nights yet this week.</p>'}${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the board.</p>'}`;
   return{k:m,h:`<div class="bh">Leaderboard ${close}</div><div class="bb">${body}</div>`}}
  if(m==='collection'){const st=ui.ms;const card=c=>{const got=MYCOL[c.k];return `<div class="colc${got?' got':''}${c.m?' wz':''}" title="${esc(c.d)}"><i>${got?(c.m?'\u2726':'\u2605'):'?'}</i><b>${got?esc(c.n):'Locked'}</b><small>${esc(c.d)}</small></div>`};
   const stats=!ACCT.signedIn?'<p class="lbnote">Sign in with Google on the home screen to keep your collection and stats on every phone. Cards you earn now are saved on this phone.</p>':!st?'<p>Loading your stats\u2026</p>':`<div class="mystats"><div><b>${(st.nights&&st.nights.n)||0}</b><small>nights</small></div><div><b>${(st.nights&&st.nights.wins)||0}</b><small>wins</small></div><div><b>${+((st.nights&&st.nights.lp)||0).toFixed(1)}</b><small>league pts</small></div></div>${(st.machines||[]).length?`<table class="mst"><tr><th>Machine</th><th>Played</th><th>Best</th></tr>${st.machines.map(r=>`<tr><td>${esc(r.machine)}</td><td>${r.n}</td><td>${PF(r.best)}</td></tr>`).join('')}</table>`:''}`;
@@ -425,8 +425,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.28';
+const APP_V='0.29';
 const CHANGES=[
+ ['0.29','Dec 22',['Games against bots run on your phone again: no network hiccups, and their scores count for the weekly high scores','Online games: a tap the server didn’t get is resent automatically, then the connection is rebuilt if needed. Tapping again while the first is on its way no longer doubles up','Coming back to the app checks the connection right away and reconnects if it dropped','Players are only marked idle after 90 seconds without doing anything','No more text highlighting or look-up pop-ups when you tap or hold game pieces']],
  ['0.28','Dec 22',['New Test bench on the home screen: try the City Tour campaign early, or play a single game on any of the 13 new tour machines','City Tour: an intro at sea, and a level-select map where your tour van drives between cities']],
  ['0.27','Dec 22',['Multiball and wizard mode: your 3 free cards now fly into your hand one by one after the banner','Warnings cleared by multiball get the green clear-out, like Lazarus and Return Lane','Fixed the hard-to-read warning box on the bank shot pop-up']],
  ['0.26','Dec 22',['Fixed: buttons sometimes needing a second tap. A screen update landing mid-tap used to swallow it, most often on pop-ups like the bank shot choice','Death Save now shows a skull']],
@@ -747,18 +748,20 @@ function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)
  const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
  const api={name,presence:async patch=>{for(const k in patch){if(patch[k]===null)delete myPr[k];else myPr[k]=patch[k]}send({t:'pr',p:myPr})},
   peers,onPeers:h=>{peersH.push(h);if(hostPr)setTimeout(()=>{const ps=peers();try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}},0);return()=>{}},onConnection:h=>{connH.push(h);return()=>{}},connected:()=>!!ws&&ws.readyState===1,
-  cmd:o=>send(o),onEmote:h=>{emoH.push(h)},leave:async()=>{closed=true;clearInterval(pingT);try{ws&&ws.close()}catch(e){}}};
+  cmd:o=>send(o),onEmote:h=>{emoH.push(h)},leave:async()=>{closed=true;clearInterval(pingT);try{ws&&ws.close()}catch(e){}},
+  resync:()=>{if(ws&&ws.readyState===1)send({t:'pr',p:myPr});else if(!closed&&(!ws||ws.readyState>1))open()},reconnect:()=>{if(closed)return;const old=ws;if(old){old.onclose=null;old.onmessage=null;old.onopen=null;try{old.close()}catch(e){}}clearInterval(pingT);ws=null;open()},lastMsg:()=>lastMsgAt};
+ let lastMsgAt=Date.now();
  const open=()=>{if(closed)return;let opened=false;
   try{ws=new WebSocket(SRV_URL.replace(/^http/,'ws')+'/room/'+encodeURIComponent(code))}catch(e){if(!settled){settled=true;reject({code:'network'})}return}
-  ws.onopen=()=>{opened=true;tries=0;send({t:'pr',p:Object.assign({own:asHost&&!settled?1:0,pub:asHost&&!settled&&wantPub?1:0},asHost&&!settled&&wantSolo?{solo:wantSolo}:{},asHost&&!settled&&wantDaily?{daily:1}:{},{speed:SET.speed},myPr)});conn(true);clearInterval(pingT);pingT=setInterval(()=>send({t:'ping'}),20000)};
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}
+  ws.onopen=()=>{opened=true;tries=0;send({t:'pr',p:Object.assign({own:asHost&&!settled?1:0,pub:asHost&&!settled&&wantPub?1:0},asHost&&!settled&&wantSolo?{solo:wantSolo}:{},asHost&&!settled&&wantDaily?{daily:1}:{},{speed:SET.speed},myPr)});conn(true);clearInterval(pingT);pingT=setInterval(()=>{if(Date.now()-lastMsgAt>45000){api.reconnect();return}send({t:'ping'})},15000)};
+  ws.onmessage=e=>{lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
    if(m.t==='err'){closed=true;if(!settled){settled=true;reject({code:m.code||'error'})}return}
    if(m.t==='emo'){emoH.forEach(h=>{try{h(m.p)}catch(_){}});return}
    if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;resolve(api)}emit()}};
   ws.onclose=()=>{clearInterval(pingT);if(!opened&&!settled){settled=true;reject({code:'network'});return}if(closed)return;conn(false);setTimeout(open,Math.min(8000,500*2**tries++))}};
  // the first message must carry who we are: netConnect sets it right after join, so send it on open
  myPr.ln=1;myPr.r='g';myPr.id=NET.myId;myPr.nm=NET.myName;myPr.q=[];if(NET.spec)myPr.spec=1;
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!closed&&ws&&ws.readyState>1)open()});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||closed)return;if(!ws||ws.readyState>1){open();return}const t=Date.now();send({t:'ping'});setTimeout(()=>{if(!closed&&lastMsgAt<t)api.reconnect()},1500)});
  open()})}}
 function getRoomApi(){if(SRV_URL)return Promise.resolve(serverRoomApi());if(ROOM_P)return ROOM_P;
  ROOM_P=(async()=>{const pr=peerRoomApi();if(pr&&!IN_CLAUDE)return pr;
@@ -836,10 +839,19 @@ function act(f,...x){
  if(ui.coachK&&S.tutSeen){S.tutSeen[S.cur+ui.coachK]=1;ui.coachK=null}
  if(NET.mode==='guest'){
   if(NET.spec)return;
-  if(NET.hostGone||NET.spec)return;{const sig=f+JSON.stringify(x||[]);if(sig===NET.lastSig&&Date.now()-NET.lastAt<180)return;NET.lastSig=sig;NET.lastAt=Date.now()}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
-  NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});render();
+  if(NET.hostGone||NET.spec)return;{const sig=f+JSON.stringify(x||[]);if(sig===NET.lastSig&&Date.now()-NET.lastAt<180)return;
+   // the same tap again while the first is still on its way: don't queue a second one, just nudge the line
+   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
+  NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});NET.retried=0;render();
   setTimeout(()=>{if(NET.pending&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
  const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;DO[f](p,...x);S.sel=[];render()}
+// long-press shouldn't open the phone's copy / look-up menu on game pieces
+document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
+// Tap watchdog: if the server hasn't confirmed a tap, resend it (the server ignores repeats), then reconnect.
+setInterval(()=>{if(NET.mode!=='guest'||!NET.room||!NET.pending||!NET.q.length)return;const w=Date.now()-NET.pendAt;
+ if(w>800&&NET.retried===0){NET.retried=1;NET.room.resync&&NET.room.resync()}
+ else if(w>2500&&NET.retried===1){NET.retried=2;NET.room.reconnect&&NET.room.reconnect();NET.pendAt=Date.now()-1000}},300);
 // a guest who drops out during their turn: a bot plays for them until they're back
 function netAwayCheck(){
  if(NET.mode!=='host'||S.phase!=='play')return;clearTimeout(NET.awayT);const p=cur();
@@ -1164,6 +1176,7 @@ function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const bod
  try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
 function postResult(r){if(!SITE)return;try{fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})})}catch(e){}}
 const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
+const PLAY_BOTS_ONLINE=false;
 const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?'pass':'solo';
 const MYCOL=store.get('ln_col',{});
 const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
@@ -1245,7 +1258,7 @@ try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',
 function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){joinTable(j.toUpperCase());return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
-function startServerSolo(bots){if(!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // the tutorial game always runs on the phone so tips are instant
+function startServerSolo(bots){if(!PLAY_BOTS_ONLINE||!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // games against bots run on the phone (no network hiccups); flip PLAY_BOTS_ONLINE to send them to the server again
  NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  NET.soloWant={bots};NET.status='Setting up your table\u2026';
  netConnect(genCode(),true,false,{solo:true}).then(ok=>{NET.soloWant=null;if(!ok){NET.fail=false;netLeave();toast('Can\u2019t reach the game server, so this game is offline');newGame(['You'],bots)}});return true}
