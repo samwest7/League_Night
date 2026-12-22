@@ -1,5 +1,7 @@
 import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES} from '../engine/game.ts';
 import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
+import {runVideoMode} from './video.js';
+import {quipFor} from './quips.js';
 const I={
  orbit:'<path d="M27 31a12 12 0 1 1 5-14"/><path d="M33 8v9h-9"/>',
  ramp:'<path d="M6 33h8l18-22"/><path d="M24 10h9v9"/>',
@@ -86,13 +88,26 @@ function allocFor(p,o){if(cur()===p)return alloc(p,o);const L=S.lane,V=S.laneV;S
 // ---- sound + haptics
 let AC=null;
 function snd(k){if(!SET.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
- const N={flip:[[660,.05]],take:[[520,.04]],obj:[[523,.08],[659,.08],[784,.14]],tilt:[[150,.4,'sawtooth'],[110,.3,'sawtooth']],rl:[[880,.07],[1175,.1]],warn:[[330,.09],[0,.04],[330,.12]],danger2:[[392,.1],[294,.1],[392,.1],[294,.18]],mb:[[523,.09],[659,.09],[784,.09],[1046,.3]],saved:[[392,.1],[523,.18]],click:[[400,.03]]}[k]||[];
- let t=AC.currentTime;N.forEach(([f,d,ty])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);t+=d*.9})}catch(e){}}
+ const era=document.body.dataset.era||'dmd';
+ // Electromechanical: chime unit (10s/100s/1000s bells) and a mechanical buzzer for tilt
+ const EMN={flip:[[523,.12]],take:[[440,.08]],obj:[[523,.25],[659,.25],[784,.45]],tilt:[[90,.5,'square'],[0,.05],[90,.35,'square']],rl:[[784,.18],[1046,.3]],warn:[[392,.2]],danger2:[[392,.18],[392,.18]],mb:[[523,.2],[659,.2],[784,.2],[1046,.5]],saved:[[659,.2],[880,.35]],click:[[1200,.03,'square']],tick:[[1046,.09]],mult:[[784,.2],[1046,.35]]};
+ const BASE={flip:[[660,.05]],take:[[520,.04]],obj:[[523,.08],[659,.08],[784,.14]],tilt:[[150,.4,'sawtooth'],[110,.3,'sawtooth']],rl:[[880,.07],[1175,.1]],warn:[[330,.09],[0,.04],[330,.12]],danger2:[[392,.1],[294,.1],[392,.1],[294,.18]],mb:[[523,.09],[659,.09],[784,.09],[1046,.3]],saved:[[392,.1],[523,.18]],click:[[400,.03]],tick:[[1320,.018]],mult:[[784,.06],[1046,.06],[1568,.16]]};
+ const N=(era==='em'?EMN:BASE)[k]||[];
+ const out=AC.createGain();out.gain.value=era==='ss'?.55:1;let dst=out;
+ if(era==='modern'){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;f.Q.value=4;out.connect(f);f.connect(AC.destination)}else out.connect(AC.destination);
+ let t=AC.currentTime;N.forEach(([f,d,ty])=>{if(!f){t+=d;return}
+  const voice=(freq,type,vol,len)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(g);g.connect(dst);o.start(t);o.stop(t+len+.03)};
+  if(era==='em'&&!ty){voice(f,'sine',.09,d*2.6);voice(f*2.76,'sine',.03,d*1.2);voice(f*5.4,'sine',.012,d*.6)}          // struck bell
+  else if(era==='ss')voice(f,ty||'square',.05,d);                                                                  // early solid-state beeps
+  else if(era==='modern'){voice(f,ty||'sawtooth',.045,d*1.3);voice(f*1.005,ty||'sawtooth',.035,d*1.3);voice(f/2,'triangle',.04,d*1.3)} // fat synth
+  else voice(f,ty||'triangle',.07,d);                                                                              // dot matrix (original)
+  t+=d*(era==='em'?1.05:.9)})}catch(e){}}
 function buzz(p){if(!SET.vib)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
 // ---- wrappers on the rules engine
 const _startBall=E.startBall;
 E.startBall=function(){
+ setTimeout(()=>{const c=S.players&&S.players[S.cur];if(c&&c.bot&&S.tour)rivalSay(c,'turn',.18)},400);
  const p=cur();
  if(!p.bot){S.skip=false;if(!NET.mode&&!solo()&&S.lastHuman!==S.cur)S.passTo=S.cur;S.lastHuman=S.cur}
  _startBall()};
@@ -117,13 +132,32 @@ function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&la
  setTimeout(()=>{wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm')},1050);setTimeout(()=>el.remove(),1700)}
 const _complete=E.complete;
 E.complete=function(p,o){const r=_complete(p,o);if(r&&!p.bot&&solo()){if(o.mb)STATS.multiballs++;if(o.needs)STATS.wizards++;saveStats()}return r};
+// Video modes (modern tour machines, local games only): you play a mini-game; rivals get a simulated result.
+const _complete2=E.complete;
+E.complete=function(p,o){const r=_complete2(p,o);if(r&&S.tour&&!NET.mode&&(o.p>=10||o.mb||o.jp||o.needs)){if(p.bot)rivalSay(p,'big',.6);else rivalSay(null,'youbig',.4)}if(r&&o.video&&!NET.mode){
+  const give=(pl,award)=>{if(!award)return;pl.ms+=award;if(S.ballRec)S.ballRec.obj.push({id:o.id+'v',n:'Video mode',p:award});render()};
+  if(p.bot){const award=Math.round(o.p*1.5*Math.min(1,.3+Math.random()*.55+(p.bold||0)*.2));give(p,award);toast(`${esc(p.name)} played ${esc(o.n)}: +${PK(award)} video bonus`)}
+  else{S.vmOpen=1;setTimeout(()=>runVideoMode(o.video,esc(o.n),o.p,award=>{S.vmOpen=0;give(p,award);snd(award?'obj':'click')}),450)}}
+ return r};
 const _tilt=E.tilt;
 E.tilt=function(p){_tilt(p);
  if(!p.bot&&NET.mode!=='guest')setTimeout(()=>{if(S.phase==='play'&&S.tiltWait&&cur()===p&&!S.trim&&!readyObjs(p).length){endBall(p);render()}},1500)};
 const _finishBall=E.finishBall;
 E.finishBall=function(p){
  if(!p.bot&&S.tut&&(!NET.mode||p.pid===NET.myId)){S.tutP=S.tutP||{};S.tutP[S.cur]=1;const left=S.players.some((q,i)=>!q.bot&&!S.tutP[i]&&(!NET.mode||q.pid===NET.myId));if(!left){S.tut=false;SET.tutDone=true;saveSet()}}
- _finishBall(p);if(p.bot&&S.botNote){toast(S.botNote);S.botNote=null}};
+ const tilted=!!(S.ballRec&&S.ballRec.tilt);const me=S.players.find(q=>!q.bot);const preMe=me?me.ms:0,preP=p.ms;
+ _finishBall(p);if(p.bot&&S.botNote){toast(S.botNote);S.botNote=null}
+ if(S.tour&&!NET.mode&&me){if(tilted){if(p.bot)rivalSay(p,'tilt',.7);else rivalSay(null,'youtilt',.6)}
+  else if(p.bot&&p.ms>me.ms&&preP<=preMe)rivalSay(p,'lead',.5)}};
+// ---- rival chatter (City Tour only)
+function rivalSay(p,ev,chance){if(!S.tour||NET.mode||Math.random()>(chance??1))return;if(ui.quipAt&&Date.now()-ui.quipAt<6500)return;
+ const city=S.tour.city||(TOUR_MACHINES.find(m=>m.key===S.tour.k)||{}).city;const bots=S.players.map((q,i)=>[q,i]).filter(([q])=>q.bot);if(!bots.length)return;
+ const [pl,pi]=p?[p,S.players.indexOf(p)]:bots[Math.floor(Math.random()*bots.length)];const key=rivalKey(pl.name);if(!key)return;const line=quipFor(key,city,ev);if(!line)return;
+ if(SET.speed==='instant'&&ev==='turn')return;ui.quipAt=Date.now();
+ setTimeout(()=>{const cellEl=document.querySelector(`#players .bsc[data-pl="${pi}"]`);if(!cellEl||!$('home').hidden||$('modal').classList.contains('open'))return;
+  document.querySelectorAll('.rquip').forEach(e=>e.remove());const rc=cellEl.getBoundingClientRect();const q=document.createElement('div');q.className='rquip';
+  const left=Math.min(Math.max(8,rc.left+rc.width/2-130),window.innerWidth-268);q.style.left=left+'px';{const pb=$('players').getBoundingClientRect(),rcE=$('recapc');let tp=pb.bottom+10;if(rcE&&!rcE.hidden){const rr=rcE.getBoundingClientRect();if(rr.height)tp=Math.max(tp,rr.bottom+12)}q.style.top=tp+'px'}q.style.setProperty('--ax',(rc.left+rc.width/2-left)+'px');
+  q.innerHTML=`${faceSvg(key,'qf')}<span><b>${esc(pl.name)}</b>${esc(line)}</span>`;document.body.appendChild(q);setTimeout(()=>{q.classList.add('out');setTimeout(()=>q.remove(),300)},2900)},250)}
 const _endMachine=E.endMachine;
 E.endMachine=function(){setTimeout(()=>{if(S.phase==='over')try{localStorage.removeItem('ln_host');localStorage.removeItem('ln_guest')}catch(e){}},0);_endMachine();
  if(solo()){const me=S.players.find(p=>!p.bot);STATS.best=Math.max(STATS.best,me.ms);
@@ -143,11 +177,28 @@ function recapMine(r){if(!r)return false;return NET.mode?r.pid===NET.myId:!(S.pl
 function showRecapCard(r){
  if(!$('home').hidden||(S.phase==='over'&&S.tour&&S.tour.city))return;
  const objPts=r.obj.reduce((a,x)=>a+x.p,0),tot=objPts+r.bonus;const box=$('recapc');
- box.innerHTML=`<button class="rcx" aria-label="Close recap">\u00d7</button><div class="rch"><span>${esc(r.name==='You'?'Your':r.name+"'s")} ball ${r.ball}</span><b>+${PK(tot)}</b></div>
- <div class="rcl">${r.obj.map(x=>`<div><span>${esc(x.n)}${x.bp?` <i>+${PK(x.bp)} bonus</i>`:''}</span><b>+${PK(x.p)}</b></div>`).join('')}${r.tilt?`<div class="bad"><span>Tilt: lost a ${PK(r.lost)} bonus</span><b>0</b></div>`:`<div><span>Inlane bonus${r.mult>1?' \u00d72':''}</span><b>+${PK(r.bonus)}</b></div>`}</div>
- <div class="rcf">${esc(r.name==='You'?'You have':r.name+' has')} ${PF(r.ms)} on ${esc(r.mname||'')}</div>`;
- box.hidden=false;box.classList.remove('in');void box.offsetWidth;box.classList.add('in');clearTimeout(ui.rcT);ui.rcT=setTimeout(()=>{box.hidden=true},5200);
+ const rows=r.obj.map(x=>`<div><span>${esc(x.n)}${x.bp?` <i>+${PK(x.bp)} bonus</i>`:''}</span><b>+${PK(x.p)}</b></div>`).join('')+(r.tilt?`<div class="bad"><span>Tilt \u00b7 bonus lost</span><b>${PK(r.lost)}</b></div>`:r.bonus?`<div class="bn"><span>Bonus${r.mult>1?` <i>\u00d7${r.mult}</i>`:''}</span><b>+${PK(r.bonus)}</b></div>`:'');
+ box.innerHTML=`<div class="rch"><span>${esc(r.name==='You'?'Your':r.name+"'s")} ball ${r.ball}</span><b>+${PK(tot)}</b><button class="rcx" aria-label="Close">\u00d7</button></div>${rows?`<div class="rcl">${rows}</div>`:'<div class="rcl"><div><span>No shots this ball</span><b></b></div></div>'}`;
+ const pb=$('players');const top=pb?Math.max(8,pb.getBoundingClientRect().bottom+8):70;box.style.top=top+'px';
+ box.style.setProperty('--mc',S.cm?machColor(S.cm.name):'#e7b84a');
+ box.hidden=false;box.classList.remove('in');void box.offsetWidth;box.classList.add('in');clearTimeout(ui.rcT);ui.rcT=setTimeout(()=>{box.hidden=true},4600);
  if(NET.mode==='guest'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}}
+// Bonus count in the backbox: the end-of-ball bonus (and multiplier) counts into the player's score, like a real machine.
+function bonusCountFx(r){const cellEl=document.querySelector(`#players .bsc[data-pl="${r.pi}"]`);if(!cellEl||!$('home').hidden)return;
+ const p=S.players[r.pi];const quick=p&&p.bot&&(SET.speed==='instant'||S.skip||NET.skipping);if(quick)return;
+ if(!r.tilt&&!r.bonus)return;
+ document.querySelectorAll('.bcnt').forEach(e=>e.remove());
+ const rc=cellEl.getBoundingClientRect();const o=document.createElement('div');o.className='bsc bcnt'+(r.tilt?' tilt':'');
+ Object.assign(o.style,{left:rc.left+'px',top:rc.top+'px',width:rc.width+'px',height:rc.height+'px'});
+ const end=r.ms,start=Math.max(0,end-r.bonus),base=r.mult>1?Math.round(r.bonus/r.mult):r.bonus;
+ o.innerHTML=r.tilt?`<span class="bcl">TILT</span><span class="bs">BONUS LOST</span>`:`<span class="bcl">BONUS <b class="bca">${PK(base)}</b>${r.mult>1?`<i class="bcx">\u00d7${r.mult}</i>`:''}</span><span class="bs">${PF(start)}</span>`;
+ document.body.appendChild(o);ui.resHold=Date.now()+(r.tilt?1900:(r.mult>1?650:0)+900+Math.min(1400,500+r.bonus*40)+500);
+ if(r.tilt){snd('tilt');setTimeout(()=>{o.classList.add('out');setTimeout(()=>o.remove(),400)},1700);return}
+ const bs=o.querySelector('.bs'),ba=o.querySelector('.bca');let t0=null;const tMul=r.mult>1?650:0,tCount=900,dur=Math.min(1400,500+r.bonus*40);
+ if(r.mult>1)setTimeout(()=>{o.classList.add('mx');ba.textContent=PK(r.bonus);snd('mult')},tMul);
+ setTimeout(()=>{let last=-1;const step=ts=>{if(!o.isConnected)return;if(t0==null)t0=ts;const k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,2);const v=Math.round(start+(end-start)*e),left=Math.round(r.bonus*(1-e));
+   bs.textContent=PF(v);ba.textContent=PK(left);const tick=Math.floor(e*10);if(tick!==last){last=tick;snd('tick')}
+   if(k<1)requestAnimationFrame(step);else{o.classList.add('done');setTimeout(()=>{o.classList.add('out');setTimeout(()=>o.remove(),400)},700)}};requestAnimationFrame(step)},tCount)}
 function bankFx(t){const fx=$('fx');const h=document.createElement('div');h.className='bankfx';
  h.innerHTML=`<div class="bkcards">${[0,1,2].map(i=>`<span style="--i:${i}">${cardHtml(t,'','tabindex="-1" disabled')}</span>`).join('')}<span class="bkwild">${cardHtml('NU','','tabindex="-1" disabled')}</span></div><div class="bkt">BANK SHOT!<small>3 ${esc(SH[t].n)} \u2192 1 wild shot</small></div>`;
  fx.appendChild(h);snd('mb');setTimeout(()=>h.remove(),1900)}
@@ -204,7 +255,7 @@ function tileHtml(o,p,opt){
   return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsHtml(o)}</div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
- let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lp'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
+ let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lapt'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
  else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
  else if(o.sj)sub=p.mbLeft>0?((S.jpBall||0)>=o.sj?tb('SUPER LIT','go'):tb(`AFTER ${o.sj} JACKPOTS`,'st')):tb('SUPER \u00b7 MULTIBALL','st');
@@ -283,12 +334,15 @@ function modalHtml(){
  if(S.lzAsk&&myTurnView()&&!(ui.lzHold>Date.now()))return{k:'lz',h:`<div class="bh">Tilt incoming!</div><div class="bb"><p>${SH[S.lzAsk.c].n} would tilt you. Use your <b>Death Save</b>? You get one per machine${cur().ballsLeft>1?', so you could save it for a later ball':''}. Taking the tilt loses your ${PK(S.pot*(S.mult||1))} bonus and inlane.</p><div class="btns"><button data-a="lzuse">\u271a Death Save</button><button class="alt" data-a="lzno">Take the tilt</button></div></div>`};
  if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true;return tourOverModal()}
  if(S.phase==='between'||S.phase==='over'){
-  const rows=S.res.map(r=>`<tr><td>#${r.place}</td><td><span class="dot" style="background:${r.color}"></span> ${esc(r.name)}</td><td>${PF(r.ms)}</td><td>+${r.g} LP</td></tr>`).join('');
-  const st=`<p><b>League standings</b></p><table>${[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins).map(p=>`<tr><td><span class="dot" style="background:${p.color}"></span> ${esc(p.name)}</td><td>${p.lp} LP</td><td>${p.wins} win${p.wins===1?'':'s'}</td></tr>`).join('')}</table>`;
-  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh">${esc(mach().name)} results</div><div class="bb"><table>${rows}</table>${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name))}…</button>`:`<button data-a="next">Next machine: ${esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name))}</button>`}</div></div>`};
+  const isMe=p=>p&&(NET.mode?p.pid===NET.myId:!p.bot);const pOf=r=>S.players.find(x=>x.name===r.name);
+  const rows=`<div class="rboard">${S.res.map(r=>`<div class="rrow${isMe(pOf(r))?' me':''}${r.place===1?' first':''}"><span class="rpl">${r.place}</span><i class="dot" style="background:${r.color}"></i><span class="rnm">${esc(r.name)}</span><span class="rsc">${PF(r.ms)}</span><span class="rlp">+${r.g}<span class="u">LP</span></span></div>`).join('')}</div>`;
+  const stand=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins);
+  const st=`<div class="rsub">League standings</div><div class="rboard sm">${stand.map((p,i)=>`<div class="rrow${isMe(p)?' me':''}"><span class="rpl">${i+1}</span><i class="dot" style="background:${p.color}"></i><span class="rnm">${esc(p.name)}</span><span class="rwn">${p.wins} win${p.wins===1?'':'s'}</span><span class="rlp big">${p.lp}<span class="u">LP</span></span></div>`).join('')}</div>`;
+  const nextName=S.phase==='between'?esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name)):'';
+  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
   if(S.daily)return dailyOver();
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
-  return{k:'over',h:`<div class="bh">${w.bot?esc(w.name)+' wins the night':solo()?'You win the night!':esc(w.name)+' wins the night!'}</div><div class="bb"><table>${rows}</table>${st}${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${st.replace('League standings','Final standings')}<div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
@@ -334,11 +388,15 @@ function modalHtml(){
 function showModal(){
  const mm=$('modal'),b=$('mbox');const r=modalHtml();
  if(!r){mm.classList.remove('open');lastKey='';return}
- b.innerHTML=r.h;mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
+ const isRes=/^(between|over|tour)/.test(r.k);
+ if(isRes&&!mm.classList.contains('open')&&ui.resHold>Date.now()){clearTimeout(ui.resHoldT);ui.resHoldT=setTimeout(showModal,ui.resHold-Date.now()+30);return}
+ if(isRes){const rc=$('recapc');if(rc)rc.hidden=true;document.querySelectorAll('.bcnt').forEach(e=>e.remove())}
+ b.innerHTML=r.h;b.classList.toggle('res',/^(between|over|tour|recap)/.test(r.k));mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.23';
+const APP_V='0.24';
 const CHANGES=[
+ ['0.24','Dec 22',['End-of-ball bonus now counts into your score on the scoreboard, with the multiplier stamp, like a real machine','Smaller ball summary that never covers the scoreboard; tap to close','New dark scoreboard-style results after each machine and at the end of the night','Removed the warning explainer line to free up room for objectives','Fixed: tapping Next machine twice could crash the game']],
  ['0.22','Dec 21',['Fixed taps sometimes needing a second click in online and server games','Skip now fast-forwards all the bots until it\u2019s your turn','A tilt ends the ball: no more objectives after it (unless you use your Death Save)','Your first card isn\u2019t flipped for you any more, and the ball can\u2019t end before one flip. Tap anywhere in the empty lane to flip','If a Nudge or a bank shot could fill the same slot, you choose which to use','\u201cPlay solo\u201d is now \u201cStandard\u201d (you vs bots)']],
  ['0.21','Dec 21',['Leave a game for good from the \u2630 menu (now bigger). Free against bots or in casual games; in ranked games it counts as last place','Solo games now run on the game server: they keep going if you close the app and resume on any phone. No signal? It plays offline','Casual and Ranked labels on the scoreboard','Daily challenge: everyone gets the same machine and shuffle each day, with a leaderboard and streaks','Ratings for ranked games','League night reminders by notification']],
  ['0.20','Dec 21',['Live now on the home screen: see friends and league members playing, and watch or join their tables','Push notifications for invites and friend requests (turn on in Friends; on iPhone, add the game to your home screen first)','Share a picture of your night from the results screen','Friend links: send yours and friends are added when they open it','Block or report a player from their profile; offensive names are replaced']],
@@ -504,7 +562,7 @@ function render(){
  else if(step===2&&S.flips===1&&S.dealt===S.cur&&S.mi===0&&cur().taken===0)g=`<b>Free flip done.</b> Flip again for +${PK(gain(2))} bonus, or ${S.anyTime?'End ball':'stop and play'}. From your next ball on, you pick your refills.`;
  else if(step===1)g=`<b>Refill:</b> take ${S.takes} more from the Shot Lineup or the Deck.${S.row.some(c=>COST2[c])?' Nudge and Lazarus cost 2.':''}`;
  else if(step===2&&S.flips===0)g=anyReady?'<b>A hand-only set is ready!</b> Shoot it now, or Flip.'+(S.anyTime?'':' Once you flip, objectives wait until you stop flipping.'):'<b>Flip</b> to fill your inlane and grow your bonus. Your first flip is a skill shot.';
- else if(step===2&&S.warn>=2)g=`<b>Danger: ${S.warn} warnings.</b> One more ! card tilts you.${me.hand.includes('RL')?' Tap your Return Lane to calm the ball.':''} ${S.anyTime?'End ball to keep your bonus.':'Stop flipping to keep your inlane.'}`;
+ else if(step===2&&S.warn>=2)g='';
  else if(step===2)g=S.anyTime?(anyReady?'<b>Objective ready!</b> Tap it to score, then keep flipping or End ball.':`<b>Flip again</b> (next card +${PK(gain(S.flips+1))}) or <b>End ball</b> to bank your bonus.`):`<b>Flip again</b> (next card +${PK(gain(S.flips+1))}) or <b>Stop flipping</b> and play your cards.`;
  else g=anyReady?'<b>Shoot the glowing objectives,</b> then End ball to bank the rest.':`<b>End ball</b> to bank ${PK(S.pot*S.mult)} bonus. You can discard cards first.`;
  $('coach2').classList.toggle('imp',/Reconnect|Tilt|tilt|Discard|discard|back in play|already running|Waiting|lost connection/.test(typeof g==='string'?g:''));
@@ -564,7 +622,7 @@ function render(){
  else{H(mb).innerHTML=`Stop flipping<small>&amp; play cards</small>`;mb.disabled=!myTurn||B||S.takes>0||S.flips===0}
  // pass screen
  const ps=$('pass');if(S.passTo!=null&&S.phase==='play'){ps.hidden=false;H(ps).innerHTML=`<div><h2>Pass to ${esc(S.players[S.passTo].name)}</h2><p>Hand the phone over. Your cards stay hidden until you tap.</p><button data-pass="1">I'm ${esc(S.players[S.passTo].name)}, show my hand</button></div>`}else ps.hidden=true;
- if(S.lastRec&&S.lastRec.n!==ui.recSeen){if(ui.recSeen!=null&&recapMine(S.lastRec))showRecapCard(S.lastRec);ui.recSeen=S.lastRec.n}else if(ui.recSeen==null)ui.recSeen=S.lastRec?S.lastRec.n:0;if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true}
+ if(S.lastRec&&S.lastRec.n!==ui.recSeen){if(ui.recSeen!=null){const lr=S.lastRec;requestAnimationFrame(()=>bonusCountFx(lr));if(recapMine(lr))showRecapCard(lr)}ui.recSeen=S.lastRec.n}else if(ui.recSeen==null)ui.recSeen=S.lastRec?S.lastRec.n:0;if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true}
  showModal();playFx();renderCoach();if(S.phase==='play'&&S.passTo==null&&!ui.modal)autoFirstFlip();if(NET.mode==='host')netSync();if(NET.mode)netAwayCheck();
  // autosave
  clearTimeout(ui.saveT);if(!NET.mode)ui.saveT=setTimeout(()=>{if(S.phase==='play'||S.phase==='between')store.set('ln_save',S)},400)}
@@ -1409,7 +1467,7 @@ function tourBench(){
 function tourArt(m){const keep=S.cm;S.cm={name:m.name,key:m.key};try{return machArt(m.name)}finally{S.cm=keep}}
 function tourBegin(ps,mis,tour){clearTimeout(timer);
  createGame(ps,{mdefs:TOUR_MACHINES,machines:mis,nm:mis.length,bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus});
- S.tour=tour;S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;ui.recSeen=0;ui.seenM={};$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)}
+ S.tour=tour;S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;ui.recSeen=0;ui.seenM={};ui.quipAt=0;$('home').hidden=true;render();setTimeout(()=>rivalSay(null,'start'),1400);if(S.phase==='play'&&cur().bot)schedule(botStep,600)}
 const rivalP=(r,i)=>({name:RIVALS[r].name,bot:true,color:PCOL[(i%3)+1],bold:RIVALS[r].bold,cap:RIVALS[r].cap});
 function startTourMachine(k){const mi=TOUR_MACHINES.findIndex(m=>m.key===k);const c=tCity(TOUR_MACHINES[mi].city);
  tourBegin([{name:'You',bot:false,color:PCOL[0]}].concat(c.rivals.map(rivalP)),[mi],{k,test:1})}
@@ -1461,7 +1519,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={get NET(){return NET},get S(){return S},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={tourTest:k=>startTourMachine(k),vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main')}}
