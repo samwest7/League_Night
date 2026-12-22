@@ -114,7 +114,7 @@ function log(t){S.log.unshift(t);S.log=S.log.slice(0,4)}
 const gain=n=>Math.ceil(n/3);
 const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)+(S.kept||0)};
 const busy=()=>!!(S.lzAsk||S.trim>0);
-const canPlay=()=>!busy()&&(S.anyTime||!(S.flips>0&&!S.drained));
+const canPlay=()=>!busy()&&!S.tilted&&(S.anyTime||!(S.flips>0&&!S.drained));
 const modeB=o=>S.modeBonus&&/^m\d/.test(o.id)?Math.round(o.p*.43):0;
 const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.indexOf(p)?S.lane.map((c,i)=>({z:'l',i,c})):[]);
 const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!(p.done[x]||(p.ever&&p.ever[x]));
@@ -130,12 +130,14 @@ function alloc(p,o){
  const used=new Set(),pick=[],cover=o.r.map(()=>false);
  o.r.forEach((t,k)=>{const e=pool.findIndex((x,j)=>!used.has(j)&&x.c===t);if(e>=0){used.add(e);pick.push(pool[e]);cover[k]=true}});
  let bank=null;const bankAt=[],nuAts=[];
- while(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e<0)break;used.add(e);pick.push(pool[e]);const k=cover.indexOf(false);cover[k]=true;nuAts.push(k)}
- const nuAt=nuAts.length?nuAts[0]:-1;
+ const useNu=()=>{while(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e<0)break;used.add(e);pick.push(pool[e]);const k=cover.indexOf(false);cover[k]=true;nuAts.push(k)}};
+ const bankFirst=S.payPref==='bank';if(!bankFirst)useNu();
  while(cover.includes(false)){
   let bestT=null,bestCost=1e9;
   for(const t of SHOTS){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}}
   if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
+ if(bankFirst)useNu();
+ const nuAt=nuAts.length?nuAts[0]:-1;
  const laneVal=pick.reduce((a,x)=>a+(x.z==='l'?x.v:0),0);return{ok:cover.every(Boolean),pick,cover,bank,bankAt,nuAt,nuAts,laneVal,cost:S.keepBonus?0:laneVal}}
 function removeCards(p,list){
  const ls=list.filter(x=>x.z==='l').map(x=>x.i).sort((a,b)=>b-a),hs=list.filter(x=>x.z==='h').map(x=>x.i).sort((a,b)=>b-a);
@@ -207,9 +209,10 @@ function tilt(p){
  S.pot=0;S.kept=0;S.drained=true;S.tilted=true;
  if(!p.bot)S.tiltWait=true}
 function drain(p){
- if(S.drained||busy())return;S.drained=true;S.lastFlip=null;S.sel=[];syncPot();log(`${p.name} drained with ${S.lane.length} inlane card${S.lane.length===1?'':'s'} (bonus ${PK(S.pot)})`)}
+ if(S.drained||busy())return;if(S.flips===0&&!S.tilted&&canFlip())return; // flip at least once before the ball can end
+S.drained=true;S.lastFlip=null;S.sel=[];syncPot();log(`${p.name} drained with ${S.lane.length} inlane card${S.lane.length===1?'':'s'} (bonus ${PK(S.pot)})`)}
 function endBall(p){
- if(S.lzAsk)return;S.tiltWait=false;
+ if(S.lzAsk)return;if(!S.drained&&S.flips===0&&!S.tilted&&canFlip())return;S.tiltWait=false;
  if(!S.drained)drain(p);
  if(!S.tilted){syncPot();const b=S.pot*S.mult;p.ms+=b;S.banked=b;if(b||S.lane.length)log(`${p.name} banked a ${PK(b)} bonus${S.mult>1?` (\u00d7${S.mult})`:''}`)}
  S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];S.kept=0;S.pot=0;
@@ -359,6 +362,7 @@ export const COLLECTIBLES=[
 export function earn(p,k){if(!p||p.bot)return;p.ach=p.ach||{};p.ach[k]=1}
 export function botBallText(p,rec){const tot=rec.obj.reduce((a,x)=>a+x.p,0)+rec.bonus;
  return rec.tilt?`${p.name} tilted${rec.obj.length?` after ${rec.obj.map(x=>x.n).join(', ')}`:''}`:`${p.name}: +${PK(tot)}${rec.obj.length?' \u00b7 '+rec.obj.map(x=>x.n).join(', '):''}${rec.bonus?` \u00b7 bonus ${PK(rec.bonus)}`:''}`}
+export function allocWith(p,o,pref){const k=S.payPref;S.payPref=pref;try{return alloc(p,o)}finally{S.payPref=k}}
 export function readyObjs(p){return canPlay()?mach().obj.filter(o=>avail(p,o)&&alloc(p,o).ok):[]}
 
 // ---------------------------------------------------------------------------
@@ -370,7 +374,7 @@ export const ACTIONS={
  flip:p=>E.flip(p),
  drain:p=>{if(!S.drained&&!busy()&&S.takes===0){drain(p);if(!p.bot&&!S.trim&&!readyObjs(p).length){S.autoEnd=1;endBall(p)}}},
  end:p=>{if((S.drained||S.tiltWait||S.anyTime&&S.takes===0&&S.flips>0&&!busy())&&!S.trim&&!S.lzAsk)endBall(p)},
- obj:(p,id)=>{const o=typeof id==='string'&&objById(id);if(o&&!busy())E.complete(p,o)},
+ obj:(p,id,pref)=>{const o=typeof id==='string'&&objById(id);if(o&&!busy()){S.payPref=pref==='bank'?'bank':null;try{E.complete(p,o)}finally{S.payPref=null}}},
  disc:(p,l)=>{if(!Array.isArray(l)||!l.length||l.length>12)return;const ok=l.every(x=>x&&(x.z==='h'?Number.isInteger(x.i)&&x.i>=0&&x.i<p.hand.length:x.z==='l'&&Number.isInteger(x.i)&&x.i>=0&&x.i<S.lane.length));
   if(!ok||new Set(l.map(x=>x.z+x.i)).size!==l.length||S.lzAsk)return;if(S.trim&&l.length>S.trim)return;if(!S.trim&&busy())return;discardCards(p,l.map(x=>({z:x.z,i:x.i})))},
  rl:(p,x)=>{if(!x||S.lzAsk||S.trim)return;const c=x.z==='h'?p.hand[x.i]:x.z==='l'?S.lane[x.i]:null;if((c==='RL'||c==='LZ')&&S.warn>0)E.useRL(p,{z:x.z,i:x.i})},
@@ -387,8 +391,7 @@ export function applyAction(pl,f,x){
 // ending a tilted ball when nothing is left to shoot. Returns [ms, fn] or null.
 export function pendingAuto(){
  if(S.phase!=='play'||S.recap)return null;const p=cur();if(!p||p.bot)return null;
- if(S.takes===0&&S.flips===0&&!S.drained&&!busy()&&canFlip())return[650,()=>{if(cur()===p&&S.takes===0&&S.flips===0&&!S.drained&&canFlip()){E.flip(p);S.fx=S.fx||{t:'flip'};return true}return false}];
- if(S.tiltWait&&!S.trim&&!readyObjs(p).length)return[1500,()=>{if(cur()===p&&S.tiltWait&&!S.trim&&!readyObjs(p).length){endBall(p);return true}return false}];
+ if(S.tiltWait&&!S.trim)return[1600,()=>{if(cur()===p&&S.tiltWait&&!S.trim){endBall(p);return true}return false}];
  return null}
 
 // ---------------------------------------------------------------------------

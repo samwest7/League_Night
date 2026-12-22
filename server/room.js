@@ -86,7 +86,7 @@ export class Room extends DurableObject {
       return this.changed();
     }
     if (m.t === 'speed' && SPEED[m.v]) { this.d.speed = m.v; return this.changed(); }
-    if (m.t === 'skip' && this.d.S && this.humans() <= 1) { this.withGame(() => { this.d.skipKey = G.S.mi + ':' + G.S.cur; }); return this.changed(); }
+    if (m.t === 'skip' && this.d.S && this.humans() <= 1) { this.d.skipAll = true; return this.changed(); } // fast-forward bots until it's a person's turn
     if (m.t === 'leave') return this.leave(att);
     if (m.t === 'start') return this.start(att, m.bots);
     if (m.t === 'cover') return this.cover();
@@ -255,7 +255,8 @@ export class Room extends DurableObject {
       if (gone) { if (S.awayPid !== p.pid) { S.awayPid = p.pid; d.awaySince = Date.now(); } }
       else if (S.awayPid) { S.awayPid = null; d.awaySince = 0; }
       S.awaySince = d.awaySince || 0;
-      if (p && p.bot) { const fast = d.skipKey === S.mi + ':' + S.cur; next = [fast ? 40 : d.solo || d.daily ? SPEED[d.speed] || 700 : 700, () => G.botStep()]; return; }
+      if (p && !p.bot) d.skipAll = false;
+      if (p && p.bot) { next = [d.skipAll ? 40 : d.solo || d.daily ? SPEED[d.speed] || 700 : 700, () => G.botStep()]; return; }
       const auto = G.pendingAuto();
       if (auto) next = [auto[0], auto[1]];
       // idle turns: only when at least two people are playing
@@ -351,7 +352,7 @@ export class Room extends DurableObject {
     const d = this.d;
     const owner = d.lobby.find((x) => x.id === d.owner);
     const base = { ln: 1, r: 'h', srv: 1, nm: owner ? owner.nm : 'Host', own: d.owner, code: d.code, ak: Object.assign({}, d.ak) };
-    base.pub = !!d.pub; base.solo = !!(d.solo || d.daily); base.speed = d.speed;
+    base.pub = !!d.pub; base.solo = !!(d.solo || d.daily); base.speed = d.speed; base.skip = !!d.skipAll;
     if (!d.S) {
       const online = this.onlineIds();
       const lob = d.lobby.filter((x) => online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm }));
