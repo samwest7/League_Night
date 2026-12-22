@@ -258,7 +258,7 @@ function mktFly(chg,prev,blind){if(SET.speed==='instant')return;const cell=docum
   requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.transform=`translate(${cr.left+cr.width/2-fr.left-fr.width/2}px,${cr.top+cr.height/2-fr.top-fr.height/2}px) scale(.35)`;el.style.opacity='.2'}));setTimeout(()=>el.remove(),620)};
  if(chg.length===1&&slots[chg[0]]){const el=document.createElement('div');el.className='mktfly';el.innerHTML=cardHtml(prev[chg[0]],'','tabindex="-1" disabled');go(el,slots[chg[0]])}
  else if(blind){const d=slots[slots.length-1];if(d){const el=document.createElement('div');el.className='mktfly';el.innerHTML='<div class="cardx deckc"><span class="dq">?</span></div>';go(el,d)}}}
-function bankFx(t){const fx=$('fx');const h=document.createElement('div');h.className='bankfx';
+function bankFx(t){const fx=$('fx');bannerRoom();const h=document.createElement('div');h.className='bankfx';
  h.innerHTML=`<div class="bkcards">${[0,1,2].map(i=>`<span style="--i:${i}">${cardHtml(t,'','tabindex="-1" disabled')}</span>`).join('')}<span class="bkwild">${cardHtml('NU','','tabindex="-1" disabled')}</span></div><div class="bkt">BANK SHOT!<small>3 ${esc(SH[t].n)} \u2192 1 wild shot</small></div>`;
  fx.appendChild(h);snd('mb');setTimeout(()=>h.remove(),1900)}
 function afterShot(p,o,pref){const a=pref?allocWith(p,o,pref):alloc(p,o);const H=p.hand,L=S.lane,V=S.laneV;
@@ -477,8 +477,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.35';
+const APP_V='0.36';
 const CHANGES=[
+ ['0.36','Dec 22',['Big banners (Multiball, Bank Shot, Mystery and others) are smaller and lighter, and never cover your Flip and End ball buttons','The helper line above your inlane is gone, except when you must act (hand limit) or the game is reconnecting']],
  ['0.35','Dec 22',['The Shot Lineup is now the Market, with its own little shopfront: it opens over the inlane when you refill, shows pips for your draws, and folds away when you\u2019re done','When someone else draws, you see their pips fill and the card they took fly to their score box']],
  ['0.34','Dec 22',['Weekly challenge: one official try every day, and your best of the week counts. The leaderboard shows each player\u2019s try for every day']],
  ['0.33','Dec 22',['Daily streak collectibles at 7 days, 30 days, 3 months, 6 months and a full year','The machines on the bar wall now have their flippers down at rest']],
@@ -611,7 +612,8 @@ function renderCoach(){
 function burstAt(el,pts){const fx=$('fx');const r=el?el.zRect():{left:VW()/2-20,top:VH()/3,width:40,height:20};const cx=r.left+r.width/2,cy=r.top+r.height/2;
  for(let i=0;i<12;i++){const s=document.createElement('span');s.className='coinp';const a=Math.PI*2*i/12,d=50+Math.random()*40;s.style.left=cx+'px';s.style.top=cy+'px';s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');fx.appendChild(s);setTimeout(()=>s.remove(),900)}
  if(pts){const f=document.createElement('span');f.className='floatpts';f.textContent='+'+PK(pts);f.style.left=cx-20+'px';f.style.top=cy-20+'px';fx.appendChild(f);setTimeout(()=>f.remove(),1100)}}
-function hero(text,sub,balls){const fx=$('fx');const h=document.createElement('div');h.className='hero';h.innerHTML=`<div>${text}${sub?`<small>${sub}</small>`:''}</div>`;fx.appendChild(h);
+function bannerRoom(){try{const a=document.querySelector('#app .actions'),fx=$('fx');if(!a||!fx||a.offsetParent===null)return;const fr=fx.zRect(),ar=a.zRect();fx.style.setProperty('--bnB',Math.max(0,fr.top+fr.height-ar.top+6)+'px')}catch(e){}}
+function hero(text,sub,balls){const fx=$('fx');bannerRoom();const h=document.createElement('div');h.className='hero';h.innerHTML=`<div>${text}${sub?`<small>${sub}</small>`:''}</div>`;fx.appendChild(h);
  if(balls)for(let i=0;i<3;i++){const b=document.createElement('span');b.className='ballp';b.style.left=(35+i*15)+'%';b.style.top='70%';['--a','--b','--c','--d'].forEach(v=>b.style.setProperty(v,(Math.random()*160-80)+'px'));b.style.animationDelay=i*.12+'s';fx.appendChild(b);setTimeout(()=>b.remove(),2000)}
  setTimeout(()=>h.remove(),2500)}
 function playFx(){
@@ -677,7 +679,8 @@ function render(){
  else if(step===2&&S.warn>=2)g='';
  else if(step===2)g=S.anyTime?(anyReady?'<b>Objective ready!</b> Tap it to score, then keep flipping or End ball.':`<b>Flip again</b> (next card +${PK(gain(S.flips+1))}) or <b>End ball</b> to bank your bonus.`):`<b>Flip again</b> (next card +${PK(gain(S.flips+1))}) or <b>Stop flipping</b> and play your cards.`;
  else g=anyReady?'<b>Shoot the glowing objectives,</b> then End ball to bank the rest.':`<b>End ball</b> to bank ${PK(S.pot*S.mult)} bonus. You can discard cards first.`;
- $('coach2').classList.toggle('imp',/Reconnect|Tilt|tilt|Discard|discard|back in play|already running|Waiting|lost connection/.test(typeof g==='string'?g:''));
+ // that line only shows when you must act or wait: reconnecting, the hand limit, a running game you're watching
+ $('coach2').classList.toggle('imp',/Reconnect|already running|lost connection|Hand limit/.test(typeof g==='string'?g:''));
  H($('coach2')).innerHTML=g;
  {const tk=S.phase==='play'?S.mi+':'+S.cur+':'+(cp.taken||0):'';if(tk&&ui.turnKey!==tk&&S.passTo==null&&!(cp.bot&&(SET.speed==='instant'||S.skip))){setTimeout(turnFx,60)}ui.turnKey=tk}
  try{statsWatch()}catch(e){}

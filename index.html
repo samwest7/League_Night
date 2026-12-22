@@ -686,6 +686,10 @@ body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{displ
 .mktghost{animation:mktClose .4s ease-in forwards}.mktghost .awn{animation:none}@keyframes mktClose{to{transform:translateY(-10px) scaleY(.15);opacity:0}}
 #lane.back{animation:laneBack .4s ease-out}@keyframes laneBack{from{opacity:0;transform:translateY(8px)}}
 .mktfly .cardx{width:100%;margin:0}
+/* ===== big banners: lighter, smaller, and never over the action buttons ===== */
+.hero{inset:0 0 var(--bnB,0) 0;background:rgba(20,8,6,.38)}.hero div{font-size:34px}.hero small{font-size:15px;margin-top:6px}
+.bankfx{position:absolute;inset:0 0 var(--bnB,0) 0;gap:8px;background:radial-gradient(circle,rgba(231,184,74,.22),rgba(15,6,4,.5) 70%)}
+.bankfx .cardx{transform:scale(.8)}
 </style>
 <div id="table">
 <div class="steps" id="steps"></div>
