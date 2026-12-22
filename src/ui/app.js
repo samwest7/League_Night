@@ -127,6 +127,18 @@ function warnFx(level,bot){const fx=$('fx'),mid=document.querySelector('.bbx .bm
  const wm=$('wm');if(wm){wm.classList.remove('warnhit');void wm.offsetWidth;wm.classList.add('warnhit')}
  const app=$('app');app.classList.remove('nudgeshk');void app.offsetWidth;app.classList.add('nudgeshk');
  snd(level>=2?'danger2':'warn');if(!bot)buzz(level>=2?[70,50,70,50,70]:[50,40,50])}
+// Multiball / wizard: the 3 free cards fly into your hand one at a time, and cleared warnings get the green clear-out.
+function freeCardsFx(f){const mineView=!f.bot&&(!NET.mode||(cur()&&cur().pid===NET.myId));
+ if(f.mb&&f.had>0){const wm=$('wm');if(wm){wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm');const r=wm.zRect(),t=document.createElement('div');t.className='wreset';t.textContent=f.had>1?`\u2212${f.had} WARNINGS`:'\u22121 WARNING';t.style.left=(r.left+r.width/2)+'px';t.style.top=(r.top-6)+'px';$('fx').appendChild(t);setTimeout(()=>t.remove(),1500)}snd('saved')}
+ if(!mineView||!f.cards||!f.cards.length)return;const hEl=$('hand');if(!hEl)return;
+ const p=cur();const used=new Set();const targets=f.cards.map(c=>{const els=[...hEl.querySelectorAll('.cardx')].filter(e=>!used.has(e)&&p&&p.hand[+e.dataset.i]===c);const e=els[els.length-1]||null;if(e)used.add(e);return e});
+ targets.forEach(e=>e&&e.classList.add('pendraw'));
+ const pb=$('players').getBoundingClientRect(),sx=window.innerWidth/2,sy=pb.bottom+40;
+ f.cards.forEach((c,i)=>setTimeout(()=>{const tg=targets[i];const el=document.createElement('div');el.className='drawfly';el.innerHTML=cardHtml(c,'','tabindex="-1" disabled')+'<b>FREE CARD</b>';
+  el.style.left=(sx-43)+'px';el.style.top=(sy)+'px';$('fx').appendChild(el);snd('take');
+  const tr=tg&&tg.isConnected?tg.getBoundingClientRect():hEl.getBoundingClientRect();const dx=tr.left+tr.width/2-sx,dy=tr.top+tr.height/2-(sy+60);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.transform=`translate(${dx}px,${dy}px) scale(${Math.max(.5,(tr.width||60)/86)})`;el.classList.add('go')}));
+  setTimeout(()=>{el.remove();if(tg){tg.classList.remove('pendraw');tg.classList.add('justdrawn');setTimeout(()=>tg.classList.remove('justdrawn'),1400)}},900)},i*380))}
 function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&lane.offsetParent?lane:$('app')).zRect(),mr=wm.zRect();
  const el=document.createElement('div');el.className='rlfly';el.innerHTML=f.t==='lzr'?cardHtml('LZ','','tabindex="-1" disabled')+'<b>\u22122 WARNINGS</b>':cardHtml('RL','','tabindex="-1" disabled')+'<b>\u22121 WARNING</b>';
  const cx=lr.left+lr.width/2,cy=lr.top+lr.height/2;el.style.left=(cx-45)+'px';el.style.top=(cy-70)+'px';
@@ -413,8 +425,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.26';
+const APP_V='0.27';
 const CHANGES=[
+ ['0.27','Dec 22',['Multiball and wizard mode: your 3 free cards now fly into your hand one by one after the banner','Warnings cleared by multiball get the green clear-out, like Lazarus and Return Lane','Fixed the hard-to-read warning box on the bank shot pop-up']],
  ['0.26','Dec 22',['Fixed: buttons sometimes needing a second tap. A screen update landing mid-tap used to swallow it, most often on pop-ups like the bank shot choice','Death Save now shows a skull']],
  ['0.25','Dec 22',['Tutorial reworked: your first game runs on your phone so tips show up right on time, tips wait for big effects to finish, and they come in a clearer order','Your first 3 flips in the tutorial are always safe, so you learn flipping before the danger','Every pop-up now matches the game’s dark scoreboard look','Tilt incoming is now one quick choice: Death Save and keep going, or tilt and lose your bonus']],
  ['0.24','Dec 22',['End-of-ball bonus now counts into your score on the scoreboard, with the multiplier stamp, like a real machine','Smaller ball summary that never covers the scoreboard; tap to close','New dark scoreboard-style results after each machine and at the end of the night','Removed the warning explainer line to free up room for objectives','Fixed: tapping Next machine twice could crash the game']],
@@ -512,7 +525,7 @@ function coachKey(){
 function renderCoach(){
  const k=coachKey(),c=$('coach');if(!k){c.hidden=true;ui.coachK=null;return}
  // wait until the big effects (banners, bank shot, tilt, bonus count) have finished, then a short beat
- const busyFx=!!document.querySelector('#fx .hero,#fx .dmdwarn,#fx .bankfx,#fx .stamp,#fx .redflash,.rlfly,.bcnt,.vmode')||$('modal').classList.contains('open');
+ const busyFx=!!document.querySelector('#fx .hero,#fx .dmdwarn,#fx .bankfx,#fx .stamp,#fx .redflash,.rlfly,.drawfly,.bcnt,.vmode')||$('modal').classList.contains('open');
  if(busyFx){ui.fxClearAt=0;c.hidden=true;ui.coachK=null;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,200);return}
  if(!ui.fxClearAt){ui.fxClearAt=Date.now()}
  if(Date.now()-ui.fxClearAt<250){c.hidden=true;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,260-(Date.now()-ui.fxClearAt));return}
@@ -540,7 +553,8 @@ function playFx(){
  else if(f.t==='danger'){snd('tilt');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400);ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}
  else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
   const big=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 The ball is back in play!':'+3 cards \u00b7 You beat the machine!',true)};
-  if(f.bank){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big()}
+  const wait=f.bank?1500:0;if(f.bank){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big();
+  if((f.mb||f.wz)&&(f.cards||f.had))setTimeout(()=>freeCardsFx(f),wait+1500)}
  else if(f.t==='tilt'){snd('tilt');if(!f.bot&&(!NET.mode||f.pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400)}}
 
 // ---- main render

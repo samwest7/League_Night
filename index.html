@@ -533,6 +533,13 @@ body[data-era=modern] .rsc{font:800 18px 'Barlow Condensed',sans-serif;color:#ff
 #mbox.res .betan{background:#ffffff0c;color:#fff3d6cc;border:1px solid #ffffff22}
 #mbox.res .setrow{border-bottom-color:#ffffff14}#mbox.res .setrow small{color:#fff3d699}
 #mbox.res a{color:var(--gold,#e7b84a)}
+.drawfly{position:fixed;z-index:66;width:86px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;transform-origin:center 60px;animation:dfin .3s cubic-bezier(.3,1.5,.5,1);transition:transform .55s cubic-bezier(.5,0,.3,1) .15s,opacity .2s .62s}
+.drawfly .cardx{position:relative;width:86px;height:120px;box-shadow:0 0 22px #ffd166aa}.drawfly b{font:400 11px Bungee,sans-serif;color:#ffd166;text-shadow:0 2px 0 #000;transition:opacity .15s}.drawfly.go b{opacity:0}
+@keyframes dfin{from{transform:scale(.3) rotate(-10deg);opacity:0}}
+#hand .cardx.pendraw{opacity:0}#hand .cardx.justdrawn{animation:justdrawn 1.3s ease-out}@keyframes justdrawn{0%{box-shadow:0 0 0 3px #ffd166,0 0 24px #ffd166}100%{box-shadow:0 0 0 0 #ffd16600}}
+.wreset{position:fixed;z-index:66;transform:translate(-30%,-100%);font:400 13px Bungee,sans-serif;color:#7fd08a;text-shadow:0 0 8px #7fd08a88,0 2px 0 #000;pointer-events:none;animation:wreset 1.5s ease-out forwards;white-space:nowrap}
+@keyframes wreset{0%{opacity:0;margin-top:6px}15%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-14px}}
+#mbox.res .bkwarn{background:#4a1f1a;border:1px solid #ff6a5588;color:#ffd6cc}#mbox.res .bkwarn b{color:#fff}
 </style>
 <div id="table">
 <div class="steps" id="steps"></div>
