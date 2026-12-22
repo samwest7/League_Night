@@ -129,7 +129,7 @@ const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.index
 const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!(p.done[x]||(p.ever&&p.ever[x]));
 function avail(p,o){
  if(o.jp)return p.mbLeft>0&&(!o.sj||(S.jpBall||0)>=o.sj&&!p.done[o.id]);
- if(p.done[o.id]&&!o.lap)return false;
+ if(p.done[o.id]&&!o.lap&&!o.rep)return false;
  if(o.hurry&&S.flips>o.hurry)return false;
  if(o.after&&!p.done[o.after])return false;
  if(o.needs&&!o.needs.every(x=>needDone(p,x)))return false;
@@ -161,11 +161,13 @@ function complete(p,o){
  if(o.lap){p.laps=p.laps||{};pv+=o.lap*(p.laps[o.id]||0);p.laps[o.id]=(p.laps[o.id]||0)+1}
  if(o.ot)pv+=o.ot*(S.flips||0);
  if(o.race){S.raceBy=S.raceBy||{};if(S.raceBy[o.id]==null){S.raceBy[o.id]=S.cur;log(`${p.name} won the race: ${o.n}!`)}else if(S.raceBy[o.id]!==S.cur)pv=Math.round(pv/2)}
- const mbn=modeB(o)*sk,pgain=(pv*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if((!o.jp||o.sj)&&!o.lap&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
+ const mbn=modeB(o)*sk,pgain=(pv*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if((!o.jp||o.sj)&&!o.lap&&!o.rep&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
  if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===3?'tripled':'doubled'}!`)}
  const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
  if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
  if(o.needs){let got=0;for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
+ // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
+ if(o.needs&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb)continue;delete p.done[x.id]}p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
@@ -240,6 +242,7 @@ function finishBall(p){
  S.trim=0;
  {for(const o of mach().obj)if((o.pw||o.hurry)&&p.done[o.id]){p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id]}}
  {const x3=objById('x3');if(x3&&x3.after){let r=0;for(const k of [x3.after,'x3'])if(p.done[k]){p.ever=p.ever||{};p.ever[k]=1;delete p.done[k];r=1}if(r)log(`${p.name}'s bonus multipliers reset for the next ball`)}}
+ {if(S.cm.deck){let r=0;for(const o of mach().obj)if(o.bx&&p.done[o.id]){p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id];r=1}if(r)log(`${p.name}'s bonus multiplier relights for the next ball`)}}
  if(p.mbLeft>0){p.mbLeft--;if(!p.mbLeft){for(const k in p.done)if(/^l\d/.test(k)||k==='mb'||k==='sj'){if(k==='sj'){p.ever=p.ever||{};p.ever.sj=1}delete p.done[k]}log(`${p.name}'s multiball is over: the locks are open again`)}}
  p.ballsLeft--;p.taken++;
  const n=S.players.length;
@@ -356,6 +359,12 @@ export {SH,SHOTS,ORDER,WARN,BASE_WARN,curShots,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,
 // Collectibles: milestones a player reaches in a game. Phones read player.ach at the end
 // of a machine and save new ones to the player's account.
 export const COLLECTIBLES=[
+ {k:'tour_hfx',n:'Halifax Champion',d:'Win the Halifax league on the City Tour',tour:1},
+ {k:'tour_mct',n:'Moncton Champion',d:'Win the Moncton league on the City Tour',tour:1},
+ {k:'tour_sj',n:'Saint John Champion',d:'Win the Saint John league on the City Tour',tour:1},
+ {k:'tour_fct',n:'Fredericton Champion',d:'Win the Fredericton league on the City Tour',tour:1},
+ {k:'tour_mc',n:'Maritime Champion',d:'Win the Maritime Championship at Flippins',tour:1,m:1},
+ {k:'tour_hard',n:'Iron Maritimer',d:'Win the Maritime Championship in hard mode',tour:1,m:1},
  {k:'mb',n:'First Multiball',d:'Start a multiball'},
  {k:'jp',n:'Jackpot!',d:'Score a jackpot'},
  {k:'jp3',n:'Jackpot Frenzy',d:'Score 3 jackpots on one ball'},
