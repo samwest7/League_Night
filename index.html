@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="League Night">
-<meta name="claude:search" content="League Night, a pinball-themed push-your-luck card game for phones. Refill from the Shot Lineup, flip shot cards into your inlane, end your ball before you tilt, and play full sets like Left Ramp, Scoop and Spinner to light modes, multiball and Wizard Mode. Main menu, guided first ball, pass-and-play for friends, bots with speed settings, ball recaps, effects and sound, in a cozy dark bar-arcade card table style with Matchplay-style league points.">
+<meta name="claude:search" content="League Night, a pinball-themed push-your-luck card game for phones. Refill from the Market, flip shot cards into your inlane, end your ball before you tilt, and play full sets like Left Ramp, Scoop and Spinner to light modes, multiball and Wizard Mode. Main menu, guided first ball, pass-and-play for friends, bots with speed settings, ball recaps, effects and sound, in a cozy dark bar-arcade card table style with Matchplay-style league points.">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -672,12 +672,26 @@ body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{displ
 .wstrip .best{background:#e7b84a26;border-color:#e7b84a}.wstrip .best b{color:#e7b84a}.wstrip .today{border-color:#b39dff;box-shadow:0 0 0 1px #b39dff66}.wstrip .later,.wstrip .miss{opacity:.45}.wstrip .gone b{opacity:.6}
 .wstrip.big span{padding:5px 0;border-radius:8px}.wstrip.big i{font-size:11px}.wstrip.big b{font-size:12px;min-height:16px}
 .wlb li{display:list-item}.wlb .wstrip span{display:flex;min-width:0}.wlb .wstrip b{float:none;font-weight:700}.wlb .wlr span{min-width:0}.wlb .wlr b{float:none}.wlb .wlr{display:flex;justify-content:space-between;gap:8px}
+/* ===== the Market: a little shopfront over the inlane ===== */
+#drawer{position:relative;padding-top:0;overflow:visible;background:linear-gradient(#2a1a10e6,#1b100ae6)}
+#drawer .awn{height:16px;margin:0 -6px 0;border-radius:10px 10px 0 0;background:repeating-linear-gradient(90deg,#c9453a 0 18px,#f3e2c0 18px 36px);
+ -webkit-mask:radial-gradient(9px 7px at 9px 100%,#0000 98%,#000) 0 0/18px 100%;mask:radial-gradient(9px 7px at 9px 100%,#0000 98%,#000) 0 0/18px 100%;transform-origin:top;box-shadow:0 2px 0 #0004}
+#drawer .mktsign{position:absolute;top:-11px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#1a0f0a;border:2px solid var(--gold);border-radius:8px;padding:2px 10px;box-shadow:0 2px 8px #0008;white-space:nowrap;z-index:2}
+#drawer .mktsign b{font:800 13px/1.2 'Bungee','Barlow Condensed',sans-serif;letter-spacing:2px;color:#ffd77a;text-shadow:0 0 8px #e7b84a88}
+#mktpips{display:flex;gap:3px}#mktpips i{width:8px;height:8px;border-radius:50%;border:1.5px solid #e7b84a;opacity:.85}#mktpips i.on{background:#e7b84a;box-shadow:0 0 6px #e7b84a}
+#drawer .dh{margin-top:6px}
+#drawer.opening .awn{animation:awnDrop .35s cubic-bezier(.3,1.4,.5,1)}#drawer.opening .mktsign{animation:signIn .4s .1s both cubic-bezier(.3,1.4,.5,1)}
+#drawer.opening #lineup>*{animation:mktDeal .3s both ease-out}#drawer.opening #lineup>*:nth-child(2){animation-delay:.05s}#drawer.opening #lineup>*:nth-child(3){animation-delay:.1s}#drawer.opening #lineup>*:nth-child(4){animation-delay:.15s}#drawer.opening #lineup>*:nth-child(5){animation-delay:.2s}#drawer.opening #lineup>*:nth-child(6){animation-delay:.25s}
+@keyframes awnDrop{from{transform:scaleY(0)}}@keyframes signIn{from{transform:translate(-50%,-14px);opacity:0}}@keyframes mktDeal{from{transform:translateY(-14px) scale(.85);opacity:0}}
+.mktghost{animation:mktClose .4s ease-in forwards}.mktghost .awn{animation:none}@keyframes mktClose{to{transform:translateY(-10px) scaleY(.15);opacity:0}}
+#lane.back{animation:laneBack .4s ease-out}@keyframes laneBack{from{opacity:0;transform:translateY(8px)}}
+.mktfly .cardx{width:100%;margin:0}
 </style>
 <div id="table">
 <div class="steps" id="steps"></div>
 <div id="coach2"></div>
 <div class="lanehead"><div class="lhl"><b id="lanelab">Inlane</b><div class="lhi"><span class="meter" id="wm"></span><span id="wtxt"></span><span id="dsave" title="Death Save: one per machine"></span><span id="pfchip" hidden>2× PF</span><span id="lanewarn" aria-live="polite"></span></div></div><span class="sp"></span><span class="bonus" id="bn">Bonus 0</span></div>
-<div id="drawer"><div class="dh"><span class="pick"><i class="arr">▼</i> <b id="dhint"></b></span><span class="dsub">Shot Lineup or blind Deck</span></div><div id="lineup"></div></div>
+<div id="drawer"><div class="awn" aria-hidden="true"></div><div class="mktsign"><b>MARKET</b><span id="mktpips" aria-hidden="true"></span></div><div class="dh"><span class="pick"><i class="arr">▼</i> <b id="dhint"></b></span><span class="dsub">or draw blind from the Deck</span></div><div id="lineup"></div></div>
 <div id="lane"></div>
 <div id="hand"></div>
 <div id="selbar" hidden></div>

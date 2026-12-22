@@ -33,7 +33,7 @@ const QUICK=`<ol class="w3 howto"><li><b>Flip cards</b> to fill your inlane. Eac
 <p><b>Good to know</b></p><ul class="quick"><li>Your hand carries over between balls. Each new ball, refill it to 6.</li><li><b>Nudge</b> is wild. <b>Three of a kind</b> count as any one shot (a bank shot).</li><li><b>Return Lane</b> and <b>Lazarus</b> remove warnings. Your skull <b>Death Save</b> cancels one tilt per machine.</li><li>Top score on each machine earns the most league points. Most points after all machines wins the night.</li></ul>`;
 const RULES=`<ul>
 <li><b>Each turn is one ball.</b> Each machine is 3 balls per player, plus any extra balls.</li>
-<li><b>Refill:</b> your first ball on each machine deals you 6 random cards. On later balls, draw back up to a hand of 6. Take each card from the face-up Shot Lineup or blind from the Deck. A face-up Nudge or Lazarus costs 2 draws (drawn blind from the Deck, it's just 1). Discarding cards is how you get more fresh cards next ball.</li>
+<li><b>Refill:</b> your first ball on each machine deals you 6 random cards. On later balls, draw back up to a hand of 6. Take each card from the face-up Market or blind from the Deck. A face-up Nudge or Lazarus costs 2 draws (drawn blind from the Deck, it's just 1). Discarding cards is how you get more fresh cards next ball.</li>
 <li><b>Flip:</b> tap your lane to flip. Every ball needs at least one flip, and the first flip can never tilt you. Then flip as often as you dare: turn over the top Deck card into your inlane. Each inlane card carries a bonus value shown on it, growing with each flip: 10K, 10K, 10K, 20K, 20K, 20K, 30K and so on. A flipped Return Lane removes 1 warning automatically and is worth no bonus. You can shoot objectives at any time, even between flips (a Settings option can require Stop flipping first, the older rule).</li>
 <li><b>Skill shot:</b> one objective on each machine is marked <b>SKILL \u00d72</b>. If it\u2019s the first objective you score on a ball, it\u2019s worth double (points and bonus). Score anything else first and the skill shot is gone until your next ball.</li>
 <li><b>Warnings:</b> flipped cards with a red ! badge add warnings: Pop Bumpers 2; Spinner, Drop Targets and Orbits 1. Warnings only count on flips. A third warning is a <b>Tilt</b>: your inlane cards are discarded and the bonus is lost. Flipping stops, but you can still play objectives using your hand cards. Objectives you already completed are safe.</li>
@@ -241,6 +241,23 @@ function bonusCountFx(r){if(!$('home').hidden)return;const p=S.players[r.pi];if(
  const total=steps.reduce((a,x)=>a+x.ms+90,0)+500;ui.bonusUntil=Date.now()+total;ui.resHold=Math.max(ui.resHold||0,ui.bonusUntil);
  next();
  if(NET.mode==='guest'&&NET.tutL&&recapMine(r)){NET.tutL=false;SET.tutDone=true;saveSet()}}
+// ---- the Market: opens like a shop over the inlane, with pips for the draws, and closes back into it
+function mktState(open,cp){const dr=$('drawer');
+ if(open){if(!ui.mktOpen||ui.mktP!==S.cur){ui.mktNeed=S.takes;ui.mktP=S.cur;dr.classList.remove('opening');void dr.offsetWidth;dr.classList.add('opening');
+   if(!SET.mktSeen&&cp&&!cp.bot&&(!NET.mode||cp.pid===NET.myId)){SET.mktSeen=1;saveSet();setTimeout(()=>toast('The Market: face-up shots you can draw from when you refill. Or draw blind from the Deck.'),500)}}
+  ui.mktNeed=Math.max(ui.mktNeed||0,S.takes);const got=ui.mktNeed-S.takes;
+  H($('mktpips')).innerHTML=Array.from({length:ui.mktNeed},(_,i)=>`<i class="${i<got?'on':''}"></i>`).join('');ui.mktOpen=true;return}
+ if(ui.mktOpen){ui.mktOpen=false;// close: the shop folds up and the inlane comes back
+  const g=dr.cloneNode(true);g.removeAttribute('id');g.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));g.classList.add('mktghost');const rc=$('lane').zRect();
+  g.style.cssText=`position:fixed;left:${rc.left}px;top:${rc.top}px;width:${rc.width}px;display:block;z-index:30;pointer-events:none`;$('fx').appendChild(g);setTimeout(()=>g.remove(),420);
+  const ln=$('lane');ln.classList.remove('back');void ln.offsetWidth;ln.classList.add('back')}}
+// another player's draw: the card they took flies from the Market to their score box
+function mktFly(chg,prev,blind){if(SET.speed==='instant')return;const cell=document.querySelector(`#players .bsc[data-pl="${S.cur}"]`);if(!cell)return;
+ const cr=cell.zRect();const slots=[...$('lineup').children];
+ const go=(el,from)=>{const fr=from.zRect();el.style.cssText=`position:fixed;left:${fr.left}px;top:${fr.top}px;width:${fr.width}px;z-index:61;pointer-events:none;transition:transform .55s cubic-bezier(.5,0,.6,1),opacity .55s`;$('fx').appendChild(el);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.transform=`translate(${cr.left+cr.width/2-fr.left-fr.width/2}px,${cr.top+cr.height/2-fr.top-fr.height/2}px) scale(.35)`;el.style.opacity='.2'}));setTimeout(()=>el.remove(),620)};
+ if(chg.length===1&&slots[chg[0]]){const el=document.createElement('div');el.className='mktfly';el.innerHTML=cardHtml(prev[chg[0]],'','tabindex="-1" disabled');go(el,slots[chg[0]])}
+ else if(blind){const d=slots[slots.length-1];if(d){const el=document.createElement('div');el.className='mktfly';el.innerHTML='<div class="cardx deckc"><span class="dq">?</span></div>';go(el,d)}}}
 function bankFx(t){const fx=$('fx');const h=document.createElement('div');h.className='bankfx';
  h.innerHTML=`<div class="bkcards">${[0,1,2].map(i=>`<span style="--i:${i}">${cardHtml(t,'','tabindex="-1" disabled')}</span>`).join('')}<span class="bkwild">${cardHtml('NU','','tabindex="-1" disabled')}</span></div><div class="bkt">BANK SHOT!<small>3 ${esc(SH[t].n)} \u2192 1 wild shot</small></div>`;
  fx.appendChild(h);snd('mb');setTimeout(()=>h.remove(),1900)}
@@ -460,8 +477,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.34';
+const APP_V='0.35';
 const CHANGES=[
+ ['0.35','Dec 22',['The Shot Lineup is now the Market, with its own little shopfront: it opens over the inlane when you refill, shows pips for your draws, and folds away when you\u2019re done','When someone else draws, you see their pips fill and the card they took fly to their score box']],
  ['0.34','Dec 22',['Weekly challenge: one official try every day, and your best of the week counts. The leaderboard shows each player\u2019s try for every day']],
  ['0.33','Dec 22',['Daily streak collectibles at 7 days, 30 days, 3 months, 6 months and a full year','The machines on the bar wall now have their flippers down at rest']],
  ['0.32','Dec 22',['End of ball: the bonus now counts up in the centre display like a real machine (each shot, then the multiplier, then into your score). Tap to skip. The next player shows after it finishes, and the ball summary pop-up is gone','Weekly challenge: one ball on one machine, the exact same deck order for everyone all week, best of 3 tries','See past daily and weekly leaderboards','Take-your-time online games: give each player 1 to 24 hours per turn, get a notification when it\u2019s yours, and see all your games on the Play screen. Start one from Play online or from a friend']],
@@ -545,7 +563,7 @@ const TUT={
  end:['#mainBtn','End ball','Banks your bonus. Your hand stays for next ball.'],
  tilt:['#mainBtn','Tilt!','The ball is over: inlane and bonus are lost. Your hand cards are safe for next ball.'],
  first:['#lane','Flip your first card','Tap anywhere in your lane to flip. Every ball needs at least one flip, and the first can never tilt you.'],
- refill:['#drawer','Refill','Top up to 6. Lineup: you choose. Deck: a surprise.',null,()=>S.row.some(c=>COST2[c])?' Nudge and Lazarus cost 2 from the Lineup.':''],
+ refill:['#drawer','The Market','Top up to 6. Market: you choose. Deck: a surprise.',null,()=>S.row.some(c=>COST2[c])?' Nudge and Lazarus cost 2 from the Lineup.':''],
  warn:['#wm','Warning','Each red ! card adds one. A 3rd warning tilts your ball.'],
  dsave:['#dsave','Death Save','Next warning tilts. Once per machine, this can cancel a tilt. You choose when.'],
  heal:['#hand .suggest','Remove warnings','Tap a green-arrow card. Return Lane \u22121, Lazarus \u22122.'],
@@ -618,7 +636,7 @@ function layoutHand(){
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
 function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 function render(){
- if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Lineup reshuffled: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
+ if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Market restocked: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
  if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
  if(S.phase==='setup'){showHome(ui.home);return}
  const m=mach(),me=viewer(),cp=cur(),myTurn=myTurnView(),B=busy();
@@ -654,7 +672,7 @@ function render(){
  else if(S.sel.length)g=selCards.length===1&&SH[selCards[0]].a?`<b>${SH[selCards[0]].n}:</b> ${SH[selCards[0]].a}.`:`<b>${selCards.length} selected.</b> Discard to make room for fresh cards next ball.`;
  else if(step===2&&S.flips===0)g=S.dealt===S.cur?'<b>First ball: you were dealt 6 random cards.</b> Your first flip is on the house\u2026':'<b>Your first flip is free</b>\u2026 it can\u2019t tilt you.';
  else if(step===2&&S.flips===1&&S.dealt===S.cur&&S.mi===0&&cur().taken===0)g=`<b>Free flip done.</b> Flip again for +${PK(gain(2))} bonus, or ${S.anyTime?'End ball':'stop and play'}. From your next ball on, you pick your refills.`;
- else if(step===1)g=`<b>Refill:</b> take ${S.takes} more from the Shot Lineup or the Deck.${S.row.some(c=>COST2[c])?' Nudge and Lazarus cost 2.':''}`;
+ else if(step===1)g=`<b>Refill:</b> draw ${S.takes} more from the Market or the Deck.${S.row.some(c=>COST2[c])?' Nudge and Lazarus cost 2.':''}`;
  else if(step===2&&S.flips===0)g=anyReady?'<b>A hand-only set is ready!</b> Shoot it now, or Flip.'+(S.anyTime?'':' Once you flip, objectives wait until you stop flipping.'):'<b>Flip</b> to fill your inlane and grow your bonus. Your first flip is a skill shot.';
  else if(step===2&&S.warn>=2)g='';
  else if(step===2)g=S.anyTime?(anyReady?'<b>Objective ready!</b> Tap it to score, then keep flipping or End ball.':`<b>Flip again</b> (next card +${PK(gain(S.flips+1))}) or <b>End ball</b> to bank your bonus.`):`<b>Flip again</b> (next card +${PK(gain(S.flips+1))}) or <b>Stop flipping</b> and play your cards.`;
@@ -672,13 +690,15 @@ function render(){
  if(watchDraw){// show what the other player takes
   const prev=ui.wRow&&ui.wCur===S.cur?ui.wRow:null;let took='',chg=[];
   if(prev){chg=S.row.map((c,i)=>c!==prev[i]?i:-1).filter(i=>i>=0);
-   if(chg.length===1)took=`took ${SH[prev[chg[0]]]?SH[prev[chg[0]]].n:'a card'}`;else if(chg.length>1)took='the Lineup was reshuffled';else if(S.deck.length<ui.wDeck)took='drew blind from the Deck'}
+   if(chg.length===1)took=`took ${SH[prev[chg[0]]]?SH[prev[chg[0]]].n:'a card'}`;else if(chg.length>1)took='restocked the Market';else if(S.deck.length<ui.wDeck)took='drew blind from the Deck'}
   if(took)ui.wTook=took;
   H($('lineup')).innerHTML=S.row.map((c,i)=>cardHtml(c,chg.includes(i)?'newin':'','tabindex="-1" disabled')).join('')+`<button class="cardx deckc${prev&&!chg.length&&S.deck.length<ui.wDeck?' newin':''}" tabindex="-1" disabled><span class="dq">?</span><span class="dl">Deck</span><span class="dn">${S.deck.length} left</span></button>`;
-  $('dhint').textContent=`${cp.name} is drawing \u00b7 ${S.takes} more`;$('drawer').querySelector('.dsub').textContent=ui.wTook?`${cp.name} ${ui.wTook}`:'Shot Lineup or blind Deck';
+  $('dhint').textContent=`${cp.name} is drawing`;$('drawer').querySelector('.dsub').textContent=ui.wTook?`${cp.name} ${ui.wTook}`:'from the Market or the blind Deck';
+  if(prev)mktFly(chg,prev,!chg.length&&S.deck.length<ui.wDeck);
   ui.wRow=S.row.slice();ui.wDeck=S.deck.length;ui.wCur=S.cur}
- else{if(ui.wCur!==S.cur||S.takes===0){ui.wRow=null;ui.wTook=''}if(drawerOpen)$('drawer').querySelector('.dsub').textContent='Shot Lineup or blind Deck'}
- if(drawerOpen){H($('lineup')).innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck, ${S.deck.length} cards left"><span class="dq">?</span><span class="dl">Blind draw</span><span class="dn">${S.deck.length} left</span></button>`;$('dhint').textContent=`Tap a card to take it \u00b7 ${S.takes} more`}
+ else{if(ui.wCur!==S.cur||S.takes===0){ui.wRow=null;ui.wTook=''}if(drawerOpen)$('drawer').querySelector('.dsub').textContent='or draw blind from the Deck'}
+ mktState(drawerOpen||watchDraw,cp);
+ if(drawerOpen){H($('lineup')).innerHTML=S.row.map((c,i)=>COST2[c]?cardHtml(c,S.takes<2?'nope':'can',`data-r="${i}"${S.takes<2?' disabled':''}`).replace('</button>','<em class="cost2">2 draws</em></button>'):cardHtml(c,'can',`data-r="${i}"`)).join('')+`<button class="cardx deckc" id="deckBtn" aria-label="Draw blind from the deck, ${S.deck.length} cards left"><span class="dq">?</span><span class="dl">Blind draw</span><span class="dn">${S.deck.length} left</span></button>`;$('dhint').textContent=`Draw ${S.takes} from the Market`}
  $('lanelab').textContent=watching||cp.bot?`${cp.name}'s inlane`:'Your inlane';
  H($('wm')).innerHTML=[0,1].map(i=>`<i class="${i<S.warn?'on':''}"></i>`).join('');
  $('wtxt').textContent='';$('pfchip').hidden=!(S.pfx>1);{const ds=$('dsave'),dp=watching?cp:me;ds.className=dp.dsUsed?'used':'';H(ds).innerHTML=dp.dsUsed?'<b>'+SKULL+'</b><span>SAVE<br>USED</span>':'<b>'+SKULL+'</b><span>DEATH<br>SAVE</span>';ds.title=dp.dsUsed?'Death Save used on this machine':'Death Save ready: cancels one tilt this machine'}
@@ -711,7 +731,7 @@ function render(){
  const botTurn=S.phase==='play'&&cp.bot;
  fb.hidden=mb.hidden=botTurn;sk.hidden=!botTurn||SET.speed==='instant'||S.skip||NET.skipping||NET.mode==='guest'&&!NET.soloGame||NET.spec;
  fb.disabled=!(myTurn&&canFlip())||S.takes>0;H(fb).innerHTML=`Flip<small>${S.drained?'flipping over':`next card +${PK(gain(S.flips+1))}`}</small>`;
- if(drawing){fb.hidden=true;H(mb).innerHTML=`\u2191 Pick ${S.takes} from the Lineup<small>or tap here for a blind Deck draw</small>`;mb.disabled=busy();mb.classList.add('pickb')}
+ if(drawing){fb.hidden=true;H(mb).innerHTML=`\u2191 Draw ${S.takes} from the Market<small>or tap here for a blind Deck draw</small>`;mb.disabled=busy();mb.classList.add('pickb')}
  else if(myTurn&&(S.drained||S.tiltWait||S.anyTime)){H(mb).innerHTML=S.trim>0?`Discard ${S.trim}<small>hand limit 8</small>`:`End ball<small>${S.tilted?'next player':!S.drained&&S.flips===0&&canFlip()?'flip at least once':'bank '+PK(S.pot*S.mult)}</small>`;mb.disabled=S.trim>0||!!S.lzAsk||(!S.drained&&!S.tiltWait&&(B||S.takes>0||S.flips===0))}
  else{H(mb).innerHTML=`Stop flipping<small>&amp; play cards</small>`;mb.disabled=!myTurn||B||S.takes>0||S.flips===0}
  // pass screen
@@ -1010,7 +1030,7 @@ function edDeckHtml(){const d=CFG.deck;const row=(f,l,sub,min,max)=>`<div class=
  return `<div class="edsec">Deck <small>${total} cards</small></div>
  ${row('copies','Copies of each shot',`${SHOTS.length} shots`,3,12)}${row('nudge','Nudge','wild',0,10)}${row('lazarus','Lazarus','\u22122 warnings',0,10)}${row('ret','Return Lane','\u22121 warning',0,10)}
  <div class="edsec">Players</div>${row('hand','Hand size','refill to',4,8)}${row('balls','Balls per machine','plus extra balls',2,5)}
- <p class="edfoot">Pop Bumpers add 2 warnings; Spinner, Drop Targets and Orbits add 1. A Nudge or Lazarus taken from the Lineup costs 2 draws.</p>`}
+ <p class="edfoot">Pop Bumpers add 2 warnings; Spinner, Drop Targets and Orbits add 1. A Nudge or Lazarus taken from the Market costs 2 draws.</p>`}
 function editorHtml(){
  const tabs=CFG.machines.map((m,i)=>`<button class="${ED.mi===i?'on':''}" data-ed="tab" data-i="${i}">${esc(m.name)}</button>`).join('')+`<button class="${ED.mi==='deck'?'on':''}" data-ed="tab" data-i="deck">Deck &amp; rules</button>`;
  const body=ED.mi==='deck'?edDeckHtml():edMachHtml(CFG.machines[ED.mi],ED.mi);
