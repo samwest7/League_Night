@@ -131,6 +131,8 @@ function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&la
  const cx=lr.left+lr.width/2,cy=lr.top+lr.height/2;el.style.left=(cx-45)+'px';el.style.top=(cy-70)+'px';
  el.style.setProperty('--dx',(mr.left+mr.width/2-cx)+'px');el.style.setProperty('--dy',(mr.top+mr.height/2-cy+40)+'px');fx.appendChild(el);
  setTimeout(()=>{wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm')},1050);setTimeout(()=>el.remove(),1700)}
+// Tutorial: the first 3 flips of your very first ball never show a warning card, so the lesson lands before the danger.
+{const _f=E.flip;E.flip=function(p){if(S.tut&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips<3&&S.deck.length){const top=S.deck.length-1;if(WARN[S.deck[top]]){for(let i=top-1;i>=0;i--)if(!WARN[S.deck[i]]&&S.deck[i]!=='NU'){[S.deck[i],S.deck[top]]=[S.deck[top],S.deck[i]];break}}}return _f(p)}}
 const _complete=E.complete;
 E.complete=function(p,o){const r=_complete(p,o);if(r&&!p.bot&&solo()){if(o.mb)STATS.multiballs++;if(o.needs)STATS.wizards++;saveStats()}return r};
 // Video modes (modern tour machines, local games only): you play a mini-game; rivals get a simulated result.
@@ -337,7 +339,9 @@ function modalHtml(){
   <div class="tot"><span>Total</span><span>+${PK(tot)}</span></div><p style="color:var(--brown);margin:6px 0 0">${S.players[S.recapP].bot||S.players.filter(x=>!x.bot).length>1?esc(r.name)+' now has':'You now have'} ${PF(S.players[S.recapP].ms)} points on ${esc(mach().name)}.</p>
   <div class="btns"><button data-a="recapok">${S.players[S.recapP].ballsLeft>1||S.players.some((q,i)=>i!==S.recapP&&q.ballsLeft>0)?'Next player':'See results'}</button></div></div>`}}
  if(S.lzAsk&&myTurnView()){const k=S.flips+':'+S.lzAsk.w+':'+S.deck.length+':'+S.cur;if(ui.lzKey!==k){ui.lzKey=k;ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}}
- if(S.lzAsk&&myTurnView()&&!(ui.lzHold>Date.now()))return{k:'lz',h:`<div class="bh">Tilt incoming!</div><div class="bb"><p>${SH[S.lzAsk.c].n} would tilt you. Use your <b>Death Save</b>? You get one per machine${cur().ballsLeft>1?', so you could save it for a later ball':''}. Taking the tilt loses your ${PK(S.pot*(S.mult||1))} bonus and inlane.</p><div class="btns"><button data-a="lzuse">\u271a Death Save</button><button class="alt" data-a="lzno">Take the tilt</button></div></div>`};
+ if(S.lzAsk&&myTurnView()&&!(ui.lzHold>Date.now())){const lose=S.pot*(S.mult||1);return{k:'lz',h:`<div class="bh lzh">Tilt incoming!</div><div class="bb lzb"><div class="lzcard">${cardHtml(S.lzAsk.c,'','tabindex="-1" disabled')}</div>
+  <button class="lzopt save" data-a="lzuse"><b>\u271a Death Save</b><small>keep your ball${cur().ballsLeft>1?' \u00b7 one per machine':''}</small></button>
+  <button class="lzopt tilt" data-a="lzno"><b>Tilt</b><small>lose ${PK(lose)} bonus${S.lane.length?' and your inlane':''}</small></button></div>`}}
  if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true;return tourOverModal()}
  if(S.phase==='between'||S.phase==='over'){
   const isMe=p=>p&&(NET.mode?p.pid===NET.myId:!p.bot);const pOf=r=>S.players.find(x=>x.name===r.name);
@@ -397,11 +401,12 @@ function showModal(){
  const isRes=/^(between|over|tour)/.test(r.k);
  if(isRes&&!mm.classList.contains('open')&&ui.resHold>Date.now()){clearTimeout(ui.resHoldT);ui.resHoldT=setTimeout(showModal,ui.resHold-Date.now()+30);return}
  if(isRes){const rc=$('recapc');if(rc)rc.hidden=true;document.querySelectorAll('.bcnt').forEach(e=>e.remove())}
- b.innerHTML=r.h;b.classList.toggle('res',/^(between|over|tour|recap)/.test(r.k));mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
+ b.innerHTML=r.h;b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.24';
+const APP_V='0.25';
 const CHANGES=[
+ ['0.25','Dec 22',['Tutorial reworked: your first game runs on your phone so tips show up right on time, tips wait for big effects to finish, and they come in a clearer order','Your first 3 flips in the tutorial are always safe, so you learn flipping before the danger','Every pop-up now matches the game’s dark scoreboard look','Tilt incoming is now one quick choice: Death Save and keep going, or tilt and lose your bonus']],
  ['0.24','Dec 22',['End-of-ball bonus now counts into your score on the scoreboard, with the multiplier stamp, like a real machine','Smaller ball summary that never covers the scoreboard; tap to close','New dark scoreboard-style results after each machine and at the end of the night','Removed the warning explainer line to free up room for objectives','Fixed: tapping Next machine twice could crash the game']],
  ['0.22','Dec 21',['Fixed taps sometimes needing a second click in online and server games','Skip now fast-forwards all the bots until it\u2019s your turn','A tilt ends the ball: no more objectives after it (unless you use your Death Save)','Your first card isn\u2019t flipped for you any more, and the ball can\u2019t end before one flip. Tap anywhere in the empty lane to flip','If a Nudge or a bank shot could fill the same slot, you choose which to use','\u201cPlay solo\u201d is now \u201cStandard\u201d (you vs bots)']],
  ['0.21','Dec 21',['Leave a game for good from the \u2630 menu (now bigger). Free against bots or in casual games; in ranked games it counts as last place','Solo games now run on the game server: they keep going if you close the app and resume on any phone. No signal? It plays offline','Casual and Ranked labels on the scoreboard','Daily challenge: everyone gets the same machine and shuffle each day, with a leaderboard and streaks','Ratings for ranked games','League night reminders by notification']],
@@ -486,16 +491,21 @@ function coachKey(){
  const seen=k=>S.tutSeen[S.cur+k],p=cur();
  if(S.tut&&!(S.tutP&&S.tutP[S.cur])){let k;
   if(S.takes>0)k='refill';else if(S.tiltWait)k='tilt';
-  else if(!S.drained){if(S.flips===0)return seen('first')?null:'first';if(S.anyTime&&!seen('play')&&readyObjs(p).length)return 'play';k=(S.flips>=3?['drain']:S.flips>=2?['flip','drain']:['objs','lane','flip']).find(x=>!seen(x))}
+  else if(!S.drained){if(S.flips===0)return seen('first')?null:'first';if(S.anyTime&&!seen('play')&&seen('objs')&&readyObjs(p).length)return 'play';k=(S.flips>=3?['drain']:S.flips>=2?['flip','drain']:['objs','lane','flip']).find(x=>!seen(x))}
   else k=mach().obj.some(o=>avail(p,o)&&alloc(p,o).ok)?'play':'end';
   return k&&!seen(k)?k:null}
  if(!S.tips||S.mi!==0)return null;
  const c=[];if(S.takes>0)c.push('refill');if(S.tiltWait)c.push('tilt');
- if(!S.takes&&!S.drained&&!S.tiltWait){if(p.mbLeft>0)c.push('mb');if(S.warn>=2&&!p.dsUsed)c.push('dsave');if(S.warn>=1)c.push('warn')}
+ if(!S.takes&&!S.drained&&!S.tiltWait){if(p.mbLeft>0)c.push('mb');if(S.warn>=1)c.push('warn');if(S.warn>=2&&!p.dsUsed)c.push('dsave')}
  if(!S.takes&&!S.tiltWait){if(S.warn>0&&(p.hand.includes('RL')||p.hand.includes('LZ')))c.push('heal');if(document.querySelector('#objs .wdstar'))c.push('wild');if(document.querySelector('#objs .bkstar'))c.push('bank')}
  return c.find(k=>!seen(k)&&document.querySelector(TUT[k][0]))||null}
 function renderCoach(){
  const k=coachKey(),c=$('coach');if(!k){c.hidden=true;ui.coachK=null;return}
+ // wait until the big effects (banners, bank shot, tilt, bonus count) have finished, then a short beat
+ const busyFx=!!document.querySelector('#fx .hero,#fx .dmdwarn,#fx .bankfx,#fx .stamp,#fx .redflash,.rlfly,.bcnt,.vmode')||$('modal').classList.contains('open');
+ if(busyFx){ui.fxClearAt=0;c.hidden=true;ui.coachK=null;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,200);return}
+ if(!ui.fxClearAt){ui.fxClearAt=Date.now()}
+ if(Date.now()-ui.fxClearAt<250){c.hidden=true;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,260-(Date.now()-ui.fxClearAt));return}
  const[sel,t0,d1,up,more]=TUT[k];const t=typeof t0==='function'?t0():t0,d0=typeof d1==='function'?d1():d1;let el=document.querySelector(sel);if(el&&up)el=el.closest(up)||el;if(!el||!el.offsetParent){c.hidden=true;ui.coachK=null;return}ui.coachK=k;c.classList.toggle('soft',!!SOFT[k]);const d=d0+(more?more():'');
  const r=el.zRect(),pad=6;c.hidden=false;
  const ring=c.querySelector('.ring');Object.assign(ring.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
@@ -1205,7 +1215,7 @@ try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',
 function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){joinTable(j.toUpperCase());return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
-function startServerSolo(bots){if(!SITE||!SRV_URL||navigator.onLine===false)return false;
+function startServerSolo(bots){if(!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // the tutorial game always runs on the phone so tips are instant
  NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  NET.soloWant={bots};NET.status='Setting up your table\u2026';
  netConnect(genCode(),true,false,{solo:true}).then(ok=>{NET.soloWant=null;if(!ok){NET.fail=false;netLeave();toast('Can\u2019t reach the game server, so this game is offline');newGame(['You'],bots)}});return true}
