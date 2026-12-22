@@ -540,6 +540,52 @@ body[data-era=modern] .rsc{font:800 18px 'Barlow Condensed',sans-serif;color:#ff
 .wreset{position:fixed;z-index:66;transform:translate(-30%,-100%);font:400 13px Bungee,sans-serif;color:#7fd08a;text-shadow:0 0 8px #7fd08a88,0 2px 0 #000;pointer-events:none;animation:wreset 1.5s ease-out forwards;white-space:nowrap}
 @keyframes wreset{0%{opacity:0;margin-top:6px}15%{opacity:1;margin-top:0}75%{opacity:1}100%{opacity:0;margin-top:-14px}}
 #mbox.res .bkwarn{background:#4a1f1a;border:1px solid #ff6a5588;color:#ffd6cc}#mbox.res .bkwarn b{color:#fff}
+/* ===== Test bench ===== */
+.hb.testb{display:flex;align-items:center;gap:10px;text-align:left;background:linear-gradient(135deg,#1f3b45,#14262d);color:#e6f4f6;border:1px dashed #7cc4c8}
+.hb.testb .tbi{font-size:22px;width:28px;text-align:center}.hb.testb span:nth-child(2){flex:1;display:flex;flex-direction:column}.hb.testb b{font:700 15px system-ui,sans-serif}.hb.testb small{font-size:12px;opacity:.75}
+.tttl.sm{font-size:36px}
+.tbbig{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:16px;padding:14px;background:#ffffff0c;border:1px solid #ffffff22;color:#fff3d6;cursor:pointer}
+.tbbig.tour{background:linear-gradient(135deg,#1c4b5a,#0e2530);border-color:#7cc4c8}
+.tbbig .tbart{font-size:30px;width:44px;text-align:center}.tbbig span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:3px}.tbbig b{font:400 18px Bungee,sans-serif}.tbbig small{font:500 13px/1.3 system-ui,sans-serif;opacity:.8}.tbbig i{font:400 24px Bungee,sans-serif;font-style:normal;color:#ffd166}
+/* ===== Overworld map ===== */
+.tmap .pin .pshadow{fill:#00000055}.tmap .pin .pnum{font:400 9px Bungee,sans-serif;fill:#14232a;text-anchor:middle;pointer-events:none}.tmap .pin.st-lock .pnum{display:none}
+.tmap .pin .pb{transition:transform .2s}.tmap .pin.here .pb{stroke:#fff;stroke-width:2.5}
+.tmap .pin.nope{animation:pnope .4s}@keyframes pnope{20%,60%{transform:translateX(-3px)}40%,80%{transform:translateX(3px)}}
+#tcar{pointer-events:none}#tcar .carbob{animation:carbob 1.6s ease-in-out infinite}#tcar.driving .carbob{animation:carvib .16s linear infinite}
+@keyframes carbob{50%{transform:translateY(-1.5px)}}@keyframes carvib{50%{transform:translateY(-.8px)}}
+#tcar.arrive .carbob{animation:carhop .45s cubic-bezier(.3,1.6,.5,1)}@keyframes carhop{40%{transform:translateY(-6px)}}
+#tcar.drop .carbob{animation:cardrop .8s cubic-bezier(.3,1.4,.5,1)}@keyframes cardrop{0%{transform:translateY(-60px);opacity:0}60%{opacity:1}}
+#tcar .cshadow{fill:#00000066}#tcar .cbody{fill:#e0533f;stroke:#2b1714;stroke-width:1.2;stroke-linejoin:round}#tcar .cwin{fill:#bfe6ee;stroke:#2b1714;stroke-width:.8}#tcar .cstripe{fill:#ffd166}
+#tcar .cball{fill:#d9dde2;stroke:#2b1714;stroke-width:.9}#tcar .crack{fill:#2b1714}#tcar .clight{fill:#fff3b0}
+#tcar .wheel circle{fill:#1d1410;stroke:#cfc6b0;stroke-width:1.1}#tcar .wheel path{stroke:#cfc6b0;stroke-width:.8}#tcar.driving .wheel{animation:none}
+.tmap .clouds{pointer-events:none}.tmap .cloud ellipse{fill:#ffffff}.tmap .cloud{opacity:.55;filter:drop-shadow(0 4px 2px #0004)}
+.tmap .cloud.c1{animation:cl1 70s linear infinite}.tmap .cloud.c2{animation:cl2 95s linear infinite;opacity:.45}.tmap .cloud.c3{animation:cl3 120s linear infinite;opacity:.4}
+@keyframes cl1{from{transform:translate(-40px,60px)}to{transform:translate(440px,40px)}}@keyframes cl2{from{transform:translate(440px,150px)}to{transform:translate(-40px,170px)}}@keyframes cl3{from{transform:translate(-60px,250px)}to{transform:translate(460px,230px)}}
+.tmap .lhouse .beam{fill:#fff6c2;opacity:.0;animation:beam 4s linear infinite;transform-origin:0 -10px}@keyframes beam{0%,100%{opacity:0}10%,30%{opacity:.35}40%{opacity:0}}
+/* level card (the city your van is parked at) */
+.tlevel{display:flex;align-items:center;gap:10px;border-radius:16px;padding:10px 12px;border:2px solid var(--pc);background:linear-gradient(135deg,color-mix(in srgb,var(--pc) 28%,#0e1d24),#0e1d24);color:#fff3d6;box-shadow:0 0 0 4px color-mix(in srgb,var(--pc) 16%,transparent);animation:tlin .35s cubic-bezier(.3,1.4,.5,1)}
+.tlevel.away{opacity:.35;transform:scale(.97);transition:.2s}@keyframes tlin{from{transform:translateY(8px);opacity:0}}
+.tlvn{width:36px;height:36px;flex:none;border-radius:50%;background:var(--pc);color:#14232a;font:400 18px/36px Bungee,sans-serif;text-align:center;box-shadow:inset 0 -3px 0 #0003}
+.tlvt{flex:1;min-width:0;display:flex;flex-direction:column}.tlvt small{font:800 10px Barlow,sans-serif;letter-spacing:2px;color:var(--pc)}.tlvt b{font:400 17px Bungee,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tlvt em{font:500 12.5px system-ui,sans-serif;font-style:normal;opacity:.85}
+.tlvb{display:flex;flex-direction:column;gap:5px}.tlevel .tgo{border:0;cursor:pointer}.tgo2{border:1px solid #e8b84a;background:#e8b84a22;color:#ffd166;border-radius:10px;padding:5px 8px;font:400 10.5px Bungee,sans-serif;cursor:pointer}
+/* ===== Intro cutscene ===== */
+.tintro{position:fixed;inset:0;z-index:90;background:#050b1a;overflow:hidden;animation:bcin .5s}.tintro.out{opacity:0;transition:opacity .6s}
+.tintro svg{position:absolute;inset:0;width:100%;height:100%}
+.tintro .star{fill:#fff;animation:twk 2.4s ease-in-out infinite}@keyframes twk{50%{opacity:.2}}
+.tintro .icity{opacity:0;transform:translateY(30px);animation:icity 3.2s ease-out 3.4s forwards}@keyframes icity{to{opacity:1;transform:none}}
+.tintro .ilights rect{animation:twk 1.8s ease-in-out infinite}
+.tintro .isign rect{filter:drop-shadow(0 0 4px #ff5aa8)}.tintro .isign text{font:400 9px Bungee,sans-serif;fill:#ff8ac4;animation:bcflash 1.2s steps(1) 4.8s 3}
+.tintro .ilh{opacity:0;animation:icity 2s ease-out 3s forwards}.tintro .ibeam{fill:#fff6c2;opacity:0;transform-origin:0 -28px;animation:ibeam 3.2s ease-in-out infinite}@keyframes ibeam{0%,100%{opacity:0}20%,45%{opacity:.25}60%{opacity:0}}
+.tintro .iw{fill:none;stroke:#7cc4c8;stroke-width:1.4;animation:iw linear infinite}@keyframes iw{to{transform:translateX(-80px)}}
+.tintro .isail{animation:isail 10s ease-in-out forwards}@keyframes isail{to{transform:translateY(-70px) scale(.8)}}.tintro .ibob{animation:ibob 2.6s ease-in-out infinite;transform-origin:0 10px}@keyframes ibob{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-5px)}}
+.tintro .ifog{animation-fill-mode:forwards}.tintro .f1{animation:fogL 4.5s ease-in 2.6s forwards}.tintro .f2{animation:fogR 4.5s ease-in 2.9s forwards}.tintro .f3{animation:fogUp 4s ease-in 2.4s forwards}
+@keyframes fogL{to{transform:translateX(-420px);opacity:0}}@keyframes fogR{to{transform:translateX(420px);opacity:0}}@keyframes fogUp{to{transform:translateY(-200px);opacity:0}}
+.tintro .icap{position:absolute;left:0;right:0;text-align:center;color:#e6f4f6;pointer-events:none;opacity:0}
+.tintro .c1{top:18%;font:italic 600 18px Georgia,serif;animation:icap 3.2s ease .4s forwards}@keyframes icap{0%{opacity:0;transform:translateY(8px)}20%,80%{opacity:1;transform:none}100%{opacity:0}}
+.tintro .c2{top:12%;display:flex;flex-direction:column;gap:6px;animation:icap2 4.4s ease 5.6s forwards}.tintro .c2 b{font:400 52px Bungee,sans-serif;color:#fff;text-shadow:0 0 6px #fff,0 0 18px #3fb8c8,0 0 40px #3fb8c8}.tintro .c2 span{font:700 11.5px Barlow,sans-serif;letter-spacing:1.2px;padding:0 16px;text-transform:uppercase;color:#bfe6ee}
+@keyframes icap2{0%{opacity:0;transform:scale(.9)}15%,85%{opacity:1;transform:none}100%{opacity:0}}
+.tintro .iskip{position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);background:#ffffff1a;border:1px solid #ffffff44;color:#fff;border-radius:999px;padding:8px 14px;font:600 14px system-ui,sans-serif;z-index:2}
+@media (prefers-reduced-motion:reduce){.tmap .cloud,.tintro .ifog,.tintro .icity{animation-duration:.01s}}
 </style>
 <div id="table">
 <div class="steps" id="steps"></div>
