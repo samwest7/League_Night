@@ -43,6 +43,7 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pushsubs (endpoint TEXT PRIMARY KEY, uid INTEGER, p256dh TEXT, auth TEXT, ts INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS blocks (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, src INTEGER, dst INTEGER, reason TEXT, ts INTEGER, done INTEGER DEFAULT 0)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, dev TEXT, rating INTEGER, cat TEXT, text TEXT, ctx TEXT, done INTEGER DEFAULT 0)`);
     for (const q of ['ALTER TABLE leagues ADD COLUMN night_dow INTEGER', 'ALTER TABLE leagues ADD COLUMN night_min INTEGER']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE TABLE IF NOT EXISTS lmembers (lid INTEGER, uid INTEGER, ts INTEGER, PRIMARY KEY (lid, uid))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS pub (code TEXT PRIMARY KEY, info TEXT, ts INTEGER)`);
@@ -100,6 +101,7 @@ export class Accounts extends DurableObject {
     const r = this.q('SELECT code FROM dailies WHERE day = ? AND who = ?', day, who)[0];
     return { official: !!r && r.code === code };
   }
+  async dailyRow(who, code) { return this.q('SELECT day, done FROM dailies WHERE who = ? AND code = ? ORDER BY ts DESC LIMIT 1', who, code)[0] || null; }
   async dailyFinish(day, who, code, score) {
     this.sql.exec('UPDATE dailies SET score = ?, done = 1, ts = ? WHERE day = ? AND who = ? AND code = ? AND done = 0', score | 0, Date.now(), day, who, code);
     return true;
@@ -224,6 +226,19 @@ export class Accounts extends DurableObject {
     this.sql.exec('INSERT INTO reports (src, dst, reason, ts) VALUES (?, ?, ?, ?)', uid, id, String(reason || '').slice(0, 300), Date.now());
     return { ok: true };
   }
+  // ---- player feedback (from the game's feedback form)
+  async addFeedback(uid, dev, f) {
+    const day = Date.now() - 864e5;
+    const n = this.q('SELECT COUNT(*) n FROM feedback WHERE ts > ? AND (dev = ? OR (uid IS NOT NULL AND uid = ?))', day, dev || '', uid || -1)[0].n;
+    if (n >= 10) return { ok: false, error: 'Thanks! That\u2019s plenty of feedback for today.' };
+    this.sql.exec('INSERT INTO feedback (ts, uid, dev, rating, cat, text, ctx) VALUES (?, ?, ?, ?, ?, ?, ?)', Date.now(), uid || null, dev || null, f.rating, f.cat, f.text, JSON.stringify(f.ctx || {}));
+    return { ok: true };
+  }
+  async adminFeedback() {
+    return this.q(`SELECT f.id, f.ts, f.uid, f.dev, f.rating, f.cat, f.text, f.ctx, f.done, u.name FROM feedback f LEFT JOIN users u ON u.id = f.uid ORDER BY f.done, f.id DESC LIMIT 300`).map((r) => Object.assign(r, { ctx: JSON.parse(r.ctx || '{}') }));
+  }
+  async feedbackDone(id, done) { this.sql.exec('UPDATE feedback SET done = ? WHERE id = ?', done ? 1 : 0, id); return true; }
+
   async adminReports() {
     return this.q(`SELECT r.id, r.reason, r.ts, r.done, s.name src, d.id dst, d.name dname, d.banned FROM reports r LEFT JOIN users s ON s.id = r.src LEFT JOIN users d ON d.id = r.dst ORDER BY r.done, r.ts DESC LIMIT 50`);
   }

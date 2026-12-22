@@ -1,6 +1,8 @@
 // Stats, leaderboards, collectibles and analytics for flippergames.ca.
 import { cookies, currentUser } from './auth.js';
-import { COLLECTIBLES, seedOf, M } from '../src/engine/game.ts';
+import * as G from '../src/engine/game.ts';
+import { safeName } from './names.js';
+const { COLLECTIBLES, seedOf, M } = G;
 import qrcode from 'qrcode-generator';
 
 const acct = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site'));
@@ -61,6 +63,7 @@ export async function handleApi(req, env, url) {
       return json({ ok: await acct(env).tourPut(user.id, d) });
     }
   }
+  if (p === '/api/daily' && req.method === 'GET' && url.searchParams.get('today')) return json({ day: dailyDay() });
   if (p === '/api/daily' && req.method === 'GET') { // today's challenge: machine, leaderboard, your result and streak
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
@@ -88,6 +91,8 @@ export async function handleApi(req, env, url) {
   if (p === '/api/admin/live' && req.method === 'GET') return json(Object.assign(await acct(env).adminLive(Date.now()), { myNet: await netTag(req, env) }));
   if (p === '/api/admin/history' && req.method === 'GET') return json(await acct(env).adminHistory(Date.now(), url.searchParams.get('range')));
   if (p === '/api/admin/reports' && req.method === 'GET') return json({ reports: await acct(env).adminReports() });
+  if (p === '/api/admin/feedback' && req.method === 'GET') return json({ feedback: await acct(env).adminFeedback() });
+  if (p === '/api/admin/feedback' && req.method === 'POST') { if (req.headers.get('Origin') !== url.origin) return json({ error: 'bad origin' }, 403); const b = await req.json().catch(() => ({})); return json({ ok: await acct(env).feedbackDone(num(b.id, 0, 1e9), !!b.done) }); }
   if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });
   if (p === '/api/admin/qr' && req.method === 'GET') {
     const qr = qrcode(0, 'M'); qr.addData(String(url.searchParams.get('u') || '').slice(0, 300)); qr.make();
@@ -107,6 +112,32 @@ export async function handleApi(req, env, url) {
   if (!body || typeof body !== 'object') return json({ error: 'bad body' }, 400);
   const dev = /^p[a-z0-9]{4,12}$/.test(body.dev) ? body.dev : null;
   const uid = user ? user.id : null;
+  if (p === '/api/feedback') {
+    const f = { rating: num(body.rating, 0, 5), cat: str(body.cat, 12), text: String(body.text || '').slice(0, 1000), ctx: {} };
+    const c = body.ctx && typeof body.ctx === 'object' ? body.ctx : {};
+    for (const k of ['v', 'where', 'mode', 'machine', 'machines', 'score', 'place', 'tour', 'tut', 'w', 'ua']) if (c[k] != null) f.ctx[k] = String(c[k]).slice(0, 160);
+    f.ctx.dev = deviceOf(req.headers.get('User-Agent') || '');
+    f.ctx.city = [req.cf && req.cf.city, req.cf && (req.cf.regionCode || req.cf.country)].filter(Boolean).join(', ').slice(0, 40);
+    if (!f.rating && !f.text.trim()) return json({ ok: false, error: 'empty' }, 400);
+    return json(await acct(env).addFeedback(uid, dev, f));
+  }
+  if (p === '/api/daily/start') { // a daily played on the phone: the server hands out today's game and keeps who got the first try
+    const who = user ? 'u' + user.id : dev;
+    if (!who) return json({ error: 'no device' }, 400);
+    const day = dailyDay(), mi = (seedOf('m' + day) >>> 0) % M.length, tok = 'P' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    const nm = safeName(String((user && user.name) || body.nm || 'Player').slice(0, 20)) || 'Player';
+    const { official } = await acct(env).dailyStart(day, who, uid, nm, tok);
+    return json({ ok: true, day, mi, official, tok });
+  }
+  if (p === '/api/daily/finish') { // replay the taps on the server, so only the real score counts
+    const who = user ? 'u' + user.id : dev, tok = str(body.tok, 14);
+    const row = who && tok ? await acct(env).dailyRow(who, tok) : null;
+    if (!row || row.done) return json({ ok: true, official: false });
+    const score = replayDaily(row.day, body.log);
+    if (score == null) return json({ ok: false, error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
+    await acct(env).dailyFinish(row.day, who, tok, score);
+    return json({ ok: true, official: true, score });
+  }
   if (p === '/api/ev') {
     const evs = (Array.isArray(body.events) ? body.events : []).slice(0, 40)
       .filter((e) => e && /^[a-z]{2,12}$/.test(e.t)).map((e) => ({ t: e.t, d: e.d && typeof e.d === 'object' ? e.d : {} }));
@@ -160,4 +191,27 @@ export async function handleApi(req, env, url) {
     return json({ collected: await acct(env).collect(user.id, keys) });
   }
   return new Response('not found', { status: 404 });
+}
+
+const dailyDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
+// Rebuild a phone daily from its taps. The same seed and the same taps always give the same game.
+export function replayDaily(day, log) {
+  if (!Array.isArray(log) || log.length > 6000) return null;
+  const mi = (seedOf('m' + day) >>> 0) % M.length;
+  const keep = [G.E.render, G.E.cancel, G.E.schedule];
+  G.E.render = () => {}; G.E.cancel = () => {}; G.E.schedule = () => {};
+  try {
+    G.createGame([{ name: 'You', bot: false, color: '#e8b84a' }], { seed: seedOf('d' + day), machines: [mi], nm: 1, daily: { day, official: true } });
+    for (const a of log) {
+      if (!Array.isArray(a) || typeof a[0] !== 'string') return null;
+      const S = G.S;
+      if (S.phase !== 'play') break;
+      const p = G.cur();
+      if (a[0] === '~f') { if (p && S.takes === 0 && S.flips === 0 && !S.drained && !S.recap && G.canFlip()) G.E.flip(p); }
+      else if (a[0] === '~e') { if (p && S.tiltWait && !S.trim) G.endBall(p); }
+      else G.applyAction(a[0] === 'recapok' ? S.players[S.recapP] : p, a[0], Array.isArray(a[1]) ? a[1] : []);
+      G.S.fx = null;
+    }
+    return G.S.phase === 'over' ? G.S.players[0].ms | 0 : null;
+  } catch (e) { return null; } finally { [G.E.render, G.E.cancel, G.E.schedule] = keep; }
 }

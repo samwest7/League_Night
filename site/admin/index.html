@@ -29,6 +29,10 @@ a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:
 .lf{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lf label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}.lf label.w{grid-column:1/-1}.lf input{font:14px system-ui;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
 .btn{font:700 14px system-ui;padding:8px 14px;border-radius:999px;border:0;background:var(--ink);color:var(--gold);margin:8px 6px 0 0;cursor:pointer}.btn.sec{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
 .qr{display:flex;gap:12px;align-items:center;margin:10px 0}.qr img{width:132px;height:132px;background:#fff;border-radius:8px}.qr code{font-size:11px;word-break:break-all}
+.fbchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.fbchip{border-radius:999px;padding:5px 11px;border:1px solid #ffffff2a;background:#ffffff0c;color:inherit;cursor:pointer;font:600 13px system-ui,sans-serif}.fbchip.on{background:#e7b84a;color:#1a0b08;border-color:#e7b84a}
+.fbitem{border:1px solid #ffffff1a;border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#ffffff06}.fbitem.done{opacity:.5}
+.fbh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fbface{font-size:22px}.fbcat{font-size:12px;border:1px solid #ffffff2a;border-radius:999px;padding:2px 8px}.fbts{margin-left:auto;font-size:12px;opacity:.7}.fbh button{border-radius:8px;padding:4px 10px;cursor:pointer}
+.fbt{margin:6px 0;white-space:pre-wrap;font-size:15px;line-height:1.4}.fbc{display:flex;flex-wrap:wrap;gap:4px}
 </style></head><body>
 <h1>Flipper Games dashboard</h1><p class="sub" id="sub">Loading…</p>
 <h1 style="margin-top:6px">Live now <small id="liveT" style="font-size:12px;color:#cbb8a6;font-weight:400"></small> <button class="btn sec" style="font-size:12px;padding:4px 10px;vertical-align:4px" id="pushT">Send me a test notification</button></h1>
@@ -39,6 +43,7 @@ a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:
 <h1 style="margin-top:22px">Stats for <span id="rngName">the last 7 days</span></h1>
 <div class="grid" id="g"></div>
 <h1 style="margin-top:22px">Reports</h1><p class="sub">Players reported by others. Rename resets the name to "Player" plus a number; ban hides them from leaderboards and stops friend requests and invites.</p>
+<div id="fbk"></div>
 <div class="grid" id="rep"></div>
 <h1 style="margin-top:22px">Leagues</h1><p class="sub">Only you can create or edit leagues. Players join from the QR code or link, or by being within the radius.</p>
 <div class="grid" id="lg"></div>
@@ -110,6 +115,19 @@ addEventListener('resize',()=>drawChart());
 setRange(RANGE);setInterval(()=>{if(RANGE==='24h')loadHistory()},60000);
 
 document.addEventListener('click',e=>{if(e.target.id!=='pushT')return;fetch('/api/admin/pushtest',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(j=>alert(j.sent?'Sent to '+j.sent+' device'+(j.sent>1?'s':'')+'.':'No devices with notifications on. Turn them on in League Night: Friends, then Turn on.'))});
+// ---- player feedback
+let FBF='open';const FACES=['','\u{1F616}','\u{1F615}','\u{1F610}','\u{1F642}','\u{1F60D}'],CATS={bug:'\u{1F41E} Bug',idea:'\u{1F4A1} Idea',confusing:'\u{1F914} Confusing',love:'\u2764\uFE0F Love it'};
+function loadFeedback(){fetch('/api/admin/feedback',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const all=j.feedback;
+ const shown=all.filter(f=>FBF==='all'?true:FBF==='open'?!f.done:FBF==='low'?f.rating&&f.rating<=2:f.cat===FBF);
+ const avg=all.filter(f=>f.rating);const av=avg.length?(avg.reduce((a,f)=>a+f.rating,0)/avg.length).toFixed(1):'\u2013';
+ const chips=[['open','Open'],['all','All'],['low','\u{1F615} Low ratings'],['bug','Bugs'],['idea','Ideas'],['confusing','Confusing'],['love','Love it']].map(([k,l])=>`<button class="fbchip${FBF===k?' on':''}" data-fbf="${k}">${l}</button>`).join('');
+ const ctx=c=>['where','mode','machine','score','place','tour','tut','dev','city','v'].filter(k=>c[k]).map(k=>`<span class="net">${k==='place'?'#'+esc(c[k]):k==='v'?'v'+esc(c[k]):esc(c[k])}</span>`).join(' ');
+ $('#fbk').innerHTML=card(`Feedback (${all.filter(f=>!f.done).length} open \u00b7 avg rating ${av} of 5 from ${avg.length})`,`<div class="fbchips">${chips}</div>${shown.length?shown.map(f=>`<div class="fbitem${f.done?' done':''}"><div class="fbh"><span class="fbface">${FACES[f.rating]||'\u2014'}</span><b>${esc(f.name||'Guest')}</b>${f.cat?`<span class="fbcat">${CATS[f.cat]||esc(f.cat)}</span>`:''}<span class="fbts">${new Date(f.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span><button data-fbd="${f.id}" data-v="${f.done?0:1}">${f.done?'Reopen':'Done'}</button></div>${f.text?`<p class="fbt">${esc(f.text)}</p>`:''}<div class="fbc">${ctx(f.ctx||{})}</div></div>`).join(''):'<p class="muted">Nothing here yet.</p>'}`);
+})}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-fbf]');if(c){FBF=c.dataset.fbf;loadFeedback();return}const d=e.target.closest('[data-fbd]');if(!d)return;
+ fetch('/api/admin/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:+d.dataset.fbd,done:d.dataset.v==='1'})}).then(loadFeedback)});
+loadFeedback();setInterval(loadFeedback,120000);
+
 // ---- reports
 function loadReports(){fetch('/api/admin/reports',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
  $('#rep').innerHTML=card(`Reports (${j.reports.filter(r=>!r.done).length} open)`,j.reports.length?`<table><tr><th>Player</th><th>Reason</th><th>By</th><th></th></tr>${j.reports.map(r=>`<tr style="${r.done?'opacity:.5':''}"><td>${esc(r.dname||'(deleted)')}${r.banned?' <span class="net">banned</span>':''}<small>${new Date(r.ts).toLocaleString()}</small></td><td>${esc(r.reason||'')}</td><td>${esc(r.src||'')}</td><td class="n">${r.dst?`<button class="btn sec" style="margin:2px;padding:3px 9px" data-mod="rename" data-uid="${r.dst}">Rename</button><button class="btn sec" style="margin:2px;padding:3px 9px" data-mod="${r.banned?'unban':'ban'}" data-uid="${r.dst}">${r.banned?'Unban':'Ban'}</button>`:''}${r.done?'':`<button class="btn" style="margin:2px;padding:3px 9px" data-mod="done" data-id="${r.id}">Done</button>`}</td></tr>`).join('')}</table>`:'<p class="empty">No reports.</p>',1)})}

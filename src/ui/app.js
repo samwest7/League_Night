@@ -1,4 +1,4 @@
-import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES} from '../engine/game.ts';
+import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES} from '../engine/game.ts';
 import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
@@ -29,12 +29,8 @@ function icon(c){
 const KIND={pw:'#4fc6b8',chain:'#9cc7e6',mbs:'#6fb0d8',jp:'#ff8a7a',mode:'#b9a3ff',eb:'#ff9e5e',wz:'#e7b84a'};
 try{const raw=localStorage.getItem('ln_cfg');if(raw)applyCfg(JSON.parse(raw))}catch(e){}
 
-const QUICK=`<p><b>How a ball works</b></p><ol class="quick">
-<li><span><b>Refill:</b> your first ball on each machine deals you 6 random cards. After that, draw back up to 6, each from the face-up Shot Lineup or blind from the Deck.</span></li>
-<li><span><b>Flip &amp; play:</b> Flip sends the top Deck card into your inlane. Each inlane card is worth bonus points, more for later flips (10K, 10K, 10K, 20K, 20K, 20K, 30K\u2026). A flipped Return Lane removes 1 warning on the spot. Cards marked <b>!</b> add warnings; A third warning is a <b>Tilt</b>: you lose your inlane and the bonus (hand cards can still shoot objectives). You can shoot objectives any time, even mid-flip. Shots you score stay scored; a tilt only costs bonus. Modes pay part of their value into your bonus.</span></li>
-<li><span><b>Shoot &amp; end:</b> shoot objectives by playing their <b>full set</b> from your hand and inlane; inlane cards you use still count toward your bonus. When you're done pushing your luck, End ball banks the whole ball bonus (multiplied by 2\u00d7 and 3\u00d7 objectives), then discards the inlane.</span></li></ol>
-<p><b>Good to know:</b> tap a glowing objective and the game picks the cards for you. Each machine has a <b>skill shot</b> objective: make it your first objective of the ball and it scores double. <b>Return Lane</b> and <b>Lazarus</b>: tap one (green arrow) to remove 1 or 2 warnings, now or on a later ball. <b>Death Save</b>: once per machine, cancel a tilt. <b>Nudge</b> is wild (\u2605 on the objective). Taking a Nudge or Lazarus from the Lineup costs 2 draws. <b>Bank shot</b> (3\u00d7): 3 of a kind count as one wild in a set. <b>Multiball</b> resets your warnings. <b>Extra ball</b> takes two steps: light it, then collect it. <b>Powers</b> (once per ball): Mystery gives a random award, Kickback removes 2 warnings, 2\u00d7 Playfield doubles objective points for the rest of the ball. Hand limit 8 at the end of your ball.</p>
-<p>Each machine is 3 balls. The top score on each machine earns the most league points; the most league points after 3 machines wins.</p>`;
+const QUICK=`<ol class="w3 howto"><li><b>Flip cards</b> to fill your inlane. Each card adds bonus.</li><li><b>Match the shots</b> on an objective to score it. Tap it when it glows.</li><li><b>3 red <span class="wbang">!</span> = tilt.</b> End your ball before that to bank your points.</li></ol>
+<p><b>Good to know</b></p><ul class="quick"><li>Your hand carries over between balls. Each new ball, refill it to 6.</li><li><b>Nudge</b> is wild. <b>Three of a kind</b> count as any one shot (a bank shot).</li><li><b>Return Lane</b> and <b>Lazarus</b> remove warnings. Your skull <b>Death Save</b> cancels one tilt per machine.</li><li>Top score on each machine earns the most league points. Most points after all machines wins the night.</li></ul>`;
 const RULES=`<ul>
 <li><b>Each turn is one ball.</b> Each machine is 3 balls per player, plus any extra balls.</li>
 <li><b>Refill:</b> your first ball on each machine deals you 6 random cards. On later balls, draw back up to a hand of 6. Take each card from the face-up Shot Lineup or blind from the Deck. A face-up Nudge or Lazarus costs 2 draws (drawn blind from the Deck, it's just 1). Discarding cards is how you get more fresh cards next ball.</li>
@@ -144,8 +140,14 @@ function rlAnim(f){const fx=$('fx'),lane=$('lane'),wm=$('wm');const lr=(lane&&la
  const cx=lr.left+lr.width/2,cy=lr.top+lr.height/2;el.style.left=(cx-45)+'px';el.style.top=(cy-70)+'px';
  el.style.setProperty('--dx',(mr.left+mr.width/2-cx)+'px');el.style.setProperty('--dy',(mr.top+mr.height/2-cy+40)+'px');fx.appendChild(el);
  setTimeout(()=>{wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm')},1050);setTimeout(()=>el.remove(),1700)}
+// Tutorial: arrange the deck so the first flips complete the easiest objective (every new player scores early)
+function stackFirstBall(p){let best=null;for(const o of mach().obj){if(!avail(p,o)||!o.r||o.r.length>4)continue;const have=p.hand.slice(),miss=[];
+  for(const x of o.r){const i=have.indexOf(x);if(i>=0)have.splice(i,1);else miss.push(x)}
+  if(miss.length>3||miss.some(x=>WARN[x]))continue;if(!best||miss.length<best.miss.length)best={o,miss}}
+ if(!best)return;const want=best.miss;
+ for(let n=want.length-1;n>=0;n--){const x=want[n];let idx=-1;for(let i=0;i<S.deck.length;i++)if(S.deck[i]===x){idx=i;break}if(idx<0)continue;S.deck.splice(idx,1);S.deck.push(x)}}
 // Tutorial: the first 3 flips of your very first ball never show a warning card, so the lesson lands before the danger.
-{const _f=E.flip;E.flip=function(p){if(S.tut&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips<3&&S.deck.length){const top=S.deck.length-1;if(WARN[S.deck[top]]){for(let i=top-1;i>=0;i--)if(!WARN[S.deck[i]]&&S.deck[i]!=='NU'){[S.deck[i],S.deck[top]]=[S.deck[top],S.deck[i]];break}}}return _f(p)}}
+{const _f=E.flip;E.flip=function(p){if(S.tut&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips===0)stackFirstBall(p);if(S.tut&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips<3&&S.deck.length){const top=S.deck.length-1;if(WARN[S.deck[top]]){for(let i=top-1;i>=0;i--)if(!WARN[S.deck[i]]&&S.deck[i]!=='NU'){[S.deck[i],S.deck[top]]=[S.deck[top],S.deck[i]];break}}}return _f(p)}}
 const _complete=E.complete;
 E.complete=function(p,o){const r=_complete(p,o);if(r&&!p.bot&&solo()){if(o.mb)STATS.multiballs++;if(o.needs)STATS.wizards++;saveStats()}return r};
 // Video modes (modern tour machines, local games only): you play a mini-game; rivals get a simulated result.
@@ -157,7 +159,7 @@ E.complete=function(p,o){const r=_complete2(p,o);if(r&&S.tour&&!NET.mode&&(o.p>=
  return r};
 const _tilt=E.tilt;
 E.tilt=function(p){_tilt(p);
- if(!p.bot&&NET.mode!=='guest')setTimeout(()=>{if(S.phase==='play'&&S.tiltWait&&cur()===p&&!S.trim&&!readyObjs(p).length){endBall(p);render()}},1500)};
+ if(!p.bot&&NET.mode!=='guest')setTimeout(()=>{if(S.phase==='play'&&S.tiltWait&&cur()===p&&!S.trim&&!readyObjs(p).length){if(S.dlog)S.dlog.push(['~e']);endBall(p);render();if(S.dlog&&S.phase==='over')dailySubmit()}},1500)};
 const _finishBall=E.finishBall;
 E.finishBall=function(p){
  if(!p.bot&&S.tut&&(!NET.mode||p.pid===NET.myId)){S.tutP=S.tutP||{};S.tutP[S.cur]=1;const left=S.players.some((q,i)=>!q.bot&&!S.tutP[i]&&(!NET.mode||q.pid===NET.myId));if(!left){S.tut=false;SET.tutDone=true;saveSet()}}
@@ -192,7 +194,7 @@ function autoFirstFlip(){
  return; // players flip their own first card now
  if(NET.mode==='guest'||S.phase!=='play')return;const p=cur();
  if(!p||p.bot||S.takes>0||S.flips>0||S.drained||busy()||S.recap||S.autoFlip)return;
- S.autoFlip=true;setTimeout(()=>{S.autoFlip=false;if(S.phase==='play'&&cur()===p&&!p.bot&&S.takes===0&&S.flips===0&&!S.drained&&canFlip()){E.flip(p);S.fx=S.fx||{t:'flip'};render()}},S.passTo!=null?50:650)}
+ S.autoFlip=true;setTimeout(()=>{S.autoFlip=false;if(S.phase==='play'&&cur()===p&&!p.bot&&S.takes===0&&S.flips===0&&!S.drained&&canFlip()){if(S.dlog)S.dlog.push(['~f']);E.flip(p);S.fx=S.fx||{t:'flip'};render()}},S.passTo!=null?50:650)}
 function recapMine(r){if(!r)return false;return NET.mode?r.pid===NET.myId:!(S.players[r.pi]&&S.players[r.pi].bot)}
 function showRecapCard(r){
  if(!$('home').hidden||(S.phase==='over'&&S.tour&&S.tour.city))return;
@@ -253,10 +255,10 @@ function machArt(n){n=String(n).toLowerCase();const S0='<svg viewBox="0 0 48 48"
  const k=S.cm&&S.cm.name&&String(S.cm.name).toLowerCase()===n&&S.cm.key;if(k&&A[k])return S0+A[k]+'</svg>';
  return S0+'<circle cx="24" cy="15" r="6"/><path d="M8 36l12-4M40 36l-12-4"/><path d="M10 42h28" opacity=".6"/></svg>'}
 function newGame(humans,bots){
- clearTimeout(timer);
+ clearTimeout(timer);const tutGame=!SET.tutDone&&humans.length===1;if(tutGame)bots=2;
  const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
- createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus});
- S.tut=!SET.tutDone;S.tips=S.tut;S.tutSeen={};
+ createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),Object.assign({bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus},tutGame?{machines:[TUT_MACHINE],nm:1}:{}));
+ S.tut=!SET.tutDone;S.tips=S.tut;S.tutSeen={};S.tutGame=tutGame?1:0;
  ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro';render()}}
 
 // ---- taps that survive re-renders: if the element pressed is replaced before the click lands
@@ -342,13 +344,17 @@ function mapHtml(p){
  ${mach().obj.some(o=>o.pw)?`<div class="mapsec">Powers (once per ball)</div><div class="maprow">${mach().obj.filter(o=>o.pw).map(o=>t(o.id)).join('')}</div>`:''}
  <div class="mapsec">Finale: needs multiball and ${objById('wz').needs.length===2?'the mode':objById('wz').needs.length===3?'both modes':'all modes'}</div><div class="maprow">${t('wz')}</div>`}
 
-const INTRO=[
- ['Welcome to League Night',`<p>Match your <b>shot cards</b> to an objective's icons to score it.</p><p><b>Flip</b> for bonus, but watch the red <b>!</b> cards: 3 warnings and you tilt.</p><p>Top score wins the machine.</p>`,['LR','SC','RO']]];
-function introHtml(){const i=Math.max(0,Math.min(INTRO.length-1,ui.intro||0));const [t,b,cards]=INTRO[i];
- return{k:'intro'+i,h:`<div class="bh">${t}</div><div class="bb intro"><div class="introc">${cards.map(c=>cardHtml(c,'','tabindex="-1" disabled')).join('')}</div>${b}
- ${INTRO.length>1?`<div class="dots">${INTRO.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div>`:''}
- <div class="btns">${i>0?'<button class="alt" data-a="introback">Back</button>':''}${i<INTRO.length-1?'':'<button class="alt" data-a="introrules">Full rules</button>'}<button data-a="${i<INTRO.length-1?'intronext':'introdone'}">${i<INTRO.length-1?'Next':'Let\u2019s play'}</button></div>
- <button class="lnk" data-a="introskip">No tips, I know how to play</button></div>`}}
+const TUT_MACHINE=0;
+const INTRO=[['Welcome to League Night','']];
+function introHtml(){
+ return{k:'intro0',h:`<div class="bh">Welcome to League Night</div><div class="bb intro welcome">
+  <div class="wdemo"><div class="wcards">${['LR','SC'].map((c,i)=>`<span class="wc wc${i}">${cardHtml(c,'','tabindex="-1" disabled')}</span>`).join('')}</div><div class="wobj"><b>Skill Shot</b><span class="wslots"><i>${icon('LR')}</i><i>${icon('SC')}</i></span><em>+50K</em></div></div>
+  <ol class="w3">
+   <li><b>Flip cards</b> to fill your inlane.</li>
+   <li><b>Match the shots</b> on an objective to score it.</li>
+   <li><b>3 red <span class="wbang">!</span> = tilt.</b> End your ball before that to bank your points.</li></ol>
+  <div class="btns"><button data-a="introdone">Let\u2019s play</button></div>
+  <button class="lnk" data-a="introskip">I know how to play</button></div>`}}
 
 // ---- modals
 let lastKey='';
@@ -373,7 +379,9 @@ function modalHtml(){
   if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
   if(S.daily)return dailyOver();
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
-  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${st.replace('League standings','Final standings')}<div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+  if(S.tutGame&&!ui.tutDoneTr){ui.tutDoneTr=1;track('tut',{s:'gameover'})}
+  const fullNudge=S.tutGame&&!NET.mode?'<div class="tqual">Nice first game! Ready for a full league night? 3 machines, 3 bots.</div><div class="btns"><button data-a="fullnight">Play a full night</button></div>':'';
+  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
@@ -392,7 +400,14 @@ function modalHtml(){
   <div class="ecl">${rs.map(o=>{const a=alloc(p,o);return `<button class="ecrow" data-a="ecshoot" data-id="${o.id}"><span><b>${esc(o.n)}</b>${a.cost?`<small>uses inlane cards worth ${PK(a.cost)} bonus</small>`:''}</span>${ptsHtml(o)}</button>`}).join('')}</div>
   <div class="btns"><button data-a="close">Back to my ball</button><button class="alt" data-a="ecend">End ball anyway</button></div></div>`}}
  const close='<button data-a="close">Close</button>';
- if(m==='menu')return{k:m,h:`<div class="bh">Paused ${close}</div><div class="bb"><div class="btns" style="flex-direction:column"><button data-a="close">Resume</button><button class="alt" data-a="map">Machine map</button><button class="alt" data-a="rules">How to play</button><button class="alt" data-a="settings">Settings</button><button class="alt" data-a="home">Main menu (game is saved)</button>${NET.spec?'':'<button class="alt danger" data-a="abandon">Leave game</button>'}</div>${leaveNote()}</div>`};
+ if(m==='feedback'){const f=ui.fb||(ui.fb={rating:0,cat:'',text:''});const faces=['\u{1F616}','\u{1F615}','\u{1F610}','\u{1F642}','\u{1F60D}'];
+  return{k:'fb',h:`<div class="bh">Send feedback ${close}</div><div class="bb fbb"><p class="fbq">How\u2019s League Night so far?</p>
+   <div class="fbfaces">${faces.map((e,i)=>`<button class="${f.rating===i+1?'on':''}" data-a="fbrate" data-v="${i+1}" aria-label="${i+1} of 5">${e}</button>`).join('')}</div>
+   <div class="fbcats">${[['bug','\u{1F41E} Bug'],['idea','\u{1F4A1} Idea'],['confusing','\u{1F914} Confusing'],['love','\u2764\uFE0F Love it']].map(([k,l])=>`<button class="${f.cat===k?'on':''}" data-a="fbcat" data-v="${k}">${l}</button>`).join('')}</div>
+   <textarea id="fbtext" maxlength="1000" rows="4" placeholder="What happened? What would make it better?">${esc(f.text)}</textarea>
+   <p class="lbnote">Your version, device and what you were playing are included automatically.</p>
+   <div class="btns"><button class="alt" data-a="close">Cancel</button><button data-a="fbsend" ${f.rating||f.text.trim()?'':'disabled'}>Send</button></div></div>`}}
+ if(m==='menu')return{k:m,h:`<div class="bh">Paused ${close}</div><div class="bb"><div class="btns" style="flex-direction:column"><button data-a="close">Resume</button><button class="alt" data-a="map">Machine map</button><button class="alt" data-a="rules">How to play</button><button class="alt" data-a="settings">Settings</button><button class="alt" data-a="fbopen">Send feedback</button><button class="alt" data-a="home">Main menu (game is saved)</button>${NET.spec?'':'<button class="alt danger" data-a="abandon">Leave game</button>'}</div>${leaveNote()}</div>`};
  if(m==='map')return{k:m,h:`<div class="bh">Machine map ${close}</div><div class="bb">${mapHtml(me)}</div>`};
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
@@ -425,8 +440,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.29';
+const APP_V='0.30';
 const CHANGES=[
+ ['0.30','Dec 22',['New players get a quick first game: one machine, two bots, and glowing hints that show what to tap','New bar wall: swipe along a row of machine cabinets to try one, or pick three for your own night','City Tour machines join your free play list once you win that city','Send feedback from the main menu, the end of a night, or the \u2630 menu','The daily challenge now plays on your phone, so a bad signal can\u2019t interrupt it. Your first try still counts once it\u2019s checked']],
  ['0.29','Dec 22',['Games against bots run on your phone again: no network hiccups, and their scores count for the weekly high scores','Online games: a tap the server didn’t get is resent automatically, then the connection is rebuilt if needed. Tapping again while the first is on its way no longer doubles up','Coming back to the app checks the connection right away and reconnects if it dropped','Players are only marked idle after 90 seconds without doing anything','No more text highlighting or look-up pop-ups when you tap or hold game pieces']],
  ['0.28','Dec 22',['New Test bench on the home screen: try the City Tour campaign early, or play a single game on any of the 13 new tour machines','City Tour: an intro at sea, and a level-select map where your tour van drives between cities']],
  ['0.27','Dec 22',['Multiball and wizard mode: your 3 free cards now fly into your hand one by one after the banner','Warnings cleared by multiball get the green clear-out, like Lazarus and Return Lane','Fixed the hard-to-read warning box on the bank shot pop-up']],
@@ -465,12 +481,12 @@ function homeHtml(){
   <p class="sub" style="margin:6px 0 0">Add bots?</p><div class="seg">${[0,1,2].map(n=>`<button class="${ui.passBots===n?'on':''}" data-pb="${n}" ${ui.passNames.length+n>4?'disabled':''}>${n}</button>`).join('')}</div>
   <button class="hb pri" data-h="startpass">Start the night<small>${ui.passNames.length+ui.passBots} players</small></button><button class="hb" data-h="toplay">Back</button></div>`;
  if(ui.home==='online')return onlineHtml();
- if(ui.home==='tour')return tourMapScreen();if(ui.home==='tourcity')return tourCityHtml();if(ui.home==='tourbench')return tourBench();if(ui.home==='testbench')return testBenchHtml();if(ui.home==='tourcs')return tourCsHtml();
+ if(ui.home==='tour')return tourMapScreen();if(ui.home==='tourcity')return tourCityHtml();if(ui.home==='tourbench')return tourBench();if(ui.home==='testbench')return testBenchHtml();if(ui.home==='pickm')return pickHtml();if(ui.home==='tourcs')return tourCsHtml();
  if(ui.home==='editor')return editorHtml();
  if(ui.home==='lobby')return lobbyHtml();
  if(ui.home==='play')return `<div class="hw">${ART}<h1 class="ttl">New game</h1><p class="sub">Three machines make a night</p>
   <div class="playcard"><div class="pcl">Standard <span>you vs bots \u00b7 casual</span></div><div class="seg">${[1,2,3].map(n=>`<button class="${ui.homeBots===n?'on':''}" data-hb="${n}">${n} bot${n>1?'s':''}</button>`).join('')}</div>
-  <button class="hb pri" data-h="startbots">Standard<small>you vs ${ui.homeBots} bot${ui.homeBots>1?'s':''}</small></button>${SITE&&SRV_URL?'<button class="linkb" data-h="startbotsoff">No signal? Play offline</button>':''}</div>
+  <button class="hb pri" data-h="startbots">Standard<small>you vs ${ui.homeBots} bot${ui.homeBots>1?'s':''} \u00b7 random machines</small></button>${SET.tutDone?'<button class="linkb pickm" data-h="pickm">\u{1F3B0} Pick your machines</button>':''}${SITE&&SRV_URL?'<button class="linkb" data-h="startbotsoff">No signal? Play offline</button>':''}</div>
   <button class="hb" data-h="pass">Pass &amp; play<small>one phone</small></button>
   <button class="hb" data-h="online">Online <span class="beta">BETA</span><small>${SITE&&SRV_URL?'ranked vs people \u00b7 quick match':'own phones'}</small></button>
   ${!SET.tutDone?'<p class="foot">Tutorial is on: short tips during your first machine.</p>':''}
@@ -485,6 +501,7 @@ function homeHtml(){
  ${hasSave?`<button class="hb pri" data-h="resume">Resume game<small>${esc(M[saved.order[saved.mi]]?.name||'')} \u00b7 machine ${saved.mi+1}/${saved.nm||3}</small></button><button class="linkb disc" data-h="discard">Discard saved game</button>`:''}
  ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">${so.guest.solo?'Resume game<small>your table on the game server':'Rejoin online game<small>code '+esc(so.guest.code)}</small></button><button class="linkb disc" data-h="discardnet">${so.guest.solo?'Discard it':'Forget this game'}</button>`:'')})()}
  <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>${dailyBtn()}
+ <button class="linkb fbl" data-h="fbhome">\u{1F4AC} Send feedback</button>
  <button class="hb testb" data-h="testbench"><span class="tbi">\u2697</span><span><b>Test bench</b><small>${tourHomeSub()}</small></span><span class="beta">BETA</span></button>
  <div class="hrow"><button class="hb" data-h="rules">How to play</button><button class="hb tutt${SET.tutDone?'':' on'}" data-h="tuttoggle" aria-pressed="${!SET.tutDone}">Tutorial<small>${SET.tutDone?'Off':'On'}</small></button></div>
  ${SITE?'<div class="hrow2"><button class="hb sm" data-h="leaders">Leaderboard<small>this week</small></button><button class="hb sm" data-h="collection">Collection<small>'+Object.keys(MYCOL).filter(k=>colVis().some(c=>c.k===k)).length+'/'+colVis().length+'</small></button></div><div class="hrow2"><button class="hb sm" data-h="friends">Friends'+(SOC.requests.length+SOC.invites.length?'<span class="badge">'+(SOC.requests.length+SOC.invites.length)+'</span>':'')+'<small>'+(ACCT.signedIn?SOC.friends.filter(f=>f.online).length+' online':'invite and compare')+'</small></button><button class="hb sm" data-h="leagues">Leagues<small>'+((SOC.leagues||[]).length?esc(SOC.leagues[0].name):'local groups')+'</small></button></div>':''}
@@ -492,7 +509,7 @@ function homeHtml(){
  ${acctHtml()}${installHtml()}
  <button class="betab" data-h="changes"><span class="beta">BETA</span> v${APP_V} \u00b7 still in development, expect bugs and frequent changes <u>What\u2019s new</u></button></div>`}
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){document.body.dataset.era='';{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal()}
+function showHome(v){document.body.dataset.era='';{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal();initWalls()}
 
 // ---- coach (guided first ball)
 const TUT={
@@ -512,31 +529,41 @@ const TUT={
  bank:['#objs .bkstar','3\u00d7 Bank shot','Three of the same shot count as one wild.','.tile'],
  mb:['#objs [data-id="jp"]','Multiball!','Warnings are reset. Jackpots are open until this ball ends.']};
 const SOFT={refill:1,warn:1,dsave:1,heal:1,wild:1,bank:1,mb:1};
+const GLOW={first:['#flipBtn','Tap to flip'],flip:['#flipBtn','Flip again for more bonus'],play:['#objs .tile.ready','Tap to score!'],end:['#mainBtn','End ball to bank your points'],refill:['#drawer','Tap a card to draw']};
+const NOTE={warn:'<b>Warning!</b> Red ! cards add warnings. 3 warnings tilts your ball and loses your bonus.',dsave:'<b>One more ! tilts you.</b> Your skull Death Save can rescue you once per machine.',
+ heal:'<b>Return Lane and Lazarus</b> remove warnings: tap the card with the green arrow.',wild:'<b>Nudge is wild:</b> it counts as any one shot.',bank:'<b>Bank shot!</b> Three of the same card count as any one shot.',
+ mb:'<b>Multiball!</b> 3 free cards, warnings reset, and jackpots are open this ball.',tilt:'<b>Tilt!</b> That ball is over and its bonus is lost. Your hand is safe for next ball.'};
 function coachKey(){
  if(!myTurnNow()||ui.modal||S.lzAsk||!S.tutSeen)return null;
  const seen=k=>S.tutSeen[S.cur+k],p=cur();
- if(S.tut&&!(S.tutP&&S.tutP[S.cur])){let k;
-  if(S.takes>0)k='refill';else if(S.tiltWait)k='tilt';
-  else if(!S.drained){if(S.flips===0)return seen('first')?null:'first';if(S.anyTime&&!seen('play')&&seen('objs')&&readyObjs(p).length)return 'play';k=(S.flips>=3?['drain']:S.flips>=2?['flip','drain']:['objs','lane','flip']).find(x=>!seen(x))}
-  else k=mach().obj.some(o=>avail(p,o)&&alloc(p,o).ok)?'play':'end';
-  return k&&!seen(k)?k:null}
- if(!S.tips||S.mi!==0)return null;
- const c=[];if(S.takes>0)c.push('refill');if(S.tiltWait)c.push('tilt');
- if(!S.takes&&!S.drained&&!S.tiltWait){if(p.mbLeft>0)c.push('mb');if(S.warn>=1)c.push('warn');if(S.warn>=2&&!p.dsUsed)c.push('dsave')}
- if(!S.takes&&!S.tiltWait){if(S.warn>0&&(p.hand.includes('RL')||p.hand.includes('LZ')))c.push('heal');if(document.querySelector('#objs .wdstar'))c.push('wild');if(document.querySelector('#objs .bkstar'))c.push('bank')}
- return c.find(k=>!seen(k)&&document.querySelector(TUT[k][0]))||null}
+ if(S.tut&&!(S.tutP&&S.tutP[S.cur])){
+  if(S.takes>0)return seen('refill')?null:'refill';if(S.tiltWait)return null;
+  const scored=S.ballRec&&S.ballRec.obj&&S.ballRec.obj.length;
+  if(!S.drained&&readyObjs(p).length&&!scored)return 'play';
+  if(S.flips===0)return 'first';
+  if(!S.drained&&(S.flips>=3||S.warn>=1))return 'end';
+  if(!S.drained)return 'flip';
+  return mach().obj.some(o=>avail(p,o)&&alloc(p,o).ok)?'play':'end'}
+ if(S.takes>0&&!seen('refill')&&S.tutGame)return 'refill';
+ return null}
+function noteKey(){if(!S.tips||!S.tutSeen||!myTurnNow()||ui.modal)return null;const p=cur(),seen=k=>S.tutSeen[S.cur+k];const c=[];
+ if(S.tiltWait)c.push('tilt');if(!S.takes){if(p.mbLeft>0)c.push('mb');if(S.warn>=1)c.push('warn');if(S.warn>=2&&!p.dsUsed)c.push('dsave');
+  if(S.warn>0&&(p.hand.includes('RL')||p.hand.includes('LZ')))c.push('heal');if(document.querySelector('#objs .wdstar'))c.push('wild');if(document.querySelector('#objs .bkstar'))c.push('bank')}
+ return c.find(k=>!seen(k))||null}
+function showNote(k){S.tutSeen[S.cur+k]=1;const ts=$('toasts');if(!ts)return;noteTop(true);const el=document.createElement('div');el.className='toast tnote';el.innerHTML=NOTE[k];ts.appendChild(el);while(ts.children.length>2)ts.firstChild.remove();setTimeout(()=>el.remove(),5200)}
 function renderCoach(){
- const k=coachKey(),c=$('coach');if(!k){c.hidden=true;ui.coachK=null;return}
+ {const nk=noteKey();if(nk)setTimeout(()=>{if(noteKey()===nk)showNote(nk)},900)}
+ const k=coachKey(),c=$('coach');if(!k){c.hidden=true;if(ui.coachK==='refill')S.tutSeen[S.cur+'refill']=1;ui.coachK=null;return}
  // wait until the big effects (banners, bank shot, tilt, bonus count) have finished, then a short beat
  const busyFx=!!document.querySelector('#fx .hero,#fx .dmdwarn,#fx .bankfx,#fx .stamp,#fx .redflash,.rlfly,.drawfly,.bcnt,.vmode')||$('modal').classList.contains('open');
  if(busyFx){ui.fxClearAt=0;c.hidden=true;ui.coachK=null;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,200);return}
  if(!ui.fxClearAt){ui.fxClearAt=Date.now()}
  if(Date.now()-ui.fxClearAt<250){c.hidden=true;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,260-(Date.now()-ui.fxClearAt));return}
- const[sel,t0,d1,up,more]=TUT[k];const t=typeof t0==='function'?t0():t0,d0=typeof d1==='function'?d1():d1;let el=document.querySelector(sel);if(el&&up)el=el.closest(up)||el;if(!el||!el.offsetParent){c.hidden=true;ui.coachK=null;return}ui.coachK=k;c.classList.toggle('soft',!!SOFT[k]);const d=d0+(more?more():'');
- const r=el.zRect(),pad=6;c.hidden=false;
- const ring=c.querySelector('.ring');Object.assign(ring.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
- const bub=c.querySelector('.bub');bub.innerHTML=`<b>${t}</b>${d}<div class="row"><button data-c="ok">Got it</button><button class="lnk" data-c="skip">Turn off tips</button></div>`;
- const below=r.top<VH()/2;bub.style.top=below?Math.min(r.bottom+14,VH()-170)+'px':'auto';bub.style.bottom=below?'auto':Math.max(VH()-r.top+14,12)+'px'}
+ const[sel,label]=GLOW[k];const el=document.querySelector(sel);if(!el||!el.offsetParent){c.hidden=true;ui.coachK=null;return}
+ if(ui.coachK!==k){if(ui.coachK)S.tutSeen[S.cur+ui.coachK]=1;if(!ui.tutTr)ui.tutTr={};if(!ui.tutTr[k]){ui.tutTr[k]=1;track('tut',{s:k})}}ui.coachK=k;c.classList.add('glow');
+ const r=el.zRect(),pad=5;c.hidden=false;const ring=c.querySelector('.ring');Object.assign(ring.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+pad*2+'px',height:r.height+pad*2+'px'});
+ const bub=c.querySelector('.bub');bub.innerHTML=`<b>${label}</b>`;const below=r.top<VH()/2;
+ bub.style.left=Math.max(10,Math.min(VW()-230,r.left+r.width/2-110))+'px';bub.style.right='auto';bub.style.top=below?(r.bottom+12)+'px':'auto';bub.style.bottom=below?'auto':(VH()-r.top+12)+'px';bub.classList.toggle('up',!below)}
 
 // ---- effects
 function burstAt(el,pts){const fx=$('fx');const r=el?el.zRect():{left:VW()/2-20,top:VH()/3,width:40,height:20};const cx=r.left+r.width/2,cy=r.top+r.height/2;
@@ -844,7 +871,7 @@ function act(f,...x){
    if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});NET.retried=0;render();
   setTimeout(()=>{if(NET.pending&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
- const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;DO[f](p,...x);S.sel=[];render()}
+ const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;if(S.dlog&&S.phase==='play'){if(S.dlog.length<6000)S.dlog.push(x.length?[f,x]:[f]);applyAction(p,f,x)}else DO[f](p,...x);S.sel=[];render();if(S.dlog&&S.phase==='over')dailySubmit()}
 // long-press shouldn't open the phone's copy / look-up menu on game pieces
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
 document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
@@ -1036,6 +1063,7 @@ $('recapc').addEventListener('click',()=>{$('recapc').hidden=true});
 $('pass').addEventListener('click',e=>{if(!e.target.closest('[data-pass]'))return;S.passTo=null;render()});
 $('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='skip'){S.tut=false;S.tips=false;NET.tipsL=false;NET.tutL=false;SET.tutDone=true;saveSet()}else{const k=coachKey();if(k)S.tutSeen[S.cur+k]=1}render()});
 addEventListener('resize',()=>{layoutHand();renderCoach()});
+$('mbox').addEventListener('input',e=>{if(e.target.id==='fbtext'&&ui.fb){ui.fb.text=e.target.value;const sb=document.querySelector('#mbox [data-a=fbsend]');if(sb)sb.disabled=!(ui.fb.rating||ui.fb.text.trim())}});
 $('mbox').addEventListener('click',e=>{
  const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();if(t.dataset.t==='bigUI')fitZoom();showModal();if(S.phase!=='setup')render();return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();if(NET.srv&&NET.room)NET.room.cmd({t:'speed',v:SET.speed});showModal();if(S.phase!=='setup')render();return}
@@ -1044,6 +1072,10 @@ $('mbox').addEventListener('click',e=>{
  if(a==='ecshoot'){ui.modal=null;showModal();shootObj(b.dataset.id);return}
  if(a==='csgo'||a==='csback'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(a==='csgo')csPlay();else showHome('tourcs');return}
  if(a==='tourgo'||a==='tourback'||a==='tourmapgo'){const k=S.tour&&S.tour.city;ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(a==='tourgo'&&k){ui.tourCity=k;tourPlay(k)}else if(a==='tourmapgo')tourOpen();else{ui.tourCity=k;showHome('tourcity')}return}
+ if(a==='fbopen'){ui.fbWhere=null;ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';render();showModal();return}
+ if(a==='fbrate'||a==='fbcat'){const f=ui.fb;const t=$('fbtext');if(t)f.text=t.value;if(a==='fbrate')f.rating=+b.dataset.v;else f.cat=f.cat===b.dataset.v?'':b.dataset.v;render();showModal();return}
+ if(a==='fbsend'){fbSend();return}
+ if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});newGame(['You'],3);return}
  if(a==='bankgo'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id,ui.bankPref==='choose'?'bank':undefined);return}
  if(a==='nudgego'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
  if(a==='ecend'){ui.modal=null;showModal();if(mine())act('end');return}
@@ -1135,6 +1167,12 @@ $('home').addEventListener('click',e=>{
  else if(a==='tourreplay'){const k=ui.tourCity,s=tourCityS(k);if(!confirm('Replay the '+tCity(k).name+' season from night 1?'))return;const w=s.won,tr=s.tries;tourGet().c[k]={night:0,pts:{},sc:{},log:[],qual:null,tries:tr||0,won:w||0};tourSave();showHome('tourcity')}
  else if(a==='tourreset'){if(confirm('Start the whole City Tour over? Trophies and standings are cleared.')){TOUR=tourNew();tourSave();showHome('tour')}}
  else if(a==='tourbench')showHome('tourbench');
+ else if(a==='fbhome'){ui.fbWhere=b.dataset.w||'home';ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';showModal()}
+ else if(a==='pickm'){ui.lineup=ui.lineup||[];showHome('pickm')}
+ else if(a==='lineadd'){const L=ui.lineup||(ui.lineup=[]);const k=b.dataset.k;if(!L.includes(k)&&L.length<3)L.push(k);showHome('pickm')}
+ else if(a==='linedel'){(ui.lineup||[]).splice(+b.dataset.i,1);showHome('pickm')}
+ else if(a==='startpicked')startPicked();
+ else if(a==='wallplay')startWallMachine(b.dataset.k);
  else if(a==='testbench'){store.set('ln_tb',true);track('testbench',{});showHome('testbench')}
  else if(a==='tourpin')tourPin(b.dataset.k);
  else if(a==='tourintro')tourIntro(()=>showHome('tour'));
@@ -1279,10 +1317,23 @@ function dailyModal(){const D=ui.daily;if(!D)return '<p>Loading\u2026</p>';const
  <button class="hb pri" data-a="dailyplay">${played?'Practice':'Play today\u2019s challenge'}<small>${played?'doesn\u2019t count':'your first game today is your official score'}</small></button>
  <h3 class="lbh">Today\u2019s top scores</h3>${D.top.length?`<ol class="lb">${D.top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet today. Be the first!</p>'}
  ${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the daily leaderboard and keep a streak.</p>'}`}
-function startDaily(){if(!SITE||!SRV_URL){toast('The daily challenge needs the game server');return}if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();
+// The daily runs on the phone: the server hands out today's game, then replays your taps to check the score.
+function startDailyLocal(){if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();
+ ui.modal=null;showModal();const nm=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';
+ const go=(day,mi,official,tok)=>{clearTimeout(timer);createGame([{name:nm,bot:false,color:PCOL[0]}],{seed:seedOf('d'+day),machines:[mi],nm:1,daily:{day,official}});
+  S.dlog=[];S.dtok=tok||null;S.tut=false;S.tips=false;S.tutSeen={};S.tutGame=0;ui.recSeen=0;$('home').hidden=true;render();track('daily',{s:'start',local:1,official:official?1:0})};
+ fetch('/api/daily/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),nm})}).then(r=>r.json()).then(j=>{
+  if(!j||!j.ok)throw 0;go(j.day,j.mi,j.official,j.official?j.tok:null)}).catch(()=>{
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Halifax',year:'numeric',month:'2-digit',day:'2-digit'}).format(Date.now());
+  go(day,(seedOf('m'+day)>>>0)%M.length,false,null);toast('No signal, so this is a practice round. It won\u2019t count.')})}
+function dailySubmit(){if(!S.daily||!S.dtok||S.dsent)return;S.dsent=1;const tok=S.dtok,log=S.dlog||[];
+ const send=n=>fetch('/api/daily/finish',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),tok,log})}).then(r=>r.json()).then(j=>{
+  if(j&&j.ok===false)toast(j.error||'That score couldn\u2019t be checked.');loadDaily()}).catch(()=>{if(n<3)setTimeout(()=>send(n+1),4000*(n+1));else toast('Couldn\u2019t send your daily score. Check your signal.')});send(0)}
+function startDaily(){let custom=false;try{custom=!!localStorage.getItem('ln_cfg')}catch(e){}if(SITE&&!custom){startDailyLocal();return}
+ if(!SITE||!SRV_URL){toast('The daily challenge needs the game server');return}if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();
  ui.modal=null;showModal();NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  NET.dailyWant=true;NET.status='Setting up today\u2019s challenge\u2026';netConnect(genCode(),true,false,{daily:true}).then(ok=>{NET.dailyWant=false;if(!ok){NET.fail=false;netLeave();toast('Can\u2019t reach the game server. Try again when you have signal.');showHome('main')}})}
-function dailyOver(){const p=S.players[0];const off=S.daily&&S.daily.official;
+function dailyOver(){if(S.dlog)dailySubmit();const p=S.players[0];const off=S.daily&&S.daily.official;
  return{k:'overd',h:`<div class="bh">Daily challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 ${off?'your official score today':'practice game (doesn\u2019t count)'}</p>${shareBtn()}<div class="btns"><button data-a="dailyopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
 // share a picture of your night
 function shareBtn(){return !IN_CLAUDE&&S.players&&viewer()&&!viewer().bot?'<button class="hb" data-a="shareres">Share my night<small>picture for your group chat</small></button>':''}
@@ -1593,19 +1644,89 @@ function tourCityHtml(){const k=ui.tourCity||tourGet().at,c=tCity(k),s=tourCityS
   ${cta}
   <div class="tsec"><div class="tsech">Season standings<small>${s.night}/${c.nights} nights \u00b7 top 2 qualify</small></div><table class="tstand">${rows}</table></div>
   <div class="tsec"><div class="tsech">The regulars</div><div class="trvs">${rv}<div class="trv champ">${faceSvg(c.champ)}<span><b>\u265B ${esc(ch.name)}</b><em>${esc(c.name)} champion. ${esc(ch.style)}</em></span></div></div></div>
-  <div class="tsec"><div class="tsech">Machines at ${esc(c.venue)}</div><div class="tminis">${c.machines.map(mcard).join('')}</div></div>
+  <div class="tsec"><div class="tsech">Machines at ${esc(c.venue)}<small>you play them in league order</small></div>${barWall(c.machines.map(k=>wallEntry(tourMachine(k))),'view','venue')}</div>
   ${t.unlocked.length<2&&!s.night?'<p class="lbnote">Each league night is 3 games against the three regulars. League points add up over 3 nights (9 games). Finish top 2 and you face the city champion head to head. Beat them to move on.</p>':''}</div>`}
+
+// ================= BAR WALL: machines side by side =================
+// Original four machines get an era and year so they sit on the wall with the tour machines.
+const ORIG_META={'Haunted Lighthouse':{era:'dmd',year:1993,blurb:'Lock three balls in the lighthouse to light multiball. A classic mid-90s ghost story.'},
+ 'Kraken Cruise':{era:'dmd',year:1996,blurb:'Sail out, find the Kraken and chase big jackpots. Generous, but greedy shots tilt.'},
+ 'Disco Inferno':{era:'dmd',year:1991,blurb:'Dance-floor modes and a glittering multiball. Bright, fast and very 70s.'},
+ 'Space Cowboy':{era:'dmd',year:1994,blurb:'Rope the comets, ride the meteor shower. A frontier space western.'}};
+const ALL_DEFS=()=>M.concat(TOUR_MACHINES);
+function wallEntry(def){const tour=!!def.deck;const meta=tour?def:(ORIG_META[def.name]||{era:'dmd',year:1995,blurb:''});
+ return{key:tour?def.key:'o:'+def.name,name:def.name,era:meta.era,year:meta.year,blurb:meta.blurb||'',col:tour?def.col:machColor(def.name),def,tour,city:def.city}}
+// Free play list: the original four plus tour machines from cities you've won (all of them while testing)
+function freePlayList(){const t=store.get('ln_tour',null);const won=k=>t&&t.fmt===2&&(t.testAll||(t.c&&t.c[k]&&t.c[k].won)||(t.prev&&t.prev.c&&t.prev.c[k]));
+ return M.map(wallEntry).concat(TOUR_MACHINES.filter(m=>won(m.city)).map(wallEntry))}
+function cabSvg(e){const c=e.col||'#e7b84a',era=e.era,nm=esc(e.name.length>16?e.name.split(' ')[0]:e.name).toUpperCase();
+ const legs='<path d="M20,178 L22,200 M100,178 L98,200 M34,178 L35,196 M86,178 L85,196" stroke="#888" stroke-width="3"/>';
+ const body={em:'#7a4a24',ss:'#161616',dmd:'#1c1c22',modern:'#121226'}[era]||'#1c1c22';
+ const trim={em:'#d9d9d9',ss:c,dmd:'#555',modern:c}[era];
+ const pf=`<path d="M10,146 L110,146 L94,104 L26,104Z" fill="${c}" opacity=".9"/><path d="M26,104 L94,104 L110,146 L10,146Z" fill="url(#pfg)" opacity=".45"/><path d="M26,104 L10,146 M94,104 L110,146" stroke="${trim}" stroke-width="2"/><path d="M47,141 L57,136 M73,141 L63,136" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="60" cy="126" r="2.6" fill="#ddd"/>
+  <g class="ins"><circle cx="42" cy="114" r="2.4"/><circle cx="60" cy="110" r="2.4"/><circle cx="78" cy="114" r="2.4"/><circle cx="48" cy="124" r="2"/><circle cx="72" cy="124" r="2"/></g>`;
+ const cab=`<path d="M10,146 L110,146 L104,178 L16,178Z" fill="${body}" stroke="${trim}" stroke-width="1.5"/><path d="M10,146 L16,178 L19,178 L14,146Z" fill="#0004"/>
+  ${era==='ss'?`<path d="M22,152 L44,176 M80,150 L100,172" stroke="${c}" stroke-width="3" opacity=".7"/>`:''}${era==='modern'?`<path d="M11,147 L17,177" class="blade" stroke="${c}" stroke-width="2.5"/><path d="M109,147 L103,177" class="blade" stroke="${c}" stroke-width="2.5"/>`:''}
+  <rect x="50" y="154" width="20" height="14" rx="2" fill="#000a" stroke="${trim}" stroke-width="1"/><circle cx="56" cy="161" r="1.8" class="coin"/><circle cx="64" cy="161" r="1.8" class="coin"/>`;
+ let box='';
+ if(era==='em')box=`<path d="M26,102 L26,46 Q60,22 94,46 L94,102Z" fill="#7a4a24" stroke="#d9d9d9" stroke-width="2"/><path d="M32,98 L32,50 Q60,30 88,50 L88,98Z" fill="${c}"/><circle cx="60" cy="62" r="11" fill="#fff3" /><text x="60" y="66" class="bxt">${nm}</text>
+   <g class="reels"><rect x="36" y="82" width="11" height="10" fill="#111"/><rect x="48" y="82" width="11" height="10" fill="#111"/><rect x="60" y="82" width="11" height="10" fill="#111"/><rect x="72" y="82" width="11" height="10" fill="#111"/><text x="41.5" y="90">0</text><text x="53.5" y="90">0</text><text x="65.5" y="90">0</text><text x="77.5" y="90">0</text></g>`;
+ else if(era==='ss')box=`<rect x="24" y="40" width="72" height="62" fill="#111" stroke="${c}" stroke-width="2"/><rect x="29" y="45" width="62" height="38" fill="${c}"/><path d="M29,83 L91,45" stroke="#0003" stroke-width="10"/><text x="60" y="68" class="bxt">${nm}</text><rect x="32" y="87" width="56" height="10" fill="#000"/><text x="60" y="95.5" class="led">00 000</text>`;
+ else if(era==='modern')box=`<path d="M48,30 L72,30 L78,38 L42,38Z" fill="${c}" class="topper"/><rect x="20" y="38" width="80" height="66" rx="3" fill="#0c0c1c" stroke="${c}" stroke-width="2"/><rect x="25" y="43" width="70" height="50" rx="2" fill="url(#lcd${e.key.replace(/[^a-z0-9]/gi,'')})"/><text x="60" y="72" class="bxt lcdt">${nm}</text><rect x="25" y="96" width="70" height="4" class="blade" fill="${c}"/>
+   <defs><linearGradient id="lcd${e.key.replace(/[^a-z0-9]/gi,'')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="#2a1660"/></linearGradient></defs>`;
+ else box=`<rect x="22" y="36" width="76" height="68" fill="#18181e" stroke="#555" stroke-width="2"/><rect x="27" y="41" width="66" height="34" fill="${c}"/><text x="60" y="62" class="bxt">${nm}</text><rect x="27" y="80" width="66" height="18" fill="#120800"/><rect x="27" y="80" width="66" height="18" fill="url(#dmdg)"/><text x="60" y="93" class="dmdt">${({'Haunted Lighthouse':'BOO!','Kraken Cruise':'RELEASE','Disco Inferno':'GROOVY','Space Cowboy':'YEEHAW'})[e.name]||'PRESS START'}</text>
+   <circle cx="20" cy="90" r="0" />`;
+ return `<svg class="cab era-${era}" viewBox="0 0 120 204" aria-hidden="true"><defs><linearGradient id="pfg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><pattern id="dmdg" width="2" height="2" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".45" fill="#ff8a1a33"/></pattern></defs>
+  <ellipse cx="60" cy="200" rx="46" ry="4" fill="#0006"/>${legs}${cab}${pf}${box}</svg>`}
+// mode: 'try' (test bench: play it), 'pick' (jukebox lineup), 'view' (tour venue, look only)
+function barWall(list,mode,id){ui.walls=ui.walls||{};const sel=Math.min(ui.walls[id]||0,list.length-1);
+ return `<div class="barwall" data-wall="${id}" data-mode="${mode}"><div class="bwneon">${mode==='view'?'ON THE FLOOR':'FREE PLAY'}</div><div class="bwrow">${list.map((e,i)=>`<button class="bwcab${i===sel?' on':''}" data-wi="${i}" style="--mc:${e.col}">${cabSvg(e)}<span class="bwn">${esc(e.name)}</span></button>`).join('')}</div>
+  <div class="bwfloor"></div><div class="bwinfo" id="bwi-${id}">${wallInfo(list[sel],mode)}</div></div>`}
+function wallInfo(e,mode){if(!e)return '';const ERAS={em:'Electromechanical',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'};
+ const feats=[];const ob=e.def.obj||[];if(ob.some(o=>o.mb))feats.push('Multiball');if(ob.some(o=>o.video))feats.push('Video mode');if(ob.some(o=>o.sj))feats.push('Super jackpot');if(ob.some(o=>o.hurry))feats.push('Hurry-up');if(ob.some(o=>o.fog))feats.push('Fog');if(ob.some(o=>o.lap))feats.push('Laps');if(e.era==='em')feats.push('Special');
+ const city=e.city?CITIES.find(c=>c.key===e.city):null;
+ let act='';if(mode==='try')act=`<button class="hb pri" data-h="${e.tour?'tourplay':'wallplay'}" data-k="${esc(e.key)}">Play this machine</button>`;
+ if(mode==='pick'){const inL=(ui.lineup||[]).includes(e.key);act=`<button class="hb pri" data-h="lineadd" data-k="${esc(e.key)}" ${inL||(ui.lineup||[]).length>=3?'disabled':''}>${inL?'In tonight\u2019s lineup':'Add to tonight\u2019s lineup'}</button>`}
+ return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}`}
+// Keep the machine nearest the middle lit, like walking along the wall
+function initWalls(){document.querySelectorAll('.barwall').forEach(w=>{if(w._init)return;w._init=1;const row=w.querySelector('.bwrow'),id=w.dataset.wall,mode=w.dataset.mode;const list=WALL_LISTS[id]?WALL_LISTS[id]():[];
+  const pick=()=>{const r=row.getBoundingClientRect(),mid=r.left+r.width/2;let best=0,bd=1e9;row.querySelectorAll('.bwcab').forEach((b,i)=>{const br=b.getBoundingClientRect(),d=Math.abs(br.left+br.width/2-mid);if(d<bd){bd=d;best=i}});
+   if(best!==ui.walls[id]){ui.walls[id]=best;row.querySelectorAll('.bwcab').forEach((b,i)=>b.classList.toggle('on',i===best));const inf=$('bwi-'+id);if(inf)inf.innerHTML=wallInfo(list[best],mode)}};
+  let raf=0;row.addEventListener('scroll',()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(pick)},{passive:true});
+  row.addEventListener('click',e=>{const b=e.target.closest('.bwcab');if(!b)return;e.stopPropagation();const i=+b.dataset.wi;b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});if(i===ui.walls[id]){const inf=$('bwi-'+id);if(inf){inf.classList.remove('pop');void inf.offsetWidth;inf.classList.add('pop')}}});
+  const cur=row.querySelectorAll('.bwcab')[ui.walls[id]||0];if(cur)cur.scrollIntoView({inline:'center',block:'nearest'})})}
+const WALL_LISTS={try:()=>TOUR_MACHINES.map(wallEntry),pick:()=>freePlayList(),venue:()=>{const c=CITIES.find(x=>x.key===ui.tourCity)||CITIES[0];return c.machines.map(k=>wallEntry(tourMachine(k)))}};
+function pickHtml(){const L=ui.lineup||(ui.lineup=[]);const list=freePlayList();const name=k=>(list.find(e=>e.key===k)||{}).name||k;
+ return `<div class="hw tourw"><button class="tback" data-h="play">\u2039 New game</button><h1 class="ttl">Pick your machines</h1><p class="sub">Swipe along the wall. Pick up to 3; any empty slot gets a random machine.</p>
+  <div class="jbox">${[0,1,2].map(i=>L[i]?`<button class="jslot full" data-h="linedel" data-i="${i}"><small>MACHINE ${i+1}</small><b>${esc(name(L[i]))}</b><i>\u00d7</i></button>`:`<div class="jslot"><small>MACHINE ${i+1}</small><b>Random</b></div>`).join('')}</div>
+  ${barWall(list,'pick','pick')}
+  <button class="hb pri" data-h="startpicked">Start the night<small>you vs ${ui.homeBots} bot${ui.homeBots>1?'s':''}</small></button>
+  ${list.length<=4?'<p class="lbnote">Win cities on the City Tour (Test bench) to put their machines on this wall.</p>':''}</div>`}
+function fbContext(){const me=S.players&&S.players.find(p=>!p.bot);const t=store.get('ln_tour',null);
+ return{v:APP_V,where:ui.fbWhere||($('home').hidden?(S.phase==='over'?'game over':'in game'):'home'),mode:S.players?gameMode()+(S.tour?' \u00b7 tour':''):'',machine:S.cm?S.cm.name:'',machines:(S.mnames||[]).join(', '),
+  score:me?PF(me.tt||me.ms)+' \u00b7 '+me.lp+' LP':'',place:me&&S.phase==='over'?String(1+[...S.players].sort((a,b)=>b.lp-a.lp).indexOf(me)):'',
+  tour:t&&t.fmt===2?Object.keys(t.c||{}).filter(k=>t.c[k].won).length+'/4 cities'+(t.hard?' hard':''):'',tut:SET.tutDone?'tutorial done':'in tutorial',w:innerWidth+'x'+innerHeight}}
+function fbSend(){const f=ui.fb;if(!f)return;const txt=(($('fbtext')||{}).value||f.text||'').trim();
+ const done=ok=>{if(ok){ui.fb=null;ui.modal=null;render();if(!$('home').hidden)showModal();toast('Thanks! Sam reads every one.')}else toast('Couldn\u2019t send right now. Try again in a bit.')};
+ if(!SITE){done(true);return}
+ fetch('/api/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),rating:f.rating,cat:f.cat,text:txt,ctx:fbContext()})}).then(r=>r.json()).then(j=>{if(j&&j.ok)done(true);else{toast(j&&j.error||'Couldn\u2019t send.')}}).catch(()=>done(false))}
+function startPicked(){const L=ui.lineup||[];const defs=ALL_DEFS();const pool=freePlayList();const idx=k=>defs.findIndex(d=>(d.deck?d.key:'o:'+d.name)===k);
+ const chosen=L.map(idx).filter(i=>i>=0);const rest=shuffle(pool.map(e=>idx(e.key)).filter(i=>i>=0&&!chosen.includes(i)));while(chosen.length<3&&rest.length)chosen.push(rest.shift());
+ clearTimeout(timer);const all=[{name:'You',bot:false}].concat(NAMES.slice(1,1+ui.homeBots).map(n=>({name:n,bot:true})));
+ createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:chosen,nm:chosen.length});
+ S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)}
+function startWallMachine(k){const defs=ALL_DEFS();const i=defs.findIndex(d=>!d.deck&&'o:'+d.name===k);if(i<0)return;clearTimeout(timer);
+ createGame([{name:'You',bot:false,color:PCOL[0]},{name:NAMES[1],bot:true,color:PCOL[1]},{name:NAMES[2],bot:true,color:PCOL[2]}],{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:[i],nm:1});
+ S.tut=false;S.tips=false;S.tutSeen={};ui.modal=null;$('home').hidden=true;render()}
 
 function testBenchHtml(){const t=store.get('ln_tour',null);
  return `<div class="hw tourw"><button class="tback" data-h="back">\u2039 Home</button><div class="thead"><div class="tkick">EARLY ACCESS</div><h1 class="tttl sm">Test bench</h1><div class="tsub">New things we\u2019re trying out. They may change a lot, and your feedback shapes them.</div></div>
   <button class="tbbig tour" data-h="tour"><span class="tbart">\u{1F5FA}\uFE0F</span><span><b>City Tour</b><small>A pinball road trip across the Maritimes: 4 cities, 13 new machines, 16 rivals and a championship at Flippins.${t&&t.fmt===2&&Object.keys(t.c||{}).length?' Continue where you left off.':''}</small></span><i>\u203a</i></button>
   <button class="tbbig" data-h="tourbench"><span class="tbart">\u{1F579}\uFE0F</span><span><b>Try a machine</b><small>Play one game on any of the 13 new tour machines, from 1960s electromechanicals to modern games with video modes.</small></span><i>\u203a</i></button>
-  <p class="lbnote">Tour machines each have their own 52-card deck with new shots. Tell Sam what you think!</p></div>`}
+  <p class="lbnote">Tour machines each have their own 52-card deck with new shots.</p><button class="hb" data-h="fbhome" data-w="test bench">\u{1F4AC} Tell Sam what you think</button></div>`}
 function tourBench(){
- return `<div class="hw tourw"><button class="tback" data-h="testbench">\u2039 Test bench</button><h1 class="ttl">Try a machine</h1><p class="sub">Play any tour machine once against that city\u2019s rivals. Doesn\u2019t affect tour progress.</p>
- ${CITIES.map(c=>`<div class="tcity"><div class="tch"><b>${esc(c.name)}</b><small>${esc(c.venue)}</small></div>
-  ${c.machines.map(k=>{const m=tourMachine(k);return `<button class="tmach era-${m.era}" data-h="tourplay" data-k="${k}" style="--mc:${m.col}"><span class="tmart">${tourArt(m)}</span><span class="tmtx"><b>${esc(m.name)}</b><small>${m.year} \u00b7 ${ERA_NAME[m.era]}</small><em>${esc(m.blurb)}</em></span></button>`}).join('')}</div>`).join('')}
- <button class="hb" data-h="testbench">Back</button></div>`}
+ return `<div class="hw tourw"><button class="tback" data-h="testbench">\u2039 Test bench</button><h1 class="ttl">Try a machine</h1><p class="sub">Swipe along the wall and play one game on any of the 13 new tour machines.</p>
+ ${barWall(TOUR_MACHINES.map(wallEntry),'try','try')}</div>`}
 function tourArt(m){const keep=S.cm;S.cm={name:m.name,key:m.key};try{return machArt(m.name)}finally{S.cm=keep}}
 function tourBegin(ps,mis,tour){clearTimeout(timer);
  createGame(ps,{mdefs:TOUR_MACHINES,machines:mis,nm:mis.length,bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus});
@@ -1710,7 +1831,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={tourTest:k=>startTourMachine(k),vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={tourTest:k=>startTourMachine(k),vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main')}}
