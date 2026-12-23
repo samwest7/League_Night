@@ -29,16 +29,36 @@ export let emAudio = null;
 export function emOpening(done) {
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
   if (seen || !window.LeagueNightOpening) { done(); return; }
+  const home = document.querySelector('.em-home'); if (home) home.classList.add('em-intro');
   const op = window.LeagueNightOpening.play(document.body, {
     menu: false,
     onDone: () => {
       emAudio = op.ctx || null;
       try { sessionStorage.setItem('ln_open', '1'); } catch (e) {}
       done();
-      op.el.style.transition = 'opacity .35s'; op.el.style.opacity = '0';
-      setTimeout(() => op.remove(), 380);
+      handOff(op);
     },
   });
+}
+// The opening's last frame glides into the home screen's header, then the buttons rise in.
+function handOff(op) {
+  const home = document.querySelector('.em-home');
+  const from = op.el.querySelector('[style*="top: 372px"]') || op.el.querySelector('div > div:nth-child(2)');
+  const to = home && home.querySelector('.em-art [role=img]');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish = () => { if (home) { home.classList.remove('em-intro'); home.classList.add('em-in'); setTimeout(() => home.classList.remove('em-in'), 1200); } };
+  if (!from || !to || still) { finish(); return; }
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const k = b.width / a.width, dx = b.left - a.left * k, dy = b.top - a.top * k;
+  const w = op.el; w.style.transformOrigin = '0 0'; w.style.background = 'transparent';
+  // keep only the part that becomes the header: everything below the red line is cut away as it shrinks
+  const hero = home.querySelector('.em-hero').getBoundingClientRect();
+  const cut = Math.max(0, w.clientHeight - (hero.bottom - dy) / k);
+  w.style.clipPath = 'inset(0 0 0 0)';
+  w.style.transition = 'transform .7s cubic-bezier(.3,.1,.2,1), clip-path .7s cubic-bezier(.3,.1,.2,1)';
+  requestAnimationFrame(() => requestAnimationFrame(() => { w.style.transform = `translate(${dx}px,${dy}px) scale(${k})`; w.style.clipPath = `inset(0 0 ${cut}px 0)`; }));
+  setTimeout(() => { w.style.transition = 'opacity .25s'; w.style.opacity = '0'; finish(); }, 720);
+  setTimeout(() => op.remove(), 1000);
 }
 export function emSound(name) { try { if (emAudio && window.LeagueNight) window.LeagueNight.playSound(emAudio, name); } catch (e) {} }
 
@@ -91,5 +111,11 @@ body.lk-em #home{background:var(--cream);font-family:Jost,sans-serif;color:var(-
 .em-rail{position:fixed;top:0;bottom:0;width:8px;background:repeating-linear-gradient(90deg,#7d4a22 0 3px,#935a2c 3px 6px,#86501f 6px 8px);z-index:5;pointer-events:none}
 .em-rail.l{left:0;border-right:2px solid #3a200d}.em-rail.r{right:0;border-left:2px solid #3a200d}
 .em-extra{display:flex;flex-direction:column;gap:10px}
+.em-intro .em-paper{transform:translateY(100vh)}
+.em-in .em-paper{animation:emRise .5s cubic-bezier(.2,.7,.3,1) both}
+.em-in .em-stack>*{animation:emRise .5s cubic-bezier(.2,.7,.3,1) both}
+.em-in .em-stack>*:nth-child(2){animation-delay:.08s}.em-in .em-stack>*:nth-child(3){animation-delay:.16s}.em-in .em-stack>*:nth-child(4){animation-delay:.24s}.em-in .em-stack>*:nth-child(5){animation-delay:.32s}.em-in .em-stack>*:nth-child(n+6){animation-delay:.4s}
+@keyframes emRise{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.em-in .em-paper,.em-in .em-stack>*{animation:none}}
 .em-extra .hb,.em-extra .instb{font-family:Jost,sans-serif}
 `;
