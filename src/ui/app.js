@@ -379,7 +379,7 @@ function objectivesHtml(p){
  const wzTile=si<0?'':(avail(p,wz)||p.done.wz?tileHtml(wz,p,{label:'Finale'}):tileHtml(wz,p,{preview:true}));
  return `<div class="full">${chain}</div>${ob.filter(o=>/^m\d/.test(o.id)).map(o=>{const x3=objById('x3');if(x3&&x3.after===o.id)return p.done[o.id]?tileHtml(x3,p,{label:'Step 2/2'}):tileHtml(o,p,{label:'Step 1/2'});return tileHtml(o,p)}).join('')}${p.done.el?tileHtml(objById('eb'),p,{label:'Step 2/2'}):tileHtml(objById('el'),p,{label:'Step 1/2'})}${wzTile||`<div class="tile next" style="--band:${KIND.mbs}"><span class="t">Multiball</span><span class="k">${p.mbLeft>0?'Live! Jackpots open':'Completed'}</span></div>`}${(()=>{const pw=ob.filter(o=>o.pw);return pw.length?`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`:''})()}`}
 function tourObjHtml(p){
- const ob=mach().obj,by=id=>ob.find(o=>o.id===id),wz=by('wz'),x3=by('x3'),em=mach().era==='em';
+ const ob=mach().obj,by=id=>ob.find(o=>o.id===id),wz=by('wz'),x3=by('x3'),em=mach().era==='em'||!!(wz&&wz.spc);
  const out=[];const used=new Set(['wz','x3','el','eb']);
  // multiball chain and jackpots
  if(by('mb')){const ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'];ids.forEach(i=>used.add(i));used.add('jp');used.add('sj');const si=ids.findIndex(id=>!p.done[id]);
@@ -408,7 +408,7 @@ function tourMapHtml(p){
  sec.push(['Modes and extras (any time)',rest.map(o=>t(o)+(x3&&x3.after===o.id?arr+t(x3):'')).join('')+(by('el')?t(by('el'))+arr+t(by('eb')):'')]);
  if(ob.some(o=>o.rep))sec.push(['Repeatable (shoot as often as you like)',ob.filter(o=>o.rep).map(t).join('')]);
  if(ob.some(o=>o.pw))sec.push(['Powers (once per ball)',ob.filter(o=>o.pw).map(t).join('')]);
- const wz=by('wz');if(wz)sec.push([`${mach().era==='em'?'Special':'Wizard mode'} (completing it resets every mode for another round): needs ${wz.needs.map(x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':by(x).n).join(', ')}`,t(wz)]);
+ const wz=by('wz');if(wz)sec.push([`${mach().era==='em'||wz.spc?'Special':'Wizard mode'} (completing it resets every mode for another round): needs ${wz.needs.map(x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':by(x).n).join(', ')}`,t(wz)]);
  return `<p class="lbnote">${esc(mach().year)} \u00b7 ${ERA_NAME[mach().era]} \u00b7 ${esc(mach().blurb)}</p>${deckHtml()}${sec.map(([h,b])=>`<div class="mapsec">${h}</div><div class="maprow">${b}</div>`).join('')}`}
 function mapHtml(p){
  if(mach().deck)return tourMapHtml(p);
@@ -905,7 +905,7 @@ function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)
   cmd:o=>{if(!send(o)){cmdQ.push(o);if(cmdQ.length>8)cmdQ.shift();api.resync()}},
   onEmote:h=>{emoH.push(h)},leave:async()=>{stop();try{ws&&ws.close(1000)}catch(e){}},
   resync:()=>{if(ws&&ws.readyState===1)send({t:'pr',p:myPr});else open()},
-  reconnect:()=>{if(closed)return;drop();open()},lastMsg:()=>lastMsgAt};
+  reconnect:()=>{if(closed)return;drop();conn(false);open()},lastMsg:()=>lastMsgAt};
  // forget the current socket completely, so its late events can't touch anything
  const drop=()=>{const old=ws;ws=null;clearInterval(pingT);if(old){old.onclose=old.onmessage=old.onopen=old.onerror=null;try{old.close()}catch(e){}}};
  const later=()=>{clearTimeout(retryT);if(closed)return;const ms=Math.min(8000,500*2**tries++)*(0.75+Math.random()*0.5);retryT=setTimeout(open,ms)};
@@ -955,7 +955,7 @@ async function netConnect(code,asHost,resume,opts){
   if(opts.orHost&&e&&(e.code==='no_host'||e.code==='code_taken')){asHost=e.code==='no_host';continue}
   if(asHost&&e&&e.code==='code_taken'){code=genCode();continue}NET.fail=true;NET.failCode=e&&e.code;netStatus('');return false}}
  if(!r){NET.fail=true;NET.failCode='code_taken';netStatus('');return false}
- NET.room=r;NET.code=code;NET.srv=!!SRV_URL;NET.mode=asHost&&!NET.srv?'host':'guest';NET.fail=false;wakeOn();
+ NET.room=r;NET.code=code;NET.srv=!!SRV_URL;NET.connected=r.connected?r.connected():true;NET.dead=null;NET.downAt=0;ui.netHold=0;NET.mode=asHost&&!NET.srv?'host':'guest';NET.fail=false;wakeOn();
  if(NET.mode==='guest'&&!NET.spec)store.set('ln_guest',{code,ts:Date.now(),solo:!!(opts.solo||opts.daily)});
  if(r.onEmote)r.onEmote(showEmote);
  r.onPeers(netOnPeers,e=>{NET.status='Connection lost ('+(e&&e.code||'error')+').';toast('Online connection lost')});
@@ -1055,7 +1055,7 @@ function netStart(){
  const lob=netLobbyPlayers();const nb=Math.min(ui.netBots,4-lob.length);
  newGame(lob.map(p=>p.nm),nb);lob.forEach((p,i)=>{S.players[i].pid=p.id});NET.ack={};render()}
 function netLeave(keep){
- const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}Object.assign(NET,{slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
+ const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}Object.assign(NET,{dead:null,downAt:0,connected:undefined,slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
  if(r)r.leave().catch(()=>{})}
 function netShare(){
  const link=SELF_HOSTED?`${NET_URL}#join=${NET.code}`:NET_URL;const txt=SELF_HOSTED?`Join my League Night pinball game! ${link} (code ${NET.code})`:`Join my League Night pinball game! Open ${link} , tap Play online, then enter code ${NET.code}`;

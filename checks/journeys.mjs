@@ -27,15 +27,16 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   await ctx.routeWebSocket(/.*/, (ws) => {
     const u = ws.url().replace('wss://flippergames.ca', BASE.replace(/^http/, 'ws')).replace('ws://flippergames.ca', BASE.replace(/^http/, 'ws'));
     const srv = new WebSocket(u, { headers: { Origin: 'http://flippergames.ca', Cookie: ctx._ck || '' } });
-    const q = [];
+    const q = [], link = { srv, frozen: false }; (ctx._links ||= []).push(link); // journeys can cut or freeze a phone's line
     srv.on('open', () => q.splice(0).forEach((m) => srv.send(m)));
-    srv.on('message', (m, bin) => { try { ws.send(bin ? m : m.toString()); } catch {} });
+    srv.on('message', (m, bin) => { if (link.frozen) return; try { ws.send(bin ? m : m.toString()); } catch {} });
     srv.on('close', () => { try { ws.close(); } catch {} });
     srv.on('error', () => {});
-    ws.onMessage((m) => (srv.readyState === 1 ? srv.send(m) : q.push(m)));
+    ws.onMessage((m) => { if (link.frozen) return; srv.readyState === 1 ? srv.send(m) : q.push(m); });
     ws.onClose(() => { try { srv.close(); } catch {} });
   });
   const pg = await ctx.newPage();
+  pg._ctx = ctx;
   pg._errs = [];
   pg.on('pageerror', (e) => pg._errs.push('error: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !IGNORE.test(m.text())) pg._errs.push('console: ' + m.text().slice(0, 300)); });
@@ -48,6 +49,12 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   return pg;
 }
 
+// break a phone's line on purpose: cut = the network drops (sleep, tunnel); freeze = it looks open but nothing flows (wifi to cellular)
+const links = (pg) => pg._ctx._links || [];
+const cut = (pg) => { for (const l of links(pg)) { try { l.srv.terminate(); } catch {} } };
+const freeze = (pg) => { for (const l of links(pg)) l.frozen = true; };
+const thaw = (pg) => { for (const l of links(pg)) l.frozen = false; };
+const openLinks = (pg) => links(pg).filter((l) => l.srv.readyState === 1 && !l.frozen).length;
 const tap = (pg, sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
 async function must(pg, sel, what, ms = 8000) {
   try { await pg.waitForSelector(sel, { timeout: ms, state: 'attached' }); } catch { throw new Error(`${what}: never appeared (${sel})`); }
@@ -124,6 +131,28 @@ async function run(name, size, fn) {
   for (const p of pages) await p.context().close().catch(() => {});
   results.push({ name, size, ok: !error, error, errors: errs.slice(0, 5), steps, secs: Math.round((Date.now() - t0) / 100) / 10 });
   console.log(`${error ? 'FAIL' : 'ok  '} ${name} (${size}) ${error || ''}`);
+}
+
+
+// two signed-in phones in an online lobby (host a, guest b)
+async function onlinePair(J) {
+  const n = 200 + ++userN * 2, a = await J.player({ signIn: n }), b = await J.player({ signIn: n + 1 });
+  await tap(a, '[data-h=play]'); await a.waitForTimeout(300); await tap(a, '[data-h=online]'); await a.waitForTimeout(400);
+  await tap(a, '[data-h=nethost]'); await a.waitForFunction(() => window.__ln.NET.code, null, { timeout: 10000 });
+  const code = await a.evaluate(() => window.__ln.NET.code);
+  await b.evaluate((c) => { location.href = '/league-night/?join=' + c; }, code);
+  await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 20000 });
+  return [a, b, code];
+}
+async function startOnline(a, b) { await tap(a, '[data-h=netstart]'); for (const p of [a, b]) await p.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 15000 }); }
+const inGame = (pg) => pg.evaluate(() => window.__ln.S.players.some((p) => p.pid === window.__ln.NET.myId));
+async function whoseTurn(a, b) { return (await a.evaluate(() => { const L = window.__ln; return L.S.players[L.S.cur].pid === L.NET.myId; })) ? a : b; }
+// repeat one step until it says it's done, waiting for each tap to reach the server
+async function settle(pg, step, max = 10) {
+  for (let i = 0; i < max; i++) {
+    if (!(await pg.evaluate(step))) return;
+    await pg.waitForFunction(() => !window.__ln.NET.pending, null, { timeout: 8000 }); await pg.waitForTimeout(200);
+  }
 }
 
 const J_LIST = {
@@ -265,6 +294,56 @@ const J_LIST = {
     }
     if (!moved) throw new Error('after reconnecting, the server did not take this phone\'s taps');
   },
+  // ---- reconnects (each breaks a phone's line on purpose; the test server's idle limit is 6 s)
+  'reconnect-deathsave': async (J) => {
+    const [a, b] = await onlinePair(J); await startOnline(a, b);
+    const me = await whoseTurn(a, b);
+    await settle(me, () => window.__ln.S.takes > 0 ? (window.__ln.act('takeDeck'), true) : false);
+    await me.evaluate(() => window.__ln.NET.room.cmd({ t: 'rig', top: ['LO'], warn: 2 })); await me.waitForTimeout(600);
+    await me.evaluate(() => window.__ln.act('flip'));
+    await me.waitForFunction(() => window.__ln.S.lzAsk, null, { timeout: 10000 }).catch(() => { throw new Error('the Death Save question never came up'); });
+    await me.reload(); await me.waitForTimeout(7000); // away longer than the idle limit
+    await must(me, '[data-h=netrejoin]', 'the rejoin button after reloading', 15000);
+    await tap(me, '[data-h=netrejoin]');
+    await me.waitForFunction(() => window.__ln?.S.lzAsk && window.__ln.NET.code, null, { timeout: 20000 }).catch(() => { throw new Error('the Death Save question was gone after coming back (a bot answered it?)'); });
+    await me.waitForTimeout(1500);
+    if (await me.evaluate(() => { const L = window.__ln, p = L.S.players.find((x) => x.pid === L.NET.myId); return !p || p.idle || p.bot; })) throw new Error('came back on my own turn and a bot took the ball');
+    await J.shot(me, 'Death Save question after coming back');
+    await me.evaluate(() => window.__ln.act('lzuse'));
+    await me.waitForFunction(() => !window.__ln.S.lzAsk && !window.__ln.NET.pending, null, { timeout: 10000 }).catch(() => { throw new Error('the Death Save tap was not taken after coming back'); });
+  },
+  'reconnect-frozen': async (J) => {
+    const [a, b] = await onlinePair(J); await startOnline(a, b);
+    const n0 = links(b).length; freeze(b);
+    for (let t = 0; links(b).length === n0; t += 500) { if (t > 40000) throw new Error('a frozen connection went unnoticed for 40 s'); await b.waitForTimeout(500); }
+    await b.waitForFunction(() => window.__ln.NET.connected === true, null, { timeout: 25000 }).catch(() => { throw new Error('the phone never reconnected after a frozen connection'); });
+    await J.shot(b, 'Back after a frozen connection');
+    thaw(b); await b.waitForTimeout(2500);
+    if (openLinks(b) !== 1) throw new Error(`after reconnecting the phone holds ${openLinks(b)} connections`);
+    if (await b.evaluate(() => !!document.getElementById('netpill'))) throw new Error('the reconnecting sign stayed up after reconnecting');
+  },
+  'reconnect-lobby': async (J) => {
+    const [a, b] = await onlinePair(J);
+    cut(b); await b.waitForTimeout(200); cut(a);
+    for (const p of [b, a]) await p.waitForFunction(() => window.__ln.NET.connected === true, null, { timeout: 20000 }).catch(() => { throw new Error('a phone did not reconnect to the lobby'); });
+    await a.waitForFunction(() => (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 10000 }).catch(() => { throw new Error('the guest dropped out of the lobby after both phones lost their connection'); });
+    await startOnline(a, b);
+    if (!(await inGame(b))) throw new Error('the guest is watching instead of playing');
+  },
+  'reconnect-start-blip': async (J) => {
+    const [a, b] = await onlinePair(J);
+    cut(b); await tap(a, '[data-h=netstart]');
+    await b.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 20000 });
+    if (!(await inGame(b))) throw new Error('a phone that lost its connection as Start was tapped was left out of the game');
+  },
+  'reconnect-slow-signin': async (J) => {
+    const [a, b, code] = await onlinePair(J); await startOnline(a, b);
+    await b.route('**/api/me', async (r) => { await new Promise((res) => setTimeout(res, 2500)); r.continue(); });
+    await b.goto('http://flippergames.ca/league-night/?join=' + code);
+    await b.waitForFunction(() => window.__ln?.S.phase === 'play', null, { timeout: 25000 });
+    await b.waitForTimeout(3000);
+    if (!(await b.evaluate(() => /^u\d+$/.test(window.__ln.NET.myId)) && (await inGame(b)))) throw new Error('after a slow sign-in check the phone lost its seat');
+  },
   'slow-lobby': async (J) => {
     const pg = await J.player({ signIn: 40 + ++userN });
     pg.on('dialog', (d) => d.accept());
@@ -304,6 +383,8 @@ await run('admin', 'desktop', J_LIST.admin);
 for (const name of ['new-player', 'bot-night', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
+// reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
+for (const name of ['reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
 await browser.close();
 fs.writeFileSync(OUT + '/journeys.json', JSON.stringify(results, null, 1));
 const bad = results.filter((r) => !r.ok);

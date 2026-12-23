@@ -101,6 +101,8 @@ export class Room extends DurableObject {
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
     if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') { this.d.S = null; this.d.fx = null; this.d.ts = null; return this.changed(); }
+    // test server only (checks/run.sh sets CHECKS=1): put chosen cards on top of the deck and set the warnings
+    if (m.t === 'rig' && this.env.CHECKS === '1' && this.d.S && Array.isArray(m.top)) { this.withGame(() => { G.S.deck.push(...m.top.map(String).slice(0, 10)); if (Number.isInteger(m.warn)) G.S.warn = m.warn; }); this.changed(); return; }
     if (m.t === 'bots' && att.id === this.d.owner && !this.d.S) { this.d.bots = Math.max(0, Math.min(3, m.n | 0)); this.changed(); }
   }
 
