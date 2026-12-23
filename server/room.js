@@ -93,7 +93,7 @@ export class Room extends DurableObject {
     if (m.t === 'skip' && this.d.S && this.humans() <= 1) { this.d.skipAll = true; return this.changed(); } // fast-forward bots until it's a person's turn
     if (m.t === 'close' && !this.d.S && att.id === this.d.owner) return this.closeLobby(); // the host closes a lobby that never started
     if (m.t === 'leave') return this.leave(att);
-    if (m.t === 'start') return this.start(att, m.bots);
+    if (m.t === 'start') return this.start(att, m.bots, m.nm, m.ms);
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
     if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') { this.d.S = null; this.d.fx = null; this.d.ts = null; return this.changed(); }
@@ -139,7 +139,7 @@ export class Room extends DurableObject {
   onlineIds(except) { return new Set(this.ctx.getWebSockets().filter((w) => w !== except && w !== this.goneWs && w.readyState !== 2 && w.readyState !== 3).map((w) => w.deserializeAttachment() || {}).filter((a) => !a.spec).map((a) => a.id).filter(Boolean)); }
   watchers() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1 && (w.deserializeAttachment() || {}).spec).length; }
 
-  start(att, bots) {
+  start(att, bots, nm, ms) {
     const d = this.d;
     if (d.S || att.id !== d.owner) return;
     const online = this.onlineIds();
@@ -148,7 +148,12 @@ export class Room extends DurableObject {
     if (lob.length + nb < 2) return;
     const players = lob.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true })));
     this.withGame(() => {
-      G.createGame(players.map((x, i) => ({ name: x.name, bot: x.bot, color: PCOL[i] })), {});
+      // the host's picks: 1, 3 or 5 machines, chosen ones first, the rest random and never repeated
+      const n = [1, 3, 5].includes(nm) ? nm : 3;
+      const picked = [...new Set((Array.isArray(ms) ? ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < G.M.length))].slice(0, n);
+      const rest = G.M.map((_, i) => i).filter((i) => !picked.includes(i)).sort(() => Math.random() - 0.5);
+      const order = picked.concat(rest).slice(0, Math.min(n, G.M.length));
+      G.createGame(players.map((x, i) => ({ name: x.name, bot: x.bot, color: PCOL[i] })), { machines: order, nm: order.length });
       lob.forEach((x, i) => { G.S.players[i].pid = x.id; });
     }, true);
     d.ak = {}; d.rec = {}; d.lastAct = Date.now();

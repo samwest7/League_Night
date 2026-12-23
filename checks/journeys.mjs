@@ -159,6 +159,24 @@ const J_LIST = {
     await must(pg, '#modal.open', 'the end-of-night results', 15000);
     await J.shot(pg, 'Results');
   },
+  'high-scores': async (J) => {
+    // two signed-in players post scores on one machine; the board shows the grand champion and your best
+    const other = await J.player({ signIn: 70 + ++userN });
+    const post = (pg, score) => pg.evaluate((sc) => fetch('/api/results', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dev: 'chk', r: { kind: 'machine', mode: 'solo', machine: 'Space Cowboy', score: sc, place: 1, players: 2, lp: 7 } }) }).then((r) => r.json()), score);
+    await post(other, 412);
+    const pg = await J.player({ signIn: 70 + ++userN });
+    await post(pg, 233);
+    await pg.evaluate(() => { localStorage.setItem('ln_hist', JSON.stringify({ 'Space Cowboy': [{ s: 233, pl: 1, n: 2, m: 'solo', t: Date.now() }] })); });
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
+    await tap(pg, '[data-h=pickm]'); await must(pg, '.barwall', 'the bar wall');
+    await must(pg, '[data-h=mboard]', 'the high scores link on the bar wall');
+    await pg.evaluate(() => window.__ln.openBoard('Space Cowboy'));
+    await pg.waitForFunction(() => document.querySelector('.hsg') || document.querySelector('.hsd .hsm:not(.blink)'), null, { timeout: 8000 }).catch(() => {});
+    const t = await pg.evaluate(() => (document.querySelector('.hsd') || {}).textContent || '');
+    if (!/GRAND CHAMPION/.test(t) || !/412|4,12/.test(t)) throw new Error('the high score board is missing or wrong: ' + t.slice(0, 80));
+    await pg.waitForTimeout(500);
+    await J.shot(pg, 'High scores');
+  },
   'bar-wall': async (J) => {
     const pg = await J.player();
     await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
@@ -237,6 +255,15 @@ const J_LIST = {
     await tap(b, '[data-h=netrejoin]');
     await b.waitForFunction(() => window.__ln && window.__ln.S.phase === 'play' && window.__ln.NET.code, null, { timeout: 20000 });
     await J.shot(b, 'Back after reconnecting');
+    // taps must still count after the reload (the server remembers our old tap count)
+    const before = await b.evaluate(() => window.__ln.NET.seq);
+    let moved = false;
+    for (let i = 0; i < 16 && !moved; i++) {
+      for (const p of [a, b]) await playUntil(p, async (st) => st !== 'wait', { limit: 1, moves: 1 }).catch(() => {});
+      await a.waitForTimeout(400);
+      moved = await b.evaluate((n) => { const N = window.__ln.NET; return N.seq > n && !N.q.length && !N.pending; }, before);
+    }
+    if (!moved) throw new Error('after reconnecting, the server did not take this phone\'s taps');
   },
   'slow-lobby': async (J) => {
     const pg = await J.player({ signIn: 40 + ++userN });
@@ -274,7 +301,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['new-player', 'bot-night', 'bar-wall', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends'])
+for (const name of ['new-player', 'bot-night', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await browser.close();
