@@ -91,6 +91,7 @@ async function buttonsClear(pg) {
     for (const b of btns) { const r = b.getBoundingClientRect(); if (r.bottom > vh + 2 || r.top < 0) return `the ${b.id || 'action'} button is off the screen`; }
     const ar = btns.map((b) => b.getBoundingClientRect());
     for (const el of document.querySelectorAll('#fx > *')) {
+      if (el.classList.contains('redflash')) continue; // a 0.7 s red vignette on a tilt, see-through in the middle
       const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.2) continue;
       const r = el.getBoundingClientRect(); if (r.width < 40 || r.height < 40) continue;
       const solid = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none';

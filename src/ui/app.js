@@ -432,6 +432,7 @@ function introHtml(){
 // ---- modals
 let lastKey='';
 function modalHtml(){
+ if(ui.modal==='mboard')return boardHtml();
  const me=S.players?viewer():null;
  if(S.recap&&(!NET.mode||S.players[S.recapP].pid===NET.myId)){const r=S.recap;const objPts=r.obj.reduce((a,x)=>a+x.p,0);const tot=objPts+r.bonus;
   return{k:'recap',h:`<div class="bh">Ball ${r.ball} recap</div><div class="bb recap">${r.obj.map(x=>`<div class="line"><span>${esc(x.n)}${x.bx?` (${x.bx===true?2:x.bx}\u00d7 bonus)`:''}${x.bp?` (+${PK(x.bp)} to bonus)`:''}</span><b>+${PK(x.p)}</b></div>`).join('')||'<div class="line"><span>No objectives this ball</span><b>0</b></div>'}
@@ -449,12 +450,12 @@ function modalHtml(){
   const stand=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins);
   const st=`<div class="rsub">League standings</div><div class="rboard sm">${stand.map((p,i)=>`<div class="rrow${isMe(p)?' me':''}"><span class="rpl">${i+1}</span><i class="dot" style="background:${p.color}"></i><span class="rnm">${esc(p.name)}</span><span class="rwn">${p.wins} win${p.wins===1?'':'s'}</span><span class="rlp big">${p.lp}<span class="u">LP</span></span></div>`).join('')}</div>`;
   const nextName=S.phase==='between'?esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name)):'';
-  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
+  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
   if(S.daily)return dailyOver();
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
   if(S.tutGame&&!ui.tutDoneTr){ui.tutDoneTr=1;track('tut',{s:'gameover'})}
   const fullNudge=S.tutGame&&!NET.mode?'<div class="tqual">Nice first game! Ready for a full league night? 3 machines, 3 bots.</div><div class="btns"><button data-a="fullnight">Play a full night</button></div>':'';
-  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
@@ -483,6 +484,7 @@ function modalHtml(){
  if(m==='menu')return{k:m,h:`<div class="bh">Paused ${close}</div><div class="bb"><div class="btns" style="flex-direction:column"><button data-a="close">Resume</button><button class="alt" data-a="map">Machine map</button><button class="alt" data-a="rules">How to play</button><button class="alt" data-a="settings">Settings</button><button class="alt" data-a="fbopen">Send feedback</button><button class="alt" data-a="home">Main menu (game is saved)</button>${NET.spec?'':'<button class="alt danger" data-a="abandon">Leave game</button>'}</div>${leaveNote()}</div>`};
  if(m==='map')return{k:m,h:`<div class="bh">Machine map ${close}</div><div class="bb">${mapHtml(me)}</div>`};
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
+ if(m==='mboard')return boardHtml();
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
   return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('bigUI','Bigger on large screens','Scales the game up on tablets and computers (never so much that objectives scroll)')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
  if(m==='daily')return{k:m,h:`<div class="bh">Challenges ${close}</div><div class="bb"><div class="chtabs"><button class="${ui.chTab!=='week'?'on':''}" data-a="chtab" data-v="day">Daily</button><button class="${ui.chTab==='week'?'on':''}" data-a="chtab" data-v="week">Weekly</button></div>${ui.chTab==='week'?weeklyModal():ui.dayView?pastDayModal():dailyModal()}</div>`};
@@ -513,8 +515,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.42.1';
+const APP_V='0.43';
 const CHANGES=[
+ ['0.43','Dec 23',['High scores for every machine: your best and your last 10 games, plus the all-time board for signed-in players','Open them from the machine on the bar wall, or after a game from the results','City Tour machine scores now count too']],
  ['0.42.1','Dec 23',['Fixed scores on the left of the scoreboard showing tiny']],
  ['0.42','Dec 23',['City Tour scores re-scaled by era: EMs in the hundreds of thousands, solid state in the millions, Dot Matrix in the tens of millions, moderns in the hundreds of millions','Scores now show real-looking low digits instead of ending in zeros']],
  ['0.41','Dec 22',['Bonus multipliers (2\u00d7, 3\u00d7) can only be earned once per ball, even after a wizard mode','On other players\u2019 turns, big moments show as a small line under the scoreboard instead of a full-screen banner','Big scores shrink to fit the scoreboard']],
@@ -1234,6 +1237,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='lgleave'){if(!confirm('Leave this league?'))return;acctPost('/api/league/leave',{slug:ui.lgSlug}).then(()=>{socialLoad();openLeague(ui.lgSlug)});return}
  if(a==='lgtable'){joinTable(b.dataset.code,{orHost:true});return}
  if(a==='close'){ui.modal=null;showModal();if(S.phase!=='setup')render()}
+ else if(a==='mboard'){openBoard(b.dataset.k)}
  else if(a==='recapok'){act('recapok')}
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
@@ -1321,6 +1325,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='acctname'){const n=prompt('Your name (shown to other players)',ACCT.user?ACCT.user.name:'');if(n&&n.trim())acctPost('/api/me/name',{name:n}).then(j=>{if(j.user){ACCT.user=j.user;NET.myName=j.user.name;store.set('ln_name',j.user.name);toast('Name changed');showHome('main')}})}
  else if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;showHome('main')})}}
  else if(a==='iostip'){SET.iosTipOff=true;saveSet();showHome('main')}
+ else if(a==='mboard'){openBoard(b.dataset.k);return}
  else if(a==='leaders'){ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard').then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};showModal()})}
  else if(a==='collection'){ui.ms=null;ui.modal='collection';showModal();if(ACCT.signedIn)fetch('/api/me/stats',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.ms=j;(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL);if(ui.modal==='collection')showModal()}).catch(()=>{})}
  else if(a==='rules'||a==='settings'||a==='stats'||a==='changes'){ui.modal=a;showModal()}});
@@ -1343,6 +1348,20 @@ function devId(){const d=store.get('ln_pid','');return /^p[a-z0-9]+$/.test(d)?d:
 function track(t,d){if(!SITE||ui.mini)return;EVQ.push({t,d:d||{}});if(EVQ.length>=20)flushEv();else if(!EVT)EVT=setTimeout(flushEv,8000)}
 function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const body=JSON.stringify({dev:devId(),v:APP_V,events:EVQ.splice(0,40)});
  try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+// ---- every finished game's score per machine, kept on this device (works offline and in the artifact)
+function histAll(){return store.get('ln_hist',{})||{}}
+function histAdd(mn,e){const h=histAll();const l=h[mn]=h[mn]||[];l.unshift({...e,t:Date.now()});if(l.length>30)l.length=30;store.set('ln_hist',h)}
+function openBoard(mn){ui.mbName=mn;ui.mb=null;ui.modal='mboard';showModal();if(!SITE)return;
+ fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.mb=j;if(ui.modal==='mboard')showModal()}).catch(()=>{ui.mb={err:1};if(ui.modal==='mboard')showModal()})}
+function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=>!b||x.s>b.s?x:b,null);
+ const day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});const ML={tour:'City Tour',solo:'vs bots',pass:'pass & play',online:'online',ranked:'ranked',daily:'daily'};
+ const mine=l.length?`<div class="mbbest"><small>YOUR BEST</small><b>${PF(best.s,mn)}</b><span>${day(best.t)}${best.pl?' \u00b7 '+['','1st','2nd','3rd','4th'][best.pl]+' of '+best.n:''}</span></div>
+  <div class="rsub">Your last ${Math.min(l.length,10)} game${l.length>1?'s':''}</div><div class="rboard sm">${l.slice(0,10).map(x=>`<div class="rrow${x===best?' me':''}"><span class="rpl">${x.pl||''}</span><span class="rnm">${day(x.t)} <small>${esc(ML[x.m]||x.m||'')}${x.who?' \u00b7 '+esc(x.who):''}</small></span><span class="rsc">${PF(x.s,mn)}</span></div>`).join('')}</div>`
+  :'<p class="lbnote">No games on this machine yet on this device. Your scores show up here after each game.</p>';
+ const M2=ui.mb;let all='';
+ if(SITE){all=`<div class="rsub">Everyone \u00b7 all-time best</div>`+(!M2?'<p class="lbnote">Loading\u2026</p>':M2.err?'<p class="lbnote">Couldn\u2019t load the scores. Check your connection.</p>':!M2.top||!M2.top.length?'<p class="lbnote">No scores yet. Be the first on the board.</p>':
+  `<div class="rboard">${M2.top.map((r,i)=>`<div class="rrow${r.me?' me':''}${i===0?' first':''}"><span class="rpl">${i+1}</span><span class="rnm">${esc(r.name)} <small>${day(r.ts)}</small></span><span class="rsc">${PF(r.score,mn)}</span></div>`).join('')}</div>${M2.rank&&M2.rank>M2.top.length?`<p class="lbnote">You're #${M2.rank} of ${M2.of}.</p>`:''}${!ACCT.signedIn?'<p class="lbnote">Sign in to put your name on the board. Guest scores only show on your device.</p>':''}`)}
+ return{k:'mboard'+(M2?1:0),h:`<div class="bh rhd"><small>HIGH SCORES</small>${esc(mn)}<button data-a="close">Close</button></div><div class="bb">${mine}${all}</div>`}}
 function postResult(r){if(!SITE)return;try{fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})})}catch(e){}}
 const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
 const PLAY_BOTS_ONLINE=false;
@@ -1371,7 +1390,7 @@ function statsWatch(){
  const r=S.lastRec;if(r&&r.n!==ui.seenRec){ui.seenRec=r.n;const p=S.players[r.pi];if(p&&localHumans().includes(p))track('ball',{machine:r.mname,ball:r.ball,score:r.obj.reduce((a,x)=>a+x.p,0)+(r.bonus||0),bonus:r.bonus||0,tilt:r.tilt?1:0,objs:r.obj.map(x=>x.id).filter(Boolean),mode:gameMode()})}
  // a machine just ended
  if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=mach().name;
-  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;if(!NET.mode&&!S.tour)postResult({kind:'machine',mode:gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
+  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;histAdd(mname,{s:p.ms,pl:rr.place,n:S.players.length,m:S.tour?'tour':gameMode(),who:localHumans().length>1?p.name:''});if(!NET.mode&&!S.daily)postResult({kind:'machine',mode:S.tour?'tour':gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
    localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode&&!S.tour)postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
    if(NET.mode&&localHumans().length)gotCollectibles(['online']);
@@ -1866,7 +1885,8 @@ function wallInfo(e,mode){if(!e)return '';const ERAS={em:'Electromechanical',ss:
  const city=e.city?CITIES.find(c=>c.key===e.city):null;
  let act='';if(mode==='try')act=`<button class="hb pri" data-h="${e.tour?'tourplay':'wallplay'}" data-k="${esc(e.key)}">Play this machine</button>`;
  if(mode==='pick'){const inL=(ui.lineup||[]).includes(e.key);act=`<button class="hb pri" data-h="lineadd" data-k="${esc(e.key)}" ${inL||(ui.lineup||[]).length>=3?'disabled':''}>${inL?'In tonight\u2019s lineup':'Add to tonight\u2019s lineup'}</button>`}
- return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}`}
+ const hb=(histAll()[e.name]||[]).reduce((b,x)=>Math.max(b,x.s),0);
+ return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}<button class="linkb mbl" data-h="mboard" data-k="${esc(e.name)}">\u{1F3C6} High scores${hb?' \u00b7 your best '+PF(hb,e.name):''}</button>`}
 // Keep the machine nearest the middle lit, like walking along the wall
 function initWalls(){document.querySelectorAll('.barwall').forEach(w=>{if(w._init)return;w._init=1;const row=w.querySelector('.bwrow'),id=w.dataset.wall,mode=w.dataset.mode;const list=WALL_LISTS[id]?WALL_LISTS[id]():[];
   const pick=()=>{const r=row.getBoundingClientRect(),mid=r.left+r.width/2;let best=0,bd=1e9;row.querySelectorAll('.bwcab').forEach((b,i)=>{const br=b.getBoundingClientRect(),d=Math.abs(br.left+br.width/2-mid);if(d<bd){bd=d;best=i}});
@@ -1991,14 +2011,14 @@ function tourOverModal(){const T=S.tour;if(!T.rec)tourRecord();if(/^cs/.test(T.k
   const nx=over?[]:nightMachines(c,s.night).map(tourMachine);
   const msg=!over?`<p class="tnext">Next: League Night ${s.night+1} on <b>${nx.map(m=>esc(m.name)).join(', ')}</b>.</p>`:s.qual?`<div class="tqual">Season over: you finished ${ord(myPl)} and qualified! Next: the champion match against <b>${esc(RIVALS[c.champ].name)}</b>.</div>`:`<div class="tmiss">Season over: you finished ${ord(myPl)}. Only the top 2 qualify for the champion match. Replay the season to try again.</div>`;
   return{k:'tourover'+n,h:`<div class="bh rhd"><small>${esc(c.venue.toUpperCase())} \u00b7 LEAGUE NIGHT ${n} OF ${c.nights}</small>Night ${n} results</div><div class="bb"><p class="lbnote">${ms.map(m=>esc(m.name)).join(' \u00b7 ')}</p><table class="tres">${rows}</table><div class="rsub">${esc(c.name)} season standings \u00b7 ${s.night}/${c.nights} nights \u00b7 top 2 qualify</div><table class="tres">${st}</table>${msg}
-   <div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+   <button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
  const ch=RIVALS[c.champ],sc=T.score||[0,0];
  if(T.win){const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];
   return{k:'tourwin',h:`<div class="bh twinh">${nx?esc(c.name)+' champion!':'Maritime champion!'}</div><div class="bb twinb">${confettiHtml()}<div class="twon">${trophySvg(k,true,'big')}</div>
    <p class="tbig">You beat <b>${esc(ch.name)}</b> ${sc[0]}\u2013${sc[1]}.</p><p class="lbnote">${nx?`The ${esc(c.name)} trophy is on your shelf. ${esc(tCity(nx).name)} is open: ${esc(tCity(nx).venue)} awaits.`:'You won every city on the tour. The Maritime Championship is open at Flippins: every champion is back for one last night.'}</p>
-   <div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
+   <button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
  return{k:'tourlose',h:`<div class="bh">${esc(ch.name)} keeps the title</div><div class="bb"><div class="tversus sm"><div>${faceSvg('you','big')}<b>${sc[0]} LP</b></div><i>VS</i><div class="tcrown">${faceSvg(c.champ,'big')}<b>${sc[1]} LP</b></div></div>
-  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p><button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
 
 // ---- installable app (PWA)
 let INSTALL=null;
