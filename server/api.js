@@ -62,6 +62,12 @@ export async function handleApi(req, env, url) {
     if (user) lb.friends = await acct(env).friendsBoard(user.id, weekStart());
     return json(lb);
   }
+  if (p === '/api/mboard' && req.method === 'GET') { // all-time best per player on one machine
+    const m = String(url.searchParams.get('m') || '').slice(0, 40);
+    const dev = String(url.searchParams.get('dev') || '').slice(0, 40);
+    if (!m) return json({ error: 'no machine' }, 400);
+    return json(await acct(env).machineBoard(m, user ? user.id : null, dev));
+  }
   if (p === '/api/tour') { // City Tour save: signed-in players only
     if (!user) return json({ error: 'sign in' }, 401);
     if (req.method === 'GET') return json(await acct(env).tourGet(user.id));
