@@ -5,6 +5,8 @@ const PF=(n,mn)=>PF0(n,uFor(mn)),PK=(n,mn)=>PK0(n,uFor(mn));
 import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
+import {emOn,applyEm,setEm,emHomeHtml,emOpening,EM_CSS} from './em/em.js';
+const EM=emOn();if(EM){applyEm();const st=document.createElement('style');st.textContent=EM_CSS;document.head.appendChild(st)}
 import {MAP_W,MAP_H,MAP_LAND,MAP_TOWNS,MAP_GRID,MAP_KM100} from './mapdata.js';
 const I={
  orbit:'<path d="M27 31a12 12 0 1 1 5-14"/><path d="M33 8v9h-9"/>',
@@ -583,6 +585,11 @@ function homeHtml(){
   <button class="hb" data-h="editor">Machine editor<small>${localStorage_has_cfg()?'custom machines on':'objectives, chains, deck'}</small></button>
   <button class="hb" data-h="back">Back</button></div>`;
  const hasSave=!!(saved&&saved.players);
+ if(EM){const so=savedOnline();let resume=null;
+  if(hasSave)resume={h:'resume',t:'Resume your night',s:`${esc(M[saved.order[saved.mi]]?.name||'')}, machine ${saved.mi+1} of ${saved.nm||3}`,discard:'discard'};
+  else if(so.host)resume={h:'netresume',t:'Re-open online game',s:'Code '+esc(so.host.code)+', friends reconnect'};
+  else if(so.guest)resume={h:'netrejoin',t:so.guest.solo?'Resume your game':'Rejoin online game',s:so.guest.solo?'Your table on the game server':'Code '+esc(so.guest.code),discard:'discardnet'};
+  const D=ui.daily;return emHomeHtml({resume,site:!!SITE,daily:!!(SITE&&SRV_URL),streak:D&&D.streak||0,friendBadge:SITE?(SOC.requests.length+SOC.invites.length):0,ver:APP_V,extra:`<div class="em-extra">${liveHtml()}${acctHtml()}${installHtml()}</div>`})}
  return `<div class="hw">${ART}<h1 class="ttl">League Night</h1><p class="sub">A pinball league in a deck of cards</p>
  ${hasSave?`<button class="hb pri" data-h="resume">Resume game<small>${esc(M[saved.order[saved.mi]]?.name||'')} \u00b7 machine ${saved.mi+1}/${saved.nm||3}</small></button><button class="linkb disc" data-h="discard">Discard saved game</button>`:''}
  ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">${so.guest.solo?'Resume game<small>your table on the game server':'Rejoin online game<small>code '+esc(so.guest.code)}</small></button><button class="linkb disc" data-h="discardnet">${so.guest.solo?'Discard it':'Forget this game'}</button>`:'')})()}
@@ -1284,6 +1291,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='netshare')netShare();
  else if(a==='netstart'){if(NET.srv&&NET.room){NET.room.cmd({t:'start',bots:ui.netBots})}else if(NET.mode==='host'&&netLobbyPlayers().length+ui.netBots>=2)netStart()}
  else if(a==='netback'){netLeave();NET.fail=false;showHome('online')}
+ else if(a==='emoff'){setEm(false);location.reload();return}
  else if(a==='tuttoggle'){SET.tutDone=!SET.tutDone;saveSet();showHome('main')}
  else if(a==='startbots'){if(!startServerSolo(ui.homeBots))newGame(['You'],ui.homeBots)}
  else if(a==='startbotsoff')newGame(['You'],ui.homeBots);
@@ -2013,6 +2021,6 @@ function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button cl
 try{window.__ln={tourTest:k=>startTourMachine(k),objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
- else{setS({phase:'setup'});showHome('main')}}
+ else{setS({phase:'setup'});showHome('main');if(EM)emOpening(()=>{})}}
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
 try{const jm=/[#&?]join=([A-Za-z0-9]{3,14})/.exec(location.hash+location.search);if(jm&&S.phase==='setup'){ui.joinCode=jm[1].toUpperCase();showHome('online')}}catch(e){}
