@@ -1,4 +1,7 @@
-import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF,PK,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES} from '../engine/game.ts';
+import {BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF as PF0,PK as PK0,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES,unitOf} from '../engine/game.ts';
+// scores on screen: in a game, the machine on the table sets the scale (see ERA_UNIT); off the table pass the machine's name
+const uFor=mn=>{if(mn){const d=M.concat(TOUR_MACHINES).find(x=>x.name===mn);return unitOf(d)}const h=document.getElementById('home');return h&&h.hidden&&S&&S.cm?unitOf(S.cm):10000};
+const PF=(n,mn)=>PF0(n,uFor(mn)),PK=(n,mn)=>PK0(n,uFor(mn));
 import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
@@ -258,6 +261,39 @@ function mktFly(chg,prev,blind){if(SET.speed==='instant')return;const cell=docum
   requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.transform=`translate(${cr.left+cr.width/2-fr.left-fr.width/2}px,${cr.top+cr.height/2-fr.top-fr.height/2}px) scale(.35)`;el.style.opacity='.2'}));setTimeout(()=>el.remove(),620)};
  if(chg.length===1&&slots[chg[0]]){const el=document.createElement('div');el.className='mktfly';el.innerHTML=cardHtml(prev[chg[0]],'','tabindex="-1" disabled');go(el,slots[chg[0]])}
  else if(blind){const d=slots[slots.length-1];if(d){const el=document.createElement('div');el.className='mktfly';el.innerHTML='<div class="cardx deckc"><span class="dq">?</span></div>';go(el,d)}}}
+// ---- playing cards into an objective: when you shoot an objective, the cards it uses fly from your hand and
+// inlane into its shot slots one by one; a bank shot's three cards merge into one wild on the way in
+function objPlan(id,pref){try{
+ if(!myTurnNow()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
+ const p=mine()||cur(),o=objById(id);if(!p||!o)return null;const a=pref==='bank'?allocWith(p,o,'bank'):alloc(p,o);if(!a.ok)return null;
+ const tile=document.querySelector(`#objs [data-id="${id}"]`);const slots=tile?[...tile.querySelectorAll('.os .sl')]:[];if(!slots.length)return null;
+ const laneEls=[...$('lane').querySelectorAll('.cardx')];
+ const src=x=>x.z==='h'?document.querySelector(`#hand .cardx[data-i="${x.i}"]`):laneEls[x.i];
+ const used=new Set(),take=f=>{const j=a.pick.findIndex((x,k)=>!used.has(k)&&f(x));if(j<0)return null;used.add(j);return a.pick[j]};
+ const special=new Set([...(a.bankAt||[]),...(a.nuAts||[])]),moves=[];
+ o.r.forEach((t,k)=>{if(special.has(k))return;const x=take(y=>y.c===t);if(x)moves.push({k,cards:[x]})});
+ (a.nuAts||[]).forEach(k=>{const x=take(y=>y.c==='NU');if(x)moves.push({k,cards:[x]})});
+ (a.bankAt||[]).forEach(k=>{const first=take(y=>y.c!=='NU');if(!first)return;const g=[first];for(let i=0;i<2;i++){const x=take(y=>y.c===first.c);if(x)g.push(x)}moves.push({k,cards:g,bank:true})});
+ const plan=moves.map(m=>({k:m.k,bank:m.bank,to:slots[m.k].zRect(),cards:m.cards.map(x=>{const el=src(x);return el?{c:x.c,r:el.zRect(),el}:null}).filter(Boolean)})).filter(m=>m.cards.length);
+ if(!plan.length)return null;
+ const dur=plan.reduce((t,m,i)=>Math.max(t,i*140+(m.bank?900:520)),0);
+ return {id,plan,dur,ghost:{html:tile.outerHTML,r:tile.zRect()}}}catch(e){return null}}
+function playObjAnim(P){const fx=$('fx');if(!fx)return;ui.objAnimUntil=Date.now()+P.dur+60;
+ // the real tile re-renders straight away (next step / done), so a frozen copy stays on top while the cards land in it
+ let gh=null;if(P.ghost){gh=document.createElement('div');gh.className='objghost';gh.innerHTML=P.ghost.html;const r=P.ghost.r;gh.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;gh.querySelectorAll('.os .sl.f').forEach(x=>x.classList.remove('f'));fx.appendChild(gh);
+  setTimeout(()=>{gh.classList.add('got');setTimeout(()=>gh.remove(),520)},P.dur+40)}if(P.plan.some(m=>m.bank))ui.skipBankFx=Date.now();
+ const fly=(c,from,to,delay,ms,cls,done)=>{const el=document.createElement('div');el.className='objfly'+(cls?' '+cls:'');el.innerHTML=cardHtml(c,'','tabindex="-1" disabled');
+  el.style.cssText=`left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;transition:transform ${ms}ms cubic-bezier(.45,.05,.4,1),opacity 140ms linear ${ms-140}ms`;fx.appendChild(el);
+  setTimeout(()=>{const sx=to.width/from.width,sy=to.height/from.height,s=Math.min(1,Math.max(sx,sy)*1.15);el.style.transform=`translate(${to.left+to.width/2-from.left-from.width/2}px,${to.top+to.height/2-from.top-from.height/2}px) scale(${s})`;if(cls!=='bk')el.style.opacity='.15'},delay+16);
+  setTimeout(()=>{el.remove();done&&done()},delay+ms+30);return el};
+ const pop=k=>{const t=gh||document.querySelector(`#objs [data-id="${P.id}"]`);const sl=t&&t.querySelectorAll('.os .sl')[k];if(sl){sl.classList.remove('slpop');void sl.offsetWidth;sl.classList.add('slpop','f')}snd('take')};
+ P.plan.forEach((m,i)=>{const d=i*140;m.cards.forEach(x=>{if(x.el)x.el.style.visibility='hidden'});
+  if(!m.bank){fly(m.cards[0].c,m.cards[0].r,m.to,d,520,'',()=>pop(m.k));return}
+  // bank shot: the three cards gather above the slot, flash, and a wild drops in
+  const meet={left:m.to.left+m.to.width/2-30,top:m.to.top>100?m.to.top-74:m.to.top+m.to.height+12,width:60,height:84};
+  m.cards.forEach((x,j)=>fly(x.c,x.r,{left:meet.left+(j-1)*10,top:meet.top,width:meet.width,height:meet.height},d+j*40,380,'bk'));
+  setTimeout(()=>{const f=document.createElement('div');f.className='objbank';f.textContent='BANK';f.style.cssText=`left:${meet.left-20}px;top:${meet.top+20}px`;fx.appendChild(f);setTimeout(()=>f.remove(),600);snd('mult');
+   fly('NU',meet,m.to,0,360,'wild',()=>pop(m.k))},d+460)})}
 function bankFx(t){const fx=$('fx');bannerRoom();const h=document.createElement('div');h.className='bankfx';
  h.innerHTML=`<div class="bkcards">${[0,1,2].map(i=>`<span style="--i:${i}">${cardHtml(t,'','tabindex="-1" disabled')}</span>`).join('')}<span class="bkwild">${cardHtml('NU','','tabindex="-1" disabled')}</span></div><div class="bkt">BANK SHOT!<small>3 ${esc(SH[t].n)} \u2192 1 wild shot</small></div>`;
  fx.appendChild(h);snd('mb');setTimeout(()=>h.remove(),1900)}
@@ -477,8 +513,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.39';
+const APP_V='0.40';
 const CHANGES=[
+ ['0.40','Dec 22',['When you collect an objective, the cards you play now fly into its slots, and a Bank shot merges right there','Tour machines score for their era: old EMs in the thousands, Dot Matrix and modern machines in the hundreds of millions']],
  ['0.39','Dec 22',['Fixed: big banners now really stop above your Flip and End ball buttons','Fixed: a crash in the end-of-ball bonus count after a tilt','Behind the scenes: every update now passes automatic checks before it goes live']],
  ['0.38','Dec 22',['Take-your-time lobbies: the host can close a lobby, and finished games or lobbies can be removed from Your games with \u2715']],
  ['0.37','Dec 22',['Friend links now work: opening a friend\u2019s link adds you both straight away. Friend requests pop up when you open the game, with a badge on Friends','Weekly challenge: clearly marked as a one-ball challenge, with a ONE BALL banner when you start','Wizard modes now clear your warnings, like a multiball','On the old electromechanical machines, the Special is a big score with a knocker sound, not a wizard mode']],
@@ -629,10 +666,10 @@ function playFx(){
  else if(f.t==='lzr'){snd('saved');rlAnim(f);if(!f.bot)buzz(30)}
  else if(f.t==='saved'){snd('tilt');setTimeout(()=>snd('saved'),380);hero('DEATH SAVE!','Ball saved');const app=$('app');app.classList.remove('nudgeshk','slapshk');void app.offsetWidth;app.classList.add('slapshk');setTimeout(()=>app.classList.remove('slapshk'),700);if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([120,60,90,60,200])}
  else if(f.t==='danger'){snd('tilt');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400);ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}
- else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
+ else if(f.t==='obj'){const aw=Math.max(0,(ui.objAnimUntil||0)-Date.now());const inPlace=f.bank&&Date.now()-(ui.skipBankFx||0)<4000;setTimeout(()=>{snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
   const big=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',PK(f.pts)+' \u00b7 ding!');snd('knock')}};
-  const wait=f.bank?1500:0;if(f.bank){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big();
-  if((f.mb||f.wz)&&(f.cards||f.had))setTimeout(()=>freeCardsFx(f),wait+1500)}
+  const wait=f.bank&&!inPlace?1500:0;if(f.bank&&!inPlace){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big();
+  if((f.mb||f.wz)&&(f.cards||f.had))setTimeout(()=>freeCardsFx(f),wait+1500)},aw)}
  else if(f.t==='tilt'){snd('tilt');if(!f.bot&&(!NET.mode||f.pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400)}}
 
 // ---- main render
@@ -649,7 +686,7 @@ function render(){
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/${S.nm||3} \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
-   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b><em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${p.ms>=100?' lg':''}">${PF(p.ms)}</span></button>`};
+   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b><em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${PF(p.ms)}</span></button>`};
   const ballNo=cp.taken+1;
   H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  document.body.dataset.era=m.era||'dmd';
@@ -915,6 +952,7 @@ function netOnPeers(ch){
 const DO=ACTIONS;
 function netApply(pl,a){return applyAction(pl,a.f,a.x)}
 function act(f,...x){
+ const oplan=f==='obj'?objPlan(x[0],x[1]):null;if(oplan){ui.objAnimUntil=Date.now()+oplan.dur+60;if(oplan.plan.some(m=>m.bank))ui.skipBankFx=Date.now();requestAnimationFrame(()=>playObjAnim(oplan))}
  if(ui.coachK&&S.tutSeen){S.tutSeen[S.cur+ui.coachK]=1;ui.coachK=null}
  if(NET.mode==='guest'){
   if(NET.spec)return;
@@ -1394,8 +1432,8 @@ function chRefresh(){if(ui.modal==='daily')showModal()}
 function loadDays(){if(!SITE)return;chGet('/api/daily/days').then(j=>{ui.days=j.days||[];chRefresh()}).catch(()=>{})}
 function loadWeekly(){if(!SITE)return;chGet('/api/weekly').then(j=>{if(j&&j.week){ui.weekly=j;chRefresh();if(!$('home').hidden&&ui.home==='main')showHome('main')}}).catch(()=>{})}
 const dShort=d=>new Date(d+'T12:00:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
-const lbList=(top,emptyTxt)=>top&&top.length?`<ol class="lb">${top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:`<p class="lbe">${emptyTxt}</p>`;
-function pastRows(list,key,act){return list&&list.length?`<div class="pastl">${list.map(d=>`<button class="pastr" data-a="${act}" data-v="${d[key]}"><span class="pd"><b>${key==='week'?'Week of '+dShort(d[key]).replace(/^\w+, /,''):dShort(d[key])}</b><small>${esc(d.machine)} \u00b7 ${d.players} played</small></span><span class="pw">${d.top?`\u{1F3C6} ${esc(d.top.name)} <b>${PF(d.top.score)}</b>`:''}${d.me!=null?`<small>you ${PF(d.me)}</small>`:''}</span><i>\u203a</i></button>`).join('')}</div>`:'<p class="lbe">Nothing here yet.</p>'}
+const lbList=(top,emptyTxt,mn)=>top&&top.length?`<ol class="lb">${top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><span>${esc(r.name)}</span><b>${PF(r.score,mn)}</b></li>`).join('')}</ol>`:`<p class="lbe">${emptyTxt}</p>`;
+function pastRows(list,key,act){return list&&list.length?`<div class="pastl">${list.map(d=>`<button class="pastr" data-a="${act}" data-v="${d[key]}"><span class="pd"><b>${key==='week'?'Week of '+dShort(d[key]).replace(/^\w+, /,''):dShort(d[key])}</b><small>${esc(d.machine)} \u00b7 ${d.players} played</small></span><span class="pw">${d.top?`\u{1F3C6} ${esc(d.top.name)} <b>${PF(d.top.score,d.machine)}</b>`:''}${d.me!=null?`<small>you ${PF(d.me,d.machine)}</small>`:''}</span><i>\u203a</i></button>`).join('')}</div>`:'<p class="lbe">Nothing here yet.</p>'}
 function pastDayModal(){const D=ui.dayView;if(!D||!D.top)return '<p>Loading\u2026</p>';
  return `<button class="linkb" data-a="pastback">\u2039 Today</button><p class="lbnote">${esc(dShort(D.day))} \u00b7 ${esc(D.machine)} \u00b7 ${D.players} played</p>${D.me&&D.me.done?`<p>Your score: <b>${PF(D.me.score)}</b>${D.me.rank?` \u00b7 <b>#${D.me.rank}</b>`:''}</p>`:''}<h3 class="lbh">Top scores</h3>${lbList(D.top,'No signed-in players that day.')}`}
 // the 7 days of a challenge week, each with that day's try (score, practice-free) if there was one
@@ -1403,13 +1441,13 @@ function weekDays(wk){const d=new Date(wk+'T12:00:00Z');return Array.from({lengt
 function weekStrip(wk,runs,today,big){const by={};(runs||[]).forEach(r=>by[r.day]=r);const best=Math.max(-1,...(runs||[]).filter(r=>r.score!=null).map(r=>r.score));
  return `<div class="wstrip${big?' big':''}">${weekDays(wk).map(d=>{const r=by[d],lt='MTWTFSS'[(new Date(d+'T12:00:00Z').getUTCDay()+6)%7];
   const cls=r?(r.score==null?'gone':r.score===best?'best':'done'):d===today?'today':today&&d>today?'later':'miss';
-  return `<span class="${cls}"><i>${lt}</i><b>${r?(r.score==null?'\u2013':PK(r.score)):''}</b></span>`}).join('')}</div>`}
-function weekBoard(W,emptyTxt){return W.top&&W.top.length?`<ol class="lb wlb">${W.top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><div class="wlr"><span>${esc(r.name)}</span><b>${PF(r.score)}</b></div>${weekStrip(W.week,r.runs,W.current?W.today:null)}</li>`).join('')}</ol>`:`<p class="lbe">${emptyTxt}</p>`}
-function weeklyModal(){const W=ui.weekView||ui.weekly;if(!W)return '<p>Loading\u2026</p>';
- if(ui.weekView)return `<button class="linkb" data-a="weekback">\u2039 This week</button><p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ${esc(W.machine)} \u00b7 ${W.players} played</p>${W.me&&W.me.best!=null?`<p>Your best: <b>${PF(W.me.best)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>${weekStrip(W.week,W.me.runs,null,true)}`:''}<h3 class="lbh">Top scores</h3>${weekBoard(W,'No signed-in players that week.')}`;
+  return `<span class="${cls}"><i>${lt}</i><b>${r?(r.score==null?'\u2013':PK(r.score,ui.wkM)):''}</b></span>`}).join('')}</div>`}
+function weekBoard(W,emptyTxt){ui.wkM=W.machine;return W.top&&W.top.length?`<ol class="lb wlb">${W.top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><div class="wlr"><span>${esc(r.name)}</span><b>${PF(r.score,W.machine)}</b></div>${weekStrip(W.week,r.runs,W.current?W.today:null)}</li>`).join('')}</ol>`:`<p class="lbe">${emptyTxt}</p>`}
+function weeklyModal(){const W=ui.weekView||ui.weekly;if(!W)return '<p>Loading\u2026</p>';ui.wkM=W.machine;
+ if(ui.weekView)return `<button class="linkb" data-a="weekback">\u2039 This week</button><p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ${esc(W.machine)} \u00b7 ${W.players} played</p>${W.me&&W.me.best!=null?`<p>Your best: <b>${PF(W.me.best,W.machine)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>${weekStrip(W.week,W.me.runs,null,true)}`:''}<h3 class="lbh">Top scores</h3>${weekBoard(W,'No signed-in players that week.')}`;
  const usedToday=W.me&&W.me.today;
  return `<p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ends ${esc(dShort(W.ends))} \u00b7 ${W.players} played</p><div class="dycard wk"><em class="oneball">\u25CF ONE BALL CHALLENGE</em><b>${esc(W.machine)}</b><span>You get a single ball, so make it count. Everyone gets the exact same deck order all week. One official try a day, and your best of the week counts.</span></div>
-  ${W.me&&W.me.best!=null?`<p>Your best this week: <b>${PF(W.me.best)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>`:''}
+  ${W.me&&W.me.best!=null?`<p>Your best this week: <b>${PF(W.me.best,W.machine)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>`:''}
   ${weekStrip(W.week,W.me&&W.me.runs,W.today,true)}<p class="lbnote" style="margin-top:4px">${usedToday?'Today\u2019s try is used. Your next one is tomorrow.':'Today\u2019s official try is ready.'}</p>
   <button class="hb pri" data-a="weekplay">${usedToday?'Practice your one ball':'Play your one ball'}<small>${usedToday?'doesn\u2019t count':'today\u2019s official try'}</small></button>
   <h3 class="lbh">This week\u2019s top scores</h3>${weekBoard(W,'No scores yet this week. Be the first!')}
@@ -1958,7 +1996,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={tourTest:k=>startTourMachine(k),vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={tourTest:k=>startTourMachine(k),objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main')}}

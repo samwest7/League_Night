@@ -71,7 +71,15 @@ const DEF_M=[
  {id:'my',n:'Mystery',pw:'my',r:['SC','DT'],p:1},
  {id:'kb',n:'Light kickback',pw:'kb',r:['RO','DT'],p:1},
  {id:'wz',n:'Final Frontier',r:['LO','RR','SC','DT'],p:50,needs:['mb','m1','m2']}]}];
-const PU=10000;const PF=n=>(Math.round(n)*PU).toLocaleString('en-US');const PK=n=>{const v=Math.round(n)*PU;return v>=1e6?(+(v/1e6).toFixed(2))+'M':(v/1000)+'K'};
+// Scores are kept in small units; each unit is worth 10,000 points on the classic machines. Tour machines show
+// scores the way their era did: an old electromechanical game rolls past 100,000, a modern one runs into the hundreds of millions.
+const PU=10000;
+export const ERA_UNIT:any={em:1000,ss:30000,dmd:5000000,modern:2000000};
+export const unitOf=(m:any)=>(m&&ERA_UNIT[m.era])||PU;
+const curU=()=>(S&&S.cm)?unitOf(S.cm):PU;
+const fmtK=(v:number)=>v>=1e9?(+(v/1e9).toFixed(2))+'B':v>=1e6?(+(v/1e6).toFixed(2))+'M':v>=1000?(+(v/1000).toFixed(1))+'K':String(v);
+const PF=(n:number,u?:number)=>(Math.round(n)*(u||curU())).toLocaleString('en-US');
+const PK=(n:number,u?:number)=>fmtK(Math.round(n)*(u||curU()));
 const PWD={my:'random award \u00b7 once a ball',kb:'\u22122 warnings \u00b7 once a ball',pf:'double points this ball'};
 const PWN={my:'Mystery',kb:'Light kickback',pf:'2\u00d7 Playfield'};
 const BXM=o=>o.bx===3?3:o.bx?2:1;
