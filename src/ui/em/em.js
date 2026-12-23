@@ -9,7 +9,10 @@ export function emOn() {
   try {
     const m = /[?&#]look=(em|off)\b/.exec(location.search + location.hash);
     if (m) localStorage.setItem(KEY, m[1] === 'em' ? 'em' : '');
-    return localStorage.getItem(KEY) === 'em';
+    const v = localStorage.getItem(KEY);
+    // the preview build has the look on unless the player turned it off
+    if (v == null && import.meta.env && import.meta.env.VITE_LOOK === 'em') return true;
+    return v === 'em';
   } catch (e) { return false; }
 }
 export function setEm(on) { try { localStorage.setItem(KEY, on ? 'em' : ''); } catch (e) {} }
