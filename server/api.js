@@ -42,6 +42,13 @@ export async function netTag(req, env) {
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip)));
   return [...sig.slice(0, 2)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
+// friend links carry a short signature, so a link from a friend adds you both at once
+// (sharing your link is your yes) while a guessed code still only sends a request
+export async function friendSig(env, code) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('fg-friend:' + (env.GOOGLE_CLIENT_SECRET || 'local')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(String(code).toUpperCase())));
+  return [...sig.slice(0, 5)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 const isAdmin = (env, user) => !!user && String(env.ADMIN_USER_IDS || '1').split(',').map((x) => +x.trim()).includes(user.id);
 
 export async function handleApi(req, env, url) {
@@ -106,7 +113,7 @@ export async function handleApi(req, env, url) {
   if (p === '/api/push/key' && req.method === 'GET') return json({ key: await acct(env).pushKey(), on: user ? (await acct(env).pushStatus(user.id)).n : 0 });
   if (req.method === 'GET' && (p === '/api/social' || p === '/api/profile')) {
     if (!user) return json({ error: 'not signed in' }, 401);
-    if (p === '/api/social') return json(await acct(env).social(user.id, Date.now()));
+    if (p === '/api/social') { const so = await acct(env).social(user.id, Date.now()); if (so && so.code) so.linkK = await friendSig(env, so.code); return json(so); }
     const pr = await acct(env).profile(user.id, +url.searchParams.get('id') || user.id);
     return pr ? json(pr) : json({ error: 'not found' }, 404);
   }
@@ -227,7 +234,7 @@ export async function handleApi(req, env, url) {
   if (['/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave'].includes(p)) {
     if (!user) return json({ error: 'Sign in first.' }, 401);
     const A = acct(env);
-    if (p === '/api/friends') return json(await A.friendOp(user.id, str(body.op, 10), { id: body.id, code: str(body.code, 8) }));
+    if (p === '/api/friends') { const code = str(body.code, 8); const direct = !!(code && body.k && String(body.k) === await friendSig(env, code)); return json(await A.friendOp(user.id, str(body.op, 10), { id: body.id, code, direct })); }
     if (p === '/api/invite') return json(/^[A-Z0-9]{3,14}$/.test(body.room) ? await A.invite(user.id, +body.to, body.room) : { error: 'bad room' });
     if (p === '/api/invite/drop') return json({ ok: await A.dropInvite(user.id, +body.id) });
     if (p === '/api/league/join') return json(await A.leagueJoin(user.id, str(body.slug), Number.isFinite(body.lat) ? body.lat : NaN, Number.isFinite(body.lng) ? body.lng : NaN, str(body.k, 20)));

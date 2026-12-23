@@ -90,8 +90,8 @@ let AC=null;
 function snd(k){if(!SET.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
  const era=document.body.dataset.era||'dmd';
  // Electromechanical: chime unit (10s/100s/1000s bells) and a mechanical buzzer for tilt
- const EMN={flip:[[523,.12]],take:[[440,.08]],obj:[[523,.25],[659,.25],[784,.45]],tilt:[[90,.5,'square'],[0,.05],[90,.35,'square']],rl:[[784,.18],[1046,.3]],warn:[[392,.2]],danger2:[[392,.18],[392,.18]],mb:[[523,.2],[659,.2],[784,.2],[1046,.5]],saved:[[659,.2],[880,.35]],click:[[1200,.03,'square']],tick:[[1046,.09]],mult:[[784,.2],[1046,.35]]};
- const BASE={flip:[[660,.05]],take:[[520,.04]],obj:[[523,.08],[659,.08],[784,.14]],tilt:[[150,.4,'sawtooth'],[110,.3,'sawtooth']],rl:[[880,.07],[1175,.1]],warn:[[330,.09],[0,.04],[330,.12]],danger2:[[392,.1],[294,.1],[392,.1],[294,.18]],mb:[[523,.09],[659,.09],[784,.09],[1046,.3]],saved:[[392,.1],[523,.18]],click:[[400,.03]],tick:[[1320,.018]],mult:[[784,.06],[1046,.06],[1568,.16]],horn:[[98,1.1,'sawtooth'],[0,.15],[82,1.4,'sawtooth']]};
+ const EMN={flip:[[523,.12]],take:[[440,.08]],obj:[[523,.25],[659,.25],[784,.45]],tilt:[[90,.5,'square'],[0,.05],[90,.35,'square']],rl:[[784,.18],[1046,.3]],warn:[[392,.2]],danger2:[[392,.18],[392,.18]],mb:[[523,.2],[659,.2],[784,.2],[1046,.5]],saved:[[659,.2],[880,.35]],click:[[1200,.03,'square']],tick:[[1046,.09]],mult:[[784,.2],[1046,.35]],knock:[[70,.09,'square'],[0,.06],[1046,.6]],match:[[1046,.4],[1318,.4],[1568,.8]]};
+ const BASE={flip:[[660,.05]],take:[[520,.04]],obj:[[523,.08],[659,.08],[784,.14]],tilt:[[150,.4,'sawtooth'],[110,.3,'sawtooth']],rl:[[880,.07],[1175,.1]],warn:[[330,.09],[0,.04],[330,.12]],danger2:[[392,.1],[294,.1],[392,.1],[294,.18]],mb:[[523,.09],[659,.09],[784,.09],[1046,.3]],saved:[[392,.1],[523,.18]],click:[[400,.03]],tick:[[1320,.018]],mult:[[784,.06],[1046,.06],[1568,.16]],horn:[[98,1.1,'sawtooth'],[0,.15],[82,1.4,'sawtooth']],knock:[[70,.09,'square'],[0,.05],[880,.2]],match:[[784,.12],[1046,.12],[1318,.3]]};
  const N=(era==='em'?EMN:BASE)[k]||[];
  const out=AC.createGain();out.gain.value=era==='ss'?.55:1;let dst=out;
  if(era==='modern'){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;f.Q.value=4;out.connect(f);f.connect(AC.destination)}else out.connect(AC.destination);
@@ -477,8 +477,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.36';
+const APP_V='0.37';
 const CHANGES=[
+ ['0.37','Dec 22',['Friend links now work: opening a friend\u2019s link adds you both straight away. Friend requests pop up when you open the game, with a badge on Friends','Weekly challenge: clearly marked as a one-ball challenge, with a ONE BALL banner when you start','Wizard modes now clear your warnings, like a multiball','On the old electromechanical machines, the Special is a big score with a knocker sound, not a wizard mode']],
  ['0.36','Dec 22',['Big banners (Multiball, Bank Shot, Mystery and others) are smaller and lighter, and never cover your Flip and End ball buttons','The helper line above your inlane is gone, except when you must act (hand limit) or the game is reconnecting']],
  ['0.35','Dec 22',['The Shot Lineup is now the Market, with its own little shopfront: it opens over the inlane when you refill, shows pips for your draws, and folds away when you\u2019re done','When someone else draws, you see their pips fill and the card they took fly to their score box']],
  ['0.34','Dec 22',['Weekly challenge: one official try every day, and your best of the week counts. The leaderboard shows each player\u2019s try for every day']],
@@ -626,7 +627,7 @@ function playFx(){
  else if(f.t==='saved'){snd('tilt');setTimeout(()=>snd('saved'),380);hero('DEATH SAVE!','Ball saved');const app=$('app');app.classList.remove('nudgeshk','slapshk');void app.offsetWidth;app.classList.add('slapshk');setTimeout(()=>app.classList.remove('slapshk'),700);if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([120,60,90,60,200])}
  else if(f.t==='danger'){snd('tilt');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400);ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}
  else if(f.t==='obj'){snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
-  const big=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 The ball is back in play!':'+3 cards \u00b7 You beat the machine!',true)};
+  const big=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',PK(f.pts)+' \u00b7 ding!');snd('knock')}};
   const wait=f.bank?1500:0;if(f.bank){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big();
   if((f.mb||f.wz)&&(f.cards||f.had))setTimeout(()=>freeCardsFx(f),wait+1500)}
  else if(f.t==='tilt'){snd('tilt');if(!f.bot&&(!NET.mode||f.pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400)}}
@@ -647,7 +648,7 @@ function render(){
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
    return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b><em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${p.ms>=100?' lg':''}">${PF(p.ms)}</span></button>`};
   const ballNo=cp.taken+1;
-  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
+  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  document.body.dataset.era=m.era||'dmd';
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
@@ -1155,7 +1156,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='fadd'){friendPost('add',{id:+b.dataset.id}).then(()=>{if(ui.modal==='profile')openProfile(+b.dataset.id);else{showModal();if(S.phase!=='setup')render()}});return}
  if(a==='faddcode'){const c=($('fcodeIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){toast('Enter a friend code');return}friendPost('add',{code:c});return}
  if(a==='facc'||a==='fdec'||a==='frem'){const id=+b.dataset.id;if(a==='frem'&&!confirm('Remove this friend?'))return;friendPost(a==='facc'?'accept':a==='fdec'?'decline':'remove',{id}).then(()=>{if(ui.modal==='profile')openProfile(id)});return}
- if(a==='fcopy'){const link=location.origin+'/league-night/?friend='+SOC.code;const t='Add me on League Night: '+link;if(navigator.share)navigator.share({text:t}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast('Friend link copied'));return}
+ if(a==='fcopy'){const link=location.origin+'/league-night/?friend='+SOC.code+(SOC.linkK?'&k='+SOC.linkK:'');const t='Add me on League Night: '+link;if(navigator.share)navigator.share({text:t}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast('Friend link copied'));return}
  if(a==='fblock'){if(!confirm('Block this player? They can\u2019t send you friend requests or invites, and won\u2019t show up in your Live now.'))return;friendPost('block',{id:+b.dataset.id}).then(()=>{toast('Blocked');ui.modal='friends';showModal()});return}
  if(a==='funblock'){friendPost('unblock',{id:+b.dataset.id});return}
  if(a==='frep'){const why=prompt('What\u2019s wrong? (for example an offensive name)');if(why==null)return;acctPost('/api/report',{id:+b.dataset.id,reason:why}).then(j=>toast(j.error||'Thanks, the report was sent'));return}
@@ -1268,7 +1269,7 @@ hot?.snapshot?.(()=>S);
 const SITE=/(^|\.)flippergames\.ca$/.test(location.hostname);
 const ACCT={signedIn:false,user:null,google:false,checked:false};
 function acctApply(){if(ACCT.signedIn&&ACCT.user){NET.myId='u'+ACCT.user.id;if(!NET.myName||NET.myName===store.get('ln_name',''))NET.myName=ACCT.user.name}}
-function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();syncCollectibles();socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
+function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();if(!j.signedIn&&store.get('ln_fpend',''))setTimeout(friendPending,800);syncCollectibles();socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
   try{const q=new URLSearchParams(location.search);const r=q.get('signin');if(r){q.delete('signin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);toast(r==='ok'&&ACCT.signedIn?`Signed in as ${ACCT.user.name}`:'Sign-in didn\u2019t work. Try again?')}}catch(e){}
   if(!$('home').hidden)showHome(ui.home||'main')}).catch(()=>{})}
 function acctHtml(){if(!SITE||!ACCT.checked||!ACCT.google&&!ACCT.signedIn)return '';
@@ -1326,8 +1327,9 @@ function socialLoad(){if(!SITE||!ACCT.signedIn)return Promise.resolve();
  return fetch('/api/social',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;Object.assign(SOC,j,{loaded:true});
   for(const iv of SOC.invites){if(SOC.seenInv[iv.id])continue;SOC.seenInv[iv.id]=1;if(NET.mode&&NET.code===iv.room)continue;
    notify('\u2709',iv.name+' invited you','Join their table',()=>joinInvite(iv),'inv',9000)}
+  for(const r of SOC.requests){const sk='r'+r.id;if(SOC.seenInv[sk])continue;SOC.seenInv[sk]=1;notify('\u{1F91D}',r.name+' wants to be friends','Tap to see the request',()=>{ui.modal='friends';showModal()},'freq',9000)}
   if(!$('home').hidden&&ui.home==='main')showHome('main');if(['friends','leagues'].includes(ui.modal))showModal();
-  leagueAutoAsk()}).catch(()=>{})}
+  leagueAutoAsk();friendPending()}).catch(()=>{})}
 setInterval(()=>{if(document.visibilityState==='visible')socialLoad()},45000);
 function joinInvite(iv){acctPost('/api/invite/drop',{id:iv.id}).catch(()=>{});SOC.invites=SOC.invites.filter(x=>x.id!==iv.id);joinTable(iv.room)}
 function joinTable(code,opts){
@@ -1345,9 +1347,9 @@ function liveHtml(){if(!SITE||!ACCT.signedIn)return '';const L=(SOC.live||[]).sl
 function pubCount(){if(!SITE||!SRV_URL)return;fetch('/api/tables').then(r=>r.json()).then(j=>{const n=(j.tables||[]).length;if(n!==ui.pubN){ui.pubN=n;if(!$('home').hidden&&ui.home==='main')showHome('main')}}).catch(()=>{})}
 setInterval(()=>{if(document.visibilityState==='visible'&&!$('home').hidden&&ui.home==='main'){socialLoad();pubCount()}},20000);setTimeout(pubCount,1200);
 // friend links: flippergames.ca/league-night/?friend=CODE
-(()=>{try{const q=new URLSearchParams(location.search);const f=q.get('friend');if(f){store.set('ln_fpend',f.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8));history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}})();
+(()=>{try{const q=new URLSearchParams(location.search);const f=q.get('friend');if(f){store.set('ln_fpend',f.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8));store.set('ln_fpendk',String(q.get('k')||'').replace(/[^a-f0-9]/g,'').slice(0,12));history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}})();
 function friendPending(){const c=store.get('ln_fpend','');if(!c||!SITE)return;if(!ACCT.signedIn){ui.modal='friends';showModal();toast('Sign in to add your friend');return}
- store.set('ln_fpend','');if(c===SOC.code)return;friendPost('add',{code:c}).then(()=>{ui.modal='friends';showModal()})}
+ const k=store.get('ln_fpendk','');store.set('ln_fpend','');store.set('ln_fpendk','');if(c===SOC.code)return;friendPost('add',{code:c,k}).then(()=>{ui.modal='friends';showModal()})}
 // push notifications (Android, desktop, and iPhone once the game is on the home screen)
 const PUSH={ok:false,on:false,key:''};
 function pushSupported(){return SITE&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
@@ -1398,17 +1400,17 @@ function weekBoard(W,emptyTxt){return W.top&&W.top.length?`<ol class="lb wlb">${
 function weeklyModal(){const W=ui.weekView||ui.weekly;if(!W)return '<p>Loading\u2026</p>';
  if(ui.weekView)return `<button class="linkb" data-a="weekback">\u2039 This week</button><p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ${esc(W.machine)} \u00b7 ${W.players} played</p>${W.me&&W.me.best!=null?`<p>Your best: <b>${PF(W.me.best)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>${weekStrip(W.week,W.me.runs,null,true)}`:''}<h3 class="lbh">Top scores</h3>${weekBoard(W,'No signed-in players that week.')}`;
  const usedToday=W.me&&W.me.today;
- return `<p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ends ${esc(dShort(W.ends))} \u00b7 ${W.players} played</p><div class="dycard wk"><b>${esc(W.machine)}</b><span>One ball. Everyone gets the exact same deck order all week. One official try a day, and your best of the week counts.</span></div>
+ return `<p class="lbnote">Week of ${esc(dShort(W.week))} \u00b7 ends ${esc(dShort(W.ends))} \u00b7 ${W.players} played</p><div class="dycard wk"><em class="oneball">\u25CF ONE BALL CHALLENGE</em><b>${esc(W.machine)}</b><span>You get a single ball, so make it count. Everyone gets the exact same deck order all week. One official try a day, and your best of the week counts.</span></div>
   ${W.me&&W.me.best!=null?`<p>Your best this week: <b>${PF(W.me.best)}</b>${W.me.rank?` \u00b7 <b>#${W.me.rank}</b>`:''}</p>`:''}
   ${weekStrip(W.week,W.me&&W.me.runs,W.today,true)}<p class="lbnote" style="margin-top:4px">${usedToday?'Today\u2019s try is used. Your next one is tomorrow.':'Today\u2019s official try is ready.'}</p>
-  <button class="hb pri" data-a="weekplay">${usedToday?'Practice':'Play today\u2019s ball'}<small>${usedToday?'doesn\u2019t count':'your official try for today'}</small></button>
+  <button class="hb pri" data-a="weekplay">${usedToday?'Practice your one ball':'Play your one ball'}<small>${usedToday?'doesn\u2019t count':'today\u2019s official try'}</small></button>
   <h3 class="lbh">This week\u2019s top scores</h3>${weekBoard(W,'No scores yet this week. Be the first!')}
   <h3 class="lbh">Past weeks</h3>${pastRows(W.weeks,'week','pastweek')}
   ${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the leaderboard.</p>'}`}
 function startWeekly(){if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();
  ui.modal=null;showModal();const nm=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';
  const go=(wk,mi,official,tok)=>{clearTimeout(timer);createGame([{name:nm,bot:false,color:PCOL[0]}],{seed:seedOf('w'+wk),machines:[mi],nm:1,balls:1,mdefs:ALL_DEFS(),daily:{day:wk,kind:'week',official}});
-  S.dlog=[];S.dtok=tok||null;S.tut=false;S.tips=false;S.tutSeen={};S.tutGame=0;ui.recSeen=0;$('home').hidden=true;render();track('weekly',{official:official?1:0})};
+  S.dlog=[];S.dtok=tok||null;S.tut=false;S.tips=false;S.tutSeen={};S.tutGame=0;ui.recSeen=0;$('home').hidden=true;render();track('weekly',{official:official?1:0});setTimeout(()=>hero('ONE BALL',official?'Make it count!':'Practice: this one doesn\u2019t count'),400)};
  fetch('/api/weekly/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),nm})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;go(j.week,j.mi,j.official,j.tok)})
   .catch(()=>toast('The weekly challenge needs a connection to start.'))}
 function dailyModal(){const D=ui.daily;if(!D)return '<p>Loading\u2026</p>';const played=D.me&&D.me.started;const done=D.me&&D.me.done;

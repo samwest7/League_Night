@@ -253,6 +253,14 @@ export class Accounts extends DurableObject {
       if (this.banned(uid)) return { error: 'Your account can\u2019t add friends right now.' };
       if (this.blocked(uid, id)) return { ok: true, sent: true }; // quietly ignored
       if (this.areFriends(uid, id)) return { ok: true, already: true };
+      if (arg.direct) { // from their own link: friends straight away
+        const now = Date.now();
+        this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', uid, id, now);
+        this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', id, uid, now);
+        this.sql.exec('DELETE FROM freq WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', id, uid, uid, id);
+        this.ctx.waitUntil(this.notify(id, { title: 'New friend', body: this.nameOf(uid) + ' added you with your friend link', url: '/league-night/?open=friends', tag: 'facc' }));
+        return { ok: true, friends: true, name: this.nameOf(id) };
+      }
       if (this.q('SELECT 1 FROM freq WHERE src = ? AND dst = ?', id, uid)[0]) op = 'accept'; // they asked first
       else {
         this.sql.exec('INSERT OR IGNORE INTO freq (src, dst, ts) VALUES (?, ?, ?)', uid, id, Date.now());
