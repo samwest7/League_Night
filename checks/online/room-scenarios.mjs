@@ -26,6 +26,30 @@ function makeRoom(env = {}, stored = null) {
 }
 const out = (k, ok, msg) => console.log(`${ok ? 'BUG ' : 'ok  '} ${k}: ${msg}`);
 
+// H. Play again needs the host: a guest's tap only asks; the host's tap resets the table
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); r.d.S.phase = 'over';
+  await r.say(b, { t: 'again' });
+  const asked = !!r.d.S && r.d.againReq && r.d.againReq.id === 'pb';
+  await r.say(a, { t: 'again' });
+  out('H rematch needs host', !(asked && !r.d.S && !r.d.againReq), asked ? (r.d.S ? 'the host could not start the rematch' : 'a guest asked, the host started it') : 'a guest reset the table on their own');
+}
+// I. late taps: a flip made before the turn changed is skipped; a quick take-then-flip on your own turn both count
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); await tick(50);
+  const S = r.d.S, ai = S.players.findIndex((x) => x.pid === 'pa'); S.cur = ai; S.takes = 0; r.d.ak = {};
+  const bs = r.d.ballSn || 0, f0 = S.flips || 0;
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: [{ n: 1, f: 'flip', s: bs - 1 }] } });
+  const lateSkipped = (r.d.S.flips || 0) === f0;
+  const sn = r.d.sn || 0; r.d.S.takes = 1;
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: [{ n: 2, f: 'takeDeck', s: sn }, { n: 3, f: 'flip', s: sn }] } });
+  const quickOk = (r.d.S.flips || 0) > f0;
+  out('I late taps', !(lateSkipped && quickOk), `late flip ${lateSkipped ? 'skipped' : 'APPLIED'}, quick take-then-flip ${quickOk ? 'counted' : 'DROPPED'}`);
+}
 // A. lobby: both phones drop, the guest comes back first -> refused with no_host (client then dies silently)
 {
   const r = makeRoom(); const h = await r.connect(); await r.say(h, { t: 'pr', p: { id: 'phost', nm: 'Host', own: 1, q: [] } });

@@ -100,7 +100,12 @@ export class Room extends DurableObject {
     if (m.t === 'start') return this.start(att, m.bots, m.nm, m.ms);
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
-    if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') { this.d.S = null; this.d.fx = null; this.d.ts = null; return this.changed(); }
+    if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') {
+      // a rematch needs the host: anyone else's tap asks the host (unless the host has gone)
+      const d = this.d, hostHere = d.owner && (this.onlineIds().has(d.owner) || this.inGrace(d.owner));
+      if (att.id !== d.owner && hostHere) { const pl = (d.S.players || []).find((x) => x.pid === att.id); d.againReq = { id: att.id, nm: pl ? pl.name : 'A player' }; return this.changed(); }
+      d.S = null; d.fx = null; d.ts = null; d.againReq = null; return this.changed();
+    }
     // test server only (checks/run.sh sets CHECKS=1): put chosen cards on top of the deck and set the warnings
     if (m.t === 'rig' && this.env.CHECKS === '1' && this.d.S && Array.isArray(m.top)) { this.withGame(() => { G.S.deck.push(...m.top.map(String).slice(0, 10)); if (Number.isInteger(m.warn)) G.S.warn = m.warn; }); this.changed(); return; }
     if (m.t === 'bots' && att.id === this.d.owner && !this.d.S) { this.d.bots = Math.max(0, Math.min(3, m.n | 0)); this.changed(); }
@@ -239,7 +244,7 @@ export class Room extends DurableObject {
         d.ak[att.id] = a.n; changed = true;
         // a tap made while looking at an older table: skip it if the ball has changed since, and skip a
         // risky one (flip / drain / end ball) if anything at all has changed, so a blind repeat can't tilt you
-        if (typeof a.s === 'number' && (a.s < (d.ballSn || 0) || (RISKY.has(String(a.f)) && a.s !== (d.sn || 0)))) { this.late = att.id; continue; }
+        if (typeof a.s === 'number' && a.s < (d.ballSn || 0)) { this.late = att.id; continue; } // made before the turn or ball changed: skip it (a quick take-then-flip on your own turn is fine)
         d.lastAct = Date.now();
         if (pl && !pl.left && G.applyAction(pl, String(a.f), a.x)) { pl.miss = 0; d.sn = (d.sn || 0) + 1; }
       }
@@ -400,7 +405,7 @@ export class Room extends DurableObject {
       if (d.pub) this.pub(lob.length ? { host: (owner || lob[0]).nm, names: lob.map((x) => x.nm), humans: lob.length, bots: d.bots } : null);
       return Object.assign(base, { lob, bots: d.bots, st: null });
     }
-    return Object.assign(base, { lob: null, st: null, v: d.v, sn: d.sn || 0, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
+    return Object.assign(base, { lob: null, st: null, v: d.v, sn: d.sn || 0, againReq: d.againReq || null, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
   }
 
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
@@ -514,5 +519,4 @@ export class Room extends DurableObject {
   }
 }
 
-const RISKY = new Set(['flip', 'drain', 'end']);
 const PCOL = ['#7cc4c8', '#e7b84a', '#b9a3ff', '#f0847a'];
