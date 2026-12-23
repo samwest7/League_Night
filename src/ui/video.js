@@ -100,7 +100,7 @@ function forage() { // whack-a-mole: tap fiddleheads, not skunk cabbage
 export const VIDEO_GAMES = { pitstop, crane, regatta, forage };
 
 // Runs a video mode in an overlay. Calls done(frac) at the end.
-export function runVideoMode(kind, title, value, onDone) {
+export function runVideoMode(kind, title, value, onDone, fmt) {
   const make = VIDEO_GAMES[kind] || pitstop; const game = make();
   const ov = document.createElement('div'); ov.className = 'vmode';
   ov.innerHTML = `<div class="vpanel"><div class="vhead"><span class="vtag">VIDEO MODE</span><b>${title}</b></div><div class="vscreen"><canvas width="${W * 2}" height="${H * 2}"></canvas><div class="vcount">3</div></div><div class="vhint">${game.hint}</div><button class="vskip">Skip (no bonus)</button></div>`;
@@ -108,7 +108,7 @@ export function runVideoMode(kind, title, value, onDone) {
   const cv = ov.querySelector('canvas'), g = cv.getContext('2d'); g.scale(2, 2);
   const cnt = ov.querySelector('.vcount'); let phase = 'count', cd = 3, last = performance.now(), ended = false;
   const finish = (frac) => { if (ended) return; ended = true; const award = Math.round(value * 1.5 * clamp(frac));
-    cnt.innerHTML = `<small>${frac >= 0.75 ? 'GREAT RUN' : frac >= 0.4 ? 'NICE' : 'DONE'}</small>+${award ? award * 10 + 'K' : '0'}`; cnt.className = 'vcount res'; ov.querySelector('.vskip').textContent = 'Continue';
+    cnt.innerHTML = `<small>${frac >= 0.75 ? 'GREAT RUN' : frac >= 0.4 ? 'NICE' : 'DONE'}</small>+${award ? (fmt ? fmt(award) : award * 10 + 'K') : '0'}`; cnt.className = 'vcount res'; ov.querySelector('.vskip').textContent = 'Continue';
     ov.querySelector('.vskip').onclick = close; setTimeout(close, 2200); function close() { if (!ov.isConnected) return; ov.classList.add('out'); setTimeout(() => ov.remove(), 250); onDone(award); } };
   ov.querySelector('.vskip').onclick = () => finish(0);
   const pt = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
