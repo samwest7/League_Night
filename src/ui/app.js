@@ -477,8 +477,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.37';
+const APP_V='0.38';
 const CHANGES=[
+ ['0.38','Dec 22',['Take-your-time lobbies: the host can close a lobby, and finished games or lobbies can be removed from Your games with \u2715']],
  ['0.37','Dec 22',['Friend links now work: opening a friend\u2019s link adds you both straight away. Friend requests pop up when you open the game, with a badge on Friends','Weekly challenge: clearly marked as a one-ball challenge, with a ONE BALL banner when you start','Wizard modes now clear your warnings, like a multiball','On the old electromechanical machines, the Special is a big score with a knocker sound, not a wizard mode']],
  ['0.36','Dec 22',['Big banners (Multiball, Bank Shot, Mystery and others) are smaller and lighter, and never cover your Flip and End ball buttons','The helper line above your inlane is gone, except when you must act (hand limit) or the game is reconnecting']],
  ['0.35','Dec 22',['The Shot Lineup is now the Market, with its own little shopfront: it opens over the inlane when you refill, shows pips for your draws, and folds away when you\u2019re done','When someone else draws, you see their pips fill and the card they took fly to their score box']],
@@ -831,6 +832,7 @@ function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)
   ws.onopen=()=>{opened=true;tries=0;send({t:'pr',p:Object.assign({own:asHost&&!settled?1:0,pub:asHost&&!settled&&wantPub?1:0},asHost&&!settled&&wantSolo?{solo:wantSolo}:{},asHost&&!settled&&wantDaily?{daily:1}:{},asHost&&!settled&&wantSlow?{slow:{hrs:wantSlow}}:{},{speed:SET.speed},myPr)});conn(true);clearInterval(pingT);pingT=setInterval(()=>{if(Date.now()-lastMsgAt>45000){api.reconnect();return}send({t:'ping'})},15000)};
   ws.onmessage=e=>{lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
    if(m.t==='err'){closed=true;if(!settled){settled=true;reject({code:m.code||'error'})}return}
+   if(m.t==='closed'){closed=true;try{ws.close()}catch(_){}setTimeout(lobbyClosed,0);return}
    if(m.t==='emo'){emoH.forEach(h=>{try{h(m.p)}catch(_){}});return}
    if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;resolve(api)}emit()}};
   ws.onclose=()=>{clearInterval(pingT);if(!opened&&!settled){settled=true;reject({code:'network'});return}if(closed)return;conn(false);setTimeout(open,Math.min(8000,500*2**tries++))}};
@@ -958,10 +960,12 @@ function netShare(){
 function loadSlow(){if(!SITE||!ACCT.signedIn)return;fetch('/api/slow',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.slowG=j.games||[];if(!$('home').hidden&&(ui.home==='play'||ui.home==='main'))showHome(ui.home)}).catch(()=>{})}
 const hLeft=t=>{const m=Math.max(0,Math.round((t-Date.now())/60000));return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m'};
 function slowMine(g){return ACCT.user&&g.curUid===ACCT.user.id&&g.phase==='play'}
+function lobbyClosed(){const c=NET.code;if(NET.mode)netLeave();ui.slowG=(ui.slowG||[]).filter(g=>g.code!==c);toast('The lobby was closed');showHome('play');loadSlow()}
 function slowGamesHtml(){const L=(ui.slowG||[]);if(!L.length)return '';const mine=L.filter(slowMine).length;
  return `<div class="playcard slowl"><div class="pcl">Your games <span>${mine?mine+' waiting on you':'take your time'}</span></div>${L.map(g=>{const names=g.players?g.players.map(p=>p.n).join(', '):(g.names||[]).join(', ');
   const st=g.phase==='lobby'?`In the lobby \u00b7 ${(g.names||[]).length} joined`:g.phase==='over'?(()=>{const t=[...g.players].sort((a,b)=>b.lp-a.lp)[0];return 'Finished \u00b7 '+(t?esc(t.n)+' won':'')})():slowMine(g)?`<b>Your turn</b> \u00b7 ${g.due?hLeft(g.due)+' left':''}`:`Waiting on ${esc(g.cur)}${g.due?' \u00b7 '+hLeft(g.due)+' left':''}`;
-  return `<button class="slowr${slowMine(g)?' mine':''}" data-h="slowopen" data-v="${esc(g.code)}"><span><b>${esc(names)}</b><small>${st}${g.machine&&g.phase!=='lobby'&&g.phase!=='over'?' \u00b7 '+esc(g.machine):''}</small></span><i>\u203a</i></button>`}).join('')}</div>`}
+  const rm=g.phase==='lobby'||g.phase==='over'?`<button class="slowx" data-h="slowhide" data-v="${esc(g.code)}" aria-label="Remove from your games">\u2715</button>`:'';
+  return `<div class="slowrw"><button class="slowr${slowMine(g)?' mine':''}" data-h="slowopen" data-v="${esc(g.code)}"><span><b>${esc(names)}</b><small>${st}${g.machine&&g.phase!=='lobby'&&g.phase!=='over'?' \u00b7 '+esc(g.machine):''}</small></span><i>\u203a</i></button>${rm}</div>`}).join('')}</div>`}
 function slowTag(){const c=cur(),due=NET.slow&&NET.slow.due;const mine=c&&c.pid===NET.myId;return '\u23F3 '+(mine?'YOUR TURN':esc((c&&c.name||'').toUpperCase()))+(due?' \u00b7 '+hLeft(due).toUpperCase():'')}
 function slowBar(){if(!NET.slow||S.phase!=='play'||!$('home').hidden)return;const t=$('rktag');if(t)t.innerHTML=slowTag()}
 setInterval(()=>{try{slowBar()}catch(e){}},30000);
@@ -995,7 +999,7 @@ function lobbyHtml(){
   <p class="foot rk">${NET.slow?'Take-your-time games aren\u2019t ranked.':ui.netBots?'Bots make this game unranked.':lob.length>=2?'Ranked game: counts for leaderboards and leagues.':'Ranked when 2+ people play with no bots.'}</p>
   <p class="sub" style="margin:6px 0 0">Add bots?</p><div class="seg">${[0,1,2,3].map(n=>`<button class="${ui.netBots===n?'on':''}" data-nb="${n}" ${n>maxB?'disabled':''}>${n}</button>`).join('')}</div>
   <button class="hb pri" data-h="netstart" ${lob.length+ui.netBots<2?'disabled':''}>Start the night<small>${lob.length+ui.netBots} players</small></button>
-  <button class="hb" data-h="netback">Cancel</button><p class="foot">The game runs on the League Night server, so it keeps going even if a phone sleeps.${NET.status?' '+esc(NET.status):''}</p></div>`}
+  ${NET.slow?'<button class="hb" data-h="netback">Back to the menu<small>the lobby stays open</small></button><button class="linkb danger" data-h="lobclose">Close this lobby</button>':'<button class="hb" data-h="netback">Cancel</button>'}<p class="foot">The game runs on the League Night server, so it keeps going even if a phone sleeps.${NET.status?' '+esc(NET.status):''}</p></div>`}
  if(NET.mode==='guest'){const lob=NET.lobby||[];
   return `<div class="hw"><h1 class="ttl">${NET.pub?'Public table':'Joining '+esc(NET.code)}</h1>${inviteBtn()}${NET.hostSeen?`<p class="sub">${esc(NET.hostName||'The host')} will start the night soon.</p><div class="lobby">${lob.map((p,i)=>`<div class="lp"><span class="dot" style="background:${PCOL[i]}"></span>${esc(p.nm)}${p.id===NET.myId?' <small>you</small>':''}</div>`).join('')}${NET.lobBots?`<div class="lp wait">+ ${NET.lobBots} bot${NET.lobBots>1?'s':''}</div>`:''}</div>${lob.length>=4&&!lob.some(p=>p.id===NET.myId)?'<p class="foot">This game is full (4 players).</p>':''}`:'<div class="spin"></div>'}
   ${NET.status?`<p class="foot">${esc(NET.status)}</p>`:''}<button class="hb" data-h="netback">Leave</button></div>`}
@@ -1239,6 +1243,8 @@ $('home').addEventListener('click',e=>{
  else if(a==='fbhome'){ui.fbWhere=b.dataset.w||'home';ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';showModal()}
  else if(a==='slowhrs'){ui.slowHrs=+b.dataset.v;showHome('online')}
  else if(a==='slowopen'){joinTable(b.dataset.v)}
+ else if(a==='slowhide'){e.stopPropagation&&e.stopPropagation();acctPost('/api/slow/hide',{code:b.dataset.v}).then(()=>{ui.slowG=(ui.slowG||[]).filter(g=>g.code!==b.dataset.v);showHome(ui.home)})}
+ else if(a==='lobclose'){if(!confirm('Close this lobby? Anyone who joined is sent back to the menu.'))return;NET.room&&NET.room.cmd({t:'close'})}
  else if(a==='pickm'){ui.lineup=ui.lineup||[];showHome('pickm')}
  else if(a==='lineadd'){const L=ui.lineup||(ui.lineup=[]);const k=b.dataset.k;if(!L.includes(k)&&L.length<3)L.push(k);showHome('pickm')}
  else if(a==='linedel'){(ui.lineup||[]).splice(+b.dataset.i,1);showHome('pickm')}

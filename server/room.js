@@ -91,6 +91,7 @@ export class Room extends DurableObject {
     }
     if (m.t === 'speed' && SPEED[m.v]) { this.d.speed = m.v; return this.changed(); }
     if (m.t === 'skip' && this.d.S && this.humans() <= 1) { this.d.skipAll = true; return this.changed(); } // fast-forward bots until it's a person's turn
+    if (m.t === 'close' && !this.d.S && att.id === this.d.owner) return this.closeLobby(); // the host closes a lobby that never started
     if (m.t === 'leave') return this.leave(att);
     if (m.t === 'start') return this.start(att, m.bots);
     if (m.t === 'cover') return this.cover();
@@ -182,6 +183,15 @@ export class Room extends DurableObject {
   }
   acct() { return this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')); }
   // Leaving for good. Against people a bot takes the seat (and a ranked game counts it); with only bots left, the table stops.
+  closeLobby() {
+    const d = this.d;
+    d.dead = true; d.closed = true; d.lobby = [];
+    for (const w of this.ctx.getWebSockets()) { try { w.send('{"t":"closed"}'); w.close(4003, 'closed'); } catch {} }
+    if (d.slow && this.env.ACCOUNTS) this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).slowSet(d.code, { phase: 'closed', hrs: d.slow.hrs }, []).catch(() => {});
+    this.ctx.storage.put('d', d).catch(() => {});
+    this.ctx.storage.deleteAlarm().catch(() => {});
+    this.live && this.live();
+  }
   leave(att) {
     const d = this.d;
     if (!d.S) { d.lobby = d.lobby.filter((x) => x.id !== att.id); if (d.owner === att.id) d.owner = (d.lobby[0] || {}).id || null; return this.changed(); }

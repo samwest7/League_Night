@@ -139,7 +139,7 @@ export class Accounts extends DurableObject {
     if (Math.random() < 0.05) { this.sql.exec("DELETE FROM slow_members WHERE code IN (SELECT code FROM slow_games WHERE ts < ?)", now - 14 * 864e5); this.sql.exec('DELETE FROM slow_games WHERE ts < ?', now - 14 * 864e5); }
     return this.q('SELECT g.code, g.info, g.ts FROM slow_members m JOIN slow_games g ON g.code = m.code WHERE m.uid = ? ORDER BY g.ts DESC LIMIT 20', uid)
       .map((r) => Object.assign(JSON.parse(r.info), { code: r.code, ts: r.ts }))
-      .filter((g) => g.phase !== 'over' || now - g.ts < 3 * 864e5);
+      .filter((g) => g.phase !== 'closed' && (g.phase !== 'over' || now - g.ts < 3 * 864e5));
   }
   async slowLeave(uid, code) { this.sql.exec('DELETE FROM slow_members WHERE code = ? AND uid = ?', code, uid); return true; }
   async dailyDays(who, today) { // the last 30 days that had players, newest first
