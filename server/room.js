@@ -10,6 +10,7 @@ const IDLE_MS = 60000;
 const SPEED = { normal: 700, fast: 260, instant: 60 }; // bot step delay for solo games
 const dayKey = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
 const SLOW_HRS = [1, 4, 12, 24]; // take-your-time games: hours each player gets for a turn
+const LOBBY_GRACE_MS = 90000; // a lobby seat (and the host role) is kept this long while a phone reconnects
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
 
@@ -20,6 +21,8 @@ export class Room extends DurableObject {
     this.timer = null;      // pending bot / auto step
     this.sendT = null;
     this.ready = ctx.blockConcurrencyWhile(async () => { this.d = (await ctx.storage.get('d')) || null; });
+    // pings are answered by the runtime itself, so a quiet room can sleep (and isn't billed) between turns
+    try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}')); } catch {}
   }
 
   async fetch(req) {
@@ -53,7 +56,8 @@ export class Room extends DurableObject {
       }
       if (att.spec) return;
       // account ids (u123) only for the signed-in player they belong to
-      if (typeof p.id === 'string' && /^u\d+$/.test(p.id) && p.id !== att.uid) return;
+      if (typeof p.id === 'string' && /^u\d+$/.test(p.id) && p.id !== att.uid) { ws.send(JSON.stringify({ t: 'err', code: 'signin' })); ws.close(4004, 'sign in'); return; }
+      if (att.uid && typeof p.id === 'string' && !att.id) p.id = att.uid; // signed in: always play as the account, even if the page hasn't learned it yet
       if (typeof p.id === 'string' && p.id.length <= 40 && !att.id) {
         if (p.own) { // someone is creating a new game with this code
           const d = this.d, online = this.onlineIds();
@@ -61,11 +65,11 @@ export class Room extends DurableObject {
           const ownerHere = d.owner && d.owner !== p.id && online.has(d.owner);
           if (!stale || ownerHere) { ws.send(JSON.stringify({ t: 'err', code: 'code_taken' })); ws.close(4000, 'code taken'); return; }
           if (p.slow && !att.uid) { ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return; }
-          this.d = { code: d.code, owner: p.id, slow: p.slow && SLOW_HRS.includes(p.slow.hrs) && !p.solo && !p.daily ? { hrs: p.slow.hrs } : null, lobby: [], bots: 0, S: null, ak: {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
+          this.d = { code: d.code, owner: p.id, slow: p.slow && SLOW_HRS.includes(p.slow.hrs) && !p.solo && !p.daily ? { hrs: p.slow.hrs } : null, lobby: [], bots: 0, S: null, ak: d.ak || {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
             solo: p.solo && typeof p.solo === 'object' ? { bots: Math.max(1, Math.min(3, p.solo.bots | 0)) } : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal' };
         } else if (this.d.slow && !att.uid) {
           ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return;
-        } else if (!this.d.S && !this.d.slow && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner)))) {
+        } else if (!this.d.S && !this.d.slow && !this.d.lobby.some((x) => x.id === p.id) && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner) || this.inGrace(this.d.owner)))) {
           ws.send(JSON.stringify({ t: 'err', code: 'no_host' })); ws.close(4001, 'no game'); return;
         }
         att.id = p.id; att.nm = safeName(clean(p.nm) || 'Player'); ws.serializeAttachment(att);
@@ -93,14 +97,16 @@ export class Room extends DurableObject {
     if (m.t === 'skip' && this.d.S && this.humans() <= 1) { this.d.skipAll = true; return this.changed(); } // fast-forward bots until it's a person's turn
     if (m.t === 'close' && !this.d.S && att.id === this.d.owner) return this.closeLobby(); // the host closes a lobby that never started
     if (m.t === 'leave') return this.leave(att);
-    if (m.t === 'start') return this.start(att, m.bots);
+    if (m.t === 'start') return this.start(att, m.bots, m.nm, m.ms);
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
     if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') { this.d.S = null; this.d.fx = null; this.d.ts = null; return this.changed(); }
+    // test server only (checks/run.sh sets CHECKS=1): put chosen cards on top of the deck and set the warnings
+    if (m.t === 'rig' && this.env.CHECKS === '1' && this.d.S && Array.isArray(m.top)) { this.withGame(() => { G.S.deck.push(...m.top.map(String).slice(0, 10)); if (Number.isInteger(m.warn)) G.S.warn = m.warn; }); this.changed(); return; }
     if (m.t === 'bots' && att.id === this.d.owner && !this.d.S) { this.d.bots = Math.max(0, Math.min(3, m.n | 0)); this.changed(); }
   }
 
-  async webSocketClose(ws) { this.left(ws); }
+  async webSocketClose(ws, code) { try { ws.close(code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1000); } catch {} this.left(ws); }
   async webSocketError(ws) { this.left(ws); }
 
   // ---- lobby
@@ -108,20 +114,22 @@ export class Room extends DurableObject {
     const d = this.d;
     if (!d.S) {
       const online = this.onlineIds();
-      if (!d.slow) d.lobby = d.lobby.filter((x) => online.has(x.id) || x.id === att.id);
-      if (!d.owner || (!d.slow && !online.has(d.owner))) d.owner = att.id;
+      if (!d.slow) d.lobby = d.lobby.filter((x) => online.has(x.id) || x.id === att.id || this.inGrace(x.id));
+      const me = d.lobby.find((x) => x.id === att.id); if (me) me.offAt = 0;
+      if (!d.owner || (!d.slow && !online.has(d.owner) && !this.inGrace(d.owner))) d.owner = att.id;
       if (!d.lobby.some((x) => x.id === att.id) && d.lobby.length < MAX_PLAYERS) d.lobby.push({ id: att.id, nm: att.nm, uid: att.uid ? +att.uid.slice(1) : null });
       if (d.pub && d.lobby.length >= MAX_PLAYERS) { this.start({ id: d.owner }, 0); return; }
     } else {
       this.withGame(() => {
         let pl = G.S.players.find((x) => x.pid === att.id);
-        if (!pl) { // rejoin by name from a new phone
+        if (!pl) { // rejoin by name from a new phone: never onto a signed-in player's seat (they rejoin as their account)
           const online = this.onlineIds();
-          pl = G.S.players.find((x) => x.pid && !online.has(x.pid) && x.name.toLowerCase() === att.nm.toLowerCase());
+          pl = G.S.players.find((x) => x.pid && !/^u\d+$/.test(x.pid) && !online.has(x.pid) && x.name.toLowerCase() === att.nm.toLowerCase());
           if (pl) { pl.pid = att.id; this.toast(pl.name + ' rejoined'); }
         }
         if (pl && pl.left) pl = null; // left for good
         if (pl && (pl.away || pl.idle)) { pl.away = false; pl.idle = false; pl.bot = false; this.toast(pl.name + ' is back'); }
+        if (pl && G.cur() === pl) d.lastAct = Date.now(); // back on your own turn: the idle clock starts again
       });
     }
     this.changed();
@@ -129,29 +137,42 @@ export class Room extends DurableObject {
   left(gone) {
     this.goneWs = gone;
     const d = this.d;
-    if (d && !d.S && !d.slow) { // hand the table to someone still here
-      const online = this.onlineIds(gone);
-      d.lobby = d.lobby.filter((x) => online.has(x.id));
-      if (d.owner && !online.has(d.owner) && d.lobby.length) d.owner = d.lobby[0].id;
+    if (d && !d.S && !d.slow) { // keep the seat (and the host role) for a short while; then hand the table to someone still here
+      const online = this.onlineIds(gone), now = Date.now();
+      for (const x of d.lobby) if (!online.has(x.id) && !x.offAt) x.offAt = now;
+      clearTimeout(this.graceT);
+      this.graceT = setTimeout(() => { this.graceT = null; this.tidyLobby(); this.changed(); }, LOBBY_GRACE_MS + 50);
     }
     this.changed();
+  }
+  inGrace(id) { const x = this.d && this.d.lobby.find((y) => y.id === id); return !!(x && x.offAt && Date.now() - x.offAt < LOBBY_GRACE_MS); }
+  tidyLobby() {
+    const d = this.d; if (!d || d.S || d.slow) return;
+    const online = this.onlineIds();
+    d.lobby = d.lobby.filter((x) => online.has(x.id) || this.inGrace(x.id));
+    if (d.owner && !online.has(d.owner) && !this.inGrace(d.owner)) { const nx = d.lobby.find((x) => online.has(x.id)); if (nx) d.owner = nx.id; }
   }
   onlineIds(except) { return new Set(this.ctx.getWebSockets().filter((w) => w !== except && w !== this.goneWs && w.readyState !== 2 && w.readyState !== 3).map((w) => w.deserializeAttachment() || {}).filter((a) => !a.spec).map((a) => a.id).filter(Boolean)); }
   watchers() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1 && (w.deserializeAttachment() || {}).spec).length; }
 
-  start(att, bots) {
+  start(att, bots, nm, ms) {
     const d = this.d;
     if (d.S || att.id !== d.owner) return;
     const online = this.onlineIds();
-    const lob = d.lobby.filter((x) => d.slow || online.has(x.id)).slice(0, MAX_PLAYERS);
+    const lob = d.lobby.filter((x) => d.slow || online.has(x.id) || this.inGrace(x.id)).slice(0, MAX_PLAYERS); // a phone that is reconnecting keeps its seat
     const nb = Math.max(0, Math.min(Number.isInteger(bots) ? bots : d.bots, MAX_PLAYERS - lob.length));
     if (lob.length + nb < 2) return;
     const players = lob.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true })));
     this.withGame(() => {
-      G.createGame(players.map((x, i) => ({ name: x.name, bot: x.bot, color: PCOL[i] })), {});
+      // the host's picks: 1, 3 or 5 machines, chosen ones first, the rest random and never repeated
+      const n = [1, 3, 5].includes(nm) ? nm : 3;
+      const picked = [...new Set((Array.isArray(ms) ? ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < G.M.length))].slice(0, n);
+      const rest = G.M.map((_, i) => i).filter((i) => !picked.includes(i)).sort(() => Math.random() - 0.5);
+      const order = picked.concat(rest).slice(0, Math.min(n, G.M.length));
+      G.createGame(players.map((x, i) => ({ name: x.name, bot: x.bot, color: PCOL[i] })), { machines: order, nm: order.length });
       lob.forEach((x, i) => { G.S.players[i].pid = x.id; });
     }, true);
-    d.ak = {}; d.rec = {}; d.lastAct = Date.now();
+    d.rec = {}; d.lastAct = Date.now(); d.sn = (d.sn || 0) + 1; d.ballSn = d.sn;
     d.ranked = !d.slow && nb === 0 && lob.length >= 2;
     if (d.pub) this.pub(null);
     this.changed();
@@ -177,7 +198,7 @@ export class Room extends DurableObject {
           G.S.players[0].pid = att.id;
         }, true);
       }
-      d.ak = {}; d.rec = {}; d.lastAct = Date.now(); d.ranked = false;
+      d.rec = {}; d.lastAct = Date.now(); d.ranked = false;
     } finally { d.starting = false; }
     this.changed();
   }
@@ -215,8 +236,12 @@ export class Room extends DurableObject {
       const pl = G.S.players.find((x) => x.pid === att.id);
       for (const a of q.slice(-12)) {
         if (!a || typeof a.n !== 'number' || a.n <= (d.ak[att.id] || 0)) continue;
-        d.ak[att.id] = a.n; changed = true; d.lastAct = Date.now();
-        if (pl && !pl.left) { G.applyAction(pl, String(a.f), a.x); pl.miss = 0; }
+        d.ak[att.id] = a.n; changed = true;
+        // a tap made while looking at an older table: skip it if the ball has changed since, and skip a
+        // risky one (flip / drain / end ball) if anything at all has changed, so a blind repeat can't tilt you
+        if (typeof a.s === 'number' && (a.s < (d.ballSn || 0) || (RISKY.has(String(a.f)) && a.s !== (d.sn || 0)))) { this.late = att.id; continue; }
+        d.lastAct = Date.now();
+        if (pl && !pl.left && G.applyAction(pl, String(a.f), a.x)) { pl.miss = 0; d.sn = (d.sn || 0) + 1; }
       }
     });
     if (changed) this.changed();
@@ -276,7 +301,7 @@ export class Room extends DurableObject {
       if (auto) next = [auto[0], auto[1]];
       // idle turns: only when at least two people are playing
       const key = S.mi + ':' + S.cur + ':' + (p ? p.taken : 0);
-      if (d.tk !== key) { d.tk = key; d.lastAct = Date.now(); }
+      if (d.tk !== key) { d.tk = key; d.lastAct = Date.now(); d.ballSn = d.sn = (d.sn || 0) + 1; }
       if (p && !gone && S.players.filter((x) => x.pid).length >= 2) {
         const left = (d.lastAct || Date.now()) + (+this.env.IDLE_MS || IDLE_MS) - Date.now();
         d.idleIn = left;
@@ -285,7 +310,7 @@ export class Room extends DurableObject {
     });
     if (next) {
       const [ms, f] = next;
-      this.timer = setTimeout(() => { this.timer = null; this.withGame(f); this.changed(); }, ms);
+      this.timer = setTimeout(() => { this.timer = null; this.withGame(f); this.d.sn = (this.d.sn || 0) + 1; this.changed(); }, ms);
     }
   }
 
@@ -295,8 +320,8 @@ export class Room extends DurableObject {
     this.live();
     if (this.d && this.d.slow) this.slowList();
     this.kick();
-    const d = this.d; d.at = Date.now();
-    this.ctx.storage.put('d', d).catch(() => {});
+    const d = this.d; d.at = Date.now(); if (d.S) d.v = (d.v || 0) + 1; // numbered here, so the saved copy carries the number phones will see
+    this.ctx.storage.put('d', d).catch((e) => console.error('room save failed', d.code, e && e.message));
     if (this.sendT) return;
     this.sendT = setTimeout(() => { this.sendT = null; this.broadcast(); }, 60);
   }
@@ -375,7 +400,7 @@ export class Room extends DurableObject {
       if (d.pub) this.pub(lob.length ? { host: (owner || lob[0]).nm, names: lob.map((x) => x.nm), humans: lob.length, bots: d.bots } : null);
       return Object.assign(base, { lob, bots: d.bots, st: null });
     }
-    return Object.assign(base, { lob: null, st: null, v: ++d.v, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
+    return Object.assign(base, { lob: null, st: null, v: d.v, sn: d.sn || 0, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
   }
 
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
@@ -390,10 +415,13 @@ export class Room extends DurableObject {
 
   broadcast() {
     const pr = this.presence();
+    setTimeout(() => { this.late = null; }, 0);
     for (const ws of this.ctx.getWebSockets()) {
       try {
         const a = ws.deserializeAttachment() || {};
         if (pr.v && this.d.S) pr.st = this.viewFor(a.id, a.admin);
+        pr.me = a.spec ? null : a.id || null; // the server's word on which seat is this phone's (signed in: the account)
+        pr.late = this.late && this.late === a.id ? 1 : 0;
         ws.send(JSON.stringify({ t: 'host', p: pr }));
       } catch {}
     }
@@ -421,7 +449,7 @@ export class Room extends DurableObject {
       const auto = G.pendingAuto();
       if (auto) next = [auto[0], auto[1]];
       const key = S.mi + ':' + S.cur + ':' + p.taken;
-      if (d.tk !== key) { d.tk = key; d.due = now + d.slow.hrs * this.hr(); d.reminded = false; notify = p; }
+      if (d.tk !== key) { d.tk = key; d.due = now + d.slow.hrs * this.hr(); d.reminded = false; notify = p; d.ballSn = d.sn = (d.sn || 0) + 1; }
     });
     if (notify && !this.onlineIds().has(notify.pid)) this.slowPush(notify, 'turn');
     if (overFor && this.env.ACCOUNTS) {
@@ -486,4 +514,5 @@ export class Room extends DurableObject {
   }
 }
 
+const RISKY = new Set(['flip', 'drain', 'end']);
 const PCOL = ['#7cc4c8', '#e7b84a', '#b9a3ff', '#f0847a'];

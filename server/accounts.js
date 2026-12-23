@@ -622,6 +622,16 @@ export class Accounts extends DurableObject {
     return { nights, machines, collected };
   }
 
+  // one machine's board: each signed-in player's best score ever, plus where you stand
+  async machineBoard(machine, uid, dev) {
+    const q = (sql, ...a) => this.sql.exec(sql, ...a).toArray();
+    const rows = q(`SELECT r.uid, u.name, MAX(r.score) score, r.ts ts FROM results r JOIN users u ON u.id = r.uid
+                    WHERE r.machine = ? AND r.uid IS NOT NULL AND u.banned = 0 GROUP BY r.uid ORDER BY score DESC LIMIT 200`, machine);
+    const top = rows.slice(0, 10).map((r) => ({ name: r.name, score: r.score, ts: r.ts, me: uid != null && r.uid === uid }));
+    let rank = null; if (uid != null) { const i = rows.findIndex((r) => r.uid === uid); if (i >= 0) rank = i + 1; }
+    return { machine, top, rank, of: rows.length };
+  }
+
   async leaderboard(since) {
     const q = (sql, ...a) => this.sql.exec(sql, ...a).toArray();
     const best = q(`SELECT r.machine, u.name, MAX(r.score) score FROM results r JOIN users u ON u.id = r.uid

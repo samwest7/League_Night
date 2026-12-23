@@ -160,7 +160,7 @@ const _complete2=E.complete;
 E.complete=function(p,o){const r=_complete2(p,o);if(r&&S.tour&&!NET.mode&&(o.p>=10||o.mb||o.jp||o.needs)){if(p.bot)rivalSay(p,'big',.6);else rivalSay(null,'youbig',.4)}if(r&&o.video&&!NET.mode){
   const give=(pl,award)=>{if(!award)return;pl.ms+=award;if(S.ballRec)S.ballRec.obj.push({id:o.id+'v',n:'Video mode',p:award});render()};
   if(p.bot){const award=Math.round(o.p*1.5*Math.min(1,.3+Math.random()*.55+(p.bold||0)*.2));give(p,award);toast(`${p.name} played ${o.n}: +${PK(award)} video bonus`)}
-  else{S.vmOpen=1;setTimeout(()=>runVideoMode(o.video,esc(o.n),o.p,award=>{S.vmOpen=0;give(p,award);snd(award?'obj':'click')}),450)}}
+  else{S.vmOpen=1;setTimeout(()=>runVideoMode(o.video,esc(o.n),o.p,award=>{S.vmOpen=0;give(p,award);snd(award?'obj':'click')},n=>PK(n)),450)}}
  return r};
 const _tilt=E.tilt;
 E.tilt=function(p){_tilt(p);
@@ -355,6 +355,9 @@ function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnView()&&cur()===p;
  if(opt.preview){
   const why=o.after?`Next \u00b7 after ${objById(o.after).n}`:o.jp?'Next \u00b7 during multiball':o.needs?(mach().deck?`Locked \u00b7 ${o.needs.filter(x=>needDone(p,x)).length}/${o.needs.length}: ${o.needs.map(x=>x==='mb'?'multiball':x==='sj'?'super jackpot':(objById(x)||{n:x}).n).join(' + ')}`:`Locked \u00b7 ${o.needs.filter(x=>needDone(p,x)).length}/${o.needs.length}: multiball + ${o.needs.length===2?'the mode':o.needs.length===3?'both modes':'all modes'}`):'Next';
+  // a wizard lists what it needs, ticked off as you finish each one
+  if(o.needs){const nm=x=>x==='mb'?'Multiball':x==='sj'?'Super jackpot':(objById(x)||{n:x}).n;const dn=o.needs.filter(x=>needDone(p,x)).length;
+   return `<div class="tile next wzt" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">Wizard \u00b7 ${dn}/${o.needs.length} done</span><div class="wzl">${o.needs.map(x=>`<span class="${needDone(p,x)?'y':''}">${needDone(p,x)?'\u2713':'\u25CB'} ${esc(nm(x))}</span>`).join('')}</div>${ptsHtml(o)}</div>`}
   return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsHtml(o)}</div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
@@ -376,7 +379,7 @@ function objectivesHtml(p){
  const wzTile=si<0?'':(avail(p,wz)||p.done.wz?tileHtml(wz,p,{label:'Finale'}):tileHtml(wz,p,{preview:true}));
  return `<div class="full">${chain}</div>${ob.filter(o=>/^m\d/.test(o.id)).map(o=>{const x3=objById('x3');if(x3&&x3.after===o.id)return p.done[o.id]?tileHtml(x3,p,{label:'Step 2/2'}):tileHtml(o,p,{label:'Step 1/2'});return tileHtml(o,p)}).join('')}${p.done.el?tileHtml(objById('eb'),p,{label:'Step 2/2'}):tileHtml(objById('el'),p,{label:'Step 1/2'})}${wzTile||`<div class="tile next" style="--band:${KIND.mbs}"><span class="t">Multiball</span><span class="k">${p.mbLeft>0?'Live! Jackpots open':'Completed'}</span></div>`}${(()=>{const pw=ob.filter(o=>o.pw);return pw.length?`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`:''})()}`}
 function tourObjHtml(p){
- const ob=mach().obj,by=id=>ob.find(o=>o.id===id),wz=by('wz'),x3=by('x3'),em=mach().era==='em';
+ const ob=mach().obj,by=id=>ob.find(o=>o.id===id),wz=by('wz'),x3=by('x3'),em=mach().era==='em'||!!(wz&&wz.spc);
  const out=[];const used=new Set(['wz','x3','el','eb']);
  // multiball chain and jackpots
  if(by('mb')){const ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'];ids.forEach(i=>used.add(i));used.add('jp');used.add('sj');const si=ids.findIndex(id=>!p.done[id]);
@@ -405,7 +408,7 @@ function tourMapHtml(p){
  sec.push(['Modes and extras (any time)',rest.map(o=>t(o)+(x3&&x3.after===o.id?arr+t(x3):'')).join('')+(by('el')?t(by('el'))+arr+t(by('eb')):'')]);
  if(ob.some(o=>o.rep))sec.push(['Repeatable (shoot as often as you like)',ob.filter(o=>o.rep).map(t).join('')]);
  if(ob.some(o=>o.pw))sec.push(['Powers (once per ball)',ob.filter(o=>o.pw).map(t).join('')]);
- const wz=by('wz');if(wz)sec.push([`${mach().era==='em'?'Special':'Wizard mode'} (completing it resets every mode for another round): needs ${wz.needs.map(x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':by(x).n).join(', ')}`,t(wz)]);
+ const wz=by('wz');if(wz)sec.push([`${mach().era==='em'||wz.spc?'Special':'Wizard mode'} (completing it resets every mode for another round): needs ${wz.needs.map(x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':by(x).n).join(', ')}`,t(wz)]);
  return `<p class="lbnote">${esc(mach().year)} \u00b7 ${ERA_NAME[mach().era]} \u00b7 ${esc(mach().blurb)}</p>${deckHtml()}${sec.map(([h,b])=>`<div class="mapsec">${h}</div><div class="maprow">${b}</div>`).join('')}`}
 function mapHtml(p){
  if(mach().deck)return tourMapHtml(p);
@@ -432,6 +435,7 @@ function introHtml(){
 // ---- modals
 let lastKey='';
 function modalHtml(){
+ if(ui.modal==='mboard')return boardHtml();
  const me=S.players?viewer():null;
  if(S.recap&&(!NET.mode||S.players[S.recapP].pid===NET.myId)){const r=S.recap;const objPts=r.obj.reduce((a,x)=>a+x.p,0);const tot=objPts+r.bonus;
   return{k:'recap',h:`<div class="bh">Ball ${r.ball} recap</div><div class="bb recap">${r.obj.map(x=>`<div class="line"><span>${esc(x.n)}${x.bx?` (${x.bx===true?2:x.bx}\u00d7 bonus)`:''}${x.bp?` (+${PK(x.bp)} to bonus)`:''}</span><b>+${PK(x.p)}</b></div>`).join('')||'<div class="line"><span>No objectives this ball</span><b>0</b></div>'}
@@ -439,7 +443,7 @@ function modalHtml(){
   <div class="tot"><span>Total</span><span>+${PK(tot)}</span></div><p style="color:var(--brown);margin:6px 0 0">${S.players[S.recapP].bot||S.players.filter(x=>!x.bot).length>1?esc(r.name)+' now has':'You now have'} ${PF(S.players[S.recapP].ms)} points on ${esc(mach().name)}.</p>
   <div class="btns"><button data-a="recapok">${S.players[S.recapP].ballsLeft>1||S.players.some((q,i)=>i!==S.recapP&&q.ballsLeft>0)?'Next player':'See results'}</button></div></div>`}}
  if(S.lzAsk&&myTurnView()){const k=S.flips+':'+S.lzAsk.w+':'+S.deck.length+':'+S.cur;if(ui.lzKey!==k){ui.lzKey=k;ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}}
- if(S.lzAsk&&myTurnView()&&!(ui.lzHold>Date.now())){const lose=S.pot*(S.mult||1);return{k:'lz',h:`<div class="bh lzh">Tilt incoming!</div><div class="bb lzb"><div class="lzcard">${cardHtml(S.lzAsk.c,'','tabindex="-1" disabled')}</div>
+ if(S.lzAsk&&S.lzAsk.c&&myTurnView()&&!(ui.lzHold>Date.now())){const lose=S.pot*(S.mult||1);return{k:'lz',h:`<div class="bh lzh">Tilt incoming!</div><div class="bb lzb"><div class="lzcard">${cardHtml(S.lzAsk.c,'','tabindex="-1" disabled')}</div>
   <button class="lzopt save" data-a="lzuse"><b>${SKULL} Death Save</b><small>keep your ball${cur().ballsLeft>1?' \u00b7 one per machine':''}</small></button>
   <button class="lzopt tilt" data-a="lzno"><b>Tilt</b><small>lose ${PK(lose)} bonus${S.lane.length?' and your inlane':''}</small></button></div>`}}
  if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true;return tourOverModal()}
@@ -449,12 +453,12 @@ function modalHtml(){
   const stand=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins);
   const st=`<div class="rsub">League standings</div><div class="rboard sm">${stand.map((p,i)=>`<div class="rrow${isMe(p)?' me':''}"><span class="rpl">${i+1}</span><i class="dot" style="background:${p.color}"></i><span class="rnm">${esc(p.name)}</span><span class="rwn">${p.wins} win${p.wins===1?'':'s'}</span><span class="rlp big">${p.lp}<span class="u">LP</span></span></div>`).join('')}</div>`;
   const nextName=S.phase==='between'?esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name)):'';
-  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
+  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
   if(S.daily)return dailyOver();
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
   if(S.tutGame&&!ui.tutDoneTr){ui.tutDoneTr=1;track('tut',{s:'gameover'})}
   const fullNudge=S.tutGame&&!NET.mode?'<div class="tqual">Nice first game! Ready for a full league night? 3 machines, 3 bots.</div><div class="btns"><button data-a="fullnight">Play a full night</button></div>':'';
-  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
@@ -483,6 +487,7 @@ function modalHtml(){
  if(m==='menu')return{k:m,h:`<div class="bh">Paused ${close}</div><div class="bb"><div class="btns" style="flex-direction:column"><button data-a="close">Resume</button><button class="alt" data-a="map">Machine map</button><button class="alt" data-a="rules">How to play</button><button class="alt" data-a="settings">Settings</button><button class="alt" data-a="fbopen">Send feedback</button><button class="alt" data-a="home">Main menu (game is saved)</button>${NET.spec?'':'<button class="alt danger" data-a="abandon">Leave game</button>'}</div>${leaveNote()}</div>`};
  if(m==='map')return{k:m,h:`<div class="bh">Machine map ${close}</div><div class="bb">${mapHtml(me)}</div>`};
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
+ if(m==='mboard')return boardHtml();
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
   return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('bigUI','Bigger on large screens','Scales the game up on tablets and computers (never so much that objectives scroll)')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
  if(m==='daily')return{k:m,h:`<div class="bh">Challenges ${close}</div><div class="bb"><div class="chtabs"><button class="${ui.chTab!=='week'?'on':''}" data-a="chtab" data-v="day">Daily</button><button class="${ui.chTab==='week'?'on':''}" data-a="chtab" data-v="week">Weekly</button></div>${ui.chTab==='week'?weeklyModal():ui.dayView?pastDayModal():dailyModal()}</div>`};
@@ -513,8 +518,12 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.42.1';
+const APP_V='0.45';
 const CHANGES=[
+ ['0.45','Dec 23',['Online games reconnect much more reliably: one connection at a time, a dead connection is noticed within about 25 seconds, and the game reconnects as soon as your phone is back online','A small sign at the top shows when your phone is reconnecting (your seat is saved), with a Try now button','While reconnecting, extra taps are held back instead of all landing at once (no more surprise double flips)','A friend whose phone drops for a moment in the lobby keeps their seat for 90 seconds, and the host keeps hosting','Coming back on your own turn gives you your full time again, instead of a bot taking the ball straight away','Signed-in players always keep their own seat, even when a game link opens before sign-in finishes','Video mode results show the right score on modern machines']],
+ ['0.44.1','Dec 23',['The emote button\u2019s face sits in the middle of its circle']],
+ ['0.44','Dec 23',['Fixed: after refreshing an online game, your taps could be ignored, so the Death Save choice (and other buttons) wouldn\u2019t respond','Your objectives stay on screen during other players\u2019 turns','Wizard modes list what they need, ticked off as you finish each one','Hosting online: pick 1, 3 or 5 machines and choose which ones','Your take-your-time games show on the main menu to jump back in','High scores look like a real machine\u2019s: Grand Champion and Highest Scores']],
+ ['0.43','Dec 23',['High scores for every machine: your best and your last 10 games, plus the all-time board for signed-in players','Open them from the machine on the bar wall, or after a game from the results','City Tour machine scores now count too']],
  ['0.42.1','Dec 23',['Fixed scores on the left of the scoreboard showing tiny']],
  ['0.42','Dec 23',['City Tour scores re-scaled by era: EMs in the hundreds of thousands, solid state in the millions, Dot Matrix in the tens of millions, moderns in the hundreds of millions','Scores now show real-looking low digits instead of ending in zeros']],
  ['0.41','Dec 22',['Bonus multipliers (2\u00d7, 3\u00d7) can only be earned once per ball, even after a wizard mode','On other players\u2019 turns, big moments show as a small line under the scoreboard instead of a full-screen banner','Big scores shrink to fit the scoreboard']],
@@ -585,7 +594,7 @@ function homeHtml(){
  const hasSave=!!(saved&&saved.players);
  return `<div class="hw">${ART}<h1 class="ttl">League Night</h1><p class="sub">A pinball league in a deck of cards</p>
  ${hasSave?`<button class="hb pri" data-h="resume">Resume game<small>${esc(M[saved.order[saved.mi]]?.name||'')} \u00b7 machine ${saved.mi+1}/${saved.nm||3}</small></button><button class="linkb disc" data-h="discard">Discard saved game</button>`:''}
- ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">${so.guest.solo?'Resume game<small>your table on the game server':'Rejoin online game<small>code '+esc(so.guest.code)}</small></button><button class="linkb disc" data-h="discardnet">${so.guest.solo?'Discard it':'Forget this game'}</button>`:'')})()}
+ ${(()=>{const so=savedOnline();return (so.host?`<button class="hb pri" data-h="netresume">Re-open online game<small>code ${esc(so.host.code)} \u00b7 friends reconnect</small></button>`:'')+(!so.host&&so.guest?`<button class="hb pri" data-h="netrejoin">${so.guest.solo?'Resume game<small>your table on the game server':'Rejoin online game<small>code '+esc(so.guest.code)}</small></button><button class="linkb disc" data-h="discardnet">${so.guest.solo?'Discard it':'Forget this game'}</button>`:'')})()}${slowGamesHtml()}
  <button class="hb ${hasSave?'':'pri '}playb" data-h="play">${hasSave?'New game':'Play'}</button>${dailyBtn()}
  <button class="linkb fbl" data-h="fbhome">\u{1F4AC} Send feedback</button>
  <button class="hb testb" data-h="testbench"><span class="tbi">\u2697</span><span><b>Test bench</b><small>${tourHomeSub()}</small></span><span class="beta">BETA</span></button>
@@ -595,7 +604,7 @@ function homeHtml(){
  ${acctHtml()}${installHtml()}
  <button class="betab" data-h="changes"><span class="beta">BETA</span> v${APP_V} \u00b7 still in development, expect bugs and frequent changes <u>What\u2019s new</u></button></div>`}
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){document.body.dataset.era='';if((v||'main')==='play'&&v!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal();initWalls()}
+function showHome(v){document.body.dataset.era='';if(((v||'main')==='play'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal();initWalls()}
 
 // ---- coach (guided first ball)
 const TUT={
@@ -692,7 +701,15 @@ function layoutHand(){
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
 function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 function fitScores(){document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const box=el.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
-function render(){requestAnimationFrame(fitScores);
+function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return '';
+ if(NET.dead)return `<div class="netpill bad">Can\u2019t reach the game <button data-a="netretry">Try again</button></div>`;
+ if(NET.connected===false){const sec=Math.round((Date.now()-(NET.downAt||Date.now()))/1000);
+  return `<div class="netpill"><i class="spin"></i>${sec<20?'Reconnecting\u2026 your seat is saved':'Still trying. Check your signal.'}${sec>=8?' <button data-a="netretry">Try now</button>':''}</div>`}
+ if(NET.pending&&Date.now()-NET.pendAt>1200)return '<div class="netpill soft">Sending\u2026</div>';
+ return ''}
+function drawNetPill(){let el=$('netpill');const h=netPill();if(!h){if(el)el.remove();document.body.classList.remove('netdown');return}if(!el){el=document.createElement('div');el.id='netpill';document.body.appendChild(el);el.addEventListener('click',e=>{if(!e.target.closest('[data-a="netretry"]'))return;if(NET.dead){if(NET.dead==='signin'||NET.dead==='slow_signin')location.href='/api/auth/google/start?return='+encodeURIComponent(location.pathname);else location.reload();return}NET.downAt=Date.now();NET.room&&NET.room.reconnect&&NET.room.reconnect();drawNetPill()})}if(el.innerHTML!==h)el.innerHTML=h;document.body.classList.toggle('netdown',NET.connected===false||!!NET.dead)}
+setInterval(()=>{if(NET.mode&&NET.srv&&(NET.connected===false||NET.pending||$('netpill')))drawNetPill()},1000);
+function render(){requestAnimationFrame(fitScores);drawNetPill();
  if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Market restocked: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
  if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
  if(S.phase==='setup'){showHome(ui.home);return}
@@ -706,9 +723,11 @@ function render(){requestAnimationFrame(fitScores);
  document.body.dataset.era=m.era||'dmd';
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
- $('ohead').textContent=watching?`${cp.name}'s objectives`:'Your objectives';
+ // your own board stays put on other players' turns (spectators still follow the player up)
+ const showOther=watching&&(NET.spec||!S.players.includes(me));
+ $('ohead').textContent=showOther?`${cp.name}'s objectives`:'Your objectives';
  $('oprog').textContent=`${nDone}/7 done \u00b7 full sets only`;
- if(watching){const keepH=cp.hand;cp.hand=[];H($('objs')).innerHTML=objectivesHtml(cp);cp.hand=keepH}else H($('objs')).innerHTML=objectivesHtml(me);
+ if(showOther){const keepH=cp.hand;cp.hand=[];H($('objs')).innerHTML=objectivesHtml(cp);cp.hand=keepH}else H($('objs')).innerHTML=objectivesHtml(me);
  // steps + coach line
  let step=0;if(myTurn)step=S.takes>0?1:(S.drained||S.tiltWait||S.trim)?3:2;
  const drawing=myTurn&&S.takes>0&&S.phase==='play'&&!S.lzAsk;$('app').classList.toggle('drawing',drawing);
@@ -870,28 +889,48 @@ let ROOM_P=null;
 const SRV_URL=/(^|\.)flippergames\.ca$/.test(location.hostname)?`wss://${location.host}/api/league-night`:((import.meta.env&&import.meta.env.VITE_SERVER)||'');
 function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)=>{
  const code=name.replace(/^ln-/,'').toUpperCase();
- let ws=null,hostPr=null,closed=false,tries=0,pingT=0,settled=false;const myPr={},peersH=[],connH=[],emoH=[];const wantPub=!!NET.pubWant,wantSolo=NET.soloWant||null,wantDaily=!!NET.dailyWant,wantSlow=NET.slowWant||0;
+ let ws=null,hostPr=null,closed=false,tries=0,pingT=0,retryT=0,joinT=0,settled=false,lastMsgAt=Date.now();
+ const myPr={},peersH=[],connH=[],emoH=[],failH=[],cmdQ=[];
+ const wantPub=!!NET.pubWant,wantSolo=NET.soloWant||null,wantDaily=!!NET.dailyWant,wantSlow=NET.slowWant||0;
  const peers=()=>{const a=[{peer:'me',isMe:true,presence:myPr}];if(hostPr)a.push({peer:'srv',isMe:false,presence:hostPr});return a};
  const emit=()=>{const ps=peers();peersH.forEach(h=>{try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}})};
- const conn=c=>connH.forEach(h=>{try{h(c)}catch(e){}});
- const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+ let isUp=false;const conn=c=>{if(isUp===c)return;isUp=c;connH.forEach(h=>{try{h(c)}catch(e){}})};
+ const send=o=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true}return false};
+ const stop=()=>{closed=true;clearInterval(pingT);clearTimeout(retryT);clearTimeout(joinT);document.removeEventListener('visibilitychange',onVis);removeEventListener('online',onOnline)};
+ const fail=(code)=>{stop();try{ws&&ws.close()}catch(e){}if(!settled){settled=true;reject({code})}else{conn(false);failH.forEach(h=>{try{h(code)}catch(e){}})}};
  const api={name,presence:async patch=>{for(const k in patch){if(patch[k]===null)delete myPr[k];else myPr[k]=patch[k]}send({t:'pr',p:myPr})},
-  peers,onPeers:h=>{peersH.push(h);if(hostPr)setTimeout(()=>{const ps=peers();try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}},0);return()=>{}},onConnection:h=>{connH.push(h);return()=>{}},connected:()=>!!ws&&ws.readyState===1,
-  cmd:o=>send(o),onEmote:h=>{emoH.push(h)},leave:async()=>{closed=true;clearInterval(pingT);try{ws&&ws.close()}catch(e){}},
-  resync:()=>{if(ws&&ws.readyState===1)send({t:'pr',p:myPr});else if(!closed&&(!ws||ws.readyState>1))open()},reconnect:()=>{if(closed)return;const old=ws;if(old){old.onclose=null;old.onmessage=null;old.onopen=null;try{old.close()}catch(e){}}clearInterval(pingT);ws=null;open()},lastMsg:()=>lastMsgAt};
- let lastMsgAt=Date.now();
- const open=()=>{if(closed)return;let opened=false;
-  try{ws=new WebSocket(SRV_URL.replace(/^http/,'ws')+'/room/'+encodeURIComponent(code))}catch(e){if(!settled){settled=true;reject({code:'network'})}return}
-  ws.onopen=()=>{opened=true;tries=0;send({t:'pr',p:Object.assign({own:asHost&&!settled?1:0,pub:asHost&&!settled&&wantPub?1:0},asHost&&!settled&&wantSolo?{solo:wantSolo}:{},asHost&&!settled&&wantDaily?{daily:1}:{},asHost&&!settled&&wantSlow?{slow:{hrs:wantSlow}}:{},{speed:SET.speed},myPr)});conn(true);clearInterval(pingT);pingT=setInterval(()=>{if(Date.now()-lastMsgAt>45000){api.reconnect();return}send({t:'ping'})},15000)};
-  ws.onmessage=e=>{lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
-   if(m.t==='err'){closed=true;if(!settled){settled=true;reject({code:m.code||'error'})}return}
-   if(m.t==='closed'){closed=true;try{ws.close()}catch(_){}setTimeout(lobbyClosed,0);return}
+  peers,onPeers:h=>{peersH.push(h);if(hostPr)setTimeout(()=>{const ps=peers();try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}},0);return()=>{}},
+  onConnection:h=>{connH.push(h);return()=>{}},onFail:h=>{failH.push(h)},connected:()=>!!ws&&ws.readyState===1,
+  // commands (start, next, again, back, leave, cover) wait for the socket; 'leave' is also fine to lose
+  cmd:o=>{if(!send(o)){cmdQ.push(o);if(cmdQ.length>8)cmdQ.shift();api.resync()}},
+  onEmote:h=>{emoH.push(h)},leave:async()=>{stop();try{ws&&ws.close(1000)}catch(e){}},
+  resync:()=>{if(ws&&ws.readyState===1)send({t:'pr',p:myPr});else open()},
+  reconnect:()=>{if(closed)return;drop();conn(false);open()},lastMsg:()=>lastMsgAt};
+ // forget the current socket completely, so its late events can't touch anything
+ const drop=()=>{const old=ws;ws=null;clearInterval(pingT);if(old){old.onclose=old.onmessage=old.onopen=old.onerror=null;try{old.close()}catch(e){}}};
+ const later=()=>{clearTimeout(retryT);if(closed)return;const ms=Math.min(8000,500*2**tries++)*(0.75+Math.random()*0.5);retryT=setTimeout(open,ms)};
+ function open(){
+  if(closed)return;if(ws&&ws.readyState<=1)return; // one socket at a time
+  clearTimeout(retryT);let opened=false,me;
+  try{me=ws=new WebSocket(SRV_URL.replace(/^http/,'ws')+'/room/'+encodeURIComponent(code))}catch(e){if(!settled)fail('network');else later();return}
+  me.onopen=()=>{if(ws!==me)return;opened=true;tries=0;lastMsgAt=Date.now();
+   send({t:'pr',p:Object.assign({own:asHost&&!settled?1:0,pub:asHost&&!settled&&wantPub?1:0},asHost&&!settled&&wantSolo?{solo:wantSolo}:{},asHost&&!settled&&wantDaily?{daily:1}:{},asHost&&!settled&&wantSlow?{slow:{hrs:wantSlow}}:{},{speed:SET.speed},myPr)});
+   while(cmdQ.length)send(cmdQ.shift());
+   conn(true);clearInterval(pingT);pingT=setInterval(()=>{if(ws!==me)return;if(Date.now()-lastMsgAt>25000){api.reconnect();return}send({t:'ping'})},10000)};
+  me.onmessage=e=>{if(ws!==me)return;lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
+   if(m.t==='err'){fail(m.code||'error');return}
+   if(m.t==='closed'){stop();try{me.close()}catch(_){}setTimeout(lobbyClosed,0);return}
    if(m.t==='emo'){emoH.forEach(h=>{try{h(m.p)}catch(_){}});return}
-   if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;resolve(api)}emit()}};
-  ws.onclose=()=>{clearInterval(pingT);if(!opened&&!settled){settled=true;reject({code:'network'});return}if(closed)return;conn(false);setTimeout(open,Math.min(8000,500*2**tries++))}};
+   if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;clearTimeout(joinT);resolve(api)}emit()}};
+  me.onclose=()=>{if(ws!==me)return;ws=null;clearInterval(pingT);if(!opened&&!settled){fail('network');return}if(closed)return;conn(false);later()};
+ }
+ // back to the tab: check the line at once (a socket can look open after the phone slept or changed networks)
+ function onVis(){if(document.visibilityState!=='visible'||closed)return;if(!ws||ws.readyState>1){tries=0;open();return}const t=Date.now();send({t:'ping'});setTimeout(()=>{if(!closed&&lastMsgAt<t)api.reconnect()},1500)}
+ function onOnline(){if(closed)return;tries=0;api.reconnect()} // wifi <-> cellular: the old socket is usually dead
+ document.addEventListener('visibilitychange',onVis);addEventListener('online',onOnline);
  // the first message must carry who we are: netConnect sets it right after join, so send it on open
  myPr.ln=1;myPr.r='g';myPr.id=NET.myId;myPr.nm=NET.myName;myPr.q=[];if(NET.spec)myPr.spec=1;
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||closed)return;if(!ws||ws.readyState>1){open();return}const t=Date.now();send({t:'ping'});setTimeout(()=>{if(!closed&&lastMsgAt<t)api.reconnect()},1500)});
+ joinT=setTimeout(()=>{if(!settled)fail('network')},15000); // never sit on "Connecting..." for ever
  open()})}}
 function getRoomApi(){if(SRV_URL)return Promise.resolve(serverRoomApi());if(ROOM_P)return ROOM_P;
  ROOM_P=(async()=>{const pr=peerRoomApi();if(pr&&!IN_CLAUDE)return pr;
@@ -916,11 +955,14 @@ async function netConnect(code,asHost,resume,opts){
   if(opts.orHost&&e&&(e.code==='no_host'||e.code==='code_taken')){asHost=e.code==='no_host';continue}
   if(asHost&&e&&e.code==='code_taken'){code=genCode();continue}NET.fail=true;NET.failCode=e&&e.code;netStatus('');return false}}
  if(!r){NET.fail=true;NET.failCode='code_taken';netStatus('');return false}
- NET.room=r;NET.code=code;NET.srv=!!SRV_URL;NET.mode=asHost&&!NET.srv?'host':'guest';NET.fail=false;wakeOn();
+ NET.room=r;NET.code=code;NET.srv=!!SRV_URL;NET.connected=r.connected?r.connected():true;NET.dead=null;NET.downAt=0;ui.netHold=0;NET.mode=asHost&&!NET.srv?'host':'guest';NET.fail=false;wakeOn();
  if(NET.mode==='guest'&&!NET.spec)store.set('ln_guest',{code,ts:Date.now(),solo:!!(opts.solo||opts.daily)});
  if(r.onEmote)r.onEmote(showEmote);
  r.onPeers(netOnPeers,e=>{NET.status='Connection lost ('+(e&&e.code||'error')+').';toast('Online connection lost')});
- r.onConnection(c=>{NET.connected=c;if(S.phase!=='setup')render();if(!c&&NET.mode==='guest'&&S.phase!=='setup')NET.status='Reconnecting\u2026'});
+ r.onConnection(c=>{const was=NET.connected;NET.connected=c;if(!c){if(!NET.downAt)NET.downAt=Date.now()}else{if(was===false&&NET.downAt&&Date.now()-NET.downAt>3000)toast('Back online');NET.downAt=0;NET.dead=null;ui.netHold=0}if(S.phase!=='setup')render();if(!c&&NET.mode==='guest'&&S.phase!=='setup')NET.status='Reconnecting\u2026'});
+ if(r.onFail)r.onFail(code=>{NET.connected=false;NET.dead=code||'error';
+  const msg=code==='no_host'?'This lobby has closed.':code==='signin'||code==='slow_signin'?'Sign in again to keep playing this game.':'Lost the game server.';
+  if(S.phase==='setup'){netLeave(true);NET.fail=true;NET.failCode=code;toast(msg);showHome('online')}else{toast(msg);render()}});
  if(NET.mode==='host'){if(!resume)netHostPresence()}else{NET.q=[];NET.seq=0;r.presence({ln:1,r:'g',id:NET.myId,nm:NET.myName,q:[]}).catch(()=>{});
   setTimeout(()=>{if(NET.mode==='guest'&&!NET.hostSeen)netStatus('No host found with code '+code+' yet. Check the code, or wait for your friend to open their game.')},9000)}
  netStatus(NET.mode==='host'||NET.srv?'':'Looking for the host\u2026');return true}
@@ -947,9 +989,13 @@ function netOnPeers(ch){
  // guest
  const h=peers.find(p=>!p.isMe&&p.presence&&p.presence.r==='h');
  if(!h){if(NET.hostSeen&&!NET.hostGoneT)NET.hostGoneT=setTimeout(()=>{toast('The host left the game');NET.hostGone=true;if(S.phase==='setup')netStatus('The host left.');else render()},20000);return}
- clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;NET.lobOwner=pr.own||null;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
+ clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
- const ack=pr.ak&&pr.ak[NET.myId]||0;NET.q=NET.q.filter(a=>a.n>ack);if(ack>=NET.seq)NET.pending=false;
+ const ack=pr.ak&&pr.ak[NET.myId]||0;
+ // after a refresh this phone starts counting taps from 0, but the server remembers the last tap it took from us:
+ // pick up its count so new taps aren't thrown away as old ones, and renumber anything still waiting to go
+ if(ack>NET.seq){const pend=NET.q.filter(a=>a.n<=NET.seq);NET.seq=ack;NET.q=[];for(const a of pend){NET.seq++;NET.q.push({...a,n:NET.seq})}if(NET.q.length)NET.room.presence({q:NET.q}).catch(()=>{})}
+ NET.q=NET.q.filter(a=>a.n>ack);if(ack>=NET.seq)NET.pending=false;
  if(pr.st&&pr.v!==NET.v){
   NET.v=pr.v;const keepSel=S.sel&&S.phase==='play'&&!NET.pending?S.sel:[];
   const ns=decS(pr.st);if(ns.deckN!=null)ns.deck=Array(ns.deckN).fill('?');(ns.players||[]).forEach(q=>{if(q.handN!=null)q.hand=Array(q.handN).fill('?')});const mineNow=ns.players&&ns.players[ns.cur]&&ns.players[ns.cur].pid===NET.myId;
@@ -972,9 +1018,9 @@ function act(f,...x){
   if(NET.spec)return;
   if(NET.hostGone||NET.spec)return;{const sig=f+JSON.stringify(x||[]);if(sig===NET.lastSig&&Date.now()-NET.lastAt<180)return;
    // the same tap again while the first is still on its way: don't queue a second one, just nudge the line
-   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
+   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if((NET.connected===false||NET.pending&&Date.now()-NET.pendAt>3000)&&NET.q.length){NET.room.resync&&NET.room.resync();ui.netHold=Date.now();render();return}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});NET.retried=0;render();
-  setTimeout(()=>{if(NET.pending&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
+  setTimeout(()=>{if(NET.pending&&NET.connected!==false&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
  const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;if(S.dlog&&S.phase==='play'){if(S.dlog.length<6000)S.dlog.push(x.length?[f,x]:[f]);applyAction(p,f,x)}else DO[f](p,...x);S.sel=[];render();if(S.dlog&&S.phase==='over')dailySubmit()}
 // long-press shouldn't open the phone's copy / look-up menu on game pieces
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
@@ -1000,11 +1046,16 @@ function savedOnline(){const g=store.get('ln_host',null),h=g&&Date.now()-g.ts<4*
 async function netResumeHost(){const g=savedOnline().host;if(!g)return;ROOM_RESUME=true;NET.status='Re-opening your game\u2026 (this can take up to a minute)';
  const ok=await netConnect(g.code,true,true);ROOM_RESUME=false;if(!ok)return;setS(g.S);S.log=[];NET.ack=g.ack||{};ui.recSeen=S.lastRec?S.lastRec.n:0;ui.modal=null;$('home').hidden=true;render();toast('Game re-opened. Friends reconnect on their own.');
  if(S.phase==='play'&&cur().bot)schedule(botStep,700)}
+// the host picks how many machines tonight (1, 3 or 5) and, if they like, which ones; the rest are random
+function lobPickHtml(){const nm=ui.netNm||3,ms=(ui.netMs||[]).filter(i=>M[i]);
+ return `<p class="sub" style="margin:6px 0 0">How many machines?</p><div class="seg">${[1,3,5].map(n=>`<button class="${nm===n?'on':''}" data-nnm="${n}">${n}</button>`).join('')}</div>
+ <p class="sub" style="margin:6px 0 0">Machines <small>${ms.length?`${ms.length} of ${nm} picked${ms.length<nm?', the rest are random':''}`:'random, or tap to pick'}</small></p>
+ <div class="lobms">${M.map((m,i)=>{const k=ms.indexOf(i);return `<button class="${k>=0?'on':''}" data-nms="${i}" ${k<0&&ms.length>=nm?'disabled':''}>${k>=0?`<i>${k+1}</i>`:''}${esc(m.name)}</button>`}).join('')}</div>`}
 function netStart(){
  const lob=netLobbyPlayers();const nb=Math.min(ui.netBots,4-lob.length);
  newGame(lob.map(p=>p.nm),nb);lob.forEach((p,i)=>{S.players[i].pid=p.id});NET.ack={};render()}
 function netLeave(keep){
- const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}Object.assign(NET,{slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
+ const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}Object.assign(NET,{dead:null,downAt:0,connected:undefined,slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
  if(r)r.leave().catch(()=>{})}
 function netShare(){
  const link=SELF_HOSTED?`${NET_URL}#join=${NET.code}`:NET_URL;const txt=SELF_HOSTED?`Join my League Night pinball game! ${link} (code ${NET.code})`:`Join my League Night pinball game! Open ${link} , tap Play online, then enter code ${NET.code}`;
@@ -1052,6 +1103,7 @@ function lobbyHtml(){
   <div class="lobby">${lob.map((p,i)=>`<div class="lp"><span class="dot" style="background:${PCOL[i]}"></span>${esc(p.nm)}${p.id===NET.myId?' <small>you</small>':''}</div>`).join('')}${lob.length<2?'<div class="lp wait">Waiting for '+(NET.pub?'players':'friends')+' to join\u2026</div>':''}</div>
   <p class="foot rk">${NET.slow?'Take-your-time games aren\u2019t ranked.':ui.netBots?'Bots make this game unranked.':lob.length>=2?'Ranked game: counts for leaderboards and leagues.':'Ranked when 2+ people play with no bots.'}</p>
   <p class="sub" style="margin:6px 0 0">Add bots?</p><div class="seg">${[0,1,2,3].map(n=>`<button class="${ui.netBots===n?'on':''}" data-nb="${n}" ${n>maxB?'disabled':''}>${n}</button>`).join('')}</div>
+  ${lobPickHtml()}
   <button class="hb pri" data-h="netstart" ${lob.length+ui.netBots<2?'disabled':''}>Start the night<small>${lob.length+ui.netBots} players</small></button>
   ${NET.slow?'<button class="hb" data-h="netback">Back to the menu<small>the lobby stays open</small></button><button class="linkb danger" data-h="lobclose">Close this lobby</button>':'<button class="hb" data-h="netback">Cancel</button>'}<p class="foot">The game runs on the League Night server, so it keeps going even if a phone sleeps.${NET.status?' '+esc(NET.status):''}</p></div>`}
  if(NET.mode==='guest'){const lob=NET.lobby||[];
@@ -1234,6 +1286,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='lgleave'){if(!confirm('Leave this league?'))return;acctPost('/api/league/leave',{slug:ui.lgSlug}).then(()=>{socialLoad();openLeague(ui.lgSlug)});return}
  if(a==='lgtable'){joinTable(b.dataset.code,{orHost:true});return}
  if(a==='close'){ui.modal=null;showModal();if(S.phase!=='setup')render()}
+ else if(a==='mboard'){openBoard(b.dataset.k)}
  else if(a==='recapok'){act('recapok')}
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
@@ -1256,6 +1309,8 @@ $('home').addEventListener('change',e=>{const t=e.target;if(t.dataset.ed==='bx'&
 $('home').addEventListener('click',e=>{
  const hb=e.target.closest('[data-hb]');if(hb){ui.homeBots=+hb.dataset.hb;showHome(ui.home==='bots'?'bots':'play');return}
  const pb=e.target.closest('[data-pb]');if(pb){ui.passBots=+pb.dataset.pb;showHome('pass');return}
+ const nn=e.target.closest('[data-nnm]');if(nn){ui.netNm=+nn.dataset.nnm;ui.netMs=(ui.netMs||[]).slice(0,ui.netNm);showHome('lobby');return}
+ const nms=e.target.closest('[data-nms]');if(nms&&!nms.disabled){const i=+nms.dataset.nms,l=ui.netMs=ui.netMs||[];const k=l.indexOf(i);if(k>=0)l.splice(k,1);else if(l.length<(ui.netNm||3))l.push(i);showHome('lobby');return}
  const nb=e.target.closest('[data-nb]');if(nb){ui.netBots=+nb.dataset.nb;if(NET.srv&&NET.room)NET.room.cmd({t:'bots',n:ui.netBots});showHome('lobby');netSync();return}
  const eb=e.target.closest('[data-ed]');if(eb&&ui.home==='editor'){if(eb.dataset.ed==='bx')return;edClick(eb);return}
  const b=e.target.closest('[data-h]');if(!b)return;const a=b.dataset.h;snd('click');
@@ -1282,7 +1337,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='nethost'||a==='netjoin'){const nm=cleanName($('netName').value);if(!nm){toast('Enter your name first');$('netName').focus();return}NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
   if(a==='nethost'){if(ui.slowHrs&&SITE&&SRV_URL){if(!ACCT.signedIn){toast('Sign in on the home screen to host a take-your-time game');return}NET.slowWant=ui.slowHrs;if(PUSH.ok&&!PUSH.on)pushEnable()}netConnect(genCode(),true)}else{const c=($('netCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<3){toast('Enter the game code');$('netCode').focus();return}NET.code=c;netConnect(c,false)}}
  else if(a==='netshare')netShare();
- else if(a==='netstart'){if(NET.srv&&NET.room){NET.room.cmd({t:'start',bots:ui.netBots})}else if(NET.mode==='host'&&netLobbyPlayers().length+ui.netBots>=2)netStart()}
+ else if(a==='netstart'){if(NET.srv&&NET.room){NET.room.cmd({t:'start',bots:ui.netBots,nm:ui.netNm||3,ms:(ui.netMs||[]).slice(0,ui.netNm||3)})}else if(NET.mode==='host'&&netLobbyPlayers().length+ui.netBots>=2)netStart()}
  else if(a==='netback'){netLeave();NET.fail=false;showHome('online')}
  else if(a==='tuttoggle'){SET.tutDone=!SET.tutDone;saveSet();showHome('main')}
  else if(a==='startbots'){if(!startServerSolo(ui.homeBots))newGame(['You'],ui.homeBots)}
@@ -1321,6 +1376,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='acctname'){const n=prompt('Your name (shown to other players)',ACCT.user?ACCT.user.name:'');if(n&&n.trim())acctPost('/api/me/name',{name:n}).then(j=>{if(j.user){ACCT.user=j.user;NET.myName=j.user.name;store.set('ln_name',j.user.name);toast('Name changed');showHome('main')}})}
  else if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;showHome('main')})}}
  else if(a==='iostip'){SET.iosTipOff=true;saveSet();showHome('main')}
+ else if(a==='mboard'){openBoard(b.dataset.k);return}
  else if(a==='leaders'){ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard').then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};showModal()})}
  else if(a==='collection'){ui.ms=null;ui.modal='collection';showModal();if(ACCT.signedIn)fetch('/api/me/stats',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.ms=j;(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL);if(ui.modal==='collection')showModal()}).catch(()=>{})}
  else if(a==='rules'||a==='settings'||a==='stats'||a==='changes'){ui.modal=a;showModal()}});
@@ -1331,7 +1387,7 @@ const ACCT={signedIn:false,user:null,google:false,checked:false};
 function acctApply(){if(ACCT.signedIn&&ACCT.user){NET.myId='u'+ACCT.user.id;if(!NET.myName||NET.myName===store.get('ln_name',''))NET.myName=ACCT.user.name}}
 function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();if(!j.signedIn&&store.get('ln_fpend',''))setTimeout(friendPending,800);syncCollectibles();socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
   try{const q=new URLSearchParams(location.search);const r=q.get('signin');if(r){q.delete('signin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);toast(r==='ok'&&ACCT.signedIn?`Signed in as ${ACCT.user.name}`:'Sign-in didn\u2019t work. Try again?')}}catch(e){}
-  if(!$('home').hidden)showHome(ui.home||'main')}).catch(()=>{})}
+  if(!$('home').hidden)showHome(ui.home||'main');if(ACCT.signedIn)loadSlow()}).catch(()=>{})}
 function acctHtml(){if(!SITE||!ACCT.checked||!ACCT.google&&!ACCT.signedIn)return '';
  if(ACCT.signedIn)return `<div class="acct">Signed in as <b>${esc(ACCT.user.name)}</b> \u00b7 <button class="lnk" data-h="acctname">Change name</button> \u00b7 <button class="lnk" data-h="signout">Sign out</button></div>`;
  return `<button class="instb gsign" data-h="signin"><span class="gg">G</span>Sign in with Google<small>Optional. Keeps your name and lets you rejoin games from any phone.</small></button>`}
@@ -1343,6 +1399,30 @@ function devId(){const d=store.get('ln_pid','');return /^p[a-z0-9]+$/.test(d)?d:
 function track(t,d){if(!SITE||ui.mini)return;EVQ.push({t,d:d||{}});if(EVQ.length>=20)flushEv();else if(!EVT)EVT=setTimeout(flushEv,8000)}
 function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const body=JSON.stringify({dev:devId(),v:APP_V,events:EVQ.splice(0,40)});
  try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+// ---- every finished game's score per machine, kept on this device (works offline and in the artifact)
+function histAll(){return store.get('ln_hist',{})||{}}
+function histAdd(mn,e){const h=histAll();const l=h[mn]=h[mn]||[];l.unshift({...e,t:Date.now()});if(l.length>30)l.length=30;store.set('ln_hist',h)}
+function openBoard(mn){ui.mbName=mn;ui.mb=null;ui.modal='mboard';showModal();if(!SITE)return;
+ fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.mb=j;if(ui.modal==='mboard')showModal()}).catch(()=>{ui.mb={err:1};if(ui.modal==='mboard')showModal()})}
+function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=>!b||x.s>b.s?x:b,null);
+ const day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});const ML={tour:'City Tour',solo:'vs bots',pass:'pass & play',online:'online',ranked:'ranked',daily:'daily'};
+ const ini=n=>esc(String(n||'???').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase().padEnd(3,'.'));
+ // the machine's own high score display: grand champion, then high scores 1 to 4, then the rest of the top 10
+ const M2=ui.mb;let disp;
+ if(!SITE)disp=`<div class="hsd"><div class="hsl">HIGH SCORES</div><div class="hsm">Sign-in boards live on flippergames.ca</div></div>`;
+ else if(!M2)disp=`<div class="hsd"><div class="hsl">HIGH SCORES</div><div class="hsm blink">LOADING\u2026</div></div>`;
+ else if(M2.err)disp=`<div class="hsd"><div class="hsl">HIGH SCORES</div><div class="hsm">NO CONNECTION</div></div>`;
+ else if(!M2.top||!M2.top.length)disp=`<div class="hsd"><div class="hsl">GRAND CHAMPION</div><div class="hsm">YOUR NAME HERE</div><div class="hss">be the first on the board</div></div>`;
+ else{const T=M2.top,g=T[0];
+  disp=`<div class="hsd"><div class="hsl">GRAND CHAMPION</div><div class="hsg${g.me?' me':''}"><b>${ini(g.name)}</b><span>${PF(g.score,mn)}</span></div><div class="hsn">${esc(g.name)} \u00b7 ${day(g.ts)}</div>
+   ${T.length>1?`<div class="hsl">HIGHEST SCORES</div>${T.slice(1,5).map((r,i)=>`<div class="hsr${r.me?' me':''}"><em>${i+1}</em><b>${ini(r.name)}</b><span>${PF(r.score,mn)}</span></div>`).join('')}`:''}
+   ${T.length>5?`<div class="hsrest">${T.slice(5).map((r,i)=>`<div class="hsr sm${r.me?' me':''}"><em>${i+5}</em><b>${ini(r.name)}</b><span>${PF(r.score,mn)}</span></div>`).join('')}</div>`:''}</div>
+   <div class="hsnames">${T.map((r,i)=>`<span${r.me?' class="me"':''}>${i?i:'GC'} ${esc(r.name)}</span>`).join('')}</div>
+   ${M2.rank&&M2.rank>T.length?`<p class="lbnote">You're #${M2.rank} of ${M2.of} on this machine.</p>`:''}${!ACCT.signedIn?'<p class="lbnote">Sign in to put your initials on the board. Guest scores stay on this device.</p>':''}`}
+ const mine=l.length?`<div class="mbbest"><small>YOUR BEST</small><b>${PF(best.s,mn)}</b><span>${day(best.t)}${best.pl?' \u00b7 '+['','1st','2nd','3rd','4th'][best.pl]+' of '+best.n:''}</span></div>
+  <div class="rsub">Your last ${Math.min(l.length,10)} game${l.length>1?'s':''}</div><div class="rboard sm">${l.slice(0,10).map(x=>`<div class="rrow${x===best?' me':''}"><span class="rpl">${x.pl||''}</span><span class="rnm">${day(x.t)} <small>${esc(ML[x.m]||x.m||'')}${x.who?' \u00b7 '+esc(x.who):''}</small></span><span class="rsc">${PF(x.s,mn)}</span></div>`).join('')}</div>`
+  :'<p class="lbnote">You haven\u2019t played this machine on this device yet. Your scores show up here after each game.</p>';
+ return{k:'mboard'+(M2?1:0),h:`<div class="bh rhd"><small>HIGH SCORES</small>${esc(mn)}<button data-a="close">Close</button></div><div class="bb">${disp}${mine}</div>`}}
 function postResult(r){if(!SITE)return;try{fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})})}catch(e){}}
 const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
 const PLAY_BOTS_ONLINE=false;
@@ -1371,7 +1451,7 @@ function statsWatch(){
  const r=S.lastRec;if(r&&r.n!==ui.seenRec){ui.seenRec=r.n;const p=S.players[r.pi];if(p&&localHumans().includes(p))track('ball',{machine:r.mname,ball:r.ball,score:r.obj.reduce((a,x)=>a+x.p,0)+(r.bonus||0),bonus:r.bonus||0,tilt:r.tilt?1:0,objs:r.obj.map(x=>x.id).filter(Boolean),mode:gameMode()})}
  // a machine just ended
  if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=mach().name;
-  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;if(!NET.mode&&!S.tour)postResult({kind:'machine',mode:gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
+  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;histAdd(mname,{s:p.ms,pl:rr.place,n:S.players.length,m:S.tour?'tour':gameMode(),who:localHumans().length>1?p.name:''});if(!NET.mode&&!S.daily)postResult({kind:'machine',mode:S.tour?'tour':gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
    localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode&&!S.tour)postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
    if(NET.mode&&localHumans().length)gotCollectibles(['online']);
@@ -1425,7 +1505,8 @@ function pushHtml(){if(!SITE||!ACCT.signedIn)return '';
  if(!pushSupported())return isIOS()&&!isStandalone()?'<p class="lbnote pushn">To get notified about invites on iPhone, add League Night to your home screen first (Share, then Add to Home Screen) and open it from there.</p>':'';
  return PUSH.on?`<p class="lbnote pushn">\u{1F514} Notifications are on. <button class="linkb inl" data-a="pushoff">Turn off</button></p>`:`<div class="pushc"><span>\u{1F514} Get a notification when a friend invites you or sends a request</span><button class="fbtn pri" data-a="pushon">Turn on</button></div>`}
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.t==='open'){const u=new URL(e.data.url);openFromUrl(u.searchParams)}})}catch(e){}
-function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){joinTable(j.toUpperCase());return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
+async function acctReady(ms=4000){const t=Date.now();while(SITE&&!ACCT.checked&&Date.now()-t<ms)await new Promise(r=>setTimeout(r,100))}
+function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
 function startServerSolo(bots){if(!PLAY_BOTS_ONLINE||!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // games against bots run on the phone (no network hiccups); flip PLAY_BOTS_ONLINE to send them to the server again
@@ -1866,7 +1947,8 @@ function wallInfo(e,mode){if(!e)return '';const ERAS={em:'Electromechanical',ss:
  const city=e.city?CITIES.find(c=>c.key===e.city):null;
  let act='';if(mode==='try')act=`<button class="hb pri" data-h="${e.tour?'tourplay':'wallplay'}" data-k="${esc(e.key)}">Play this machine</button>`;
  if(mode==='pick'){const inL=(ui.lineup||[]).includes(e.key);act=`<button class="hb pri" data-h="lineadd" data-k="${esc(e.key)}" ${inL||(ui.lineup||[]).length>=3?'disabled':''}>${inL?'In tonight\u2019s lineup':'Add to tonight\u2019s lineup'}</button>`}
- return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}`}
+ const hb=(histAll()[e.name]||[]).reduce((b,x)=>Math.max(b,x.s),0);
+ return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}<button class="linkb mbl" data-h="mboard" data-k="${esc(e.name)}">\u{1F3C6} High scores${hb?' \u00b7 your best '+PF(hb,e.name):''}</button>`}
 // Keep the machine nearest the middle lit, like walking along the wall
 function initWalls(){document.querySelectorAll('.barwall').forEach(w=>{if(w._init)return;w._init=1;const row=w.querySelector('.bwrow'),id=w.dataset.wall,mode=w.dataset.mode;const list=WALL_LISTS[id]?WALL_LISTS[id]():[];
   const pick=()=>{const r=row.getBoundingClientRect(),mid=r.left+r.width/2;let best=0,bd=1e9;row.querySelectorAll('.bwcab').forEach((b,i)=>{const br=b.getBoundingClientRect(),d=Math.abs(br.left+br.width/2-mid);if(d<bd){bd=d;best=i}});
@@ -1991,14 +2073,14 @@ function tourOverModal(){const T=S.tour;if(!T.rec)tourRecord();if(/^cs/.test(T.k
   const nx=over?[]:nightMachines(c,s.night).map(tourMachine);
   const msg=!over?`<p class="tnext">Next: League Night ${s.night+1} on <b>${nx.map(m=>esc(m.name)).join(', ')}</b>.</p>`:s.qual?`<div class="tqual">Season over: you finished ${ord(myPl)} and qualified! Next: the champion match against <b>${esc(RIVALS[c.champ].name)}</b>.</div>`:`<div class="tmiss">Season over: you finished ${ord(myPl)}. Only the top 2 qualify for the champion match. Replay the season to try again.</div>`;
   return{k:'tourover'+n,h:`<div class="bh rhd"><small>${esc(c.venue.toUpperCase())} \u00b7 LEAGUE NIGHT ${n} OF ${c.nights}</small>Night ${n} results</div><div class="bb"><p class="lbnote">${ms.map(m=>esc(m.name)).join(' \u00b7 ')}</p><table class="tres">${rows}</table><div class="rsub">${esc(c.name)} season standings \u00b7 ${s.night}/${c.nights} nights \u00b7 top 2 qualify</div><table class="tres">${st}</table>${msg}
-   <div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+   <button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
  const ch=RIVALS[c.champ],sc=T.score||[0,0];
  if(T.win){const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];
   return{k:'tourwin',h:`<div class="bh twinh">${nx?esc(c.name)+' champion!':'Maritime champion!'}</div><div class="bb twinb">${confettiHtml()}<div class="twon">${trophySvg(k,true,'big')}</div>
    <p class="tbig">You beat <b>${esc(ch.name)}</b> ${sc[0]}\u2013${sc[1]}.</p><p class="lbnote">${nx?`The ${esc(c.name)} trophy is on your shelf. ${esc(tCity(nx).name)} is open: ${esc(tCity(nx).venue)} awaits.`:'You won every city on the tour. The Maritime Championship is open at Flippins: every champion is back for one last night.'}</p>
-   <div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
+   <button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
  return{k:'tourlose',h:`<div class="bh">${esc(ch.name)} keeps the title</div><div class="bb"><div class="tversus sm"><div>${faceSvg('you','big')}<b>${sc[0]} LP</b></div><i>VS</i><div class="tcrown">${faceSvg(c.champ,'big')}<b>${sc[1]} LP</b></div></div>
-  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p><button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
 
 // ---- installable app (PWA)
 let INSTALL=null;
@@ -2010,7 +2092,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={tourTest:k=>startTourMachine(k),objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main')}}

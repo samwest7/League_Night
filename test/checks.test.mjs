@@ -75,3 +75,25 @@ test('a Special on an electromechanical machine scores, with no cards and no wiz
   assert.equal(p.hand.length, 0);
   assert.equal(G.S.warn, 1);
 });
+
+test('a Special marked spc on a solid-state machine scores like a Special, not a wizard', () => {
+  const mi = TOUR_MACHINES.findIndex((m) => m.era === 'ss' && m.obj.some((o) => o.id === 'wz'));
+  const defs = TOUR_MACHINES.map((m, i) => (i === mi ? { ...m, obj: m.obj.map((o) => (o.id === 'wz' ? { ...o, spc: 1 } : o)) } : m));
+  const { p, o } = readyFor(defs, mi, 'wz');
+  assert.equal(G.E.complete(p, o), true);
+  assert.equal(p.hand.length, 0);
+  assert.equal(G.S.warn, 1);
+  assert.equal(G.S.fx.spc, true);
+  assert.equal(G.S.fx.wz, false);
+});
+
+test('a mini-wizard plays like a wizard but keeps the other modes done', () => {
+  const mi = TOUR_MACHINES.findIndex((m) => m.era !== 'em' && m.obj.some((o) => o.id === 'wz'));
+  const defs = TOUR_MACHINES.map((m, i) => (i === mi ? { ...m, obj: m.obj.map((o) => (o.id === 'wz' ? { ...o, mini: 1 } : o)) } : m));
+  const { p, o } = readyFor(defs, mi, 'wz');
+  const doneBefore = Object.keys(p.done).length;
+  assert.equal(G.E.complete(p, o), true);
+  assert.equal(p.hand.length, 3);
+  assert.ok(Object.keys(p.done).length >= doneBefore, 'modes were reset');
+  assert.ok(!p.round, 'a mini-wizard started a new round');
+});

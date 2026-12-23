@@ -179,11 +179,11 @@ function complete(p,o){
  if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===2?'doubled':S.mult===3?'tripled':S.mult+'\u00d7'}!`)}
  const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
  if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;S.mbId=o.id;S.jpBy=S.jpBy||{};S.jpBy[o.id]=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
- const special=!!o.needs&&S.cm.era==='em'; // an old electromechanical machine's Special is just a big score, not a wizard mode
+ const special=isSpecial(o); // an electromechanical machine's Special (or one marked spc, e.g. on solid state) is just a big score, not a wizard mode
  if(o.needs&&!special){if(S.warn)log(`Wizard Mode resets ${p.name}'s warnings`);S.warn=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
  if(special)log(`SPECIAL! ${p.name} lit the Special`);
  // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
- if(o.needs&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
+ if(o.needs&&!o.mini&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs&&!special)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
@@ -352,10 +352,10 @@ export {curVal,SH,SHOTS,ORDER,WARN,BASE_WARN,curShots,COPIES,N_NU,N_LZ,N_RL,HAND
  E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
  const _complete=E.complete;
  E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const w0=S.warn;S.drawn=null;const pfOn=(S.pfx||1)>1,locks0=S.lockBy||[];const r=_complete(p,o);
-  if(r){if(o.hurry||o.hup)p.huTot=(p.huTot||0)+1;if(o.needs){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
+  if(r){if(o.hurry||o.hup)p.huTot=(p.huTot||0)+1;if(o.needs&&!o.mini){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
    if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;if(S.mbId){S.jpBy=S.jpBy||{};S.jpBy[S.mbId]=(S.jpBy[S.mbId]||0)+1}if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx>=3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
   if(r){S.ballRec&&S.ballRec.obj.push({id:o.id,n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
-   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs&&S.cm.era!=='em',spc:!!o.needs&&S.cm.era==='em',bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed,cards:(o.mb&&!S.lockFx)||(o.needs&&S.cm.era!=='em')?(S.drawn||[]).slice():null,had:w0};S.resumed=0;S.drawn=null}
+   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs&&!isSpecial(o),spc:isSpecial(o),bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed,cards:(o.mb&&!S.lockFx)||(o.needs&&!isSpecial(o))?(S.drawn||[]).slice():null,had:w0};S.resumed=0;S.drawn=null}
   return r};
  const _flip=E.flip;
  E.flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;
@@ -431,6 +431,9 @@ export const ACTIONS={
  lzno:p=>{if(S.lzAsk)refuseLazarus(p)},
  recapok:()=>{if(!S.recap)return;S.recap=null;S.recapOk=true;E.finishBall(S.players[S.recapP])}};
 // Apply an action sent by player `pl` (a phone). Returns true if the game changed.
+// a Special scores but isn't a wizard: always on electromechanical machines, and on any objective marked spc (solid-state Specials).
+// A mini-wizard (mini) plays like a wizard but doesn't reset the modes or count as the machine's wizard.
+export const isSpecial=(o:any)=>!!o.needs&&(S.cm.era==='em'||!!o.spc);
 export function applyAction(pl,f,x){
  if(!Object.prototype.hasOwnProperty.call(ACTIONS,f)||S.phase!=='play')return false;x=Array.isArray(x)?x:[];
  if(f==='recapok'){if(!S.recap||S.players[S.recapP]!==pl)return false}

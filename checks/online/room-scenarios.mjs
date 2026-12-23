@@ -1,0 +1,101 @@
+// Room scenarios for online play (lobby refusal, idle on return, stale replay, seat by name, account race,
+// version after restart, Start during a blip). Run by checks/online.mjs, which passes ROOM=<copy of server/room.js>.
+const { Room } = await import(process.env.ROOM);
+const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+function makeRoom(env = {}, stored = null) {
+  const socks = [], store = new Map(stored ? [['d', structuredClone(stored)]] : []);
+  const ctx = {
+    getWebSockets: () => socks.filter((s) => s.readyState !== 3),
+    acceptWebSocket: (s) => socks.push(s),
+    blockConcurrencyWhile: async (f) => f(),
+    storage: { get: async (k) => structuredClone(store.get(k)), put: async (k, v) => { store.set(k, structuredClone(v)); }, setAlarm: async () => {}, deleteAlarm: async () => {} },
+  };
+  const room = new Room(ctx, { IDLE_MS: 600, ...env });
+  room.store = store;
+  room.connect = async (uid = null, code = 'TEST1') => {
+    await room.ready;
+    const s = { readyState: 1, att: null, got: [], serializeAttachment(a) { this.att = structuredClone(a); }, deserializeAttachment() { return structuredClone(this.att); }, send(m) { this.got.push(JSON.parse(m)); }, close() { this.readyState = 3; } };
+    room.ctx.acceptWebSocket(s); s.serializeAttachment({ id: null, nm: '', uid });
+    if (!room.d) room.d = { code, owner: null, lobby: [], bots: 0, S: null, ak: {}, v: 0, fx: null, ts: null, fxN: 0, tsN: 0, awaySince: 0, at: Date.now() };
+    room.kick(); return s;
+  };
+  room.say = (s, o) => room.webSocketMessage(s, JSON.stringify(o));
+  room.drop = (s) => { s.readyState = 3; return room.webSocketClose(s); };
+  room.last = (s) => [...s.got].reverse().find((m) => m.t === 'host');
+  return room;
+}
+const out = (k, ok, msg) => console.log(`${ok ? 'BUG ' : 'ok  '} ${k}: ${msg}`);
+
+// A. lobby: both phones drop, the guest comes back first -> refused with no_host (client then dies silently)
+{
+  const r = makeRoom(); const h = await r.connect(); await r.say(h, { t: 'pr', p: { id: 'phost', nm: 'Host', own: 1, q: [] } });
+  const g = await r.connect(); await r.say(g, { t: 'pr', p: { id: 'pguest', nm: 'Guest', q: [] } });
+  await r.drop(g); await r.drop(h);   // guest's phone sleeps first, then the host's
+  const g2 = await r.connect(); await r.say(g2, { t: 'pr', p: { id: 'pguest', nm: 'Guest', q: [] } });
+  const err = g2.got.find((m) => m.t === 'err');
+  out('A lobby reconnect', !!err, err ? 'guest who was already in the lobby is refused: ' + err.code : 'guest allowed back');
+}
+// B. rejoining on your own turn after more than IDLE_MS away: a bot takes the ball at once
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); await tick(100);
+  const curPid = r.d.S.players[r.d.S.cur].pid; const curS = curPid === 'pa' ? a : b;
+  await r.drop(curS); await tick(900);                      // away longer than IDLE_MS (600 ms in this test)
+  const pre = r.d.S.players.find((x) => x.pid === curPid); console.log('     (while away: idle=' + !!pre.idle + ', awayPid set=' + !!r.d.S.awayPid + ')');
+  const back = await r.connect(); await r.say(back, { t: 'pr', p: { id: curPid, nm: curPid === 'pa' ? 'Ann' : 'Bob', q: [] } });
+  await tick(150);
+  const p = r.d.S.players.find((x) => x.pid === curPid);
+  out('B idle on return', !!(p.idle || p.bot), p.idle ? 'came back and was marked idle straight away (bot plays the ball)' : 'kept the ball');
+}
+// C. old taps replayed into the next game in the same room (ak is reset at start)
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); r.d.ak = { pa: 40 };    // pretend Ann made 40 taps last game
+  r.d.S.phase = 'over'; await r.say(a, { t: 'again' }); await r.say(a, { t: 'start', bots: 0, nm: 1 });
+  // Ann's phone reconnects; its last presence still carries the old game's final taps
+  const S = r.d.S; const annIdx = S.players.findIndex((x) => x.pid === 'pa'); S.cur = annIdx; S.takes = 0;
+  const flips0 = S.flips;
+  const a2 = await r.connect(); await r.say(a2, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: [{ n: 39, f: 'flip' }, { n: 40, f: 'flip' }] } });
+  out('C stale replay', r.d.S.flips > flips0, `old taps n=39,40 applied to the new game: flips ${flips0} -> ${r.d.S.flips}`);
+}
+// D. seat taken by name: a guest named like an offline signed-in player gets their (ranked) seat
+{
+  const r = makeRoom(); const a = await r.connect('u7'); await r.say(a, { t: 'pr', p: { id: 'u7', nm: 'Sam', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); await r.drop(a);
+  const x = await r.connect(null); await r.say(x, { t: 'pr', p: { id: 'pstranger', nm: 'sam', q: [] } });
+  const seat = r.d.S.players.find((p) => p.name === 'Sam');
+  out('D seat by name', seat.pid !== 'u7', `account seat now belongs to ${seat.pid} (ranked result and slow-game list follow the new id)`);
+}
+// E. signed-in player whose phone joins before /api/me answers (p-id + account cookie) -> account seat re-pointed
+{
+  const r = makeRoom(); const a = await r.connect('u9'); await r.say(a, { t: 'pr', p: { id: 'u9', nm: 'Jo', own: 1, q: [] } });
+  const b = await r.connect('u10'); await r.say(b, { t: 'pr', p: { id: 'u10', nm: 'Al', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); await r.drop(a);
+  const a2 = await r.connect('u9'); await r.say(a2, { t: 'pr', p: { id: 'pdevice1', nm: 'Jo', q: [] } });
+  const seat = r.d.S.players.find((p) => p.name === 'Jo');
+  out('E account race', seat.pid !== 'u9', `Jo's seat pid is now ${seat.pid}, although the socket carries account u9`);
+}
+// F. stored v lags the last broadcast by one: after a restart the first state reuses a number the phones already have
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); await tick(120);
+  const seen = r.last(b).p.v; const saved = r.store.get('d').v;
+  const r2 = makeRoom({}, r.store.get('d')); const b2 = await r2.connect(); await r2.say(b2, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } }); await tick(120);
+  const after = r2.last(b2).p.v;
+  out('F v after restart', after === seen, `phone last saw v=${seen}, storage had v=${saved}, first state after restart has v=${after} (a phone that did not reload skips it)`);
+}
+// G. lobby: a guest whose socket is down for a moment when Start is pressed is left out of the game
+{
+  const r = makeRoom(); const h = await r.connect(); await r.say(h, { t: 'pr', p: { id: 'ph', nm: 'Host', own: 1, q: [] } });
+  const g = await r.connect(); await r.say(g, { t: 'pr', p: { id: 'pg', nm: 'Gus', q: [] } });
+  const k = await r.connect(); await r.say(k, { t: 'pr', p: { id: 'pk', nm: 'Kim', q: [] } });
+  await r.drop(g); await r.say(h, { t: 'start', bots: 0, nm: 1 });
+  const g2 = await r.connect(); await r.say(g2, { t: 'pr', p: { id: 'pg', nm: 'Gus', q: [] } });
+  const inGame = r.d.S.players.some((p) => p.pid === 'pg');
+  out('G lobby blip at start', !inGame, inGame ? 'Gus kept his seat' : 'Gus reconnects into a running game he is not in (watcher only)');
+}
+process.exit(0);
