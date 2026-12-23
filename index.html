@@ -687,7 +687,7 @@ body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{displ
 #lane.back{animation:laneBack .4s ease-out}@keyframes laneBack{from{opacity:0;transform:translateY(8px)}}
 .mktfly .cardx{width:100%;margin:0}
 /* ===== big banners: lighter, smaller, and never over the action buttons ===== */
-#fx .hero{inset:0 0 var(--bnB,120px) 0;background:rgba(20,8,6,.38)}#fx .hero div{font-size:34px}#fx .hero small{font-size:15px;margin-top:6px}
+#fx .hero{inset:0 0 var(--bnB,120px) 0;background:rgba(20,8,6,.38)}#fx .hero.quiet{inset:auto;left:50%;transform:translateX(-50%);background:none;display:block;animation:fade .7s ease-in 1.2s forwards;z-index:60;pointer-events:none}#fx .hero.quiet div{font:400 16px/1.1 Bungee,sans-serif;background:rgba(20,8,6,.88);border:1px solid rgba(231,184,74,.45);border-radius:999px;padding:6px 14px;white-space:nowrap;text-shadow:none;box-shadow:0 4px 14px #0008;animation:pop2 .3s ease-out}#fx .hero.quiet i{font:700 11px Barlow,sans-serif;font-style:normal;color:#cbb994;letter-spacing:1px;text-transform:uppercase;margin-right:8px;vertical-align:2px}#fx .hero.quiet small{display:inline;font:600 12px Barlow,sans-serif;margin:0 0 0 8px;color:#e9dfc8}#fx .hero div{font-size:34px}#fx .hero small{font-size:15px;margin-top:6px}
 #fx .bankfx{position:absolute;inset:0 0 var(--bnB,120px) 0;gap:8px;background:radial-gradient(circle,rgba(231,184,74,.22),rgba(15,6,4,.5) 70%)}
 #fx .bankfx .cardx{transform:scale(.8)}
 .dycard .oneball{display:inline-block;align-self:flex-start;font:800 12px/1 'Bungee',system-ui,sans-serif;letter-spacing:1px;font-style:normal;color:#1a0b08;background:#b39dff;border-radius:999px;padding:4px 10px;margin-bottom:4px}

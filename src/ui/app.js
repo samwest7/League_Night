@@ -120,7 +120,7 @@ function turnFx(){if(ui.bonusUntil>Date.now()+40){clearTimeout(ui.turnT);ui.turn
  const d=document.createElement('div');d.className='dmdwarn turnann';d.style.left=(mr.left+mr.width/2-ww/2)+'px';d.style.top=(br.top+5)+'px';d.style.width=ww+'px';d.style.height=(br.height-10)+'px';d.style.setProperty('--pc',p.color||'#e7b84a');
  const mine=NET.mode?p.pid===NET.myId:!p.bot;d.innerHTML=`<b>PLAYER ${S.cur+1}</b><small>${esc(p.name)}${mine&&NET.mode?' (you)':''} \u00b7 ball ${Math.min(p.taken+1,BALLS+3)}</small>`;
  $('fx').appendChild(d);setTimeout(()=>d.remove(),p.bot&&(SET.speed==='fast')?1100:1600)}
-function warnFx(level,bot){const fx=$('fx'),mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box)return;const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9),r={left:mr.left+mr.width/2-ww/2,top:br.top+5,width:ww,height:br.height-10};
+function warnFx(level,bot){if(ui.fxOther)return;const fx=$('fx'),mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box)return;const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9),r={left:mr.left+mr.width/2-ww/2,top:br.top+5,width:ww,height:br.height-10};
  const d=document.createElement('div');d.className='dmdwarn'+(level>=2?' danger':'');d.style.left=r.left+'px';d.style.top=r.top+'px';d.style.width=r.width+'px';d.style.height=r.height+'px';
  d.innerHTML=`<b>${level>=2?'DANGER':'WARNING'}</b><small>${level>=2?'next one tilts':'careful'}</small>`;
  const lw=$('lanewarn');if(lw){lw.textContent=level>=2?'\u26a0 DANGER':'\u26a0 WARNING';lw.className=level>=2?'danger on':'on';clearTimeout(ui.lwT);ui.lwT=setTimeout(()=>{lw.className=lw.className.replace(' on','').replace('on','')},1600)}
@@ -513,8 +513,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.40';
+const APP_V='0.41';
 const CHANGES=[
+ ['0.41','Dec 22',['Bonus multipliers (2\u00d7, 3\u00d7) can only be earned once per ball, even after a wizard mode','On other players\u2019 turns, big moments show as a small line under the scoreboard instead of a full-screen banner','Big scores shrink to fit the scoreboard']],
  ['0.40','Dec 22',['When you collect an objective, the cards you play now fly into its slots, and a Bank shot merges right there','Tour machines score for their era: old EMs in the thousands, Dot Matrix and modern machines in the hundreds of millions']],
  ['0.39','Dec 22',['Fixed: big banners now really stop above your Flip and End ball buttons','Fixed: a crash in the end-of-ball bonus count after a tilt','Behind the scenes: every update now passes automatic checks before it goes live']],
  ['0.38','Dec 22',['Take-your-time lobbies: the host can close a lobby, and finished games or lobbies can be removed from Your games with \u2715']],
@@ -650,26 +651,36 @@ function renderCoach(){
 
 // ---- effects
 function burstAt(el,pts){const fx=$('fx');const r=el?el.zRect():{left:VW()/2-20,top:VH()/3,width:40,height:20};const cx=r.left+r.width/2,cy=r.top+r.height/2;
- for(let i=0;i<12;i++){const s=document.createElement('span');s.className='coinp';const a=Math.PI*2*i/12,d=50+Math.random()*40;s.style.left=cx+'px';s.style.top=cy+'px';s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');fx.appendChild(s);setTimeout(()=>s.remove(),900)}
+ const nC=ui.fxOther?0:12;for(let i=0;i<nC;i++){const s=document.createElement('span');s.className='coinp';const a=Math.PI*2*i/12,d=50+Math.random()*40;s.style.left=cx+'px';s.style.top=cy+'px';s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');fx.appendChild(s);setTimeout(()=>s.remove(),900)}
  if(pts){const f=document.createElement('span');f.className='floatpts';f.textContent='+'+PK(pts);f.style.left=cx-20+'px';f.style.top=cy-20+'px';fx.appendChild(f);setTimeout(()=>f.remove(),1100)}}
 // banners stop above the action buttons; if the buttons can't be measured right now (between turns), keep the last room or a safe default
 function bannerRoom(){const fx=$('fx');if(!fx)return;try{const a=document.querySelector('#app .actions');const ar=a&&a.offsetParent!==null?a.zRect():null;if(ar&&ar.height>20){const fr=fx.zRect();ui.bnB=Math.max(0,fr.top+fr.height-ar.top+6)}}catch(e){}fx.style.setProperty('--bnB',(ui.bnB||120)+'px')}
-function hero(text,sub,balls){const fx=$('fx');bannerRoom();const h=document.createElement('div');h.className='hero';h.innerHTML=`<div>${text}${sub?`<small>${sub}</small>`:''}</div>`;fx.appendChild(h);
+function hero(text,sub,balls){const fx=$('fx');
+ if(ui.fxOther){// someone else's turn: a small pill under the scoreboard instead of the full takeover
+  const q=document.createElement('div');q.className='hero quiet';const bb=document.querySelector('.bbx');const top=bb?bb.zRect().bottom+8:90;q.style.top=top+'px';
+  const who=(()=>{try{return esc(cur().name)}catch(e){return''}})();q.innerHTML=`<div>${who?`<i>${who}</i>`:''}${text}${sub?`<small>${sub}</small>`:''}</div>`;
+  fx.querySelectorAll('.hero.quiet').forEach(x=>x.remove());fx.appendChild(q);setTimeout(()=>q.remove(),1900);return}
+ bannerRoom();const h=document.createElement('div');h.className='hero';h.innerHTML=`<div>${text}${sub?`<small>${sub}</small>`:''}</div>`;fx.appendChild(h);
  if(balls)for(let i=0;i<3;i++){const b=document.createElement('span');b.className='ballp';b.style.left=(35+i*15)+'%';b.style.top='70%';['--a','--b','--c','--d'].forEach(v=>b.style.setProperty(v,(Math.random()*160-80)+'px'));b.style.animationDelay=i*.12+'s';fx.appendChild(b);setTimeout(()=>b.remove(),2000)}
  setTimeout(()=>h.remove(),2500)}
 function playFx(){
  const f=S.fx;if(!f)return;S.fx=null;if(NET.mode==='host')NET.fx=Object.assign({},f,{n:++NET.fxn});const quiet=f.bot&&(SET.speed==='instant'||S.skip);if(quiet)return;
- if(f.warn&&!(f.bot&&(SET.speed==='instant'||S.skip)))setTimeout(()=>warnFx(f.warn,f.bot),420);
+ ui.fxOther=!!(f.bot||NET.mode&&((f.pid||cur().pid)!==NET.myId));
+ if(f.warn&&!(f.bot&&(SET.speed==='instant'||S.skip))){const o1=ui.fxOther;setTimeout(()=>{const o0=ui.fxOther;ui.fxOther=o1;try{warnFx(f.warn,f.bot)}finally{ui.fxOther=o0}},420)}
  if(f.t==='flip'){snd('flip');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz(S.warn>=2?[40,60,40]:8)}
 
  else if(f.t==='rl'){snd('rl');rlAnim(f)}
  else if(f.t==='lzr'){snd('saved');rlAnim(f);if(!f.bot)buzz(30)}
  else if(f.t==='saved'){snd('tilt');setTimeout(()=>snd('saved'),380);hero('DEATH SAVE!','Ball saved');const app=$('app');app.classList.remove('nudgeshk','slapshk');void app.offsetWidth;app.classList.add('slapshk');setTimeout(()=>app.classList.remove('slapshk'),700);if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([120,60,90,60,200])}
+ else if(f.t==='danger'&&ui.fxOther){snd('tilt');hero('DANGER','one more warning tilts')}
  else if(f.t==='danger'){snd('tilt');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400);ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}
- else if(f.t==='obj'){const aw=Math.max(0,(ui.objAnimUntil||0)-Date.now());const inPlace=f.bank&&Date.now()-(ui.skipBankFx||0)<4000;setTimeout(()=>{snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
-  const big=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',PK(f.pts)+' \u00b7 ding!');snd('knock')}};
-  const wait=f.bank&&!inPlace?1500:0;if(f.bank&&!inPlace){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big();
+ else if(f.t==='obj'){const oth=ui.fxOther;const aw=Math.max(0,(ui.objAnimUntil||0)-Date.now());const inPlace=f.bank&&Date.now()-(ui.skipBankFx||0)<4000;setTimeout(()=>{snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
+  const big0=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',PK(f.pts)+' \u00b7 ding!');snd('knock')}};
+  const big=()=>{const o0=ui.fxOther;ui.fxOther=oth;try{big0()}finally{ui.fxOther=o0}};
+  if(oth&&f.bank&&!inPlace){ui.fxOther=true;hero('BANK SHOT',esc(SH[f.bank].n)+' \u00d73');ui.fxOther=oth}
+  const wait=f.bank&&!inPlace&&!oth?1500:0;if(f.bank&&!inPlace&&!oth){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big();
   if((f.mb||f.wz)&&(f.cards||f.had))setTimeout(()=>freeCardsFx(f),wait+1500)},aw)}
+ else if(f.t==='tilt'&&ui.fxOther){snd('tilt')}
  else if(f.t==='tilt'){snd('tilt');if(!f.bot&&(!NET.mode||f.pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400)}}
 
 // ---- main render
@@ -678,7 +689,8 @@ function layoutHand(){
  const W=h.clientWidth,cw=62,nat=n*cw+(n-1)*6,step=nat<=W?cw+6:(W-cw)/(n-1),start=(W-(step*(n-1)+cw))/2,mid=(n-1)/2;
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
 function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
-function render(){
+function fitScores(){document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const box=el.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(el.scrollWidth>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
+function render(){requestAnimationFrame(fitScores);
  if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Market restocked: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
  if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
  if(S.phase==='setup'){showHome(ui.home);return}

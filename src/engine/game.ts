@@ -139,6 +139,7 @@ function avail(p,o){
  if(o.jp)return p.mbLeft>0&&(!o.sj||(S.jpBall||0)>=o.sj&&!p.done[o.id]);
  if(p.done[o.id]&&!o.lap&&!o.rep)return false;
  if(o.hurry&&S.flips>o.hurry)return false;
+ if(o.bx&&(S.mult||1)>=BXM(o))return false; // a bonus multiplier is once per ball, and never a step down
  if(o.after&&!p.done[o.after])return false;
  if(o.needs&&!o.needs.every(x=>needDone(p,x)))return false;
  return true}
@@ -177,7 +178,7 @@ function complete(p,o){
  if(o.needs&&!special){if(S.warn)log(`Wizard Mode resets ${p.name}'s warnings`);S.warn=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
  if(special)log(`SPECIAL! ${p.name} lit the Special`);
  // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
- if(o.needs&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb)continue;delete p.done[x.id]}p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
+ if(o.needs&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs&&!special)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
