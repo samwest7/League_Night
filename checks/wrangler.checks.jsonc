@@ -1,0 +1,12 @@
+// The private test server for the automatic checks. Never deployed (no routes, no workers.dev, no crons).
+{
+  "name": "league-night-checks",
+  "main": "test-worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "assets": { "directory": "../_cf", "binding": "ASSETS", "html_handling": "auto-trailing-slash" },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }]
+}

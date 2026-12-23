@@ -1,0 +1,283 @@
+// Phone walkthroughs for the automatic checks. A real browser plays scripted journeys against the private
+// test server (checks/wrangler.checks.jsonc) at phone and desktop sizes, saving a screenshot of each step.
+// A journey fails on a browser error, a crash, a missing screen, or action buttons covered by an overlay.
+//   node checks/journeys.mjs [--only name] [--base http://127.0.0.1:8787]
+import { chromium } from 'playwright';
+import WebSocket from 'ws';
+import fs from 'node:fs';
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const BASE = arg('--base', 'http://127.0.0.1:8787');
+const ONLY = arg('--only', '');
+const OUT = 'checks-report', SHOTS = OUT + '/shots';
+fs.mkdirSync(SHOTS, { recursive: true });
+const SIZES = { small: { width: 375, height: 667 }, large: { width: 430, height: 932 }, desktop: { width: 1280, height: 800 } };
+// Requests the checks can't reach in a sandbox (fonts, CDNs) are not the game's fault.
+const IGNORE = /net::ERR|Failed to load resource|ERR_CONNECTION|ERR_NAME|jsdelivr|googleapis|gstatic|favicon/i;
+
+const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP flippergames.ca ${new URL(BASE).host}`] });
+const results = [];
+let userN = 0;
+
+// One player: a fresh browser profile, optionally signed in as a made-up test account.
+async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' } } = {}) {
+  const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: size !== 'desktop', isMobile: size !== 'desktop' });
+  // the site only switches on its online parts at flippergames.ca, so map that name to the test server
+  // and carry the game's secure WebSocket over to the test server's plain one
+  await ctx.routeWebSocket(/.*/, (ws) => {
+    const u = ws.url().replace('wss://flippergames.ca', BASE.replace(/^http/, 'ws')).replace('ws://flippergames.ca', BASE.replace(/^http/, 'ws'));
+    const srv = new WebSocket(u, { headers: { Origin: 'http://flippergames.ca', Cookie: ctx._ck || '' } });
+    const q = [];
+    srv.on('open', () => q.splice(0).forEach((m) => srv.send(m)));
+    srv.on('message', (m, bin) => { try { ws.send(bin ? m : m.toString()); } catch {} });
+    srv.on('close', () => { try { ws.close(); } catch {} });
+    srv.on('error', () => {});
+    ws.onMessage((m) => (srv.readyState === 1 ? srv.send(m) : q.push(m)));
+    ws.onClose(() => { try { srv.close(); } catch {} });
+  });
+  const pg = await ctx.newPage();
+  pg._errs = [];
+  pg.on('pageerror', (e) => pg._errs.push('error: ' + e.message));
+  pg.on('console', (m) => { if (m.type() === 'error' && !IGNORE.test(m.text())) pg._errs.push('console: ' + m.text().slice(0, 300)); });
+  if (signIn != null) { await pg.goto(`http://flippergames.ca/api/auth/dev?u=${signIn}`); ctx._ck = (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; '); }
+  await pg.goto('http://flippergames.ca/league-night/');
+  await pg.evaluate((s) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); }, settings);
+  await pg.reload();
+  await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+  await pg.waitForTimeout(600);
+  return pg;
+}
+
+const tap = (pg, sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
+async function must(pg, sel, what, ms = 8000) {
+  try { await pg.waitForSelector(sel, { timeout: ms, state: 'attached' }); } catch { throw new Error(`${what}: never appeared (${sel})`); }
+}
+
+// Plays the current game for whoever's turn it is on this phone, like a steady player would.
+async function playUntil(pg, done, { limit = 2500, moves = Infinity } = {}) {
+  let n = 0;
+  for (let i = 0; i < limit; i++) {
+    const st = await pg.evaluate(() => {
+      const L = window.__ln, S = L.S, a = L.act;
+      if (!S.players || S.phase === 'setup') return 'setup';
+      if (S.phase === 'over') return 'over';
+      if (S.phase === 'between') { document.querySelector('#mbox [data-a=next], #mbox .btns button')?.click(); return 'between'; }
+      const p = S.players[S.cur];
+      if (L.NET.mode && p.pid !== L.NET.myId) return 'wait';
+      if (p.bot) return 'bot';
+      if (document.getElementById('modal').classList.contains('open')) { document.querySelector('#mbox .btns button:not(.alt), #mbox [data-a=close]')?.click(); return 'modal'; }
+      if (S.lzAsk) { a('lzno'); return 'lz'; }
+      if (S.trim > 0) { a('disc', [{ z: 'h', i: 0 }]); return 'trim'; }
+      if (S.takes > 0) { a('takeDeck'); return 'take'; }
+      const r = L.ready(); if (r.length) { a('obj', r[0]); return 'obj'; }
+      if (S.drained || S.tiltWait) { a('end'); return 'end'; }
+      if (S.flips < 3 && S.warn < 2) { a('flip'); return 'flip'; }
+      a('drain'); return 'drain';
+    });
+    if (['flip', 'obj', 'take', 'end', 'drain', 'trim', 'lz'].includes(st)) n++;
+    if (await done(st) || n >= moves) return st;
+    await pg.waitForTimeout(st === 'wait' || st === 'bot' ? 120 : 60);
+  }
+  throw new Error('the game never got there (it may be stuck)');
+}
+
+// Nothing drawn over the Flip and End ball buttons while the table is showing.
+async function buttonsClear(pg) {
+  return pg.evaluate(() => {
+    const home = document.getElementById('home'); if (!home || !home.hidden) return null;
+    const btns = [...document.querySelectorAll('#app .actions button')].filter((b) => !b.hidden && b.offsetParent);
+    if (!btns.length) return null;
+    const vh = innerHeight;
+    for (const b of btns) { const r = b.getBoundingClientRect(); if (r.bottom > vh + 2 || r.top < 0) return `the ${b.id || 'action'} button is off the screen`; }
+    const ar = btns.map((b) => b.getBoundingClientRect());
+    for (const el of document.querySelectorAll('#fx > *')) {
+      const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.2) continue;
+      const r = el.getBoundingClientRect(); if (r.width < 40 || r.height < 40) continue;
+      const solid = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none';
+      if (!solid) continue;
+      for (const b of ar) { const ox = Math.min(r.right, b.right) - Math.max(r.left, b.left), oy = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top); if (ox > b.width * 0.5 && oy > b.height * 0.5) return `an overlay (${el.className}) covers the action buttons [overlay ${Math.round(r.top)}-${Math.round(r.bottom)}, buttons ${Math.round(b.top)}-${Math.round(b.bottom)}, room ${getComputedStyle(document.getElementById('fx')).getPropertyValue('--bnB')}]`; }
+    }
+    return null;
+  });
+}
+
+async function run(name, size, fn) {
+  if (ONLY && !name.includes(ONLY)) return;
+  const t0 = Date.now(), steps = [], pages = [];
+  const J = {
+    size,
+    player: async (o) => { const p = await player(size, o); pages.push(p); return p; },
+    shot: async (pg, label) => {
+      const file = `${name}--${size}--${String(steps.length + 1).padStart(2, '0')}.png`;
+      await pg.screenshot({ path: `${SHOTS}/${file}` });
+      const cover = await buttonsClear(pg);
+      steps.push({ label, file, cover });
+      if (cover) throw new Error(`${label}: ${cover}`);
+    },
+  };
+  let error = null;
+  try { await Promise.race([fn(J), new Promise((_, rej) => setTimeout(() => rej(new Error('took longer than 120 s')), 120000))]); } catch (e) { error = String(e.message || e).split('\n')[0]; }
+  const errs = pages.flatMap((p) => p._errs);
+  if (!error && errs.length) error = errs[0];
+  if (error && pages[0] && !steps.some((s) => s.label === 'at the failure')) { try { const file = `${name}--${size}--fail.png`; await pages[pages.length - 1].screenshot({ path: `${SHOTS}/${file}` }); steps.push({ label: 'at the failure', file }); } catch {} }
+  for (const p of pages) await p.context().close().catch(() => {});
+  results.push({ name, size, ok: !error, error, errors: errs.slice(0, 5), steps, secs: Math.round((Date.now() - t0) / 100) / 10 });
+  console.log(`${error ? 'FAIL' : 'ok  '} ${name} (${size}) ${error || ''}`);
+}
+
+const J_LIST = {
+  'new-player': async (J) => {
+    const pg = await J.player({ settings: null });
+    await J.shot(pg, 'Home');
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
+    await tap(pg, '[data-h=startbots]');
+    await must(pg, '#mbox [data-a=introdone]', 'the welcome card');
+    await J.shot(pg, 'Welcome card');
+    await tap(pg, '#mbox [data-a=introdone]'); await pg.waitForTimeout(500);
+    if (!(await pg.evaluate(() => window.__ln.S.tutGame))) throw new Error('the first game is not the short tutorial game');
+    await J.shot(pg, 'First game');
+    await playUntil(pg, async (st) => { if (st === 'flip' && !J._mid) { J._mid = 1; await J.shot(pg, 'Mid-game'); await pg.evaluate(() => { window.__ln.SET.speed = 'instant'; }); } return st === 'over'; });
+    await must(pg, '#mbox [data-a=fullnight]', 'the full-night offer', 12000);
+    await J.shot(pg, 'End of the first game');
+  },
+  'bot-night': async (J) => {
+    const pg = await J.player({ settings: { tutDone: true, speed: 'normal' } });
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
+    await J.shot(pg, 'Play screen');
+    await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
+    await J.shot(pg, 'Table');
+    let shots = 0;
+    await playUntil(pg, async (st) => {
+      if (st === 'drain' || st === 'end') { await pg.waitForTimeout(350); if (shots < 2) { shots++; await J.shot(pg, 'End of a ball: bonus count'); } }
+      if (st === 'take' && shots < 3) { shots = 3; await J.shot(pg, 'The Market'); }
+      return st === 'over' || shots >= 3 || (st === 'bot' && (await pg.evaluate(() => window.__ln.S.mi)) >= 1);
+    }, { limit: 4000 });
+    await pg.evaluate(() => { window.__ln.SET.speed = 'instant'; });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await pg.waitForTimeout(2500);
+    await must(pg, '#modal.open', 'the end-of-night results', 15000);
+    await J.shot(pg, 'Results');
+  },
+  'bar-wall': async (J) => {
+    const pg = await J.player();
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
+    await tap(pg, '[data-h=pickm]'); await must(pg, '.barwall', 'the bar wall');
+    await J.shot(pg, 'Bar wall');
+    for (let i = 0; i < 3; i++) {
+      const ok = await pg.evaluate((i) => { const b = [...document.querySelectorAll('[data-h=lineadd]')].find((x) => !x.disabled); if (!b) return false; b.click(); return true; }, i);
+      if (!ok) await pg.evaluate(() => { const w = document.querySelector('.barwall'); w && (w.scrollLeft += 220); });
+      await pg.waitForTimeout(400);
+      await pg.evaluate(() => { const w = document.querySelector('.barwall'); w && (w.scrollLeft += 220); }); await pg.waitForTimeout(400);
+    }
+    await J.shot(pg, 'Three machines picked');
+    await tap(pg, '[data-h=startpicked]'); await pg.waitForTimeout(800);
+    const nm = await pg.evaluate(() => (window.__ln.S.mnames || []).length);
+    if (nm !== 3) throw new Error(`the picked night has ${nm} machines, not 3`);
+    await J.shot(pg, 'Picked night starts');
+  },
+  'city-tour': async (J) => {
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
+    await tap(pg, '[data-h=testbench]'); await pg.waitForTimeout(400);
+    await J.shot(pg, 'Test bench');
+    await tap(pg, '[data-h=tour]'); await pg.waitForTimeout(2500);
+    await J.shot(pg, 'Tour opening');
+    await tap(pg, '.iskip'); await must(pg, '.tmapcard', 'the tour map');
+    await pg.waitForTimeout(800);
+    await J.shot(pg, 'Tour map');
+    await tap(pg, '[data-h=tourcity][data-k=hfx]'); await must(pg, '[data-h=tourgo]', 'the Halifax screen');
+    await J.shot(pg, 'Halifax');
+    await tap(pg, '[data-h=tourgo]'); await pg.waitForTimeout(1200);
+    await tap(pg, '#mbox .btns button:not(.alt)'); await pg.waitForTimeout(600);
+    if (!(await pg.evaluate(() => !!window.__ln.S.tour))) throw new Error('a City Tour night did not start');
+    await J.shot(pg, 'Tour night');
+    await playUntil(pg, async (st) => st === 'over' || st === 'between', { limit: 4000 });
+    await pg.waitForTimeout(1500);
+    await J.shot(pg, 'After the first machine');
+  },
+  challenges: async (J) => {
+    const pg = await J.player({ signIn: 20 + ++userN });
+    const fin = [];
+    pg.on('response', async (r) => { if (/\/api\/(daily|weekly)\/finish/.test(r.url())) { try { fin.push(await r.json()); } catch {} } });
+    await tap(pg, '[data-h=daily]'); await must(pg, '#mbox [data-a=dailyplay]', 'the daily challenge card');
+    await J.shot(pg, 'Daily challenge');
+    await tap(pg, '#mbox [data-a=dailyplay]'); await pg.waitForTimeout(1500);
+    await playUntil(pg, async (st) => st === 'over');
+    await pg.waitForTimeout(3000);
+    await J.shot(pg, 'Daily finished');
+    if (!fin.some((j) => j.ok && j.official)) throw new Error('the daily score was not accepted by the server: ' + JSON.stringify(fin).slice(0, 200));
+    await tap(pg, '#mbox [data-a=home]'); await pg.waitForTimeout(600);
+    await tap(pg, '[data-h=daily]'); await pg.waitForTimeout(600);
+    await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await must(pg, '#mbox [data-a=weekplay]', 'the weekly challenge card');
+    await J.shot(pg, 'Weekly challenge');
+    await tap(pg, '#mbox [data-a=weekplay]'); await pg.waitForTimeout(1500);
+    await playUntil(pg, async (st) => st === 'over');
+    await pg.waitForTimeout(3000);
+    if (!fin.some((j) => j.ok && j.official && j.best != null)) throw new Error('the weekly score was not accepted by the server');
+    await J.shot(pg, 'Weekly finished');
+  },
+  online: async (J) => {
+    const a = await J.player({ signIn: 30 + ++userN }), b = await J.player({ signIn: 30 + ++userN });
+    await tap(a, '[data-h=play]'); await a.waitForTimeout(300); await tap(a, '[data-h=online]'); await a.waitForTimeout(400);
+    await J.shot(a, 'Play online');
+    await tap(a, '[data-h=nethost]');
+    await a.waitForFunction(() => window.__ln.NET.code, null, { timeout: 10000 });
+    const code = await a.evaluate(() => window.__ln.NET.code);
+    await b.evaluate((c) => { location.href = '/league-night/?join=' + c; }, code);
+    await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 15000 });
+    await J.shot(a, 'Lobby with two players');
+    await tap(a, '[data-h=netstart]');
+    await a.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 10000 });
+    await b.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 10000 });
+    for (let i = 0; i < 12; i++) { for (const p of [a, b]) await playUntil(p, async (st) => st !== 'wait', { limit: 1, moves: 1 }).catch(() => {}); await a.waitForTimeout(250); }
+    await J.shot(a, 'Online game');
+    // one player drops and comes back
+    await b.reload();
+    await must(b, '[data-h=netrejoin]', 'the rejoin button after reloading', 15000);
+    await tap(b, '[data-h=netrejoin]');
+    await b.waitForFunction(() => window.__ln && window.__ln.S.phase === 'play' && window.__ln.NET.code, null, { timeout: 20000 });
+    await J.shot(b, 'Back after reconnecting');
+  },
+  'slow-lobby': async (J) => {
+    const pg = await J.player({ signIn: 40 + ++userN });
+    pg.on('dialog', (d) => d.accept());
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=online]'); await pg.waitForTimeout(400);
+    await tap(pg, '[data-h=slowhrs][data-v="4"]'); await pg.waitForTimeout(300);
+    await J.shot(pg, 'Take-your-time option');
+    await tap(pg, '[data-h=nethost]');
+    await pg.waitForFunction(() => window.__ln.NET.slow, null, { timeout: 10000 });
+    await J.shot(pg, 'Take-your-time lobby');
+    await tap(pg, '[data-h=lobclose]');
+    await pg.waitForFunction(() => !window.__ln.NET.mode, null, { timeout: 10000 });
+    const list = await pg.evaluate(() => fetch('/api/slow', { credentials: 'same-origin' }).then((r) => r.json()));
+    if ((list.games || []).some((g) => g.phase === 'lobby')) throw new Error('the closed lobby is still in Your games');
+    await J.shot(pg, 'Lobby closed');
+  },
+  friends: async (J) => {
+    const a = await J.player({ signIn: 50 + ++userN }), b = await J.player({ signIn: 50 + ++userN });
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    await b.goto('http://flippergames.ca' + link); await b.waitForTimeout(3500);
+    const fr = await b.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length));
+    if (fr !== 1) throw new Error('opening a friend link did not add the friend');
+    await J.shot(b, 'Friends after a friend link');
+  },
+  admin: async (J) => {
+    const pg = await J.player({ signIn: 1 });
+    await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
+    for (const s of ['#feed', '#jny', '#use']) await must(pg, s, 'dashboard section ' + s);
+    await J.shot(pg, 'Dashboard');
+    await pg.goto('http://flippergames.ca/admin/watch/'); await pg.waitForTimeout(2500);
+    await J.shot(pg, 'Watch all tables');
+  },
+};
+
+// sign in the admin first, so it gets account 1 on the fresh test server
+await run('admin', 'desktop', J_LIST.admin);
+// small and large phones run side by side; each journey uses its own test accounts
+for (const name of ['new-player', 'bot-night', 'bar-wall', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends'])
+  await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
+await run('bot-night', 'desktop', J_LIST['bot-night']);
+await browser.close();
+fs.writeFileSync(OUT + '/journeys.json', JSON.stringify(results, null, 1));
+const bad = results.filter((r) => !r.ok);
+console.log(`journeys: ${results.length - bad.length} of ${results.length} passed`);
+process.exit(bad.length ? 1 : 0);

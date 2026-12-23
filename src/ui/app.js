@@ -236,7 +236,7 @@ function bonusCountFx(r){if(!$('home').hidden)return;const p=S.players[r.pi];if(
   const st=steps[i++];sm.textContent=st.lab;o.classList.toggle('mx',st.cls==='mx');o.classList.toggle('sc',st.cls==='sc');snd(st.sound);let t0=null;
   const step=ts=>{if(skipped||!o.isConnected)return;if(t0==null)t0=ts;const k=Math.min(1,(ts-t0)/st.ms);show(st,1-Math.pow(1-k,2));if(k<1)raf=requestAnimationFrame(step);else setTimeout(next,90)};raf=requestAnimationFrame(step)};
  const skip=e=>{if(skipped)return;skipped=true;cancelAnimationFrame(raf);e&&(e.preventDefault(),e.stopPropagation());const st=steps[steps.length-1];sm.textContent=st.lab;o.classList.add('sc');show(st,1);o.querySelector('.bck')?.remove();fin(450)};
- const off=()=>document.removeEventListener('pointerdown',skip,true);
+ function off(){try{document.removeEventListener('pointerdown',skip,true)}catch(e){}} // on a tilt there is no skip listener yet
  document.addEventListener('pointerdown',skip,true);
  const total=steps.reduce((a,x)=>a+x.ms+90,0)+500;ui.bonusUntil=Date.now()+total;ui.resHold=Math.max(ui.resHold||0,ui.bonusUntil);
  next();
@@ -477,8 +477,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.38';
+const APP_V='0.39';
 const CHANGES=[
+ ['0.39','Dec 22',['Fixed: big banners now really stop above your Flip and End ball buttons','Fixed: a crash in the end-of-ball bonus count after a tilt','Behind the scenes: every update now passes automatic checks before it goes live']],
  ['0.38','Dec 22',['Take-your-time lobbies: the host can close a lobby, and finished games or lobbies can be removed from Your games with \u2715']],
  ['0.37','Dec 22',['Friend links now work: opening a friend\u2019s link adds you both straight away. Friend requests pop up when you open the game, with a badge on Friends','Weekly challenge: clearly marked as a one-ball challenge, with a ONE BALL banner when you start','Wizard modes now clear your warnings, like a multiball','On the old electromechanical machines, the Special is a big score with a knocker sound, not a wizard mode']],
  ['0.36','Dec 22',['Big banners (Multiball, Bank Shot, Mystery and others) are smaller and lighter, and never cover your Flip and End ball buttons','The helper line above your inlane is gone, except when you must act (hand limit) or the game is reconnecting']],
@@ -614,7 +615,8 @@ function renderCoach(){
 function burstAt(el,pts){const fx=$('fx');const r=el?el.zRect():{left:VW()/2-20,top:VH()/3,width:40,height:20};const cx=r.left+r.width/2,cy=r.top+r.height/2;
  for(let i=0;i<12;i++){const s=document.createElement('span');s.className='coinp';const a=Math.PI*2*i/12,d=50+Math.random()*40;s.style.left=cx+'px';s.style.top=cy+'px';s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');fx.appendChild(s);setTimeout(()=>s.remove(),900)}
  if(pts){const f=document.createElement('span');f.className='floatpts';f.textContent='+'+PK(pts);f.style.left=cx-20+'px';f.style.top=cy-20+'px';fx.appendChild(f);setTimeout(()=>f.remove(),1100)}}
-function bannerRoom(){try{const a=document.querySelector('#app .actions'),fx=$('fx');if(!a||!fx||a.offsetParent===null)return;const fr=fx.zRect(),ar=a.zRect();fx.style.setProperty('--bnB',Math.max(0,fr.top+fr.height-ar.top+6)+'px')}catch(e){}}
+// banners stop above the action buttons; if the buttons can't be measured right now (between turns), keep the last room or a safe default
+function bannerRoom(){const fx=$('fx');if(!fx)return;try{const a=document.querySelector('#app .actions');const ar=a&&a.offsetParent!==null?a.zRect():null;if(ar&&ar.height>20){const fr=fx.zRect();ui.bnB=Math.max(0,fr.top+fr.height-ar.top+6)}}catch(e){}fx.style.setProperty('--bnB',(ui.bnB||120)+'px')}
 function hero(text,sub,balls){const fx=$('fx');bannerRoom();const h=document.createElement('div');h.className='hero';h.innerHTML=`<div>${text}${sub?`<small>${sub}</small>`:''}</div>`;fx.appendChild(h);
  if(balls)for(let i=0;i<3;i++){const b=document.createElement('span');b.className='ballp';b.style.left=(35+i*15)+'%';b.style.top='70%';['--a','--b','--c','--d'].forEach(v=>b.style.setProperty(v,(Math.random()*160-80)+'px'));b.style.animationDelay=i*.12+'s';fx.appendChild(b);setTimeout(()=>b.remove(),2000)}
  setTimeout(()=>h.remove(),2500)}
@@ -1956,7 +1958,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={tourTest:k=>startTourMachine(k),vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={tourTest:k=>startTourMachine(k),vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main')}}

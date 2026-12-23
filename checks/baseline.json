@@ -1,0 +1,121 @@
+{
+ "Haunted Lighthouse": {
+  "era": "classic",
+  "avg": 505767,
+  "wizardPct": 0.2,
+  "multiballsPerGame": 0.35,
+  "stuck": 0
+ },
+ "Kraken Cruise": {
+  "era": "classic",
+  "avg": 754667,
+  "wizardPct": 4.2,
+  "multiballsPerGame": 0.29,
+  "stuck": 0
+ },
+ "Disco Inferno": {
+  "era": "classic",
+  "avg": 570900,
+  "wizardPct": 0.8,
+  "multiballsPerGame": 0.43,
+  "stuck": 0
+ },
+ "Space Cowboy": {
+  "era": "classic",
+  "avg": 534933,
+  "wizardPct": 0,
+  "multiballsPerGame": 0,
+  "stuck": 0
+ },
+ "Harbour Ferry": {
+  "era": "em",
+  "avg": 690883,
+  "wizardPct": 16.7,
+  "multiballsPerGame": 0,
+  "stuck": 0
+ },
+ "Citadel Noon Gun": {
+  "era": "ss",
+  "avg": 847983,
+  "wizardPct": 0.2,
+  "multiballsPerGame": 0.4,
+  "stuck": 0
+ },
+ "Schooner Race": {
+  "era": "modern",
+  "avg": 579167,
+  "wizardPct": 2.5,
+  "multiballsPerGame": 0.49,
+  "stuck": 0
+ },
+ "Hub City Rail": {
+  "era": "em",
+  "avg": 878350,
+  "wizardPct": 6.2,
+  "multiballsPerGame": 0,
+  "stuck": 0
+ },
+ "Magnetic Hill": {
+  "era": "dmd",
+  "avg": 594583,
+  "wizardPct": 0.7,
+  "multiballsPerGame": 0.87,
+  "stuck": 0
+ },
+ "Rocket Speedway": {
+  "era": "modern",
+  "avg": 587200,
+  "wizardPct": 0,
+  "multiballsPerGame": 0.11,
+  "stuck": 0
+ },
+ "Uptown Steps": {
+  "era": "em",
+  "avg": 730983,
+  "wizardPct": 6.7,
+  "multiballsPerGame": 0,
+  "stuck": 0
+ },
+ "Fog City": {
+  "era": "dmd",
+  "avg": 588083,
+  "wizardPct": 0.5,
+  "multiballsPerGame": 0.42,
+  "stuck": 0
+ },
+ "Container Port": {
+  "era": "modern",
+  "avg": 732483,
+  "wizardPct": 0.2,
+  "multiballsPerGame": 0.49,
+  "stuck": 0
+ },
+ "Covered Bridge": {
+  "era": "em",
+  "avg": 891600,
+  "wizardPct": 7.5,
+  "multiballsPerGame": 0,
+  "stuck": 0
+ },
+ "Garrison Guard": {
+  "era": "ss",
+  "avg": 740783,
+  "wizardPct": 1,
+  "multiballsPerGame": 0.7,
+  "stuck": 0
+ },
+ "Fiddlehead Frenzy": {
+  "era": "modern",
+  "avg": 779867,
+  "wizardPct": 0.5,
+  "multiballsPerGame": 0.19,
+  "stuck": 0
+ },
+ "Blues on the River": {
+  "era": "dmd",
+  "avg": 917183,
+  "wizardPct": 3.2,
+  "multiballsPerGame": 0.18,
+  "stuck": 0
+ }
+}

@@ -12,10 +12,12 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",
+    "playwright": "^1.63.0",
     "typescript": "^5.9.3",
     "vite": "^6.0.0",
     "vite-plugin-singlefile": "^2.0.0",
-    "wrangler": "^4.176.1"
+    "wrangler": "^4.176.1",
+    "ws": "^8.23.4"
   },
   "dependencies": {
     "qrcode-generator": "^2.0.4"

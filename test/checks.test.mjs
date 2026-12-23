@@ -1,0 +1,77 @@
+// Rules checks that run before every update (see checks/README.md).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../src/engine/game.ts';
+import { TOUR_MACHINES } from '../src/engine/tour.ts';
+import { replayDaily, replayRun } from '../server/replay.js';
+
+const DEFS = G.M.concat(TOUR_MACHINES);
+
+test('every tour machine has a 52-card deck that holds every shot its objectives need', () => {
+  for (const m of TOUR_MACHINES) {
+    const cards = m.deck.cards; const total = Object.values(cards).reduce((a, n) => a + n, 0);
+    assert.equal(total, 52, m.name + ' deck size');
+    for (const o of m.obj) for (const c of o.r) assert.ok(cards[c] > 0, `${m.name}: ${o.n} needs ${c}, which isn't in the deck`);
+  }
+});
+
+// a random player who taps anything legal, logging the taps the way the phone does
+function randomRun(cfg, seed) {
+  G.createGame([{ name: 'You', bot: false, color: '#fff' }], { seed: cfg.seed, machines: [cfg.mi], nm: 1, balls: cfg.balls, mdefs: cfg.mdefs, daily: cfg.daily });
+  const log = []; let rs = seed;
+  const r = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
+  for (let i = 0; i < 5000 && G.S.phase === 'play'; i++) {
+    const S = G.S, p = G.cur(); let a;
+    if (S.lzAsk) a = [r() < 0.5 ? 'lzuse' : 'lzno'];
+    else if (S.trim > 0) a = ['disc', [[{ z: 'h', i: Math.floor(r() * p.hand.length) }]]];
+    else if (S.takes > 0) a = r() < 0.5 && S.row.length ? ['takeRow', [Math.floor(r() * S.row.length)]] : ['takeDeck'];
+    else { const rd = G.readyObjs(p); if (rd.length && r() < 0.8) a = ['obj', [rd[Math.floor(r() * rd.length)].id, r() < 0.3 ? 'bank' : null]]; else if (S.drained || S.tiltWait) a = ['end']; else a = r() < 0.75 ? ['flip'] : ['drain']; }
+    log.push(a); G.applyAction(p, a[0], a[1] || []); G.S.fx = null;
+  }
+  return { score: G.S.phase === 'over' ? G.S.players[0].ms : null, log: JSON.parse(JSON.stringify(log)) };
+}
+
+test('daily challenges replay to the same score on the server', () => {
+  for (let g = 0; g < 40; g++) {
+    const day = '2026-12-' + String(1 + (g % 28)).padStart(2, '0');
+    const cfg = { seed: G.seedOf('d' + day), mi: (G.seedOf('m' + day) >>> 0) % G.M.length, daily: { day, official: true } };
+    const run = randomRun(cfg, g * 7919 + 1);
+    assert.notEqual(run.score, null);
+    assert.equal(replayDaily(day, run.log), run.score);
+  }
+});
+
+test('one-ball weekly challenges replay to the same score on every machine', () => {
+  for (let g = 0; g < DEFS.length * 2; g++) {
+    const cfg = { seed: G.seedOf('w' + g), mdefs: DEFS, mi: g % DEFS.length, balls: 1, daily: { day: 'w', kind: 'week', official: true } };
+    const run = randomRun(cfg, g * 104729 + 7);
+    assert.equal(replayRun(cfg, run.log), run.score, DEFS[cfg.mi].name);
+  }
+});
+
+function readyFor(mdefs, mi, id) {
+  G.E.schedule = () => {};
+  G.createGame([{ name: 'You', bot: false, color: '#fff' }, { name: 'B', bot: true }], { seed: 5, mdefs, machines: [mi], nm: 1 });
+  const p = G.cur(), o = G.S.cm.obj.find((x) => x.id === id);
+  for (const n of o.needs || []) p.done[n] = 1;
+  p.mbCount = 1; G.S.anyTime = true;
+  p.hand = o.r.slice(); G.S.flips = 1; G.S.warn = 1; G.S.takes = 0;
+  return { p, o };
+}
+
+test('a wizard mode clears warnings and gives 3 cards, like a multiball', () => {
+  const { p, o } = readyFor(G.M, 0, 'wz');
+  assert.equal(G.E.complete(p, o), true);
+  assert.equal(G.S.warn, 0);
+  assert.equal(p.hand.length, 3);
+});
+
+test('a Special on an electromechanical machine scores, with no cards and no wizard', () => {
+  const mi = TOUR_MACHINES.findIndex((m) => m.era === 'em');
+  const { p, o } = readyFor(TOUR_MACHINES, mi, 'wz');
+  const before = p.ms;
+  assert.equal(G.E.complete(p, o), true);
+  assert.ok(p.ms > before);
+  assert.equal(p.hand.length, 0);
+  assert.equal(G.S.warn, 1);
+});

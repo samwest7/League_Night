@@ -22,7 +22,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Automatic checks (checks/README.md): rules tests, bot simulations and phone walkthroughs
+  # against a private test server. If any fail, nothing below runs and the live game is untouched.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Fetch the last run's screenshots (to spot screens that changed)
+        continue-on-error: true
+        run: |
+          mkdir -p checks-prev
+          P=https://samwest7.github.io/League_Night/checks
+          curl -sf $P/journeys.json -o /tmp/prev.json && jq -r '.[].steps[].file' /tmp/prev.json | while read f; do curl -sf "$P/shots/$f" -o "checks-prev/$f" || true; done
+      - name: Run the checks
+        run: bash checks/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: checks-report, path: checks-report, retention-days: 14 }
+
   build:
+    needs: checks
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -95,6 +119,11 @@ jobs:
               https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains)
             echo "attach $H: $(echo "$R" | jq -c '{success,errors}')" >> $LOG
           done
+
+      - name: Add the checks report to the site
+        if: github.event_name != 'pull_request'
+        uses: actions/download-artifact@v4
+        with: { name: checks-report, path: _site/checks }
 
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
