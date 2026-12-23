@@ -74,11 +74,13 @@ const DEF_M=[
 // Scores are kept in small units; each unit is worth 10,000 points on the classic machines. Tour machines show
 // scores the way their era did: an old electromechanical game rolls past 100,000, a modern one runs into the hundreds of millions.
 const PU=10000;
-export const ERA_UNIT:any={em:1000,ss:30000,dmd:5000000,modern:2000000};
+export const ERA_UNIT:any={em:1000,ss:10000,dmd:50000,modern:250000};
 export const unitOf=(m:any)=>(m&&ERA_UNIT[m.era])||PU;
 const curU=()=>(S&&S.cm)?unitOf(S.cm):PU;
 const fmtK=(v:number)=>v>=1e9?(+(v/1e9).toFixed(2))+'B':v>=1e6?(+(v/1e6).toFixed(2))+'M':v>=1000?(+(v/1000).toFixed(1))+'K':String(v);
-const PF=(n:number,u?:number)=>(Math.round(n)*(u||curU())).toLocaleString('en-US');
+// low digits for looks: real machines score 10s from every switch. Same score -> same digits everywhere; never affects ranking.
+const dust=(n:number,u:number)=>{if(n<=0||u<100)return 0;let h=Math.imul(n,2654435761)>>>0;h=(h^(h>>>13))>>>0;h=Math.imul(h,1274126177)>>>0;h=(h^(h>>>16))>>>0;return (h%(u/10))*10};
+const PF=(n:number,u?:number)=>{const U=u||curU(),r=Math.round(n);return (r*U+dust(r,U)).toLocaleString('en-US')};
 const PK=(n:number,u?:number)=>fmtK(Math.round(n)*(u||curU()));
 const PWD={my:'random award \u00b7 once a ball',kb:'\u22122 warnings \u00b7 once a ball',pf:'double points this ball'};
 const PWN={my:'Mystery',kb:'Light kickback',pf:'2\u00d7 Playfield'};

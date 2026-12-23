@@ -365,7 +365,7 @@ function tileHtml(o,p,opt){
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
  const tag=ready?'button':'div';
- return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PF(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>${ptsHtml(o)}</${tag}>`}
+ return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>${ptsHtml(o)}</${tag}>`}
 function objectivesHtml(p){
  if(mach().deck)return tourObjHtml(p);
  const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
@@ -513,8 +513,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.41';
+const APP_V='0.42';
 const CHANGES=[
+ ['0.42','Dec 23',['City Tour scores re-scaled by era: EMs in the hundreds of thousands, solid state in the millions, Dot Matrix in the tens of millions, moderns in the hundreds of millions','Scores now show real-looking low digits instead of ending in zeros']],
  ['0.41','Dec 22',['Bonus multipliers (2\u00d7, 3\u00d7) can only be earned once per ball, even after a wizard mode','On other players\u2019 turns, big moments show as a small line under the scoreboard instead of a full-screen banner','Big scores shrink to fit the scoreboard']],
  ['0.40','Dec 22',['When you collect an objective, the cards you play now fly into its slots, and a Bank shot merges right there','Tour machines score for their era: old EMs in the thousands, Dot Matrix and modern machines in the hundreds of millions']],
  ['0.39','Dec 22',['Fixed: big banners now really stop above your Flip and End ball buttons','Fixed: a crash in the end-of-ball bonus count after a tilt','Behind the scenes: every update now passes automatic checks before it goes live']],
