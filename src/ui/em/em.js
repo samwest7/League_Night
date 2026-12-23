@@ -6,14 +6,14 @@ import './bundle.js';
 import { HOME_ART } from './homeArt.js';
 
 const KEY = 'ln_look';
+export const BETA = !!(import.meta.env && import.meta.env.VITE_LOOK === 'em');
 export function emOn() {
   try {
     const m = /[?&#]look=(em|off)\b/.exec(location.search + location.hash);
     if (m) localStorage.setItem(KEY, m[1] === 'em' ? 'em' : '');
-    const v = localStorage.getItem(KEY);
-    // the preview build has the look on unless the player turned it off
-    if (v == null && import.meta.env && import.meta.env.VITE_LOOK === 'em') return true;
-    return v === 'em';
+    // the beta and preview builds always show the new look; the old look is the main game
+    if (BETA) return true;
+    return localStorage.getItem(KEY) === 'em';
   } catch (e) { return false; }
 }
 export function setEm(on) { try { localStorage.setItem(KEY, on ? 'em' : ''); } catch (e) {} }
@@ -23,17 +23,42 @@ export function applyEm() {
   if (applied) return; applied = true;
   const st = document.createElement('style'); st.id = 'em-kit'; st.textContent = kitCss; document.head.appendChild(st);
   // the game's theme goes last, after the game's own styles, so it wins
-  addEventListener('DOMContentLoaded', () => {}, { once: true });
   const th = document.createElement('style'); th.id = 'em-theme'; th.textContent = themeCss; document.body.appendChild(th);
   document.body.classList.add('lk-em');
+  // the opening is coming: hide the page underneath until it is up, so the old screen never flashes
+  let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
+  if (!seen) { const c = document.createElement('div'); c.id = 'em-cover'; c.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#140a12'; document.body.appendChild(c); setTimeout(() => c.remove(), 4000); }
+  // menus chime: a struck bell on every button press outside the table
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('button,[data-h],[data-a]');
+    if (!b || b.disabled || b.closest('#table') || b.closest('#em-open')) return;
+    emChime();
+  }, true);
 }
+let chimeCtx = null;
+export function emChime() {
+  try {
+    if (localStorage.getItem('ln_settings') && JSON.parse(localStorage.getItem('ln_settings')).sound === false) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    chimeCtx = emAudio || chimeCtx || new AC(); if (chimeCtx.state === 'suspended') chimeCtx.resume();
+    const c = chimeCtx, t = c.currentTime, f = [1046.5, 1318.5, 1568][(chimeN++) % 3];
+    // a struck bell: fundamental plus two inharmonic partials, fast attack, long ring
+    [[1, 0.16], [2.76, 0.05], [5.4, 0.02]].forEach(([m, g]) => {
+      const o = c.createOscillator(), v = c.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+      v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + 0.004); v.gain.exponentialRampToValueAtTime(0.0001, t + (m === 1 ? 0.9 : 0.35));
+      o.connect(v); v.connect(c.destination); o.start(t); o.stop(t + 1);
+    });
+  } catch (e) {}
+}
+let chimeN = 0;
 
 // The opening: waits on "Tap to insert coin" (that tap also unlocks sound), once per visit.
 export let emAudio = null;
 export function emOpening(done) {
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
-  if (seen || !window.LeagueNightOpening) { done(); return; }
+  if (seen || !window.LeagueNightOpening) { const c = document.getElementById('em-cover'); if (c) c.remove(); done(); return; }
   const home = document.querySelector('.em-home'); if (home) home.classList.add('em-intro');
+  const cov = document.getElementById('em-cover');
   const op = window.LeagueNightOpening.play(document.body, {
     menu: false,
     onDone: () => {
@@ -43,6 +68,7 @@ export function emOpening(done) {
       handOff(op);
     },
   });
+  op.el.id = 'em-open'; if (cov) setTimeout(() => cov.remove(), 30);
 }
 // The opening's last frame glides into the home screen's header, then the buttons rise in.
 function handOff(op) {
@@ -86,7 +112,7 @@ export function emHomeHtml(x) {
     <div class="em-row em-small">${x.site ? B('Leaderboard', 'leaders', 'cream') : ''}${B('Send feedback', 'fbhome', 'cream')}</div>
     ${x.extra || ''}
     <p class="em-foot">Beta, version ${x.ver}. <button type="button" class="em-lnk" data-h="changes">What\u2019s new</button></p>
-    <p class="em-foot em-foot2">New look preview. <button type="button" class="em-lnk" data-h="emoff">Back to the old look</button></p>
+    <p class="em-foot em-foot2">New look beta. ${BETA ? (location.hostname.endsWith('flippergames.ca') ? '<a class="em-lnk" href="/league-night/">Open the main game</a>' : '') : '<button type="button" class="em-lnk" data-h="emoff">Back to the old look</button>'}</p>
   </div></div>
   <div class="em-rail l"></div><div class="em-rail r"></div></div>`;
 }
