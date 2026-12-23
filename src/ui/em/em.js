@@ -1,6 +1,7 @@
 // New EM look (beta, hidden). Turned on with ?look=em in the address, off with ?look=off.
 // Nothing here runs unless the look is on, so the current game is unchanged for everyone else.
 import kitCss from './kit/league-night.css?inline';
+import themeCss from './theme.css?inline';
 import './bundle.js';
 import { HOME_ART } from './homeArt.js';
 
@@ -21,6 +22,9 @@ let applied = false;
 export function applyEm() {
   if (applied) return; applied = true;
   const st = document.createElement('style'); st.id = 'em-kit'; st.textContent = kitCss; document.head.appendChild(st);
+  // the game's theme goes last, after the game's own styles, so it wins
+  addEventListener('DOMContentLoaded', () => {}, { once: true });
+  const th = document.createElement('style'); th.id = 'em-theme'; th.textContent = themeCss; document.body.appendChild(th);
   document.body.classList.add('lk-em');
 }
 
