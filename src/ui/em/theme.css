@@ -71,14 +71,14 @@ body.lk-em #mtitle,body.lk-em .mt{font-family:Yellowtail,cursive}
 
 /* objective tiles */
 body.lk-em .tile{background:var(--cream);color:var(--ink);border:2px solid var(--ink);border-left:6px solid var(--band);border-radius:10px;box-shadow:none;padding:4px 6px 5px;gap:2px}
-body.lk-em .tile .t,body.lk-em .tile b.t,body.lk-em .tile .nm{font:600 14px/16px Jost,sans-serif;letter-spacing:-.2px;color:var(--ink)}
+body.lk-em .tile .t,body.lk-em .tile b.t,body.lk-em .tile .nm{font:600 14px/16px Jost,sans-serif;letter-spacing:-.2px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 body.lk-em .tile .k{min-height:14px;font:600 11px/14px Jost,sans-serif}
 body.lk-em .tile.ready{background:var(--gold)}
 body.lk-em .tile.next{box-shadow:0 0 0 3px var(--gold)}
 body.lk-em .tile.locked,body.lk-em .tile.lk{background:var(--locked)}
-body.lk-em .tile .pts{font:400 15px 'Alfa Slab One',serif;color:var(--red);background:none;border:0}
-body.lk-em .tile .pts em{color:var(--muted);font:600 11px Jost,sans-serif}
-body.lk-em .tile .tb{border:1.5px solid var(--ink);border-radius:6px;font:700 10px/13px Jost,sans-serif;padding:0 4px}
+body.lk-em .tile .pts{font:400 13px/1 'Alfa Slab One',serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:7px;padding:3px 6px 2px;box-shadow:none;flex-direction:column;align-items:flex-end;gap:1px}
+body.lk-em .tile .pts em,body.lk-em .tile .pts small{color:var(--red-ink);font:700 9.5px/1 Jost,sans-serif;font-style:normal;white-space:nowrap}
+body.lk-em .tile .tb{border:0;border-radius:5px;font:700 9.5px/1 Jost,sans-serif;letter-spacing:.3px;padding:3px 5px 2px;margin-right:3px}
 body.lk-em .tile .pts{font-size:13px}
 /* shot circles in objectives (kit chips). Unfilled: pale ring; filled: the shot's colour */
 body.lk-em .sl.emsl{width:24px;height:24px;border-radius:50%;border:2.5px solid var(--ink);background:var(--paper);display:inline-grid;place-items:center;padding:0}
@@ -235,3 +235,25 @@ body.lk-em #mbox .mbbest b{font:400 28px 'Alfa Slab One',serif;color:var(--ink)}
 body.lk-em #mbox .mbbest small,body.lk-em #mbox .mbbest span{color:var(--ink);opacity:1}
 body.lk-em .linkb.mbl{color:var(--red-ink)}
 body.lk-em #home .linkb.mbl,body.lk-em .bwinfo .linkb.mbl{color:var(--gold)}
+
+/* lobby rows, section headings on the teal ground */
+body.lk-em #home .lp{background:var(--cream);color:var(--ink);border:2.5px solid var(--ink);border-radius:12px}
+body.lk-em #home .lp small{color:var(--muted)}
+body.lk-em #home .lp.wait{background:transparent;color:var(--ivory);border-style:dashed;border-color:var(--ivory)}
+body.lk-em #home .lbh,body.lk-em #home h3,body.lk-em #home .rk,body.lk-em #home .foot{color:var(--ivory);text-shadow:0 2px 0 var(--ink)}
+body.lk-em #home .lbh{font:400 18px 'Alfa Slab One',serif}
+body.lk-em #home .bigcode{color:var(--gold);text-shadow:0 3px 0 var(--ink);font-family:'Alfa Slab One',serif}
+body.lk-em #home .sub small{color:var(--ivory);opacity:.85}
+body.lk-em #home .lobms button{background:var(--paper);color:var(--ink);border:2.5px solid var(--ink)}
+body.lk-em #home .lobms button.on{background:var(--gold)}
+body.lk-em #home .lobms i{background:var(--ink);color:var(--gold)}
+body.lk-em #home .slowl .slowr{background:var(--paper);color:var(--ink);border:2.5px solid var(--ink)}
+body.lk-em #home .slowl .slowr small{color:var(--muted)}
+body.lk-em #home .slowl .slowr.mine{background:var(--gold)}
+body.lk-em .em-extra .playcard{margin:0}
+/* emote button */
+body.lk-em .emobtn{background:var(--cream);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+/* wizard checklist */
+body.lk-em .tile.wzt .wzl span{background:var(--paper);color:var(--muted);border:1.5px solid var(--rule);font:700 10px/14px Jost,sans-serif}
+body.lk-em .tile.wzt .wzl span.y{background:var(--green);color:var(--ivory);border-color:var(--ink)}
+body.lk-em .tile .pts em i{font-style:normal;margin-left:2px;font-weight:600}

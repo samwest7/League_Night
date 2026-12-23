@@ -29,9 +29,10 @@ export function applyEm() {
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
   if (!seen) { const c = document.createElement('div'); c.id = 'em-cover'; c.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#140a12'; document.body.appendChild(c); setTimeout(() => c.remove(), 4000); }
   // menus chime: a struck bell on every button press outside the table
-  document.addEventListener('pointerdown', (e) => {
-    const b = e.target.closest && e.target.closest('button,[data-h],[data-a]');
-    if (!b || b.disabled || b.closest('#table') || b.closest('#em-open')) return;
+  // only on a real press of a button (a click, not a touch or a scroll), and not while flicking through the machines
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button,a[href],[data-h],[data-a]');
+    if (!b || b.disabled || b.closest('#table') || b.closest('#em-open') || b.closest('.barwall') || b.closest('.lobms')) return;
     emChime();
   }, true);
 }

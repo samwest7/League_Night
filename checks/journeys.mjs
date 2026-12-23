@@ -35,6 +35,8 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
     ws.onMessage((m) => (srv.readyState === 1 ? srv.send(m) : q.push(m)));
     ws.onClose(() => { try { srv.close(); } catch {} });
   });
+  // the new look's opening plays once per visit; the walkthroughs start past it
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('ln_open', '1'); } catch (e) {} });
   const pg = await ctx.newPage();
   pg._errs = [];
   pg.on('pageerror', (e) => pg._errs.push('error: ' + e.message));
