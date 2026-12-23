@@ -518,8 +518,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.44';
+const APP_V='0.44.1';
 const CHANGES=[
+ ['0.44.1','Dec 23',['The emote button\u2019s face sits in the middle of its circle']],
  ['0.44','Dec 23',['Fixed: after refreshing an online game, your taps could be ignored, so the Death Save choice (and other buttons) wouldn\u2019t respond','Your objectives stay on screen during other players\u2019 turns','Wizard modes list what they need, ticked off as you finish each one','Hosting online: pick 1, 3 or 5 machines and choose which ones','Your take-your-time games show on the main menu to jump back in','High scores look like a real machine\u2019s: Grand Champion and Highest Scores']],
  ['0.43','Dec 23',['High scores for every machine: your best and your last 10 games, plus the all-time board for signed-in players','Open them from the machine on the bar wall, or after a game from the results','City Tour machine scores now count too']],
  ['0.42.1','Dec 23',['Fixed scores on the left of the scoreboard showing tiny']],
