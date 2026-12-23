@@ -7,6 +7,7 @@ mkdir -p checks-report
 STATUS=0
 echo "== rules tests"; npm test > checks-report/unit.txt 2>&1 || STATUS=1; tail -3 checks-report/unit.txt
 echo "== bot simulations"; node --experimental-strip-types --no-warnings checks/sim.mjs || STATUS=1
+echo "== online play (fake sockets)"; node --experimental-strip-types --no-warnings checks/online.mjs || STATUS=1
 echo "== build"; npm run build > checks-report/build.txt 2>&1 || { STATUS=1; tail -20 checks-report/build.txt; }
 rm -rf _cf && mkdir -p _cf/league-night && cp -r site/. _cf/ && cp -r dist/. _cf/league-night/
 STATE=$(mktemp -d)

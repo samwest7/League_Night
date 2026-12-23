@@ -160,7 +160,7 @@ const _complete2=E.complete;
 E.complete=function(p,o){const r=_complete2(p,o);if(r&&S.tour&&!NET.mode&&(o.p>=10||o.mb||o.jp||o.needs)){if(p.bot)rivalSay(p,'big',.6);else rivalSay(null,'youbig',.4)}if(r&&o.video&&!NET.mode){
   const give=(pl,award)=>{if(!award)return;pl.ms+=award;if(S.ballRec)S.ballRec.obj.push({id:o.id+'v',n:'Video mode',p:award});render()};
   if(p.bot){const award=Math.round(o.p*1.5*Math.min(1,.3+Math.random()*.55+(p.bold||0)*.2));give(p,award);toast(`${p.name} played ${o.n}: +${PK(award)} video bonus`)}
-  else{S.vmOpen=1;setTimeout(()=>runVideoMode(o.video,esc(o.n),o.p,award=>{S.vmOpen=0;give(p,award);snd(award?'obj':'click')}),450)}}
+  else{S.vmOpen=1;setTimeout(()=>runVideoMode(o.video,esc(o.n),o.p,award=>{S.vmOpen=0;give(p,award);snd(award?'obj':'click')},n=>PK(n)),450)}}
  return r};
 const _tilt=E.tilt;
 E.tilt=function(p){_tilt(p);
@@ -518,8 +518,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.44.1';
+const APP_V='0.45';
 const CHANGES=[
+ ['0.45','Dec 23',['Online games reconnect much more reliably: one connection at a time, a dead connection is noticed within about 25 seconds, and the game reconnects as soon as your phone is back online','A small sign at the top shows when your phone is reconnecting (your seat is saved), with a Try now button','While reconnecting, extra taps are held back instead of all landing at once (no more surprise double flips)','A friend whose phone drops for a moment in the lobby keeps their seat for 90 seconds, and the host keeps hosting','Coming back on your own turn gives you your full time again, instead of a bot taking the ball straight away','Signed-in players always keep their own seat, even when a game link opens before sign-in finishes','Video mode results show the right score on modern machines']],
  ['0.44.1','Dec 23',['The emote button\u2019s face sits in the middle of its circle']],
  ['0.44','Dec 23',['Fixed: after refreshing an online game, your taps could be ignored, so the Death Save choice (and other buttons) wouldn\u2019t respond','Your objectives stay on screen during other players\u2019 turns','Wizard modes list what they need, ticked off as you finish each one','Hosting online: pick 1, 3 or 5 machines and choose which ones','Your take-your-time games show on the main menu to jump back in','High scores look like a real machine\u2019s: Grand Champion and Highest Scores']],
  ['0.43','Dec 23',['High scores for every machine: your best and your last 10 games, plus the all-time board for signed-in players','Open them from the machine on the bar wall, or after a game from the results','City Tour machine scores now count too']],
@@ -700,7 +701,15 @@ function layoutHand(){
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
 function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 function fitScores(){document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const box=el.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
-function render(){requestAnimationFrame(fitScores);
+function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return '';
+ if(NET.dead)return `<div class="netpill bad">Can\u2019t reach the game <button data-a="netretry">Try again</button></div>`;
+ if(NET.connected===false){const sec=Math.round((Date.now()-(NET.downAt||Date.now()))/1000);
+  return `<div class="netpill"><i class="spin"></i>${sec<20?'Reconnecting\u2026 your seat is saved':'Still trying. Check your signal.'}${sec>=8?' <button data-a="netretry">Try now</button>':''}</div>`}
+ if(NET.pending&&Date.now()-NET.pendAt>1200)return '<div class="netpill soft">Sending\u2026</div>';
+ return ''}
+function drawNetPill(){let el=$('netpill');const h=netPill();if(!h){if(el)el.remove();document.body.classList.remove('netdown');return}if(!el){el=document.createElement('div');el.id='netpill';document.body.appendChild(el);el.addEventListener('click',e=>{if(!e.target.closest('[data-a="netretry"]'))return;if(NET.dead){if(NET.dead==='signin'||NET.dead==='slow_signin')location.href='/api/auth/google/start?return='+encodeURIComponent(location.pathname);else location.reload();return}NET.downAt=Date.now();NET.room&&NET.room.reconnect&&NET.room.reconnect();drawNetPill()})}if(el.innerHTML!==h)el.innerHTML=h;document.body.classList.toggle('netdown',NET.connected===false||!!NET.dead)}
+setInterval(()=>{if(NET.mode&&NET.srv&&(NET.connected===false||NET.pending||$('netpill')))drawNetPill()},1000);
+function render(){requestAnimationFrame(fitScores);drawNetPill();
  if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Market restocked: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
  if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
  if(S.phase==='setup'){showHome(ui.home);return}
@@ -880,28 +889,48 @@ let ROOM_P=null;
 const SRV_URL=/(^|\.)flippergames\.ca$/.test(location.hostname)?`wss://${location.host}/api/league-night`:((import.meta.env&&import.meta.env.VITE_SERVER)||'');
 function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)=>{
  const code=name.replace(/^ln-/,'').toUpperCase();
- let ws=null,hostPr=null,closed=false,tries=0,pingT=0,settled=false;const myPr={},peersH=[],connH=[],emoH=[];const wantPub=!!NET.pubWant,wantSolo=NET.soloWant||null,wantDaily=!!NET.dailyWant,wantSlow=NET.slowWant||0;
+ let ws=null,hostPr=null,closed=false,tries=0,pingT=0,retryT=0,joinT=0,settled=false,lastMsgAt=Date.now();
+ const myPr={},peersH=[],connH=[],emoH=[],failH=[],cmdQ=[];
+ const wantPub=!!NET.pubWant,wantSolo=NET.soloWant||null,wantDaily=!!NET.dailyWant,wantSlow=NET.slowWant||0;
  const peers=()=>{const a=[{peer:'me',isMe:true,presence:myPr}];if(hostPr)a.push({peer:'srv',isMe:false,presence:hostPr});return a};
  const emit=()=>{const ps=peers();peersH.forEach(h=>{try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}})};
- const conn=c=>connH.forEach(h=>{try{h(c)}catch(e){}});
- const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+ let isUp=false;const conn=c=>{if(isUp===c)return;isUp=c;connH.forEach(h=>{try{h(c)}catch(e){}})};
+ const send=o=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify(o));return true}return false};
+ const stop=()=>{closed=true;clearInterval(pingT);clearTimeout(retryT);clearTimeout(joinT);document.removeEventListener('visibilitychange',onVis);removeEventListener('online',onOnline)};
+ const fail=(code)=>{stop();try{ws&&ws.close()}catch(e){}if(!settled){settled=true;reject({code})}else{conn(false);failH.forEach(h=>{try{h(code)}catch(e){}})}};
  const api={name,presence:async patch=>{for(const k in patch){if(patch[k]===null)delete myPr[k];else myPr[k]=patch[k]}send({t:'pr',p:myPr})},
-  peers,onPeers:h=>{peersH.push(h);if(hostPr)setTimeout(()=>{const ps=peers();try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}},0);return()=>{}},onConnection:h=>{connH.push(h);return()=>{}},connected:()=>!!ws&&ws.readyState===1,
-  cmd:o=>send(o),onEmote:h=>{emoH.push(h)},leave:async()=>{closed=true;clearInterval(pingT);try{ws&&ws.close()}catch(e){}},
-  resync:()=>{if(ws&&ws.readyState===1)send({t:'pr',p:myPr});else if(!closed&&(!ws||ws.readyState>1))open()},reconnect:()=>{if(closed)return;const old=ws;if(old){old.onclose=null;old.onmessage=null;old.onopen=null;try{old.close()}catch(e){}}clearInterval(pingT);ws=null;open()},lastMsg:()=>lastMsgAt};
- let lastMsgAt=Date.now();
- const open=()=>{if(closed)return;let opened=false;
-  try{ws=new WebSocket(SRV_URL.replace(/^http/,'ws')+'/room/'+encodeURIComponent(code))}catch(e){if(!settled){settled=true;reject({code:'network'})}return}
-  ws.onopen=()=>{opened=true;tries=0;send({t:'pr',p:Object.assign({own:asHost&&!settled?1:0,pub:asHost&&!settled&&wantPub?1:0},asHost&&!settled&&wantSolo?{solo:wantSolo}:{},asHost&&!settled&&wantDaily?{daily:1}:{},asHost&&!settled&&wantSlow?{slow:{hrs:wantSlow}}:{},{speed:SET.speed},myPr)});conn(true);clearInterval(pingT);pingT=setInterval(()=>{if(Date.now()-lastMsgAt>45000){api.reconnect();return}send({t:'ping'})},15000)};
-  ws.onmessage=e=>{lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
-   if(m.t==='err'){closed=true;if(!settled){settled=true;reject({code:m.code||'error'})}return}
-   if(m.t==='closed'){closed=true;try{ws.close()}catch(_){}setTimeout(lobbyClosed,0);return}
+  peers,onPeers:h=>{peersH.push(h);if(hostPr)setTimeout(()=>{const ps=peers();try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}},0);return()=>{}},
+  onConnection:h=>{connH.push(h);return()=>{}},onFail:h=>{failH.push(h)},connected:()=>!!ws&&ws.readyState===1,
+  // commands (start, next, again, back, leave, cover) wait for the socket; 'leave' is also fine to lose
+  cmd:o=>{if(!send(o)){cmdQ.push(o);if(cmdQ.length>8)cmdQ.shift();api.resync()}},
+  onEmote:h=>{emoH.push(h)},leave:async()=>{stop();try{ws&&ws.close(1000)}catch(e){}},
+  resync:()=>{if(ws&&ws.readyState===1)send({t:'pr',p:myPr});else open()},
+  reconnect:()=>{if(closed)return;drop();open()},lastMsg:()=>lastMsgAt};
+ // forget the current socket completely, so its late events can't touch anything
+ const drop=()=>{const old=ws;ws=null;clearInterval(pingT);if(old){old.onclose=old.onmessage=old.onopen=old.onerror=null;try{old.close()}catch(e){}}};
+ const later=()=>{clearTimeout(retryT);if(closed)return;const ms=Math.min(8000,500*2**tries++)*(0.75+Math.random()*0.5);retryT=setTimeout(open,ms)};
+ function open(){
+  if(closed)return;if(ws&&ws.readyState<=1)return; // one socket at a time
+  clearTimeout(retryT);let opened=false,me;
+  try{me=ws=new WebSocket(SRV_URL.replace(/^http/,'ws')+'/room/'+encodeURIComponent(code))}catch(e){if(!settled)fail('network');else later();return}
+  me.onopen=()=>{if(ws!==me)return;opened=true;tries=0;lastMsgAt=Date.now();
+   send({t:'pr',p:Object.assign({own:asHost&&!settled?1:0,pub:asHost&&!settled&&wantPub?1:0},asHost&&!settled&&wantSolo?{solo:wantSolo}:{},asHost&&!settled&&wantDaily?{daily:1}:{},asHost&&!settled&&wantSlow?{slow:{hrs:wantSlow}}:{},{speed:SET.speed},myPr)});
+   while(cmdQ.length)send(cmdQ.shift());
+   conn(true);clearInterval(pingT);pingT=setInterval(()=>{if(ws!==me)return;if(Date.now()-lastMsgAt>25000){api.reconnect();return}send({t:'ping'})},10000)};
+  me.onmessage=e=>{if(ws!==me)return;lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
+   if(m.t==='err'){fail(m.code||'error');return}
+   if(m.t==='closed'){stop();try{me.close()}catch(_){}setTimeout(lobbyClosed,0);return}
    if(m.t==='emo'){emoH.forEach(h=>{try{h(m.p)}catch(_){}});return}
-   if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;resolve(api)}emit()}};
-  ws.onclose=()=>{clearInterval(pingT);if(!opened&&!settled){settled=true;reject({code:'network'});return}if(closed)return;conn(false);setTimeout(open,Math.min(8000,500*2**tries++))}};
+   if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;clearTimeout(joinT);resolve(api)}emit()}};
+  me.onclose=()=>{if(ws!==me)return;ws=null;clearInterval(pingT);if(!opened&&!settled){fail('network');return}if(closed)return;conn(false);later()};
+ }
+ // back to the tab: check the line at once (a socket can look open after the phone slept or changed networks)
+ function onVis(){if(document.visibilityState!=='visible'||closed)return;if(!ws||ws.readyState>1){tries=0;open();return}const t=Date.now();send({t:'ping'});setTimeout(()=>{if(!closed&&lastMsgAt<t)api.reconnect()},1500)}
+ function onOnline(){if(closed)return;tries=0;api.reconnect()} // wifi <-> cellular: the old socket is usually dead
+ document.addEventListener('visibilitychange',onVis);addEventListener('online',onOnline);
  // the first message must carry who we are: netConnect sets it right after join, so send it on open
  myPr.ln=1;myPr.r='g';myPr.id=NET.myId;myPr.nm=NET.myName;myPr.q=[];if(NET.spec)myPr.spec=1;
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||closed)return;if(!ws||ws.readyState>1){open();return}const t=Date.now();send({t:'ping'});setTimeout(()=>{if(!closed&&lastMsgAt<t)api.reconnect()},1500)});
+ joinT=setTimeout(()=>{if(!settled)fail('network')},15000); // never sit on "Connecting..." for ever
  open()})}}
 function getRoomApi(){if(SRV_URL)return Promise.resolve(serverRoomApi());if(ROOM_P)return ROOM_P;
  ROOM_P=(async()=>{const pr=peerRoomApi();if(pr&&!IN_CLAUDE)return pr;
@@ -930,7 +959,10 @@ async function netConnect(code,asHost,resume,opts){
  if(NET.mode==='guest'&&!NET.spec)store.set('ln_guest',{code,ts:Date.now(),solo:!!(opts.solo||opts.daily)});
  if(r.onEmote)r.onEmote(showEmote);
  r.onPeers(netOnPeers,e=>{NET.status='Connection lost ('+(e&&e.code||'error')+').';toast('Online connection lost')});
- r.onConnection(c=>{NET.connected=c;if(S.phase!=='setup')render();if(!c&&NET.mode==='guest'&&S.phase!=='setup')NET.status='Reconnecting\u2026'});
+ r.onConnection(c=>{const was=NET.connected;NET.connected=c;if(!c){if(!NET.downAt)NET.downAt=Date.now()}else{if(was===false&&NET.downAt&&Date.now()-NET.downAt>3000)toast('Back online');NET.downAt=0;NET.dead=null;ui.netHold=0}if(S.phase!=='setup')render();if(!c&&NET.mode==='guest'&&S.phase!=='setup')NET.status='Reconnecting\u2026'});
+ if(r.onFail)r.onFail(code=>{NET.connected=false;NET.dead=code||'error';
+  const msg=code==='no_host'?'This lobby has closed.':code==='signin'||code==='slow_signin'?'Sign in again to keep playing this game.':'Lost the game server.';
+  if(S.phase==='setup'){netLeave(true);NET.fail=true;NET.failCode=code;toast(msg);showHome('online')}else{toast(msg);render()}});
  if(NET.mode==='host'){if(!resume)netHostPresence()}else{NET.q=[];NET.seq=0;r.presence({ln:1,r:'g',id:NET.myId,nm:NET.myName,q:[]}).catch(()=>{});
   setTimeout(()=>{if(NET.mode==='guest'&&!NET.hostSeen)netStatus('No host found with code '+code+' yet. Check the code, or wait for your friend to open their game.')},9000)}
  netStatus(NET.mode==='host'||NET.srv?'':'Looking for the host\u2026');return true}
@@ -957,7 +989,7 @@ function netOnPeers(ch){
  // guest
  const h=peers.find(p=>!p.isMe&&p.presence&&p.presence.r==='h');
  if(!h){if(NET.hostSeen&&!NET.hostGoneT)NET.hostGoneT=setTimeout(()=>{toast('The host left the game');NET.hostGone=true;if(S.phase==='setup')netStatus('The host left.');else render()},20000);return}
- clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;NET.lobOwner=pr.own||null;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
+ clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
  const ack=pr.ak&&pr.ak[NET.myId]||0;
  // after a refresh this phone starts counting taps from 0, but the server remembers the last tap it took from us:
@@ -986,9 +1018,9 @@ function act(f,...x){
   if(NET.spec)return;
   if(NET.hostGone||NET.spec)return;{const sig=f+JSON.stringify(x||[]);if(sig===NET.lastSig&&Date.now()-NET.lastAt<180)return;
    // the same tap again while the first is still on its way: don't queue a second one, just nudge the line
-   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
+   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if((NET.connected===false||NET.pending&&Date.now()-NET.pendAt>3000)&&NET.q.length){NET.room.resync&&NET.room.resync();ui.netHold=Date.now();render();return}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});NET.retried=0;render();
-  setTimeout(()=>{if(NET.pending&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
+  setTimeout(()=>{if(NET.pending&&NET.connected!==false&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
  const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;if(S.dlog&&S.phase==='play'){if(S.dlog.length<6000)S.dlog.push(x.length?[f,x]:[f]);applyAction(p,f,x)}else DO[f](p,...x);S.sel=[];render();if(S.dlog&&S.phase==='over')dailySubmit()}
 // long-press shouldn't open the phone's copy / look-up menu on game pieces
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
@@ -1473,7 +1505,8 @@ function pushHtml(){if(!SITE||!ACCT.signedIn)return '';
  if(!pushSupported())return isIOS()&&!isStandalone()?'<p class="lbnote pushn">To get notified about invites on iPhone, add League Night to your home screen first (Share, then Add to Home Screen) and open it from there.</p>':'';
  return PUSH.on?`<p class="lbnote pushn">\u{1F514} Notifications are on. <button class="linkb inl" data-a="pushoff">Turn off</button></p>`:`<div class="pushc"><span>\u{1F514} Get a notification when a friend invites you or sends a request</span><button class="fbtn pri" data-a="pushon">Turn on</button></div>`}
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.t==='open'){const u=new URL(e.data.url);openFromUrl(u.searchParams)}})}catch(e){}
-function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){joinTable(j.toUpperCase());return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
+async function acctReady(ms=4000){const t=Date.now();while(SITE&&!ACCT.checked&&Date.now()-t<ms)await new Promise(r=>setTimeout(r,100))}
+function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
 function startServerSolo(bots){if(!PLAY_BOTS_ONLINE||!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // games against bots run on the phone (no network hiccups); flip PLAY_BOTS_ONLINE to send them to the server again
