@@ -230,3 +230,8 @@ body.lk-em #hand{height:88px}
 body.lk-em #hand .cardx{width:54px;height:76px}
 body.lk-em .cardx.emc .emh{font-size:11px;line-height:15px}
 body.lk-em #lane{min-height:70px}
+body.lk-em #mbox .mbbest{background:var(--gold);border:3px solid var(--ink);border-radius:14px;color:var(--ink)}
+body.lk-em #mbox .mbbest b{font:400 28px 'Alfa Slab One',serif;color:var(--ink)}
+body.lk-em #mbox .mbbest small,body.lk-em #mbox .mbbest span{color:var(--ink);opacity:1}
+body.lk-em .linkb.mbl{color:var(--red-ink)}
+body.lk-em #home .linkb.mbl,body.lk-em .bwinfo .linkb.mbl{color:var(--gold)}
