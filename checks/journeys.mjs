@@ -908,10 +908,9 @@ const J_LIST = {
     await b.goto('http://flippergames.ca' + link); await b.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
     await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
     await b.reload(); await b.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await b.waitForTimeout(1500);
-    // the trophy case opens from Trophies on the home screen
+    // the Trophies tile on the home screen opens the trophy case
     await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await a.waitForTimeout(1500);
-    await tap(a, '[data-h=collection]'); await must(a, '#mbox [data-a=trophies]', 'the way into the trophy case');
-    await tap(a, '#mbox [data-a=trophies]'); await must(a, '#mbox .tro-card', 'the trophy case');
+    await tap(a, '[data-h=trophycase]'); await must(a, '#mbox .tro-card', 'the trophy case');
     await must(a, '#mbox [data-a=tropick][data-k=allm]', 'a Pin button on Full Lineup');
     await a.waitForTimeout(700); await J.shot(a, 'Trophy case');
     for (const k of ['allm', 'million', 'jackpot']) { await tap(a, `#mbox [data-a=tropick][data-k=${k}]`); await a.waitForTimeout(350); }
@@ -920,8 +919,12 @@ const J_LIST = {
     const pins = await a.evaluate(() => fetch('/api/trophies', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.pins.map((p) => p.k)));
     if (pins.length !== 3) throw new Error('pinning 3 trophies did not save: ' + JSON.stringify(pins));
     await a.waitForTimeout(700); await J.shot(a, 'Three trophies pinned');
+    // the collectibles are a button inside the case, and the Collection screen leads back
+    await tap(a, '#mbox [data-a=trocol]'); await must(a, '#mbox .colg', 'the collectibles from the trophy case');
+    await tap(a, '#mbox [data-a=trophies]'); await must(a, '#mbox .tro-card', 'back to the trophy case');
     // the friend sees the pinned card on a's profile, then compares
-    await tap(b, '[data-h=friends]'); await must(b, '#mbox [data-a=prof]', 'the friend in the friends list');
+    for (let i = 0; i < 6 && !(await b.$('#mbox [data-a=prof]')); i++) { await tap(b, '#mbox [data-a=close]'); await b.waitForTimeout(i ? 1500 : 300); await tap(b, '[data-h=friends]'); await b.waitForTimeout(1000); } // the friends list loads after the home screen
+    await must(b, '#mbox [data-a=prof]', 'the friend in the friends list');
     await tap(b, '#mbox [data-a=prof]'); await must(b, '#mbox .tro-card', 'the profile card');
     await b.waitForFunction(() => document.querySelectorAll('#mbox .tro-card .tro-slot:not(.empty)').length === 3, null, { timeout: 8000 }).catch(() => { throw new Error('a friend does not see the 3 pinned trophies'); });
     await b.waitForTimeout(700); await J.shot(b, 'A friend\u2019s profile card');
@@ -935,8 +938,8 @@ const J_LIST = {
     await J.shot(a, 'Trophy share picture');
     // a guest gets a friendly sign-in note
     const g = await J.player({ look: 'new' });
-    await tap(g, '[data-h=collection]'); await must(g, '#mbox [data-a=trophies]', 'the way into the trophy case (guest)');
-    await tap(g, '#mbox [data-a=trophies]'); await must(g, '#mbox .tro-guest [data-a=trosignin]', 'Sign in to collect trophies');
+    await tap(g, '[data-h=trophycase]'); await must(g, '#mbox .tro-guest [data-a=trosignin]', 'Sign in to collect trophies');
+    await must(g, '#mbox [data-a=trocol]', 'Collectibles for a guest');
     await g.waitForTimeout(700); await J.shot(g, 'Trophies for a guest');
   },
   admin: async (J) => {

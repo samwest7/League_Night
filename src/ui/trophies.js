@@ -41,7 +41,7 @@ export function trophyProfileHtml(pr) {
   return (pins.length || !pr.limited ? cardHtml(pr.name, pins, '', pr.rel === 'me') : '') + btns;
 }
 // a way in from the collection and friends screens
-export function trophyEntryHtml() { return X && X.site ? `<button class="hb tro-entry" data-a="trophies">${medal('gc')}<span>Your trophy case<small>pin 3 to your profile card</small></span></button>` : ''; }
+export function trophyEntryHtml() { return X && X.site ? `<button class="hb tro-entry" data-a="trophies">${medal('gc')}<span>Trophy case<small>pin 3 to your profile card</small></span></button>` : ''; }
 
 // ---- modals
 export function trophyModal(m) {
@@ -57,7 +57,7 @@ function caseHtml(T) {
     const c = X.col(), local = TROPHIES.filter((t) => t.local && LOCAL_FROM[t.k] && LOCAL_FROM[t.k](c));
     return `<div class="tro-guest"><span class="tro-m t-gold tro-lg"><i>\u265B</i></span><h3>Sign in to collect trophies</h3><p>Trophies come from high score boards, daily and weekly challenges, leagues and big moments. Sign in with Google to collect them, pin 3 to your profile card and compare with friends.</p>
       <button class="hb pri" data-a="trosignin">Sign in with Google</button></div>
-      ${local.length ? `<h3 class="lbh">On this phone</h3><p class="lbnote">Saved on this phone only. Sign in to keep and share them.</p>${local.map((t) => rowHtml(t, { got: true, local: true }, false)).join('')}` : ''}`;
+      ${colBtn()}${local.length ? `<h3 class="lbh">On this phone</h3><p class="lbnote">Saved on this phone only. Sign in to keep and share them.</p>${local.map((t) => rowHtml(t, { got: true, local: true }, false)).join('')}` : ''}`;
   }
   const me = !!T.me, pins = T.pins || [], got = T.trophies.filter((t) => t.got);
   const by = {}; for (const t of TROPHIES) (by[t.cat] = by[t.cat] || []).push(t);
@@ -65,7 +65,7 @@ function caseHtml(T) {
     ${me ? `<p class="lbnote tro-tip">${pins.length < 3 ? `Tap <b>Pin</b> on up to 3 trophies to show them on your profile card.` : 'Your profile card shows these 3. Tap Unpin to swap one.'}</p>
       ${X.inClaude ? '' : `<button class="hb" data-a="troshare">Share my trophies<small>picture for your group chat</small></button>`}` : `<div class="tro-btns"><button class="hb sm" data-a="trovs" data-id="${T.uid}">Compare with me</button></div>`}
     ${Object.keys(TROPHY_CATS).filter((c) => by[c]).map((c) => `<h3 class="lbh">${TROPHY_CATS[c]}</h3>${by[c].map((t) => rowHtml(t, T.trophies.find((x) => x.k === t.k) || {}, me, pins)).join('')}`).join('')}
-    <p class="lbnote">Rarity is the share of signed-in players who have it, updated every hour.</p>`;
+    ${colBtn()}${T.trophies.some((t) => t.pct != null) ? '<p class="lbnote">Rarity is the share of signed-in players who have it, updated every hour.</p>' : ''}`;
 }
 function rowHtml(t, o, me, pins = []) {
   let st;
@@ -94,6 +94,8 @@ function compareHtml(V) {
     <div class="tro-btns"><button class="hb sm" data-a="prof" data-id="${B.id}">\u2039 ${X.esc(B.name)}\u2019s profile</button></div>`;
 }
 
+// the collectibles (the old Collection screen) live behind a button in the trophy case
+const colBtn = () => `<button class="hb" data-a="trocol">Collectibles<small>${Object.keys(X.col()).length} collected</small></button>`;
 // ---- taps (return true when handled)
 export function trophyClick(a, b) {
   if (!X || !/^tro/.test(a)) return false;
@@ -103,6 +105,7 @@ export function trophyClick(a, b) {
   else if (a === 'trovs') openCompare(+b.dataset.id);
   else if (a === 'trosignin') location.href = '/api/auth/google/start?return=' + encodeURIComponent(location.pathname);
   else if (a === 'troshare') shareTrophies();
+  else if (a === 'trocol') X.openCollection();
   else if (a === 'tropick') {
     const T = ui.tro; if (!T || !T.me) return true;
     const k = b.dataset.k; let keys = (T.pins || []).map((p) => p.k);

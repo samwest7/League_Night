@@ -4,6 +4,7 @@
 import { TROPHIES, ALL_MACHINES } from '../src/engine/trophies.ts';
 
 const HOUR = 3600e3;
+const RARITY_MIN = 20; // rarity shows once this many players have any trophy (Sam: "100% of players" reads silly early on)
 const TOP = new Set(TROPHIES.map((t) => t.k));
 const dayMs = (d) => Date.parse(d + 'T12:00:00Z') || Date.now();
 
@@ -78,7 +79,8 @@ export function trophySweep(A, c, force) {
   for (const x of A.q(`SELECT CASE WHEN instr(t.k, ':') > 0 THEN substr(t.k, 1, instr(t.k, ':') - 1) ELSE t.k END top, COUNT(DISTINCT t.uid) n FROM trophies t JOIN users u ON u.id = t.uid WHERE u.banned = 0 GROUP BY top`)) have[x.top] = x.n;
   const pct = {};
   for (const t of TROPHIES) pct[t.k] = players ? Math.round((1000 * (have[t.k] || 0)) / players) / 10 : 0;
-  cur = { ts: c.now, players, pct };
+  const holders = A.q('SELECT COUNT(DISTINCT t.uid) n FROM trophies t JOIN users u ON u.id = t.uid WHERE u.banned = 0')[0].n;
+  cur = { ts: c.now, players, holders, pct };
   A.sql.exec("INSERT OR REPLACE INTO kv (k, v) VALUES ('tro_rare', ?)", JSON.stringify(cur));
   return cur;
 }
@@ -91,7 +93,7 @@ export function trophyCase(A, uid, c) {
   const now = new Set(boardTop(A).filter((r) => r.uid === uid).flatMap((r) => (r.rk === 1 ? ['gc:' + r.machine] : []).concat('top5:' + r.machine)));
   const list = TROPHIES.map((t) => {
     const mine = rows.filter((r) => r.k === t.k || r.k.startsWith(t.k + ':'));
-    const o = { k: t.k, got: mine.length > 0, first: mine.length ? Math.min(...mine.map((r) => r.first)) : null, n: mine.reduce((a, r) => Math.max(a, r.n || 1), 0), pct: rare.pct[t.k] ?? null };
+    const o = { k: t.k, got: mine.length > 0, first: mine.length ? Math.min(...mine.map((r) => r.first)) : null, n: mine.reduce((a, r) => Math.max(a, r.n || 1), 0), pct: (rare.holders || 0) >= RARITY_MIN ? rare.pct[t.k] ?? null : null };
     if (t.held) { o.on = mine.filter((r) => now.has(r.k)).map((r) => r.k.slice(t.k.length + 1)); o.once = mine.filter((r) => !now.has(r.k)).map((r) => r.k.slice(t.k.length + 1)); o.held = o.on.length > 0; o.n = mine.length; }
     return o;
   });

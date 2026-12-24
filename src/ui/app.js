@@ -6,7 +6,7 @@ import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {ED2} from '../engine/originals2.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
-import {initTrophies,trophyModal,trophyClick,trophyProfileHtml,trophyEntryHtml} from './trophies.js'; // trophy case, pins, friend compare
+import {initTrophies,trophyModal,trophyClick,trophyProfileHtml,trophyEntryHtml,openCase} from './trophies.js'; // trophy case, pins, friend compare
 import {emOn,applyEm,setEm,emHomeHtml,emOpening,EM_CSS,BETA as BETA_C,TOUR_ON} from './em/em.js';
 const EM=emOn();if(EM){applyEm();const st=document.createElement('style');st.textContent=EM_CSS;document.head.appendChild(st)}
 import './em/reels.js';
@@ -736,7 +736,7 @@ function cHomeHtml(){
   </div>
   <div class="c-tiles">
    <button class="c-tile" data-h="cmachines">${C_I.machines}Machines</button>
-   ${SITE?`<button class="c-tile" data-h="friends">${C_I.friends}Friends${fb?`<span class="c-badge">${fb}</span>`:''}</button><button class="c-tile" data-h="leagues">${C_I.leagues}Leagues</button><button class="c-tile" data-h="collection">${C_I.trophy}Trophies</button>`:`<button class="c-tile" data-h="cprofile">${C_I.trophy}Stats</button>`}
+   ${SITE?`<button class="c-tile" data-h="friends">${C_I.friends}Friends${fb?`<span class="c-badge">${fb}</span>`:''}</button><button class="c-tile" data-h="leagues">${C_I.leagues}Leagues</button><button class="c-tile" data-h="trophycase">${C_I.trophy}Trophies</button>`:`<button class="c-tile" data-h="cprofile">${C_I.trophy}Stats</button>`}
   </div>
   ${L?`<div class="c-live"><i></i><span>${esc(L.name||L.n||'A friend')} is playing${L.machine?' '+esc(L.machine):''}</span>${L.code?`<button class="c-mini" data-h="watch" data-code="${esc(L.code)}">Watch</button>`:''}</div>`:(ui.pubN|0)?`<button class="c-live" data-h="cjoin"><i></i><span>${ui.pubN} public table${ui.pubN>1?'s':''} open</span><b class="c-mini">Join</b></button>`:''}
   ${installHtml()}
@@ -1717,7 +1717,8 @@ $('home').addEventListener('click',e=>{
  else if(a==='mboard'){openBoard(b.dataset.k);return}
  else if(a==='mbtab'){ui.mbTab=b.dataset.k;showModal();return}
  else if(a==='leaders'){ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard').then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};showModal()})}
- else if(a==='collection'){ui.ms=null;ui.modal='collection';showModal();if(ACCT.signedIn)fetch('/api/me/stats',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.ms=j;(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL);if(ui.modal==='collection')showModal()}).catch(()=>{})}
+ else if(a==='collection')openCollection();
+ else if(a==='trophycase')openCase(); // trophies: the menu's Trophies tile opens the trophy case (Sam)
  else if(a==='rules'||a==='settings'||a==='stats'||a==='changes'){ui.modal=a;showModal()}});
 hot?.snapshot?.(()=>S);
 // ---- player account (Google sign-in on flippergames.ca; optional)
@@ -1850,8 +1851,9 @@ const PLAY_BOTS_ONLINE=false;
 const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?'pass':'solo';
 const MYCOL=store.get('ln_col',{});
 const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
+function openCollection(){ui.ms=null;ui.modal='collection';showModal();if(ACCT.signedIn)fetch('/api/me/stats',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.ms=j;(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL);if(ui.modal==='collection')showModal()}).catch(()=>{})}
 // trophies (src/ui/trophies.js)
-initTrophies({esc,PF,ACCT,ui,showModal,toast,acctPost,col:()=>MYCOL,site:SITE,openProfile,shareToast,inClaude:IN_CLAUDE});
+initTrophies({esc,PF,ACCT,ui,showModal,toast,acctPost,col:()=>MYCOL,site:SITE,openProfile,openCollection,shareToast,inClaude:IN_CLAUDE});
 const colVis=()=>COLLECTIBLES.filter(c=>!c.tour||tourOn()||store.get('ln_tb',false)||MYCOL[c.k]);
 function gotCollectibles(keys){const fresh=keys.filter(k=>colInfo(k)&&!MYCOL[k]);if(!fresh.length)return;fresh.forEach(k=>MYCOL[k]=Date.now());store.set('ln_col',MYCOL);
  fresh.forEach((k,i)=>setTimeout(()=>colToast(colInfo(k)),900+i*3200));

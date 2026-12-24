@@ -58,6 +58,7 @@ test('daily, weekly, milestones, rarity, pins and compare', () => {
   assert.equal(rare.players, 4);
   assert.equal(rare.pct.d10, 100);
   assert.equal(rare.pct.sable, 25);
+  assert.equal(trophyCase(A, 3, C()).trophies.find((x) => x.k === 'sable').pct, null, 'rarity stays hidden until 20 players have a trophy');
   // pins: only trophies you have, at most 3
   assert.deepEqual(trophyPin(A, 1, ['d1', 'w1', 'allm', 'million', 'nope']).pins, ['d1', 'allm', 'million']);
   assert.deepEqual(pinsOf(A, 1).map((p) => p.k), ['d1', 'allm', 'million']);
