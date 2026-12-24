@@ -14,6 +14,8 @@
 // hidden, and the audio session is "ambient" where the browser supports it, so iOS respects the silent
 // switch and the ringer volume.
 
+import { reportErr } from './report.js';
+
 let ctx = null, master = null, kit = null, waking = null, up = false;
 const AC = () => window.AudioContext || window.webkitAudioContext;
 
@@ -49,9 +51,9 @@ export function audioState() { return ctx ? { state: ctx.state, up, gain: master
 // the master faded down and run fn once it is running, so nothing plays against a stale clock.
 export function withAudio(fn) {
   const c = audioCtx(); if (!c) return;
-  if (c.state === 'running') { fadeIn(); try { fn(c); } catch (e) {} return; }
+  if (c.state === 'running') { fadeIn(); try { fn(c); } catch (e) { reportErr('audio', e); } return; }
   if (!waking) waking = c.resume().then(() => { waking = null; fadeIn(); }).catch(() => { waking = null; });
-  waking && waking.then(() => { if (c.state === 'running') { try { fn(c); } catch (e) {} } });
+  waking && waking.then(() => { if (c.state === 'running') { try { fn(c); } catch (e) { reportErr('audio', e); } } });
 }
 
 // The kit's machine sounds, through the shared master, with one mixer reused for every sound.
