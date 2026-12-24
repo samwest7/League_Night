@@ -20,7 +20,7 @@ const results = [];
 let userN = 0;
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
-async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, look = 'classic', intro = false } = {}) {
+async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, intro = false, before = null } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: !['desktop', 'wide'].includes(size), isMobile: !['desktop', 'wide'].includes(size) });
   // the site only switches on its online parts at flippergames.ca, so map that name to the test server
   // and carry the game's secure WebSocket over to the test server's plain one
@@ -45,8 +45,8 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   if (signIn != null) { await pg.goto(`http://flippergames.ca/api/auth/dev?u=${signIn}`); ctx._ck = (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; '); }
   pg._path = beta ? '/league-night-beta/' : '/league-night/';
   await pg.goto('http://flippergames.ca' + pg._path);
-  // since v0.47 the main game opens in the new look; the older walkthroughs drive the classic look (look: 'new' for the new one)
-  await pg.evaluate(([s, lk]) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); if (lk === 'classic') localStorage.setItem('ln_look', 'classic'); }, [settings, look]);
+  // a clean profile with these settings; `before` writes anything else into localStorage before the game loads (an old ln_look, say)
+  await pg.evaluate(([s, b]) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); for (const [k, v] of Object.entries(b || {})) localStorage.setItem(k, v); }, [settings, before]);
   await pg.reload();
   await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
   await pg.waitForTimeout(600);
@@ -168,17 +168,39 @@ async function run(name, size, fn) {
 }
 
 
+// home -> Tonight -> who and how many -> insert coin -> press start (a local night; bots: opponents, n: machines)
+async function startNight(pg, { who = 'bots', bots = 2, n = 3, play = true } = {}) {
+  await must(pg, '.c-play', 'the home screen');
+  await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
+  await tap(pg, `[data-cwho=${who}]`); await pg.waitForTimeout(100);
+  await tap(pg, `[data-cn="${n}"]`); await pg.waitForTimeout(100);
+  if (who === 'bots') { await tap(pg, `[data-cbots="${bots}"]`); await pg.waitForTimeout(100); }
+  if (!play) return;
+  await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
+  await tap(pg, '[data-h=cgo]');
+}
+// one signed-in phone hosts a ready-up lobby from Tonight (friends online); returns the code
+async function hostOnline(a) {
+  await startNight(a, { who: 'online', play: false });
+  await tap(a, '[data-h=cgo]');
+  await a.waitForFunction(() => window.__ln.NET.code && window.__ln.NET.rdy, null, { timeout: 10000 });
+  return a.evaluate(() => window.__ln.NET.code);
+}
 // two signed-in phones in an online lobby (host a, guest b)
 async function onlinePair(J) {
   const n = 200 + ++userN * 2, a = await J.player({ signIn: n }), b = await J.player({ signIn: n + 1 });
-  await tap(a, '[data-h=play]'); await a.waitForTimeout(300); await tap(a, '[data-h=online]'); await a.waitForTimeout(400);
-  await tap(a, '[data-h=nethost]'); await a.waitForFunction(() => window.__ln.NET.code, null, { timeout: 10000 });
-  const code = await a.evaluate(() => window.__ln.NET.code);
+  const code = await hostOnline(a);
   await b.evaluate((c) => { location.href = '/league-night/?join=' + c; }, code);
-  await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 20000 });
+  await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2 && window.__ln.NET.rdy, null, { timeout: 20000 });
+  await a.waitForFunction(() => (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 10000 });
   return [a, b, code];
 }
-async function startOnline(a, b) { await tap(a, '[data-h=netstart]'); for (const p of [a, b]) await p.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 15000 }); }
+// everyone coins in (a phone already in has nothing to tap), then the host gets PRESS START
+async function readyBoth(a, b) {
+  for (const p of [a, b]) { await p.waitForSelector('[data-h=crdy], [data-h=cunrdy], [data-h=netstart]', { timeout: 10000 }).catch(() => {}); await tap(p, '[data-h=crdy]'); await p.waitForTimeout(300); }
+  await a.waitForSelector('[data-h=netstart]', { timeout: 10000, state: 'attached' }).catch(() => { throw new Error('the host never got PRESS START after everyone coined in'); });
+}
+async function startOnline(a, b) { await readyBoth(a, b); await tap(a, '[data-h=netstart]'); for (const p of [a, b]) await p.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 15000 }); }
 const inGame = (pg) => pg.evaluate(() => window.__ln.S.players.some((p) => p.pid === window.__ln.NET.myId));
 async function whoseTurn(a, b) { return (await a.evaluate(() => { const L = window.__ln; return L.S.players[L.S.cur].pid === L.NET.myId; })) ? a : b; }
 // repeat one step until it says it's done, waiting for each tap to reach the server
@@ -193,8 +215,7 @@ const J_LIST = {
   'new-player': async (J) => {
     const pg = await J.player({ settings: null });
     await J.shot(pg, 'Home');
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
-    await tap(pg, '[data-h=startbots]');
+    await startNight(pg);
     await must(pg, '#mbox [data-a=introdone]', 'the welcome card');
     await J.shot(pg, 'Welcome card');
     await tap(pg, '#mbox [data-a=introdone]'); await pg.waitForTimeout(500);
@@ -208,8 +229,7 @@ const J_LIST = {
     // a signed-in player finishes a machine: GAME OVER, the match (fixed to land on them), initials with flipper buttons, a credit, initials on the board
     const pg = await J.player({ signIn: 1000 + (Date.now() % 1900) * 2 + ++userN }); // a fresh account even on a reused test server
     await pg.evaluate(() => { window.__keepIni = 1; });
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
-    await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
+    await startNight(pg); await pg.waitForTimeout(800);
     const hi = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot));
     const seed = findMatchSeed(0, hi);
     await pg.evaluate((x) => { const S = window.__ln.S; S.nm = 1; S.mseed = x; }, seed);
@@ -245,8 +265,7 @@ const J_LIST = {
   'guest-hold': async (J) => {
     // a guest who would make a board signs in afterwards: the held score goes on the board under their account
     const pg = await J.player();
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
-    await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
+    await startNight(pg); await pg.waitForTimeout(800);
     await pg.evaluate(() => { window.__ln.S.nm = 1; });
     await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
     await must(pg, '#modal .hsinv', 'the sign-in invitation', 10000);
@@ -265,9 +284,9 @@ const J_LIST = {
   },
   'bot-night': async (J) => {
     const pg = await J.player({ settings: { tutDone: true, speed: 'normal' } });
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
-    await J.shot(pg, 'Play screen');
-    await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
+    await startNight(pg, { play: false });
+    await J.shot(pg, 'Tonight');
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(800);
     await J.shot(pg, 'Table');
     let shots = 0;
     await playUntil(pg, async (st) => {
@@ -299,9 +318,7 @@ const J_LIST = {
     const pg = await J.player({ signIn: 70 + ++userN });
     await post(pg, 233);
     await pg.evaluate(() => { localStorage.setItem('ln_hist', JSON.stringify({ 'Space Cowboy': [{ s: 233, pl: 1, n: 2, m: 'solo', t: Date.now() }] })); });
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
-    await tap(pg, '[data-h=pickm]'); await must(pg, '.barwall', 'the bar wall');
-    await must(pg, '[data-h=mboard]', 'the high scores link on the bar wall');
+    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach]'); await must(pg, '[data-h=mboard]', 'the high scores button on the machine panel');
     await pg.evaluate(() => window.__ln.openBoard('Space Cowboy'));
     await pg.waitForFunction(() => document.querySelector('.hsg') || document.querySelector('.hsd .hsm:not(.blink)'), null, { timeout: 8000 }).catch(() => {});
     const t = await pg.evaluate(() => (document.querySelector('.hsd') || {}).textContent || '');
@@ -309,19 +326,20 @@ const J_LIST = {
     await pg.waitForTimeout(500);
     await J.shot(pg, 'High scores');
   },
-  'bar-wall': async (J) => {
+  'pick-three': async (J) => {
+    // Tonight with three machines: each slot opens the bar wall picker, three different machines go in, the night starts on them
     const pg = await J.player();
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
-    await tap(pg, '[data-h=pickm]'); await must(pg, '.barwall', 'the bar wall');
-    await J.shot(pg, 'Bar wall');
-    for (let i = 0; i < 3; i++) {
-      const ok = await pg.evaluate((i) => { const b = [...document.querySelectorAll('[data-h=lineadd]')].find((x) => !x.disabled); if (!b) return false; b.click(); return true; }, i);
-      if (!ok) await pg.evaluate(() => { const w = document.querySelector('.barwall'); w && (w.scrollLeft += 220); });
-      await pg.waitForTimeout(400);
-      await pg.evaluate(() => { const w = document.querySelector('.barwall'); w && (w.scrollLeft += 220); }); await pg.waitForTimeout(400);
-    }
+    await startNight(pg, { n: 3, play: false });
+    // slot 1: the machine in front of you on the wall; the picker moves on to slot 2, then Random fills slots 2 and 3
+    await tap(pg, '[data-cslot="0"]'); await must(pg, '.barwall[data-wall=cpick]', 'the machine picker');
+    await J.shot(pg, 'Bar wall picker');
+    await tap(pg, '[data-h=cpickput]'); await pg.waitForFunction(() => window.__ln.ui.home === 'cpick' && window.__ln.ui.cSlot === 1, null, { timeout: 5000 }).catch(() => { throw new Error('the picker did not move on to slot 2'); });
+    for (let i = 1; i < 3; i++) { await tap(pg, '[data-h=crandom]'); await pg.waitForTimeout(1000); }
+    await must(pg, '.c-coinbar', 'back on Tonight after slot 3');
+    const want = await pg.evaluate(() => window.__ln.ui.tn.slots.slice(0, 3));
+    if (want.filter(Boolean).length !== 3 || new Set(want).size !== 3) throw new Error('Tonight does not have 3 different machines: ' + JSON.stringify(want));
     await J.shot(pg, 'Three machines picked');
-    await tap(pg, '[data-h=startpicked]'); await pg.waitForTimeout(800);
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(800);
     const nm = await pg.evaluate(() => (window.__ln.S.mnames || []).length);
     if (nm !== 3) throw new Error(`the picked night has ${nm} machines, not 3`);
     await J.shot(pg, 'Picked night starts');
@@ -373,18 +391,9 @@ const J_LIST = {
     await J.shot(pg, 'Weekly finished');
   },
   online: async (J) => {
-    const a = await J.player({ signIn: 30 + ++userN }), b = await J.player({ signIn: 30 + ++userN });
-    await tap(a, '[data-h=play]'); await a.waitForTimeout(300); await tap(a, '[data-h=online]'); await a.waitForTimeout(400);
-    await J.shot(a, 'Play online');
-    await tap(a, '[data-h=nethost]');
-    await a.waitForFunction(() => window.__ln.NET.code, null, { timeout: 10000 });
-    const code = await a.evaluate(() => window.__ln.NET.code);
-    await b.evaluate((c) => { location.href = '/league-night/?join=' + c; }, code);
-    await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 15000 });
+    const [a, b] = await onlinePair(J);
     await J.shot(a, 'Lobby with two players');
-    await tap(a, '[data-h=netstart]');
-    await a.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 10000 });
-    await b.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 10000 });
+    await startOnline(a, b);
     for (let i = 0; i < 12; i++) { for (const p of [a, b]) await playUntil(p, async (st) => st !== 'wait', { limit: 1, moves: 1 }).catch(() => {}); await a.waitForTimeout(250); }
     await J.shot(a, 'Online game');
     // one player drops and comes back
@@ -445,8 +454,8 @@ const J_LIST = {
     await J.shot(pg, 'Profile: initials and credits');
   },
   'release-em': async (J) => {
-    // v0.47: the main game opens in the new look, City Tour says Coming soon, and Settings can switch to the classic look and back
-    const pg = await J.player({ look: 'new' });
+    // v0.47: the main game opens in the new look and City Tour says Coming soon
+    const pg = await J.player();
     await must(pg, '.c-home', 'the new-look home screen');
     if (!(await pg.evaluate(() => document.body.classList.contains('lk-em')))) throw new Error('the main game did not open in the new look');
     await must(pg, '.c-card.c-soon', 'the City Tour Coming soon card');
@@ -455,24 +464,8 @@ const J_LIST = {
     await pg.evaluate(() => window.__ln && document.querySelector('.c-card.c-soon').click());
     await pg.waitForTimeout(400);
     if (await pg.evaluate(() => !!document.querySelector('.tmapcard'))) throw new Error('the tour map opened from the Coming soon card');
-    await tap(pg, '[data-h=cprofile]'); await pg.waitForTimeout(500);
-    await tap(pg, '[data-h=settings]'); await must(pg, '[data-look=classic]', 'the Look switch in Settings');
-    await J.shot(pg, 'Settings: Look switch');
-    await Promise.all([pg.waitForNavigation({ timeout: 15000 }).catch(() => {}), tap(pg, '[data-look=classic]')]);
-    await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
-    await pg.waitForTimeout(800);
-    if (await pg.evaluate(() => document.body.classList.contains('lk-em'))) throw new Error('the classic look switch did not turn the new look off');
-    await must(pg, '[data-h=more]', 'the classic home screen');
-    await J.shot(pg, 'Classic look home');
-    await tap(pg, '[data-h=more]'); await pg.waitForTimeout(400);
-    await tap(pg, '[data-h=settings]'); await must(pg, '[data-look=new]', 'the Look switch in classic Settings');
-    await Promise.all([pg.waitForNavigation({ timeout: 15000 }).catch(() => {}), tap(pg, '[data-look=new]')]);
-    await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
-    await pg.waitForTimeout(800);
-    if (!(await pg.evaluate(() => document.body.classList.contains('lk-em')))) throw new Error('switching back to the new look failed');
     // a hand and objective tiles in the new look on the main game
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(500);
-    await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(500); await tap(pg, '[data-h=cgo]');
+    await startNight(pg);
     await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 15000 });
     await pg.waitForTimeout(1500);
     await J.shot(pg, 'Main game table: palette B cards and objectives');
@@ -534,7 +527,7 @@ const J_LIST = {
   },
   // ---- v0.48: a reworked original in free play, its EM-style score reels spinning with blank leading drums, and the classic board
   'reels-em': async (J) => {
-    const pg = await J.player({ look: 'new' });
+    const pg = await J.player();
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=kraken2]', 'the reworked Kraken Cruise');
     if (await pg.$('[data-cmach="o:Kraken Cruise"]')) throw new Error('the classic Kraken Cruise is listed twice');
@@ -580,8 +573,8 @@ const J_LIST = {
   // ---- locked newest machines: a plain player sees padlocks; the admin's switch and a tester link open them
   'testers-em': async (J) => {
     const n = 3000 + (Date.now() % 1000) * 4 + ++userN * 2;
-    const ad = await J.player({ signIn: 1, look: 'new' }); // the admin (account 1 on a fresh test server)
-    const pg = await J.player({ signIn: n, look: 'new' });
+    const ad = await J.player({ signIn: 1 }); // the admin (account 1 on a fresh test server)
+    const pg = await J.player({ signIn: n });
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=chalkitup] .c-lock', 'a padlock on Chalk It Up');
     await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '.c-lockmsg', 'Unlock in the City Tour');
@@ -598,7 +591,7 @@ const J_LIST = {
     await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '[data-h=cplaym]', 'Play this machine for a tester');
     await J.shot(pg, 'Tester: the machines are open');
     // a friend signs in with the tester link
-    const fr = await J.player({ signIn: n + 1, look: 'new' });
+    const fr = await J.player({ signIn: n + 1 });
     await fr.goto('http://flippergames.ca/league-night/?tester=' + code); await fr.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
     await fr.waitForFunction(() => { try { return !localStorage.getItem('ln_tester') || localStorage.getItem('ln_tester') === '\"\"'; } catch (e) { return false; } }, null, { timeout: 8000 }).catch(() => {});
     await fr.waitForTimeout(1500);
@@ -662,7 +655,7 @@ const J_LIST = {
   // ---- fast forward (Sam: reels kept spinning and clicking long after): skip the bots, and when control comes back
   // every reel is settled within 300 ms, nothing rings afterwards, and one summary toast replaces the stream
   'ff-em': async (J) => {
-    const pg = await J.player({ look: 'new', settings: { tutDone: true, speed: 'normal', sound: true } });
+    const pg = await J.player({ settings: { tutDone: true, speed: 'normal', sound: true } });
     await must(pg, '.c-play', 'the new home screen');
     let em = false;
     for (let i = 0; i < 12 && !em; i++) em = await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 2); const S = L.S; if (S.tut) S.tut = null; return !S.cm.era || S.cm.era === 'em'; });
@@ -764,11 +757,11 @@ const J_LIST = {
     await pg.evaluate(() => { const t = document.querySelector('#mbox .t5'); t && t.scrollIntoView({ block: 'center' }); });
     await scan('end of game top 5'); await J.shot(pg, 'End of game top 5');
     if (!(await pg.evaluate(() => !!document.querySelector('#mbox .t5')))) throw new Error('no top 5 under the machine results');
-    // the Share my night picture, in both looks: every line of text on it against what it's drawn on
+    // the Share my night picture: every line of text on it against what it's drawn on
     const shareShots = await pg.evaluate(async () => {
       const C = (h) => { h = h.replace('#', ''); const v = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
       const out = {}; const had = document.body.classList.contains('lk-em');
-      for (const em of [true, false]) {
+      for (const em of [true]) {
         document.body.classList.toggle('lk-em', em);
         const c = await window.__ln.drawShare();
         const bad = c._texts.map((x) => { const a = C(x.col), b = C(x.bg); return { t: x.t, ratio: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) }; }).filter((x) => x.ratio < 4.5);
@@ -788,7 +781,7 @@ const J_LIST = {
   // ---- ready-up: the host can't start until everyone has coined in; the last one gets a nudge
   // ---- era display panels (v0.51): one machine per era, every notice on the right panel, readable text
   'era-panels-em': async (J) => {
-    const pg = await J.player({ look: 'new', settings: { tutDone: true, speed: 'instant', sound: true } });
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant', sound: true } });
     await must(pg, '.c-play', 'the new home screen');
     const ERAS = [['em', 'bridge', '.emp'], ['ss', 'garrison', '.ssp'], ['dmd', 'citadel', '.dmdp'], ['modern', 'schooner', '.lcdp']];
     const NOTES = [['warn', { t: 'warn' }], ['danger', { t: 'danger' }], ['tilt', { t: 'tilt' }], ['turn', { t: 'turn', p: 1, name: 'You', ball: 1, sub: 'your shot' }], ['again', { t: 'again' }], ['mode', { t: 'mode', name: 'Fortress Walls', sub: 'mode started' }], ['mb', { t: 'mb', sub: '+3 cards' }], ['hurry', { t: 'hurry', from: 20, to: 8, secs: 1.2 }], ['ballover', { t: 'ballover', ball: 2, next: 'Ivy' }]];
@@ -828,19 +821,12 @@ const J_LIST = {
     const mt = await pg.evaluate(() => { const g = document.querySelector('#gobeat .emp-go'); return g ? { s: g.dataset.s, t: g.dataset.t, on: g.classList.contains('on') } : null; });
     if (!mt || mt.s !== 'MATCH' || mt.t !== '70' || !mt.on) throw new Error('the match number is not in the EM GAME OVER window: ' + JSON.stringify(mt));
     await J.shot(pg, 'EM: match');
-    // classic look: unchanged (the dot-matrix overlay, no era panel)
     const fs2 = await import('node:fs'); fs2.writeFileSync(OUT + '/contrast-era-' + J.size + '.json', JSON.stringify(all, null, 1));
     if (all.length) throw new Error(`${all.length} pieces of panel text under WCAG AA, first: "${all[0].t}" on ${all[0].where} (${all[0].ratio}:1)`);
-    const c = await J.player({ settings: { tutDone: true, speed: 'normal' } });
-    await c.evaluate(() => { const L = window.__ln; L.tourTest('bridge'); if (L.S.tut) L.S.tut = null; L.render(); });
-    await c.waitForTimeout(2200); await c.evaluate(() => window.__ln.warnFx(1));
-    await c.waitForTimeout(300);
-    const cl = await c.evaluate(() => ({ era: document.querySelectorAll('#fx .erafx').length, dmd: document.querySelectorAll('#fx .dmdwarn').length }));
-    if (cl.era || !cl.dmd) throw new Error('the classic look changed: ' + JSON.stringify(cl));
   },
   // ---- the end-of-game screen (v0.51): Send feedback and Sign in to post work, and the menu chimes still ring after it
   'endscreen-em': async (J) => {
-    const pg = await J.player({ look: 'new', settings: { tutDone: true, speed: 'instant', sound: true } });
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant', sound: true } });
     await must(pg, '.c-play', 'the new home screen');
     await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 2); if (L.S.tut) L.S.tut = null; L.S.nm = 1; });
     await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
@@ -903,7 +889,7 @@ const J_LIST = {
   // tapping it goes to Google with this page as the way back; back from Google, the guest's try is on the board under the account.
   'daily-signin': async (J) => {
     const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4;
-    const pg = await J.player({ look: 'new' });
+    const pg = await J.player();
     const starts = [];
     // Google can't be reached from the checks: the real start route still runs (its redirect and kept return path are checked),
     // then the "Google page" is a stand-in and the test signs in with a made-up account and comes back the way Google would.
@@ -955,7 +941,7 @@ const J_LIST = {
   // ---- a signed-in daily with the real speed and a trip to the menu and a reload part way: the server's replay matches the phone
   'daily-posted': async (J) => {
     const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4 + 2;
-    const pg = await J.player({ signIn: n, look: 'new', settings: { tutDone: true, speed: 'normal' } });
+    const pg = await J.player({ signIn: n, settings: { tutDone: true, speed: 'normal' } });
     const fin = [];
     pg.on('response', async (r) => { if (/\/api\/daily\/finish/.test(r.url())) { try { fin.push(await r.json()); } catch {} } });
     await tap(pg, '[data-h=daily]'); await must(pg, '#mbox [data-a=dailyplay]', 'the daily challenge card');
@@ -981,12 +967,12 @@ const J_LIST = {
   },
   // ---- live build (no City Tour yet): friends with tour progress keep playing it; new players see Coming soon
   'tour-live-em': async (J) => {
-    const fresh = await J.player({ look: 'new' });
+    const fresh = await J.player();
     await must(fresh, '.c-play', 'the new home screen');
     const f = await fresh.evaluate(() => ({ soon: !!document.querySelector('.c-card.c-soon'), card: !!document.querySelector('.c-card[data-h=tour]') }));
     if (!f.soon || f.card) throw new Error('a new player on the live build does not see City Tour coming soon: ' + JSON.stringify(f));
     await J.shot(fresh, 'No tour progress: coming soon');
-    const pg = await J.player({ look: 'new' });
+    const pg = await J.player();
     await pg.evaluate(() => { localStorage.setItem('ln_tour', JSON.stringify({ v: 1, fmt: 2, ts: Date.now(), start: Date.now(), at: 'hfx', unlocked: ['hfx'], anim: null, done: 0, introSeen: 1, c: { hfx: { night: 0, pts: {}, sc: {}, log: [], qual: null, tries: 1, won: 0 } } })); });
     await pg.reload(); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-play'), null, { timeout: 15000 }); await pg.waitForTimeout(600);
     if (!(await tap(pg, '.c-card[data-h=tour]'))) throw new Error('a player with tour progress has no City Tour card on the live build');
@@ -1072,7 +1058,7 @@ const J_LIST = {
     if (!(await inGame(b))) throw new Error('the guest is watching instead of playing');
   },
   'reconnect-start-blip': async (J) => {
-    const [a, b] = await onlinePair(J);
+    const [a, b] = await onlinePair(J); await readyBoth(a, b);
     cut(b); await tap(a, '[data-h=netstart]');
     await b.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 20000 });
     if (!(await inGame(b))) throw new Error('a phone that lost its connection as Start was tapped was left out of the game');
@@ -1088,13 +1074,15 @@ const J_LIST = {
   'slow-lobby': async (J) => {
     const pg = await J.player({ signIn: 40 + ++userN });
     pg.on('dialog', (d) => d.accept());
-    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=online]'); await pg.waitForTimeout(400);
-    await tap(pg, '[data-h=slowhrs][data-v="4"]'); await pg.waitForTimeout(300);
+    await startNight(pg, { who: 'online', play: false });
+    if (!(await tap(pg, '[data-cslow="4"]'))) throw new Error('no take-your-time option on Tonight');
+    await pg.waitForTimeout(300);
     await J.shot(pg, 'Take-your-time option');
-    await tap(pg, '[data-h=nethost]');
+    await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.NET.slow, null, { timeout: 10000 });
     await J.shot(pg, 'Take-your-time lobby');
-    await tap(pg, '[data-h=lobclose]');
+    // the new look's lobby has no Close this lobby button yet: send the close the old button sent
+    await pg.evaluate(() => window.__ln.NET.room.cmd({ t: 'close' }));
     await pg.waitForFunction(() => !window.__ln.NET.mode, null, { timeout: 10000 });
     const list = await pg.evaluate(() => fetch('/api/slow', { credentials: 'same-origin' }).then((r) => r.json()));
     if ((list.games || []).some((g) => g.phase === 'lobby')) throw new Error('the closed lobby is still in Your games');
@@ -1111,7 +1099,7 @@ const J_LIST = {
   // ---- trophies: the trophy case, pinning 3 to the profile card, a friend's view and compare, the share picture
   trophies: async (J) => {
     const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
-    const a = await J.player({ signIn: n, look: 'new' }), b = await J.player({ signIn: n + 1, look: 'new' });
+    const a = await J.player({ signIn: n }), b = await J.player({ signIn: n + 1 });
     const post = (pg, path, body) => pg.evaluate(([u, x]) => fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), [path, body]);
     // a plays every free play machine (one over a million) and has a jackpot and a wizard on record
     for (const m of ['Haunted Lighthouse II', 'Kraken Cruise II', 'Disco Inferno II', 'Space Cowboy II']) await post(a, '/api/results', { dev: 'ptro' + (n % 1000), r: { kind: 'machine', mode: 'solo', machine: m, score: m.startsWith('Disco') ? 140 : 30, place: 1, players: 1 } });
@@ -1151,7 +1139,7 @@ const J_LIST = {
     if (dim[0] !== 1080 || dim[1] !== 1350) throw new Error('the share picture is ' + dim.join('x'));
     await J.shot(a, 'Trophy share picture');
     // a guest gets a friendly sign-in note
-    const g = await J.player({ look: 'new' });
+    const g = await J.player();
     await tap(g, '[data-h=trophycase]'); await must(g, '#mbox .tro-guest [data-a=trosignin]', 'Sign in to collect trophies');
     await must(g, '#mbox [data-a=trocol]', 'Collectibles for a guest');
     await g.waitForTimeout(700); await J.shot(g, 'Trophies for a guest');
@@ -1159,7 +1147,7 @@ const J_LIST = {
   // ---- machine select: top 5 and your best on the machine's panel without a tap; History opens your scores
   'machine-top5': async (J) => {
     const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
-    const o = await J.player({ signIn: n, look: 'new' }), pg = await J.player({ signIn: n + 1, look: 'new' });
+    const o = await J.player({ signIn: n }), pg = await J.player({ signIn: n + 1 });
     const post = (p, sc) => p.evaluate((x) => fetch('/api/results', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: 'pmt5', r: { kind: 'machine', mode: 'solo', machine: 'Space Cowboy II', score: x, place: 1, players: 1 } }) }), sc);
     await post(o, 61); await post(pg, 47);
     await pg.evaluate(() => localStorage.setItem('ln_hist', JSON.stringify({ 'Space Cowboy II': [{ s: 47, pl: 1, n: 1, m: 'solo', t: Date.now() }] })));
@@ -1173,15 +1161,8 @@ const J_LIST = {
     await tap(pg, '.c-msel [data-h=mhist]'); await must(pg, '#mbox [data-a=mbtab][data-k=mine].on', 'History opens Your scores');
     await pg.waitForTimeout(600); await J.shot(pg, 'History from the machine panel');
     await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(300);
-    // the classic look's bar wall shows it too
-    const c = await J.player({ signIn: n + 2 });
-    await tap(c, '[data-h=play]'); await c.waitForTimeout(300); await tap(c, '[data-h=pickm]'); await must(c, '.barwall', 'the bar wall');
-    await must(c, '.bwinfo .wt5', 'the top 5 on the bar wall');
-    await c.waitForFunction(() => document.querySelector('.bwinfo .wt5 .t5r:not(.ph), .bwinfo .wt5 .t5m'), null, { timeout: 8000 }).catch(() => {});
-    await c.evaluate(() => document.querySelector('.bwinfo .wt5').scrollIntoView({ block: 'center' })); await c.waitForTimeout(300);
-    await J.shot(c, 'Bar wall: top 5 and your best');
     // a guest: the board, and your best from this phone
-    const g = await J.player({ look: 'new' });
+    const g = await J.player();
     await tap(g, '[data-h=cmachines]'); await tap(g, '[data-cmach=cowboy2]'); await must(g, '.c-msel .wt5 .wt5me', 'Your best for a guest');
     await g.waitForTimeout(1200); await g.evaluate(() => document.querySelector('.c-msel .wt5').scrollIntoView({ block: 'center' })); await g.waitForTimeout(300);
     await J.shot(g, 'Machine panel for a guest');
@@ -1199,7 +1180,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);
