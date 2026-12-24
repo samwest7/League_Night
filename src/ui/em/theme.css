@@ -90,12 +90,12 @@ body.lk-em .sl.emsl.f svg path{stroke:#fff}body.lk-em .sl.emsl.f svg path[fill="
 /* the middle ground (default): the old simple cubes and glyphs, in the kit's shot colours with an ink outline */
 body.lk-em .sl.emcube{width:24px;height:24px;border-radius:7px;border:2px solid var(--ink);background:var(--paper);color:var(--ch,var(--c));filter:none;opacity:1}
 body.lk-em .sl.emcube svg{width:17px;height:17px;stroke-width:3.4}
-body.lk-em .sl.emcube.f{background:var(--ch,var(--c));color:#fff}
+body.lk-em .sl.emcube.f{background:var(--ch,var(--c));color:var(--chi,#fff)}
 body.lk-em .tile.lk .sl.emcube,body.lk-em .tile.locked .sl.emcube{opacity:.55}
 
 /* hand, lane and market cards: the EM card */
 body.lk-em .cardx.emc{background:var(--paper);border:2.5px solid var(--ink);border-radius:9px;color:var(--ink);padding:0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
-body.lk-em .cardx.emc .emh{display:block;width:100%;background:var(--shot-head);color:var(--ivory);font:700 12px/18px Jost,sans-serif;text-align:center;border-bottom:2.5px solid var(--ink);white-space:nowrap;overflow:hidden}
+body.lk-em .cardx.emc .emh{display:block;width:100%;background:var(--shot-head);color:var(--shot-ink,var(--ivory));font:700 12px/18px Jost,sans-serif;text-align:center;border-bottom:2.5px solid var(--ink);white-space:nowrap;overflow:hidden}
 body.lk-em .cardx.emc .emd{position:relative;flex:1;width:100%;display:grid;place-items:center}
 body.lk-em .cardx.emc .emd svg{grid-area:1/1}
 body.lk-em .cardx.emc .emic{display:grid;place-items:center;width:72%;max-width:52px;aspect-ratio:1;color:var(--shot)}
@@ -378,3 +378,12 @@ body.lk-em #mbox .wstrip span{background:var(--paper);border:2px solid var(--ink
 body.lk-em #mbox .wstrip i,body.lk-em #mbox .wstrip b{color:var(--ink)!important;opacity:1}
 body.lk-em #mbox .wstrip .best{background:var(--gold);border-color:var(--ink)}
 body.lk-em #mbox .wstrip .today{border-color:var(--red-ink);box-shadow:0 0 0 1px var(--red-ink)}
+
+/* Bright Kit (v0.51): the Nudge is the wild card, a rainbow header with ink text and an ink icon; deck list icons take each shot's header ink */
+body.lk-em .cardx.emc.wild .emh{background:linear-gradient(90deg,#a98bff,#35bfd0,#58c04a,#ffc72c,#ff6a4d);color:#1d2340}
+body.lk-em .deckl i{color:var(--ci,#2b1714)}
+/* v0.51 (Sam): cards flying into the hand had a big square yellow glow round them; now only the card moves, with a soft card-shaped shadow */
+body.lk-em .drawfly .cardx,body.lk-em .rlfly .cardx{box-shadow:0 6px 14px rgba(0,0,0,.35);background:var(--paper)}
+body.lk-em .drawfly,body.lk-em .rlfly{background:none}
+body.lk-em #hand .cardx.justdrawn{animation:emjust 1.3s ease-out}
+@keyframes emjust{0%{box-shadow:0 0 0 3px #ffd166}100%{box-shadow:0 0 0 0 rgba(255,209,102,0)}}

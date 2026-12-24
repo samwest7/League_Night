@@ -781,6 +781,135 @@ const J_LIST = {
     if (all.length) throw new Error(`${all.length} pieces of text under WCAG AA, first: "${all[0].t}" on ${all[0].where} (${all[0].ratio}:1, ${all[0].sel})`);
   },
   // ---- ready-up: the host can't start until everyone has coined in; the last one gets a nudge
+  // ---- era display panels (v0.51): one machine per era, every notice on the right panel, readable text
+  'era-panels-em': async (J) => {
+    const pg = await J.player({ look: 'new', settings: { tutDone: true, speed: 'instant', sound: true } });
+    await must(pg, '.c-play', 'the new home screen');
+    const ERAS = [['em', 'bridge', '.emp'], ['ss', 'garrison', '.ssp'], ['dmd', 'citadel', '.dmdp'], ['modern', 'schooner', '.lcdp']];
+    const NOTES = [['warn', { t: 'warn' }], ['danger', { t: 'danger' }], ['tilt', { t: 'tilt' }], ['turn', { t: 'turn', p: 1, name: 'You', ball: 1, sub: 'your shot' }], ['again', { t: 'again' }], ['mode', { t: 'mode', name: 'Fortress Walls', sub: 'mode started' }], ['mb', { t: 'mb', sub: '+3 cards' }], ['hurry', { t: 'hurry', from: 20, to: 8, secs: 1.2 }], ['ballover', { t: 'ballover', ball: 2, next: 'Ivy' }]];
+    const all = [];
+    for (const [era, key, cls] of ERAS) {
+      const got = await pg.evaluate((k) => { const L = window.__ln; L.tourTest(k); if (L.S.tut) L.S.tut = null; L.render(); return L.S.cm.era || 'dmd'; }, key);
+      if (got !== era) throw new Error(`${key} came up as ${got}, not ${era}`);
+      await pg.waitForTimeout(1500); // the first turn notice plays out
+      for (const [k, n] of NOTES) {
+        const ok = await pg.evaluate((n) => window.__ln.notice(n), n);
+        if (!ok) throw new Error(`${era}: the ${k} notice did not show`);
+        await pg.waitForTimeout(k === 'mb' || k === 'hurry' ? 450 : 300);
+        const st = await pg.evaluate((cls) => { const o = document.querySelectorAll('#fx .erafx'); const e = o[o.length - 1]; if (!e) return null; const r = e.getBoundingClientRect(); return { n: o.length, era: e.dataset.era, panel: !!e.querySelector(cls), lit: e.querySelectorAll('.on,.emp-tag.in,.lcdp-card').length, say: (e.querySelector('.sr') || {}).textContent, w: r.width, top: r.top }; }, cls);
+        if (!st || st.era !== era || !st.panel) throw new Error(`${era}: the ${k} notice is not on the ${era} panel: ${JSON.stringify(st)}`);
+        if (st.n !== 1) throw new Error(`${era}: ${st.n} panels showing at once`);
+        if (!st.lit && era !== 'dmd') throw new Error(`${era}: the ${k} notice lit nothing`);
+        for (const x of await pg.evaluate(AUDIT)) if (/erafx|emp|lcdp/.test(x.sel)) all.push({ where: era + ' ' + k, ...x });
+        if (['warn', 'mb'].includes(k)) await J.shot(pg, `${era}: ${k}`);
+        await pg.waitForTimeout(k === 'hurry' ? 900 : 700);
+      }
+      // the end-of-ball bonus count runs on the panel too (the EM ladder lamps light)
+      await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; L.bonusFx({ pi: S.cur, ball: 1, bonus: 12, mult: 2, obj: [{ n: 'Left Ramp', bp: 4 }, { n: 'Spinner', bp: 2 }], ms: p.ms + 12, tilt: false }); });
+      await pg.waitForTimeout(700);
+      const bc = await pg.evaluate((cls) => { const e = document.querySelector('#fx .erafx.bcnt2'); return e ? { panel: !!e.querySelector(cls), ladder: e.querySelectorAll('.emp-l.on').length, tag: (e.querySelector('.emp-tag b') || {}).textContent || '', lcd: (e.querySelector('.lc-top') || {}).textContent || '' } : null; }, cls);
+      if (!bc || !bc.panel) throw new Error(`${era}: the bonus count is not on the ${era} panel`);
+      if (era === 'em' && !bc.ladder) throw new Error('EM: the bonus ladder lamps did not light during the count');
+      for (const x of await pg.evaluate(AUDIT)) if (/erafx|emp|lcdp/.test(x.sel)) all.push({ where: era + ' bonus', ...x });
+      await J.shot(pg, `${era}: bonus count`);
+      await pg.waitForTimeout(3500);
+      // fast forward: a bot's notices stay off the panel while skipping
+      const ff = await pg.evaluate(() => { const L = window.__ln, S = L.S, c = S.cur; const b = S.players.findIndex((p) => p.bot); S.cur = b; S.skip = true; const r = L.notice({ t: 'warn' }); S.skip = false; S.cur = c; return r; });
+      if (ff) throw new Error(`${era}: a notice showed during fast forward`);
+    }
+    // the match at the end of a machine, on the EM panel's GAME OVER window
+    await pg.evaluate(() => { const L = window.__ln; L.SET.speed = 'normal'; L.tourTest('bridge'); const S = L.S; S.match = { mi: S.mi, n: 7, p: S.players.map((p, i) => ({ d: i ? 3 : 7, hit: i === 0 })) }; L.beat(); });
+    await pg.waitForTimeout(4200);
+    const mt = await pg.evaluate(() => { const g = document.querySelector('#gobeat .emp-go'); return g ? { s: g.dataset.s, t: g.dataset.t, on: g.classList.contains('on') } : null; });
+    if (!mt || mt.s !== 'MATCH' || mt.t !== '70' || !mt.on) throw new Error('the match number is not in the EM GAME OVER window: ' + JSON.stringify(mt));
+    await J.shot(pg, 'EM: match');
+    // classic look: unchanged (the dot-matrix overlay, no era panel)
+    const fs2 = await import('node:fs'); fs2.writeFileSync(OUT + '/contrast-era-' + J.size + '.json', JSON.stringify(all, null, 1));
+    if (all.length) throw new Error(`${all.length} pieces of panel text under WCAG AA, first: "${all[0].t}" on ${all[0].where} (${all[0].ratio}:1)`);
+    const c = await J.player({ settings: { tutDone: true, speed: 'normal' } });
+    await c.evaluate(() => { const L = window.__ln; L.tourTest('bridge'); if (L.S.tut) L.S.tut = null; L.render(); });
+    await c.waitForTimeout(2200); await c.evaluate(() => window.__ln.warnFx(1));
+    await c.waitForTimeout(300);
+    const cl = await c.evaluate(() => ({ era: document.querySelectorAll('#fx .erafx').length, dmd: document.querySelectorAll('#fx .dmdwarn').length }));
+    if (cl.era || !cl.dmd) throw new Error('the classic look changed: ' + JSON.stringify(cl));
+  },
+  // ---- the end-of-game screen (v0.51): Send feedback and Sign in to post work, and the menu chimes still ring after it
+  'endscreen-em': async (J) => {
+    const pg = await J.player({ look: 'new', settings: { tutDone: true, speed: 'instant', sound: true } });
+    await must(pg, '.c-play', 'the new home screen');
+    await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 2); if (L.S.tut) L.S.tut = null; L.S.nm = 1; });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal.open #mbox [data-a=fbopen]', 'the end-of-game screen', 15000);
+    await J.shot(pg, 'End of game');
+    const tapAt = async (sel) => { const r = await pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }, sel); if (!r) return false; await pg.touchscreen.tap(r[0], r[1]); return true; };
+    if (!(await tapAt('#mbox [data-a=fbopen]'))) throw new Error('no Send feedback link on the end-of-game screen');
+    await pg.waitForTimeout(500);
+    if (!(await pg.evaluate(() => !!document.querySelector('#mbox .fbb')))) throw new Error('tapping Send feedback on the end-of-game screen did nothing');
+    await J.shot(pg, 'Send feedback from the end of the game');
+    await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(400);
+    if (!(await pg.evaluate(() => !!document.querySelector('#mbox [data-a=fbopen]')))) throw new Error('closing feedback did not go back to the results');
+    // sign in to post: a guest's high score invitation leads to the sign-in page
+    if (await pg.evaluate(() => !!document.querySelector('#mbox .hsinv [data-a=signin]'))) {
+      const nav = pg.waitForRequest((r) => /\/api\/auth\/google\/start/.test(r.url()), { timeout: 5000 }).catch(() => null);
+      await tapAt('#mbox .hsinv [data-a=signin]');
+      if (!(await nav)) throw new Error('tapping Sign in to post it did nothing');
+      await pg.goto('http://flippergames.ca' + pg._path); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-home'), null, { timeout: 15000 });
+    } else {
+      await tap(pg, '#mbox [data-a=home]');
+    }
+    // menu chimes after the end-of-game screen: even if something else wakes the audio (the opening does), the master is up
+    await pg.waitForTimeout(600);
+    await pg.evaluate(async () => { const c = window.__ln.audioCtx(); await c.resume(); await c.suspend(); await c.resume(); });
+    await pg.evaluate(() => { const c = window.__ln.audioCtx(); window.__osc = 0; const o = c.createOscillator.bind(c); c.createOscillator = (...a) => { window.__osc++; return o(...a); }; });
+    await tap(pg, '.c-play'); await pg.waitForTimeout(400);
+    const a = await pg.evaluate(() => ({ osc: window.__osc, st: window.__ln.audio() }));
+    if (!a.osc) throw new Error('no chime on a menu button after the end-of-game screen');
+    if (!a.st || a.st.state !== 'running' || !a.st.up || a.st.gain < 0.5) throw new Error('menu chime played into a muted master: ' + JSON.stringify(a.st));
+  },
+  // ---- challenge results (v0.51): the board shows right away, Leaderboard opens, and your score is in the top list
+  'challenge-board': async (J) => {
+    const other = await J.player({ signIn: 800 + ++userN });
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } }); // a guest, like Sam's test
+    await tap(pg, '[data-h=daily]'); await must(pg, '#mbox [data-a=dailyplay]', 'the daily challenge card');
+    await tap(pg, '#mbox [data-a=dailyplay]'); await pg.waitForTimeout(1500);
+    await playUntil(pg, async (st) => st === 'over');
+    await pg.waitForFunction(() => document.querySelector('#mbox .chres .lb li.me'), null, { timeout: 15000 }).catch(() => {});
+    const res = await pg.evaluate(() => ({ board: !!document.querySelector('#mbox .chres'), me: !!document.querySelector('#mbox .chres li.me'), rank: (document.querySelector('#mbox .chrank') || {}).textContent || '' }));
+    if (!res.board) throw new Error('no leaderboard on the daily results');
+    if (!res.me) throw new Error('your score is not in the top 5 on the daily results');
+    if (!/#\d/.test(res.rank)) throw new Error('no rank on the daily results');
+    await J.shot(pg, 'Daily results with the board');
+    await tap(pg, '#mbox [data-a=dailyopen]'); await pg.waitForTimeout(800);
+    if (!(await pg.evaluate(() => !!document.querySelector('#mbox .chtabs')))) throw new Error('the Leaderboard button on the daily results did nothing');
+    const inList = await pg.evaluate(() => !!document.querySelector('#mbox .lb li.me'));
+    if (!inList) throw new Error('your score shows above but is not in the top scores list');
+    await J.shot(pg, 'Leaderboard from the daily results');
+    // signing in afterwards puts the guest's try on the board under the account
+    const n = 850 + ++userN;
+    await pg.goto(`http://flippergames.ca/api/auth/dev?u=${n}`); pg._ctx._ck = (await pg._ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+    await pg.goto('http://flippergames.ca' + pg._path); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await pg.waitForFunction(() => window.__ln.ui.daily && window.__ln.ui.daily.me, null, { timeout: 10000 }).catch(() => {});
+    const mine = await pg.evaluate(() => window.__ln.ui.daily || {});
+    const d2 = await other.evaluate(() => fetch('/api/daily', { credentials: 'same-origin' }).then((r) => r.json()));
+    if (!mine.me || !mine.me.done) throw new Error('after signing in, the guest daily try is not on the account');
+    if (!d2.top.some((r) => r.score === mine.me.score)) throw new Error('after signing in, the daily try is not on the public board');
+  },
+  // ---- live build (no City Tour yet): friends with tour progress keep playing it; new players see Coming soon
+  'tour-live-em': async (J) => {
+    const fresh = await J.player({ look: 'new' });
+    await must(fresh, '.c-play', 'the new home screen');
+    const f = await fresh.evaluate(() => ({ soon: !!document.querySelector('.c-card.c-soon'), card: !!document.querySelector('.c-card[data-h=tour]') }));
+    if (!f.soon || f.card) throw new Error('a new player on the live build does not see City Tour coming soon: ' + JSON.stringify(f));
+    await J.shot(fresh, 'No tour progress: coming soon');
+    const pg = await J.player({ look: 'new' });
+    await pg.evaluate(() => { localStorage.setItem('ln_tour', JSON.stringify({ v: 1, fmt: 2, ts: Date.now(), start: Date.now(), at: 'hfx', unlocked: ['hfx'], anim: null, done: 0, introSeen: 1, c: { hfx: { night: 0, pts: {}, sc: {}, log: [], qual: null, tries: 1, won: 0 } } })); });
+    await pg.reload(); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-play'), null, { timeout: 15000 }); await pg.waitForTimeout(600);
+    if (!(await tap(pg, '.c-card[data-h=tour]'))) throw new Error('a player with tour progress has no City Tour card on the live build');
+    await pg.waitForTimeout(1500);
+    const h = await pg.evaluate(() => window.__ln.ui.home);
+    if (!/^tour/.test(h || '')) throw new Error('the City Tour card did not open the tour (home: ' + h + ')');
+    await J.shot(pg, 'Tour progress: the tour opens');
+  },
   'ready-up-em': async (J) => {
     const n = 400 + ++userN * 2, a = await J.player({ signIn: n, beta: true }), b = await J.player({ signIn: n + 1, beta: true });
     await tap(a, '.c-play'); await must(a, '.c-coinbar', 'the Tonight card');
@@ -907,7 +1036,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'tour-live-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);
