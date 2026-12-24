@@ -27,8 +27,10 @@ const I={
  UF:'<path d="M9 27l21-9a3 3 0 0 0-1.5-5.7L8.5 20"/><circle cx="9" cy="23.5" r="3.8"/><path d="M27 31l5 3" opacity=".6"/>',
  TY:'<rect x="7" y="15" width="26" height="17" rx="3"/><path d="M13 15l7-9 7 9"/><circle cx="20" cy="23.5" r="3.5"/>',
  SW:'<path d="M7 31V19a13 13 0 0 1 26 0v12"/><path d="M20 11v13M14.5 18.5L20 24l5.5-5.5"/>'};
+// New look (beta) shot icons, Sam's picks Dec 23: orbits turned 45°, one drop down, a standup post, a robot toy, a steep upper flipper on the side wall, lane guides with an arrow, a captive ball in a box, a ball back from the outlane
+const I2={"orbit": "<g transform='rotate(45 20 20)'><path d='M27 31a12 12 0 1 1 5-14'/><path d='M33 8v9h-9'/></g>", "DT": "<rect x='6' y='9' width='7' height='20' rx='1.5'/><rect x='16.5' y='9' width='7' height='20' rx='1.5'/><rect x='27' y='25' width='7' height='4' rx='1.2'/>", "ST": "<rect x='14' y='6' width='12' height='28' rx='3'/><path d='M18 12h4' opacity='.6'/>", "TY": "<rect x='9' y='12' width='22' height='19' rx='4'/><circle cx='15.5' cy='20.5' r='2.4' fill='currentColor'/><circle cx='24.5' cy='20.5' r='2.4' fill='currentColor'/><path d='M15 26.5h10M20 12V7'/><circle cx='20' cy='5.5' r='2' fill='currentColor'/>", "UF": "<path d='M5 3v34'/><g transform='translate(12 6) rotate(70)'><path d='M0 -5 L25 -2.3 A2.3 2.3 0 0 1 25 2.3 L0 5'/><circle r='5'/></g><circle cx='30' cy='14' r='4' fill='currentColor'/>", "TL": "<path d='M10 5v12M20 5v12M30 5v12'/><path d='M20 23v11M14.5 28.5L20 34l5.5-5.5'/>", "CB": "<rect x='8' y='8' width='24' height='24' rx='3'/><circle cx='20' cy='20' r='6' fill='currentColor'/>", "LZ": "<ellipse cx='20' cy='8' rx='8' ry='3'/><circle cx='20' cy='22' r='8' fill='currentColor'/>"};
 function icon(c){
- let g=c==='LO'||c==='RO'?I.orbit:c==='LR'||c==='RR'?I.ramp:I[c];
+ const J=EM?{...I,...I2}:I;let g=c==='LO'||c==='RO'?J.orbit:c==='LR'||c==='RR'?J.ramp:J[c];
  if(c==='RO'||c==='LR')g=`<g transform="translate(40 0) scale(-1 1)">${g}</g>`;
  return `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g}</svg>`}
 const KIND={pw:'#4fc6b8',chain:'#9cc7e6',mbs:'#6fb0d8',jp:'#ff8a7a',mode:'#b9a3ff',eb:'#ff9e5e',wz:'#e7b84a'};
@@ -352,7 +354,7 @@ function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn
 function cardHtml(c,cls,attrs,val){
  const w=WARN[c]?`<i class="wn">${'!'.repeat(WARN[c])}</i>`:c==='RL'?'<i class="wn calm">-1</i>':c==='LZ'?'<i class="wn calm">-2</i>':'';
  const v=val?`<i class="valm">+${PK(val)}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
- if(EM&&window.LeagueNight&&LeagueNight.SHOTS[c]){const K=LeagueNight.SHOTS[c],hc=LeagueNight.handCard(c,{}),disc=(hc.match(/<svg class="ln-disc"[\s\S]*?<\/svg>/)||[''])[0]+(hc.match(/<svg class="ln-shot"[\s\S]*?<\/svg>/)||[''])[0];
+ if(EM&&window.LeagueNight&&LeagueNight.SHOTS[c]){const K=LeagueNight.SHOTS[c],disc=`<span class="emsq">${icon(c)}</span>`;
   return `<button class="cardx emc${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--shot:${K.color};--shot-head:${K.head}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="emh">${esc(K.short)}</span><span class="emd">${disc}</span>${w}${v}</button>`}
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB',TL:'TL',ST:'ST',KH:'KH',BT:'BT',MG:'MG',UF:'UF',TY:'TY',SW:'SW'};

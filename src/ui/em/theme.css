@@ -97,6 +97,8 @@ body.lk-em .cardx.emc{background:var(--paper);border:2.5px solid var(--ink);bord
 body.lk-em .cardx.emc .emh{display:block;width:100%;background:var(--shot-head);color:var(--ivory);font:700 12px/18px Jost,sans-serif;text-align:center;border-bottom:2.5px solid var(--ink);white-space:nowrap;overflow:hidden}
 body.lk-em .cardx.emc .emd{position:relative;flex:1;width:100%;display:grid;place-items:center}
 body.lk-em .cardx.emc .emd svg{grid-area:1/1}
+body.lk-em .cardx.emc .emsq{display:grid;place-items:center;width:64%;max-width:46px;aspect-ratio:1;background:var(--shot);color:#fff;border:2.5px solid var(--ink);border-radius:10px}
+body.lk-em .cardx.emc .emsq svg,body.lk-em #hand .cardx.emc .emsq svg{width:74%;height:74%;stroke-width:3.2;color:#fff;margin:0}
 body.lk-em .cardx.emc .ln-disc{width:82%;max-width:64px;height:auto}
 body.lk-em .cardx.emc .ln-shot{width:56%;max-width:44px;height:auto}
 body.lk-em .cardx.emc .wn{background:var(--paper);color:var(--red);border:2px solid var(--ink);font:700 11px Jost,sans-serif}
