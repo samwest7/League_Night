@@ -299,9 +299,21 @@ function endMachine(){
   for(let k=i;k<=j;k++){const p=ps[srt[k]];p.lp=fmt(p.lp+g);if(i===0)p.wins++;res.push({name:p.name,color:p.color,ms:p.ms,place:i+1,g})}
   i=j+1}
  S.res=res;for(const p of ps){if(p.ms>=100)earn(p,'million');(p.mss=p.mss||[])[S.mi]=p.ms}
+ drawMatch();
  const last=S.mi>=(S.nm||3)-1;
  if(last&&ps.length>1&&!S.daily){const top=Math.max(...ps.map(p=>p.lp));for(const p of ps){if(p.lp===top)earn(p,'win');if(!p.tilts)earn(p,'clean')}}
  S.phase=last?'over':'between';E.render()}
+
+// Match (Sam, Dec 23): at the end of every machine one number is drawn (00-90) and each player gets theirs; 1 in 10 per player.
+// Bots never match. Drawn from the game's own match seed plus the machine number, so every phone agrees and the server's copy is the record.
+// It uses a hash, not rnd(), so shuffles and the daily replay stay exactly as they were.
+// FNV alone leaves the low bits tied to the last characters, so the draw is mixed (murmur3's finaliser) before taking a digit
+function mix32(h:number){h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return h|0}
+function drawMatch(){
+ const base=S.mseed!=null?S.mseed:seedOf(S.players.map(p=>p.name).join('|')+':'+(S.order||[]).join(','));
+ const h=(k:string)=>(mix32(seedOf(base+':'+S.mi+':'+k))>>>0)%10;
+ const n=h('m');
+ S.match={mi:S.mi,n,p:S.players.map((p,i)=>{const d=h('p'+i);const hit=!p.bot&&!p.left&&d===n;if(hit)p.matches=(p.matches||0)+1;return{d,hit}})}}
 
 // ---- bots
 function need(p,c){
@@ -338,7 +350,7 @@ function botStep(){
 
 
 export function createGame(players: any[], opts: any = {}){
- setS({phase:'play',rs:typeof opts.seed==='number'?opts.seed:undefined,nm:opts.nm||3,ballsN:opts.balls||undefined,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
+ setS({phase:'play',rs:typeof opts.seed==='number'?opts.seed:undefined,mseed:typeof opts.seed==='number'?opts.seed:(Math.random()*2**31)|0,nm:opts.nm||3,ballsN:opts.balls||undefined,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
  players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,bold:x.bold,cap:x.cap,skill:x.skill?1:0,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:S.ballsN||BALLS,taken:0}));
  if(opts.mdefs)S.mdefs=opts.mdefs;
  S.order=opts.machines?opts.machines.slice(0,S.nm):shuffle((S.mdefs||M).map((_,i)=>i)).slice(0,S.nm);

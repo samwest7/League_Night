@@ -212,8 +212,12 @@ export async function handleApi(req, env, url) {
     const kind = r.kind === 'night' ? 'night' : r.kind === 'machine' ? 'machine' : null;
     if (!kind) return json({ error: 'bad result' }, 400);
     await acct(env).addResult(uid, dev, { kind, mode: str(r.mode, 8), machine: str(r.machine), score: num(r.score, 0, 1e5), place: num(r.place, 1, 4),
-      players: num(r.players, 1, 4), lp: num(r.lp, 0, 30), multiballs: num(r.multiballs, 0, 50), wizards: num(r.wizards, 0, 10) });
+      players: num(r.players, 1, 4), lp: num(r.lp, 0, 30), multiballs: num(r.multiballs, 0, 50), wizards: num(r.wizards, 0, 10), matched: r.matched === 1 || r.matched === true });
     return json({ ok: true });
+  }
+  if (p === '/api/claim') { // a guest's held high score, posted once they sign in
+    if (!user) return json({ error: 'Sign in first.' }, 401);
+    return json(await acct(env).claimResult(user.id, dev, str(body.machine), num(body.score, 0, 1e5)));
   }
   if (p === '/api/hb') { // "I'm here" every minute while the game is open
     if (!dev) return json({ ok: false });

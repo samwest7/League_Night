@@ -97,3 +97,20 @@ test('a mini-wizard plays like a wizard but keeps the other modes done', () => {
   assert.ok(Object.keys(p.done).length >= doneBefore, 'modes were reset');
   assert.ok(!p.round, 'a mini-wizard started a new round');
 });
+
+test('match: about 1 in 10 for every seat, every number equally likely, bots never, the same draw every time for the same game', () => {
+  const N = 6000, hit = [0, 0, 0, 0], nums = new Array(10).fill(0);
+  for (let s = 0; s < N; s++) {
+    G.createGame([0, 1, 2, 3].map((i) => ({ name: 'P' + i, bot: false })), { seed: s * 7919 + 13, nm: 5 });
+    G.S.mi = s % 5; G.endMachine();
+    G.S.match.p.forEach((x, i) => { if (x.hit) hit[i]++; }); nums[G.S.match.n]++;
+  }
+  for (const h of hit) assert.ok(h / N > 0.08 && h / N < 0.12, `a seat matched ${(100 * h / N).toFixed(1)}% of the time`);
+  for (const n of nums) assert.ok(n / N > 0.08 && n / N < 0.12, 'match numbers are uneven');
+  let botHit = 0;
+  for (let s = 0; s < 2000; s++) { G.createGame([{ name: 'You', bot: false }, { name: 'Ace', bot: true }], { seed: s, nm: 1 }); G.S.mi = 0; G.endMachine(); if (G.S.match.p[1].hit) botHit++; }
+  assert.equal(botHit, 0, 'a bot matched');
+  G.createGame([{ name: 'A', bot: false }, { name: 'B', bot: false }], { seed: 42, nm: 1 }); G.S.mi = 0; G.endMachine(); const a = JSON.stringify(G.S.match);
+  G.createGame([{ name: 'A', bot: false }, { name: 'B', bot: false }], { seed: 42, nm: 1 }); G.S.mi = 0; G.endMachine();
+  assert.equal(JSON.stringify(G.S.match), a, 'the same game drew a different match');
+});

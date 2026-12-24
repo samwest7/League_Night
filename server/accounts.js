@@ -31,7 +31,8 @@ export class Accounts extends DurableObject {
     for (const q of ['ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN rating REAL DEFAULT 1000',
       'ALTER TABLE users ADD COLUMN rgames INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN leaves INTEGER DEFAULT 0',
 
-      'ALTER TABLE results ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE nights ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN code TEXT']) { try { this.sql.exec(q); } catch {} }
+      'ALTER TABLE results ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE nights ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN code TEXT',
+      'ALTER TABLE users ADD COLUMN initials TEXT', 'ALTER TABLE users ADD COLUMN credits INTEGER DEFAULT 0', 'ALTER TABLE results ADD COLUMN matched INTEGER DEFAULT 0']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_code ON users(code)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS freq (src INTEGER, dst INTEGER, ts INTEGER, PRIMARY KEY (src, dst))`);
@@ -69,8 +70,11 @@ export class Accounts extends DurableObject {
   // ---- games recorded by the game server (the only ones that count for leaderboards)
   async recordMachine(g) {
     const now = Date.now();
-    for (const p of g.players) if (p.uid) this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)',
-      now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0);
+    for (const p of g.players) if (p.uid) {
+      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked, matched) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)',
+        now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0, p.matched ? 1 : 0);
+      if (p.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', p.uid); // the room's own match draw: the server's record is the truth
+    }
     return true;
   }
   async recordNight(g) {
@@ -603,7 +607,10 @@ export class Accounts extends DurableObject {
 
   // ---- results (one row per player per machine, one per player per night)
   async addResult(uid, dev, r) {
-    if (r.kind === 'machine') this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp);
+    if (r.kind === 'machine') {
+      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp, r.matched ? 1 : 0);
+      if (uid && r.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', uid); // a match earns a credit
+    }
     else if (r.kind === 'night') this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.lp, r.place, r.players, r.multiballs || 0, r.wizards || 0);
     return true;
   }
@@ -625,9 +632,9 @@ export class Accounts extends DurableObject {
   // one machine's board: each signed-in player's best score ever, plus where you stand
   async machineBoard(machine, uid, dev) {
     const q = (sql, ...a) => this.sql.exec(sql, ...a).toArray();
-    const rows = q(`SELECT r.uid, u.name, MAX(r.score) score, r.ts ts FROM results r JOIN users u ON u.id = r.uid
+    const rows = q(`SELECT r.uid, u.name, u.initials, MAX(r.score) score, r.ts ts FROM results r JOIN users u ON u.id = r.uid
                     WHERE r.machine = ? AND r.uid IS NOT NULL AND u.banned = 0 GROUP BY r.uid ORDER BY score DESC LIMIT 200`, machine);
-    const top = rows.slice(0, 10).map((r) => ({ name: r.name, score: r.score, ts: r.ts, me: uid != null && r.uid === uid }));
+    const top = rows.slice(0, 10).map((r) => ({ name: r.name, ini: r.initials || '', score: r.score, ts: r.ts, me: uid != null && r.uid === uid }));
     let rank = null; if (uid != null) { const i = rows.findIndex((r) => r.uid === uid); if (i >= 0) rank = i + 1; }
     return { machine, top, rank, of: rows.length };
   }
@@ -693,8 +700,8 @@ export class Accounts extends DurableObject {
 
   async whoami(token) {
     if (!token || token.length !== 64) return null;
-    const r = this.sql.exec('SELECT u.id, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha256(token), Date.now()).toArray()[0];
-    return r ? { id: r.id, name: r.name } : null;
+    const r = this.sql.exec('SELECT u.id, u.name, u.initials, u.credits FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha256(token), Date.now()).toArray()[0];
+    return r ? { id: r.id, name: r.name, initials: r.initials || '', credits: r.credits || 0 } : null;
   }
 
   async rename(token, name) {
@@ -702,7 +709,26 @@ export class Accounts extends DurableObject {
     const n = clean(name);
     if (!u || !n) return null;
     this.sql.exec('UPDATE users SET name = ? WHERE id = ?', n, u.id);
-    return { id: u.id, name: n };
+    return { id: u.id, name: n, initials: u.initials, credits: u.credits };
+  }
+
+  // High score initials: 1 to 3 letters, entered once like on a real machine (changeable later)
+  async setInitials(token, ini) {
+    const u = await this.whoami(token);
+    const v = String(ini || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+    if (!u || !v) return null;
+    this.sql.exec('UPDATE users SET initials = ? WHERE id = ?', v, u.id);
+    return Object.assign(u, { initials: v });
+  }
+
+  // A guest who would have made a machine's board signs in: move that game's result (same device, machine and score, last 24 h) to their account
+  async claimResult(uid, dev, machine, score) {
+    if (!uid || !dev) return { ok: false };
+    const row = this.sql.exec('SELECT id, matched FROM results WHERE dev = ? AND uid IS NULL AND machine = ? AND score = ? AND ts > ? ORDER BY ts DESC LIMIT 1', dev, String(machine).slice(0, 40), Math.round((+score || 0) * 4) / 4, Date.now() - 864e5).toArray()[0];
+    if (!row) return { ok: false };
+    this.sql.exec('UPDATE results SET uid = ? WHERE id = ?', uid, row.id);
+    if (row.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', uid);
+    return { ok: true };
   }
 
   async signOut(token) {

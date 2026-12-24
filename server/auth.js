@@ -69,6 +69,11 @@ export async function handleAuth(req, env, url) {
     const u = t ? await acct(env).rename(t, body.name) : null;
     return u ? json({ signedIn: true, user: u }) : json({ error: 'not signed in' }, 401);
   }
+  if (p === '/api/me/initials') {
+    const body = await req.json().catch(() => ({}));
+    const u = t ? await acct(env).setInitials(t, body.initials) : null;
+    return u ? json({ signedIn: true, user: u }) : json({ error: 'not signed in' }, 401);
+  }
   if (p === '/api/auth/signout' || p === '/api/me/delete') {
     if (t) await (p === '/api/me/delete' ? acct(env).deleteMe(t) : acct(env).signOut(t));
     return json({ signedIn: false }, 200, { 'Set-Cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });

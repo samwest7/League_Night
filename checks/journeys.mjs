@@ -63,6 +63,10 @@ async function must(pg, sel, what, ms = 8000) {
   try { await pg.waitForSelector(sel, { timeout: ms, state: 'attached' }); } catch { throw new Error(`${what}: never appeared (${sel})`); }
 }
 
+// a match seed that makes player `hi` match on machine `mi` (same hash as the engine's drawMatch)
+function seedOf(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h | 0; }
+function mix32(h) { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h | 0; }
+function findMatchSeed(mi, hi) { for (let x = 1; x < 1e6; x++) { const h = (k) => (mix32(seedOf(x + ':' + mi + ':' + k)) >>> 0) % 10; if (h('m') === h('p' + hi)) return x; } throw new Error('no match seed found'); }
 // Plays the current game for whoever's turn it is on this phone, like a steady player would.
 async function playUntil(pg, done, { limit = 2500, moves = Infinity } = {}) {
   let n = 0;
@@ -70,6 +74,7 @@ async function playUntil(pg, done, { limit = 2500, moves = Infinity } = {}) {
     const st = await pg.evaluate(() => {
       const L = window.__ln, S = L.S, a = L.act;
       if (!S.players || S.phase === 'setup') return 'setup';
+      if (L.ui && L.ui.modal === 'initials' && !window.__keepIni) { document.querySelector('#mbox [data-a=inilater]')?.click(); return 'modal'; }
       if (S.phase === 'over') return 'over';
       if (S.phase === 'between') { document.querySelector('#mbox [data-a=next], #mbox .btns button')?.click(); return 'between'; }
       const p = S.players[S.cur];
@@ -172,6 +177,65 @@ const J_LIST = {
     await playUntil(pg, async (st) => { if (st === 'flip' && !J._mid) { J._mid = 1; await J.shot(pg, 'Mid-game'); await pg.evaluate(() => { window.__ln.SET.speed = 'instant'; }); } return st === 'over'; });
     await must(pg, '#mbox [data-a=fullnight]', 'the full-night offer', 12000);
     await J.shot(pg, 'End of the first game');
+  },
+  'match-initials': async (J) => {
+    // a signed-in player finishes a machine: GAME OVER, the match (fixed to land on them), initials with flipper buttons, a credit, initials on the board
+    const pg = await J.player({ signIn: 1000 + (Date.now() % 50000) * 2 + ++userN }); // a fresh account even on a reused test server
+    await pg.evaluate(() => { window.__keepIni = 1; });
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
+    await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
+    const hi = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot));
+    const seed = findMatchSeed(0, hi);
+    await pg.evaluate((x) => { const S = window.__ln.S; S.nm = 1; S.mseed = x; }, seed);
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#mbox .inid', 'the initials entry', 8000);
+    await J.shot(pg, 'Initials entry');
+    for (let i = 0; i < 18; i++) await pg.keyboard.press('ArrowRight');   // A -> S with the right flipper key
+    await pg.keyboard.press('Enter');
+    await pg.keyboard.press('a');                                         // typing a letter also works
+    for (let i = 0; i < 12; i++) await tap(pg, '#mbox [data-a=inir]');    // tapping the right flipper button: A -> M
+    await J.shot(pg, 'Initials: SAM');
+    await tap(pg, '#mbox [data-a=inie]');
+    await pg.waitForFunction(() => window.__ln.S && document.querySelector('#mbox .mstrip'), null, { timeout: 8000 }).catch(() => { throw new Error('the results never showed the match'); });
+    const me = await pg.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()));
+    await pg.waitForTimeout(800);
+    const me2 = await pg.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()));
+    const u = me2.user || me.user || {};
+    if (u.initials !== 'SAM') throw new Error(`initials saved as "${u.initials}", not SAM`);
+    if (!(u.credits >= 1)) throw new Error(`the match gave ${u.credits} credits`);
+    if (!(await pg.evaluate(() => !!document.querySelector('#mbox .rrow.me .rmt')))) throw new Error('your row in the results has no MATCH tag');
+    await J.shot(pg, 'Results with the match');
+    // play the beat again at normal speed for pictures
+    await pg.evaluate(() => { const L = window.__ln; L.SET.speed = 'normal'; L.ui.beatDone = null; L.ui.beatKey = null; L.ui.modal = null; L.render(); });
+    await pg.waitForTimeout(700); await J.shot(pg, 'Game over');
+    await pg.waitForTimeout(1300); await J.shot(pg, 'Match number spinning');
+    await pg.waitForTimeout(1300); await J.shot(pg, 'Match: you matched');
+    await pg.waitForTimeout(2200);
+    await must(pg, '#modal.open #mbox [data-a=mboard]', 'the results after the beat', 8000);
+    await tap(pg, '#mbox [data-a=mboard]');
+    await pg.waitForFunction(() => [...document.querySelectorAll('#mbox .hsg b, #mbox .hsr b')].some((b) => b.textContent === 'SAM'), null, { timeout: 8000 }).catch(() => { throw new Error('the board does not show SAM'); });
+    await J.shot(pg, 'Board with initials');
+  },
+  'guest-hold': async (J) => {
+    // a guest who would make a board signs in afterwards: the held score goes on the board under their account
+    const pg = await J.player();
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
+    await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { window.__ln.S.nm = 1; });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal .hsinv', 'the sign-in invitation', 10000);
+    await J.shot(pg, 'Guest: score held');
+    const hold = await pg.evaluate(() => JSON.parse(localStorage.getItem('ln_hold') || 'null'));
+    if (!hold || !hold.m) throw new Error('the score was not held');
+    const n = 95 + ++userN;
+    await pg.goto(`http://flippergames.ca/api/auth/dev?u=${n}`); pg._ctx._ck = (await pg._ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+    await pg.goto('http://flippergames.ca/league-night/');
+    await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await pg.waitForFunction(() => !localStorage.getItem('ln_hold') || localStorage.getItem('ln_hold') === 'null', null, { timeout: 8000 }).catch(() => { throw new Error('the held score was never sent'); });
+    await pg.waitForTimeout(800);
+    const b = await pg.evaluate((m) => fetch('/api/mboard?m=' + encodeURIComponent(m), { credentials: 'same-origin' }).then((r) => r.json()), hold.m);
+    if (!b.rank) throw new Error('after signing in, the held score is not on the ' + hold.m + ' board');
+    await J.shot(pg, 'Signed in: held score posted');
   },
   'bot-night': async (J) => {
     const pg = await J.player({ settings: { tutDone: true, speed: 'normal' } });
@@ -307,6 +371,43 @@ const J_LIST = {
   },
 
   // ---- the new menus (beta build): Tonight -> pick a machine -> coin -> press start
+  'match-em': async (J) => {
+    // the new look: GAME OVER, the match, initials on score reels, the board, then initials and credits on the profile
+    const pg = await J.player({ beta: true, signIn: 3000 + (Date.now() % 50000) * 2 + ++userN });
+    await pg.evaluate(() => { window.__keepIni = 1; });
+    await must(pg, '.c-play', 'the new home screen');
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
+    await tap(pg, '[data-cn="1"]'); await pg.waitForTimeout(150);
+    await tap(pg, '[data-cbots="1"]'); await pg.waitForTimeout(150);
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START');
+    await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    const hi = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot));
+    await pg.evaluate((x) => { window.__ln.S.mseed = x; }, findMatchSeed(0, hi));
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#mbox .inid', 'the initials entry', 8000);
+    for (let i = 0; i < 9; i++) await tap(pg, '#mbox [data-a=inir]');   // J
+    await tap(pg, '#mbox [data-a=inie]');
+    for (let i = 0; i < 4; i++) await tap(pg, '#mbox [data-a=inil]');   // A -> W
+    await tap(pg, '#mbox [data-a=inie]');
+    await pg.keyboard.press('s');
+    await J.shot(pg, 'Initials (new look)');
+    await pg.waitForFunction(() => document.querySelector('#mbox .mstrip'), null, { timeout: 8000 }).catch(() => { throw new Error('the results never showed the match'); });
+    await J.shot(pg, 'Results with the match (new look)');
+    await pg.evaluate(() => { const L = window.__ln; L.SET.speed = 'normal'; L.ui.beatDone = null; L.ui.beatKey = null; L.ui.modal = null; L.render(); });
+    await pg.waitForTimeout(700); await J.shot(pg, 'Game over (new look)');
+    await pg.waitForTimeout(2600); await J.shot(pg, 'Match (new look)');
+    await pg.waitForTimeout(2200);
+    await must(pg, '#modal.open #mbox [data-a=mboard]', 'the results after the beat', 8000);
+    await tap(pg, '#mbox [data-a=mboard]');
+    await pg.waitForFunction(() => [...document.querySelectorAll('#mbox .hsg b, #mbox .hsr b')].some((b) => b.textContent === 'JWS'), null, { timeout: 8000 }).catch(() => { throw new Error('the board does not show JWS'); });
+    await J.shot(pg, 'Board with initials (new look)');
+    await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(300);
+    await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again');
+    await tap(pg, '[data-h=cprofile]'); await must(pg, '.c-acct', 'the profile');
+    const txt = await pg.evaluate(() => document.querySelector('.c-panel').textContent);
+    if (!/Initials: JWS/.test(txt) || !/1 credit\b/.test(txt)) throw new Error('the profile does not show initials JWS and 1 credit: ' + txt.slice(0, 120));
+    await J.shot(pg, 'Profile: initials and credits');
+  },
   'tonight-em': async (J) => {
     const pg = await J.player({ beta: true });
     await must(pg, '.c-play', 'the new home screen');
@@ -489,7 +590,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['new-player', 'bot-night', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em'])
+for (const name of ['new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)

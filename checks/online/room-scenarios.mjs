@@ -179,4 +179,44 @@ async function rdyRoom(env = {}) {
   await r.say(a, { t: 'start', bots: 0, nm: 1 });
   out('N old-client lobby unchanged', !(r.d.S && !pr.rdy && !('wait' in pr) && pr.lob.every((x) => !('rd' in x))), r.d.S ? 'starts without coins, no ready fields' : 'did not start');
 }
+const G = await import(new URL('../../src/engine/game.ts', import.meta.url).href);
+// O. match: drawn once on the server at the end of each machine; every phone sees the same draw; bots never match; the record carries it
+{
+  const recs = [];
+  const A = { recordMachine: async (g) => { recs.push(g); return true; }, recordNight: async () => ({ ok: true }), live: async () => {}, liveGame: async () => {}, liveEnd: async () => {}, pubDel: async () => {} };
+  const env = { ACCOUNTS: { idFromName: () => 1, get: () => new Proxy(A, { get: (t, k) => t[k] || (async () => ({})) }) } };
+  let ok = true, why = [], draws = new Set(), tries = 0, hits = 0, botHits = 0;
+  for (let k = 0; k < 40; k++) {
+    const r = makeRoom(env); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Ann', own: 1, q: [] } });
+    const b = await r.connect('u2'); await r.say(b, { t: 'pr', p: { id: 'u2', nm: 'Bob', q: [] } });
+    await r.say(a, { t: 'start', bots: 1, nm: 1 }); await tick(5);
+    r.withGame(() => { G.endMachine(); }); r.changed();
+    await tick(80);
+    const S = r.d.S, m = S && S.match;
+    if (!m) { ok = false; why.push('no match drawn'); break; }
+    draws.add(m.n);
+    const sa = r.last(a).p.st, sb = r.last(b).p.st;
+    const ma = JSON.stringify(G.decS(sa).match || null), mb = JSON.stringify(G.decS(sb).match || null);
+    if (ma !== mb || ma !== JSON.stringify(m)) { ok = false; why.push('phones saw different draws'); }
+    if ('mseed' in G.decS(sa)) { ok = false; why.push('phones were sent the match seed'); }
+    S.players.forEach((p, i) => { tries += p.bot ? 0 : 1; if (m.p[i].hit) { if (p.bot) botHits++; else hits++; } });
+    const g = recs[recs.length - 1];
+    if (!g) { ok = false; why.push('nothing recorded'); break; }
+    const want = S.players.filter((p) => !p.bot).map((p) => m.p[S.players.indexOf(p)].hit).join();
+    const got = g.players.filter((x) => x.uid).map((x) => x.matched).join();
+    if (want !== got) { ok = false; why.push(`record ${got} vs draw ${want}`); }
+  }
+  if (botHits) { ok = false; why.push(botHits + ' bot matches'); }
+  out('O match agreed and recorded', !ok, ok ? `40 games: ${hits} of ${tries} players matched, ${draws.size} different numbers drawn, phones agree, bots never` : why.slice(0, 3).join('; '));
+}
+// P. the end-of-machine beat, match and initials are phone-only: the room never waits for them, so nobody can stall the table
+{
+  const r = makeRoom(); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect('u2'); await r.say(b, { t: 'pr', p: { id: 'u2', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 3 }); await tick(5);
+  r.withGame(() => { G.endMachine(); }); r.changed(); await tick(20);
+  const between = r.d.S.phase === 'between', mi0 = r.d.S.mi;
+  await r.say(a, { t: 'next' }); await tick(20);
+  out('P end of machine never stalls', !(between && r.d.S.mi === mi0 + 1 && r.d.S.phase === 'play'), between ? `next machine started at once (machine ${r.d.S.mi + 1})` : 'machine did not end');
+}
 process.exit(0);

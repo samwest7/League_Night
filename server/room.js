@@ -372,7 +372,7 @@ export class Room extends DurableObject {
     if (!d.rec['m' + S.mi] && S.res) {
       d.rec['m' + S.mi] = 1;
       let machine = ''; this.withGame(() => { machine = G.mach().name; });
-      const players = S.players.filter((p) => !p.left).map((p) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g }; });
+      const players = S.players.map((p, i) => ({ p, m: S.match && S.match.mi === S.mi && S.match.p[i] })).filter((x) => !x.p.left).map(({ p, m }) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g, matched: !!(m && m.hit) }; });
       A.recordMachine({ machine, ranked, n, mode, players }).catch(() => {});
     }
     if (S.phase === 'over' && !d.rec.night) {
@@ -477,7 +477,7 @@ export class Room extends DurableObject {
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
   viewFor(id, all) {
     const S = this.d.S;
-    const v = Object.assign({}, S, { deck: [], deckN: S.deck.length, rs: undefined });
+    const v = Object.assign({}, S, { deck: [], deckN: S.deck.length, rs: undefined, mseed: undefined });
     v.players = S.players.map((p) => (p.pid === id || all ? p : Object.assign({}, p, { hand: [], handN: p.hand.length })));
     const c = S.players[S.cur];
     if (!c || c.pid !== id) { v.handIn = null; v.lzAsk = S.lzAsk ? { w: S.lzAsk.w } : S.lzAsk; }
