@@ -20,7 +20,7 @@ const results = [];
 let userN = 0;
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
-async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' } } = {}) {
+async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: size !== 'desktop', isMobile: size !== 'desktop' });
   // the site only switches on its online parts at flippergames.ca, so map that name to the test server
   // and carry the game's secure WebSocket over to the test server's plain one
@@ -43,7 +43,8 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   pg.on('pageerror', (e) => pg._errs.push('error: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !IGNORE.test(m.text())) pg._errs.push('console: ' + m.text().slice(0, 300)); });
   if (signIn != null) { await pg.goto(`http://flippergames.ca/api/auth/dev?u=${signIn}`); ctx._ck = (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; '); }
-  await pg.goto('http://flippergames.ca/league-night/');
+  pg._path = beta ? '/league-night-beta/' : '/league-night/';
+  await pg.goto('http://flippergames.ca' + pg._path);
   await pg.evaluate((s) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); }, settings);
   await pg.reload();
   await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
@@ -298,6 +299,74 @@ const J_LIST = {
     }
     if (!moved) throw new Error('after reconnecting, the server did not take this phone\'s taps');
   },
+
+  // ---- the new menus (beta build): Tonight -> pick a machine -> coin -> press start
+  'tonight-em': async (J) => {
+    const pg = await J.player({ beta: true });
+    await must(pg, '.c-play', 'the new home screen');
+    await J.shot(pg, 'Home (new menus)');
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
+    await J.shot(pg, 'Tonight');
+    await tap(pg, '[data-cn="1"]'); await pg.waitForTimeout(150);
+    await tap(pg, '[data-cslot="0"]'); await must(pg, '[data-h=cpickput]', 'the machine picker');
+    await J.shot(pg, 'Picker');
+    const want = await pg.evaluate(() => document.querySelector('[data-h=cpickput]').dataset.k);
+    await tap(pg, '[data-h=cpickput]'); await must(pg, '.c-coinbar', 'back on Tonight');
+    await tap(pg, '[data-cbots="1"]'); await pg.waitForTimeout(150);
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
+    await J.shot(pg, 'Coin in: press start');
+    await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    const got = await pg.evaluate(() => ({ n: (window.__ln.S.mnames || []).length, m: window.__ln.S.cm && window.__ln.S.cm.name, p: window.__ln.S.players.length }));
+    if (got.n !== 1 || got.p !== 2 || 'o:' + got.m !== want && !want.endsWith(got.m)) throw new Error('the night did not start with the picked machine: ' + JSON.stringify(got) + ' wanted ' + want);
+    await J.shot(pg, 'Night starts on the picked machine');
+    await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again');
+    for (const [h, sel, label] of [['cmachines', '.c-grid', 'Machines'], ['cjoin', '#netCode', 'Join a game'], ['cprofile', '.c-list', 'Profile']]) {
+      await tap(pg, `[data-h=${h}]`); await must(pg, sel, label); await J.shot(pg, label);
+      if (h === 'cmachines') { await tap(pg, '[data-cmach]'); await must(pg, '[data-h=cplaym]', 'Play this machine'); await J.shot(pg, 'Machines: one picked'); }
+      await tap(pg, '.c-back'); await must(pg, '.c-play', 'home again');
+    }
+    await tap(pg, '[data-h=tour]'); await pg.waitForTimeout(1500);
+    if (!(await pg.evaluate(() => window.__ln.ui.home === 'tour'))) throw new Error('City Tour does not open the tour straight from home');
+  },
+  // ---- ready-up: the host can't start until everyone has coined in; the last one gets a nudge
+  'ready-up-em': async (J) => {
+    const n = 400 + ++userN * 2, a = await J.player({ signIn: n, beta: true }), b = await J.player({ signIn: n + 1, beta: true });
+    await tap(a, '.c-play'); await must(a, '.c-coinbar', 'the Tonight card');
+    await tap(a, '[data-cwho=online]'); await a.waitForTimeout(200);
+    await J.shot(a, 'Tonight: friends online');
+    await tap(a, '[data-h=cgo]');
+    await a.waitForFunction(() => window.__ln.NET.code && window.__ln.NET.rdy, null, { timeout: 10000 });
+    const code = await a.evaluate(() => window.__ln.NET.code);
+    await b.evaluate((c) => { location.href = '/league-night-beta/?join=' + c; }, code);
+    await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2 && window.__ln.NET.rdy, null, { timeout: 20000 });
+    await a.waitForFunction(() => (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 10000 });
+    await must(a, '.c-cstat', 'coin status on the lobby rows');
+    await J.shot(a, 'Host lobby: nobody coined in');
+    if (await a.evaluate(() => !!document.querySelector('[data-h=netstart]'))) throw new Error('the host can press start before anyone coined in');
+    await tap(a, '[data-h=crdy]'); await a.waitForTimeout(600);
+    await a.waitForFunction(() => /WAITING/.test(document.querySelector('.c-coinbtn')?.textContent || ''), null, { timeout: 6000 });
+    await J.shot(a, 'Host coined in: waiting on the guest');
+    await b.waitForFunction(() => /WAITING FOR YOU/.test(document.querySelector('.c-ribbon')?.textContent || ''), null, { timeout: 6000 });
+    await J.shot(b, 'Guest: waiting for you');
+    // the nudge (3 s on the test server)
+    await b.waitForFunction(() => window.__ln.NET.nudge === window.__ln.NET.myId && /WAITING ON YOU/.test(document.querySelector('.c-ribbon')?.textContent || ''), null, { timeout: 9000 });
+    await J.shot(b, 'Guest nudged');
+    await tap(b, '[data-h=crdy]');
+    await a.waitForFunction(() => /PRESS START/.test(document.querySelector('.c-coinbtn')?.textContent || ''), null, { timeout: 6000 });
+    await J.shot(a, 'Everyone in: press start');
+    await J.shot(b, 'Guest: you\u2019re in');
+    // changing the lineup takes the coins back out
+    await tap(a, '[data-clnm="1"]');
+    await b.waitForFunction(() => window.__ln.NET.lobby.every((p) => !p.rd) && window.__ln.NET.lu && window.__ln.NET.lu.nm === 1, null, { timeout: 6000 });
+    if (await a.evaluate(() => !!document.querySelector('[data-h=netstart]'))) throw new Error('press start still showing after the coins popped out');
+    await tap(a, '[data-h=crdy]'); await tap(b, '[data-h=crdy]');
+    await a.waitForFunction(() => !!document.querySelector('[data-h=netstart]'), null, { timeout: 6000 });
+    await tap(a, '[data-h=netstart]');
+    for (const p of [a, b]) await p.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 15000 });
+    const nm = await a.evaluate(() => (window.__ln.S.mnames || []).length || window.__ln.S.nm);
+    if (nm !== 1) throw new Error(`the night has ${nm} machines, not the host's 1`);
+    await J.shot(a, 'Started');
+  },
   // ---- reconnects (each breaks a phone's line on purpose; the test server's idle limit is 6 s)
   'reconnect-deathsave': async (J) => {
     const [a, b] = await onlinePair(J); await startOnline(a, b);
@@ -384,7 +453,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['new-player', 'bot-night', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends'])
+for (const name of ['new-player', 'bot-night', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'ready-up-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)

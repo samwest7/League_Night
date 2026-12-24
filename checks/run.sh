@@ -10,9 +10,11 @@ echo "== bot simulations"; node --experimental-strip-types --no-warnings checks/
 echo "== online play (fake sockets)"; node --experimental-strip-types --no-warnings checks/online.mjs || STATUS=1
 echo "== build"; npm run build > checks-report/build.txt 2>&1 || { STATUS=1; tail -20 checks-report/build.txt; }
 rm -rf _cf && mkdir -p _cf/league-night && cp -r site/. _cf/ && cp -r dist/. _cf/league-night/
+# the new look, as the hidden beta serves it (its own walkthroughs below)
+BETA_OUT=$(mktemp -d); VITE_LOOK=em npx vite build --outDir "$BETA_OUT" > checks-report/build-beta.txt 2>&1 && mkdir -p _cf/league-night-beta && cp -r "$BETA_OUT"/. _cf/league-night-beta/ || { STATUS=1; tail -20 checks-report/build-beta.txt; }
 STATE=$(mktemp -d)
 npx wrangler dev -c checks/wrangler.checks.jsonc --port 8787 --ip 127.0.0.1 --persist-to "$STATE" \
-  --var DEV_LOGIN:1 --var CHECKS:1 --var GOOGLE_CLIENT_ID:checks --var ADMIN_USER_IDS:1 --var SLOW_HOUR_MS:6000 --var IDLE_MS:6000 \
+  --var DEV_LOGIN:1 --var CHECKS:1 --var GOOGLE_CLIENT_ID:checks --var ADMIN_USER_IDS:1 --var SLOW_HOUR_MS:6000 --var IDLE_MS:6000 --var NUDGE_MS:3000 \
   > checks-report/server.txt 2>&1 &
 SRV=$!
 for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8787/ && break; sleep 1; done
