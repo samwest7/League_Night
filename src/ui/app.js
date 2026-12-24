@@ -242,8 +242,8 @@ function bonusCountFx(r){if(!$('home').hidden)return;const p=S.players[r.pi];if(
  if(mult>1)steps.push({ms:520,lab:'BONUS \u00d7'+mult,from:base,to:r.bonus,fmt:PK,sound:'mult',cls:'mx'});
  steps.push({ms:Math.min(900,420+r.bonus*20),lab:(p.name==='You'||(NET.mode&&p.pid===NET.myId)?'YOUR':esc(p.name).toUpperCase()+'\u2019S')+' SCORE',from:start,to:end,fmt:PF,sound:'tick',cls:'sc'});
  let i=0,raf=0,skipped=false;
- const cellS=()=>document.querySelector(`#players .bsc[data-pl="${r.pi}"] .bs`);{const c=cellS();if(c)c.textContent=PF(start)}
- const show=(st,k)=>{const v=st.fmt(Math.round(st.from+(st.to-st.from)*k));bg.textContent=v;if(st.cls==='sc'){const c=cellS();if(c)c.textContent=v}};
+ const cellS=()=>document.querySelector(`#players .bsc[data-pl="${r.pi}"] .bs`);const setCell=(c,v)=>{if(EM)c.innerHTML=emScore(v);else c.textContent=v};{const c=cellS();if(c)setCell(c,PF(start))} // keep the machine's own score display (reels) through the count
+ const show=(st,k)=>{const v=st.fmt(Math.round(st.from+(st.to-st.from)*k));bg.textContent=v;if(st.cls==='sc'){const c=cellS();if(c)setCell(c,v)}};
  const next=()=>{if(skipped||!o.isConnected)return;if(i>=steps.length){fin(500);return}
   const st=steps[i++];sm.textContent=st.lab;o.classList.toggle('mx',st.cls==='mx');o.classList.toggle('sc',st.cls==='sc');snd(st.sound);let t0=null;
   const step=ts=>{if(skipped||!o.isConnected)return;if(t0==null)t0=ts;const k=Math.min(1,(ts-t0)/st.ms);show(st,1-Math.pow(1-k,2));if(k<1)raf=requestAnimationFrame(step);else setTimeout(next,90)};raf=requestAnimationFrame(step)};
@@ -311,6 +311,11 @@ function afterShot(p,o,pref){const a=pref?allocWith(p,o,pref):alloc(p,o);const H
  const before=mach().obj.filter(q=>q!==o&&avail(p,q)&&alloc(p,q).ok);
  p.hand=H.filter((_,i)=>!hs.has(i));S.lane=L.filter((_,i)=>!ls.has(i));S.laneV=V.filter((_,i)=>!ls.has(i));
  const lost=before.filter(q=>!alloc(p,q).ok);p.hand=H;S.lane=L;S.laneV=V;return{a,lost}}
+// the end-ball pop-up comes back after each objective it shot (once its effects and any bank choice are done), until the ball ends
+function ecBall(){const p=cur();return S.mi+':'+S.cur+':'+(p?p.ballsLeft:'')}
+function ecReopen(){clearTimeout(ui.ecT);let n=0;const tick=()=>{if(!ui.ecKey)return;if(++n>120||S.phase!=='play'||!myTurnNow()||ecBall()!==ui.ecKey||!(S.drained||S.tiltWait||S.anyTime)){ui.ecKey=null;return}
+ if(busy()||ui.modal||document.querySelector('#fx .hero,#fx .dmdwarn,#fx .bankfx,#fx .stamp,.vmode,.bcnt')){ui.ecT=setTimeout(tick,250);return}
+ ui.ecAfter=1;ui.modal='endconfirm';showModal()};ui.ecT=setTimeout(tick,400)}
 function shootObj(id){const p=mine();const o=objById(id);if(!p||!o||busy())return;const a=alloc(p,o);const b=allocWith(p,o,'bank');
  ui.bankPref=null;
  if(a.ok&&!a.bank&&a.nuAts.length&&b.ok&&b.bank){ui.bankId=id;ui.bankPref='choose';ui.modal='bank';showModal();return} // a Nudge or a bank shot could fill the same slot
@@ -358,7 +363,7 @@ function emShot(c){const K=window.LeagueNight&&LeagueNight.SHOTS[c];if(K)return 
 function cardHtml(c,cls,attrs,val){
  const w=WARN[c]?`<i class="wn">${'!'.repeat(WARN[c])}</i>`:c==='RL'?'<i class="wn calm">-1</i>':c==='LZ'?'<i class="wn calm">-2</i>':'';
  const v=val?`<i class="valm">+${PK(val)}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
- if(EM&&window.LeagueNight&&emShot(c)){const K=emShot(c),disc=`<span class="emsq">${icon(c)}</span>`;
+ if(EM&&window.LeagueNight&&emShot(c)){const K=emShot(c),disc=`<span class="emic">${icon(c)}</span>`;
   return `<button class="cardx emc${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--shot:${K.color};--shot-head:${K.head}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="emh">${esc(K.short)}</span><span class="emd">${disc}</span>${w}${v}</button>`}
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB',TL:'TL',ST:'ST',KH:'KH',BT:'BT',MG:'MG',UF:'UF',TY:'TY',SW:'SW',IL:'IL',CR:'CR'};
@@ -374,7 +379,7 @@ function tileHtml(o,p,opt){
   return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span><span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsHtml(o)}</div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
- let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.hup?(()=>{const t=(S.hu||{})[o.id];const left=t==null?-1:o.hup.flips-((S.flips||0)-t)-1;return t==null||left<-1?tb('HURRY-UP \u00b7 NOT LIT','hu off'):left<=0?tb('HURRY-UP \u00b7 LAST CHANCE','hu last'):tb(`HURRY-UP \u00b7 ${left+1} FLIPS`,left<=1?'hu last':'hu')})():'',o.fz?tb('FRENZY \u00d7'+(((S.fz||{})[o.id]||0)+1),'lapt'):'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.rep?tb('REPEAT','rp'):'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lapt'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
+ let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.hup?(()=>{const t=(S.hu||{})[o.id];const left=t==null?-1:o.hup.flips-((S.flips||0)-t)-1;return t==null||left<-1?tb('HURRY-UP \u00b7 NOT LIT','hu off'):left<=0?tb('HURRY-UP \u00b7 LAST CHANCE','hu last'):tb(`HURRY-UP \u00b7 ${left+1} FLIPS`,left<=1?'hu last':'hu')})():'',o.fz?tb('FRENZY \u00d7'+(((S.fz||{})[o.id]||0)+1),'lapt'):'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.rep?(EM?REP_TAG:tb('REPEAT','rp')):'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lapt'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
  else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
  else if(o.sj)sub=p.mbLeft>0?((S.jpBall||0)>=o.sj?tb('SUPER LIT','go'):tb(`AFTER ${o.sj} JACKPOTS`,'st')):tb('SUPER \u00b7 MULTIBALL','st');
@@ -487,10 +492,11 @@ function modalHtml(){
   <p class="bkuse">This plays <b>${a.pick.length} cards</b>${fromL?`, including ${fromL} from your inlane (\u2212${PK(a.cost)} bonus)`:''}.</p>
   ${lost.length?`<p class="bkwarn">\u26a0 Afterwards you <b>won't</b> have the cards for: ${lost.map(q=>`<b>${esc(q.n)}</b>`).join(', ')}.</p>`:''}
   <div class="btns"><button class="alt" data-a="close">Cancel</button><button data-a="bankgo">Bank it!</button></div></div>`}}
- if(m==='endconfirm'){const p=viewer();const rs=myTurnNow()?readyObjs(p):[];if(!rs.length){ui.modal=null;return null}
+ if(m==='endconfirm'){const p=viewer();const rs=myTurnNow()?readyObjs(p):[];
+  if(!rs.length){if(ui.ecAfter&&myTurnNow())return{k:m,h:`<div class="bh">All shot!</div><div class="bb"><p>Nothing else you can shoot this ball.</p><div class="btns"><button data-a="ecclose">Back to my ball</button><button class="alt" data-a="ecend">End ball</button></div></div>`};ui.modal=null;return null}
   return{k:m,h:`<div class="bh">Still points on the table!</div><div class="bb"><p>You can still shoot ${rs.length===1?'this objective':'these objectives'}:</p>
   <div class="ecl">${rs.map(o=>{const a=alloc(p,o);return `<button class="ecrow" data-a="ecshoot" data-id="${o.id}"><span><b>${esc(o.n)}</b>${a.cost?`<small>uses inlane cards worth ${PK(a.cost)} bonus</small>`:''}</span>${ptsHtml(o)}</button>`}).join('')}</div>
-  <div class="btns"><button data-a="close">Back to my ball</button><button class="alt" data-a="ecend">End ball anyway</button></div></div>`}}
+  <div class="btns"><button data-a="ecclose">Back to my ball</button><button class="alt" data-a="ecend">End ball anyway</button></div></div>`}}
  const close='<button data-a="close">Close</button>';
  if(m==='feedback'){const f=ui.fb||(ui.fb={rating:0,cat:'',text:''});const faces=['\u{1F616}','\u{1F615}','\u{1F610}','\u{1F642}','\u{1F60D}'];
   return{k:'fb',h:`<div class="bh">Send feedback ${close}</div><div class="bb fbb"><p class="fbq">How\u2019s League Night so far?</p>
@@ -953,6 +959,8 @@ function layoutHand(){
  const W=h.clientWidth,cw=62,nat=n*cw+(n-1)*6,step=nat<=W?cw+6:(W-cw)/(n-1),start=(W-(step*(n-1)+cw))/2,mid=(n-1)/2;
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
 function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
+// repeatable objective, new look: two arrows chasing round a circle (unlike the one-way shot arrows)
+const REP_TAG='<span class="tb rp rpi" role="img" aria-label="Repeatable" title="Repeatable: shoot it as often as you like"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11a7.5 7.5 0 0 1 13-4.6"/><path d="M18.5 2.8v4h-4"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4.6"/><path d="M5.5 21.2v-4h4"/></svg></span>';
 function emScore(t){const era=S&&S.cm&&S.cm.era;if(era!=='em'&&era!=='ss'&&era)return t;const d=t.replace(/,/g,'');return '<span class="reel">'+d.split('').map(x=>'<i>'+x+'</i>').join('')+'</span>'}
 function fitScores(){document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const box=el.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
 function againNote(){if(!NET.srv||!NET.againReq)return '';const r=NET.againReq;if(NET.lobOwner===NET.myId&&r.id!==NET.myId)return `<div class="againreq">\u{1F3B1} <b>${esc(r.nm)}</b> wants a rematch. Tap <b>Play again</b> to start one.</div>`;if(r.id===NET.myId)return '<div class="againreq">Waiting for the host to start the rematch\u2026</div>';return ''}
@@ -1047,7 +1055,7 @@ function render(){requestAnimationFrame(fitScores);drawNetPill();
  const usable=c=>m.obj.some(o=>avail(me,o)&&o.r.includes(c));
  const hideHand=S.passTo!=null||(!!NET.mode&&!S.players.some(p=>p.pid===NET.myId));
  const hand=me.hand;let inMarked=false;
- const handHtml=hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&S.warn>0&&!S.trim&&S.takes===0?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty">No cards in hand</span>';
+ const handHtml=hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&S.warn>0&&!S.trim&&S.takes===0?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty nocards">No cards in hand</span>';
  const fullHand=handHtml+(drawing&&!hideHand?Array.from({length:S.takes},()=>'<div class="cardx hghost" aria-hidden="true"><span>+</span></div>').join(''):'');
  const hEl=$('hand');if(ui.handHtml!==fullHand||ui.handW!==hEl.clientWidth){const fresh=ui.handHtml==null||hEl.children.length===0;ui.handHtml=fullHand;ui.handW=hEl.clientWidth;
   hEl.classList.add('nolay');hEl.innerHTML=fullHand;layoutHand();void hEl.offsetWidth;hEl.classList.remove('nolay')}
@@ -1473,7 +1481,7 @@ $('lineup').addEventListener('click',e=>{const b=e.target.closest('.cardx');cons
 $('flipBtn').addEventListener('click',()=>{const p=mine();if(!p)return;act('flip')});
 $('mainBtn').addEventListener('click',()=>{const p=mine();if(!p)return;
  if(myTurnNow()&&S.takes>0){if(!busy())act('takeDeck');return}
- const ending=S.drained||S.tiltWait||S.anyTime;if(ending&&!S.trim&&readyObjs(p).length){ui.modal='endconfirm';showModal();return}
+ const ending=S.drained||S.tiltWait||S.anyTime;if(ending&&!S.trim&&readyObjs(p).length){ui.ecAfter=0;ui.modal='endconfirm';showModal();return}
  act(ending?'end':'drain')});
 $('skipBtn').addEventListener('click',()=>{if(NET.srv&&NET.room){NET.room.cmd({t:'skip'});NET.skipping=true;S.skip=true;render();return}S.skip=true;render();schedule(botStep,40)});
 $('selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');const p=mine();if(!b||!p)return;const a=b.dataset.s;
@@ -1494,7 +1502,8 @@ $('mbox').addEventListener('click',e=>{
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();if(NET.srv&&NET.room)NET.room.cmd({t:'speed',v:SET.speed});showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
  if(a==='acctdelete'){if(confirm('Delete your League Night account? Your name and sign-in are removed. This can\u2019t be undone.'))acctPost('/api/me/delete').then(()=>{ACCT.signedIn=false;ACCT.user=null;toast('Account deleted');setTimeout(()=>location.reload(),800)});return}
- if(a==='ecshoot'){ui.modal=null;showModal();shootObj(b.dataset.id);return}
+ if(a==='ecshoot'){ui.modal=null;showModal();ui.ecKey=ecBall();shootObj(b.dataset.id);ecReopen();return} // Sam: shoot as many as you like from the pop-up, then end the ball
+ if(a==='ecclose'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();return}
  if(a==='csgo'||a==='csback'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(a==='csgo')csPlay();else showHome('tourcs');return}
  if(a==='tourgo'||a==='tourback'||a==='tourmapgo'){const k=S.tour&&S.tour.city;ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(a==='tourgo'&&k){ui.tourCity=k;tourPlay(k)}else if(a==='tourmapgo')tourOpen();else{ui.tourCity=k;showHome('tourcity')}return}
  if(a==='fbopen'){ui.fbWhere=null;ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';render();showModal();return}
@@ -1503,7 +1512,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});newGame(['You'],3);return}
  if(a==='bankgo'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id,ui.bankPref==='choose'?'bank':undefined);return}
  if(a==='nudgego'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
- if(a==='ecend'){ui.modal=null;showModal();if(mine())act('end');return}
+ if(a==='ecend'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();if(mine())act('end');return}
  if(a==='abandon'){const hum=NET.mode&&S.players?S.players.filter(p=>p.pid&&!p.left).length:0;
   const msg=!NET.mode||hum<=1?'Leave this game for good? It won\u2019t be saved.':NET.ranked?'Leave this ranked game? A bot finishes for you, you get last place, your rating drops, and it counts as a game you left.':'Leave this game? A bot takes your seat so the others can finish.';
   if(!confirm(msg))return;clearTimeout(timer);ui.modal=null;showModal();

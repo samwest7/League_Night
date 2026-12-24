@@ -11,7 +11,7 @@ const BASE = arg('--base', 'http://127.0.0.1:8787');
 const ONLY = arg('--only', '');
 const OUT = 'checks-report', SHOTS = OUT + '/shots';
 fs.mkdirSync(SHOTS, { recursive: true });
-const SIZES = { small: { width: 375, height: 667 }, large: { width: 430, height: 932 }, desktop: { width: 1280, height: 800 } };
+const SIZES = { small: { width: 375, height: 667 }, large: { width: 430, height: 932 }, desktop: { width: 1280, height: 800 }, wide: { width: 1920, height: 1080 } };
 // Requests the checks can't reach in a sandbox (fonts, CDNs) are not the game's fault.
 const IGNORE = /net::ERR|Failed to load resource|ERR_CONNECTION|ERR_NAME|jsdelivr|googleapis|gstatic|favicon/i;
 
@@ -21,7 +21,7 @@ let userN = 0;
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
 async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false } = {}) {
-  const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: size !== 'desktop', isMobile: size !== 'desktop' });
+  const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: !['desktop', 'wide'].includes(size), isMobile: !['desktop', 'wide'].includes(size) });
   // the site only switches on its online parts at flippergames.ca, so map that name to the test server
   // and carry the game's secure WebSocket over to the test server's plain one
   await ctx.routeWebSocket(/.*/, (ws) => {
@@ -51,6 +51,31 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   await pg.waitForTimeout(600);
   return pg;
 }
+
+
+// ---- contrast: every visible piece of text on a screen against what's really behind it (WCAG AA)
+const AUDIT = () => {
+  const P = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+  const L = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const over = (top, bot) => { const a = top[3]; return [top[0] * a + bot[0] * (1 - a), top[1] * a + bot[1] * (1 - a), top[2] * a + bot[2] * (1 - a), 1]; };
+  const bgOf = (el) => { const stack = []; let e = el, img = false; while (e && e.nodeType === 1) { const cs = getComputedStyle(e); if (cs.backgroundImage && cs.backgroundImage !== 'none' && !/url\(/.test(cs.backgroundImage)) { const m = cs.backgroundImage.match(/rgba?\([^)]+\)/g); if (m) { stack.push(P(m[Math.floor(m.length / 2)])); img = true; } } const c = P(cs.backgroundColor); if (c && c[3] > 0) { stack.push(c); if (c[3] >= 1) break; } e = e.parentElement; } let col = [255, 255, 255, 1]; for (let i = stack.length - 1; i >= 0; i--) col = over(stack[i], col); return { col, img }; };
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (['SCRIPT', 'STYLE', 'SVG', 'svg', 'path'].includes(el.tagName)) continue;
+    const txt = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+    if (!txt) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    { const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)); const top = document.elementFromPoint(x, y); if (!top || !(el.contains(top) || top.contains(el))) continue; }
+    let e = el, op = 1, hid = false; while (e && e.nodeType === 1) { const c = getComputedStyle(e); op *= +c.opacity; if (c.display === 'none') hid = true; e = e.parentElement; } if (hid || op < 0.6) continue;
+    const fg = P(cs.color); if (!fg) continue; const { col: bg, img } = bgOf(el); const f2 = over(fg, bg);
+    const l1 = L(f2), l2 = L(bg), ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const size = parseFloat(cs.fontSize), bold = +cs.fontWeight >= 700, big = size >= 24 || (bold && size >= 18.66);
+    const need = big ? 3 : 4.5;
+    if (ratio < need) { const path = []; let q = el; for (let i = 0; i < 3 && q && q.nodeType === 1; i++, q = q.parentElement) path.unshift(q.tagName.toLowerCase() + (q.id ? '#' + q.id : '') + (q.classList.length ? '.' + [...q.classList].slice(0, 2).join('.') : '')); out.push({ t: txt.slice(0, 40), sel: path.join(' > '), ratio: +ratio.toFixed(2), need, img, fg: cs.color, bg: 'rgb(' + bg.slice(0, 3).map(Math.round).join(',') + ')' }); }
+  }
+  return out;
+};
 
 // break a phone's line on purpose: cut = the network drops (sleep, tunnel); freeze = it looks open but nothing flows (wifi to cellular)
 const links = (pg) => pg._ctx._links || [];
@@ -465,6 +490,71 @@ const J_LIST = {
     const hand = await pg.evaluate(() => window.__ln.S.players.flatMap((p) => p.hand).concat(window.__ln.S.lane || []));
     if (!hand.length) throw new Error('no cards dealt on Chalk It Up');
   },
+  // ---- the end-ball pop-up stays open: shoot several objectives from it, then end the ball (Sam's playtest note)
+  'endball-em': async (J) => {
+    const pg = await J.player({ beta: true });
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await tap(pg, '[data-cwho=bots]');
+    await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
+    await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
+    // give our player the cards for two plain objectives, with "score any time" on, so End ball asks first
+    const n = await pg.evaluate(() => {
+      const L = window.__ln, S = L.S, p = S.players[S.cur], m = S.cm || L.M[S.order[S.mi]];
+      S.anyTime = true; S.flips = Math.max(1, S.flips || 0); const ok = [];
+      for (const o of m.obj) { if (ok.length >= 2) break; if (!o.r || !o.r.length || o.r.length > 3 || p.done[o.id]) continue; p.hand = o.r.slice(); if (L.ready().includes(o.id)) ok.push(o); }
+      p.hand = ok.flatMap((o) => o.r.slice()); L.render(); return L.ready().length;
+    });
+    if (n < 2) throw new Error(`setup gave ${n} ready objectives, need 2`);
+    await pg.evaluate(() => document.getElementById('mainBtn').click());
+    await must(pg, '#mbox .ecrow', 'the end-ball pop-up');
+    const rows0 = await pg.evaluate(() => document.querySelectorAll('#mbox .ecrow').length);
+    await J.shot(pg, 'End ball pop-up');
+    await tap(pg, '#mbox .ecrow');
+    await pg.waitForFunction((r0) => document.getElementById('modal').classList.contains('open') && document.querySelectorAll('#mbox .ecrow').length >= 1 && document.querySelectorAll('#mbox .ecrow').length < r0, rows0, { timeout: 8000 });
+    await J.shot(pg, 'Pop-up back after one objective');
+    await tap(pg, '#mbox .ecrow');
+    await pg.waitForFunction(() => document.getElementById('modal').classList.contains('open') && /All shot/.test(document.getElementById('mbox').textContent), null, { timeout: 8000 });
+    await J.shot(pg, 'All shot: end the ball');
+    await tap(pg, '#mbox [data-a=ecend]'); await pg.waitForTimeout(800);
+    if (await pg.evaluate(() => document.getElementById('modal').classList.contains('open') && /All shot/.test(document.getElementById('mbox').textContent))) throw new Error('End ball did not close the pop-up');
+  },
+  // ---- logo easter egg: tap the banner reels, they spin and land back on LEAGUE NIGHT
+  'logo-em': async (J) => {
+    const pg = await J.player({ beta: true });
+    const spun = await pg.evaluate(async () => { document.querySelector('.c-logo').click(); await new Promise((r) => setTimeout(r, 150)); return !!document.querySelector('.c-logo.cspin .c-strip') || !!window.__lnSpun; });
+    if (!spun) throw new Error('tapping the logo did not spin the reels');
+    await J.shot(pg, 'Logo reels spinning');
+    await pg.waitForFunction(() => !document.querySelector('.c-logo.cspin'), null, { timeout: 6000 });
+    const word = await pg.evaluate(() => [...document.querySelectorAll('.c-logo .c-reels span')].map((s) => s.textContent).join(''));
+    if (word !== 'LEAGUENIGHT') throw new Error('the reels landed on ' + word);
+  },
+  // ---- contrast sweep of the new look (Sam: text contrast rough in spots). Fails on any text under WCAG AA.
+  'contrast-em': async (J) => {
+    const pg = await J.player({ signIn: 600 + ++userN, beta: true });
+    const all = [];
+    const scan = async (where) => { await pg.waitForTimeout(500); const f = await pg.evaluate(AUDIT); for (const x of f) all.push({ where, ...x }); };
+    const home = async () => { await pg.evaluate(() => { window.__ln.ui.modal = null; }); await pg.goto('http://flippergames.ca' + pg._path); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-home'), null, { timeout: 15000 }); await pg.waitForTimeout(500); };
+    await scan('home'); await J.shot(pg, 'Home');
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await scan('tonight'); await J.shot(pg, 'Tonight');
+    for (const w of ['bots', 'pass', 'online', 'quick']) { if (await tap(pg, `[data-cwho=${w}]`)) await scan('tonight ' + w); }
+    await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(600); await scan('machines'); await J.shot(pg, 'Machines');
+    if (await tap(pg, '[data-cmach]')) { await pg.waitForTimeout(600); await scan('machine detail'); await J.shot(pg, 'Machine detail'); }
+    await home(); await tap(pg, '[data-h=cjoin]'); await pg.waitForTimeout(600); await scan('join'); await J.shot(pg, 'Join');
+    await home(); await tap(pg, '[data-h=cprofile]'); await pg.waitForTimeout(600); await scan('profile'); await J.shot(pg, 'Profile');
+    for (const h of ['settings', 'more']) { if (await tap(pg, `[data-h=${h}]`)) { await pg.waitForTimeout(600); await scan('settings'); await J.shot(pg, 'Settings'); break; } }
+    await home(); if (await tap(pg, '[data-h=leagues]')) { await pg.waitForTimeout(1200); await scan('leagues'); await J.shot(pg, 'Leagues'); if (await tap(pg, '#mbox .lgrow, #mbox [data-a=league], #mbox .lrow')) { await pg.waitForTimeout(1000); await scan('league table'); await J.shot(pg, 'League table'); } }
+    await home(); if (await tap(pg, '[data-h=friends]')) { await pg.waitForTimeout(1000); await scan('friends'); await J.shot(pg, 'Friends'); }
+    await home(); if (await tap(pg, '[data-h=collection]')) { await pg.waitForTimeout(800); await scan('trophies'); await J.shot(pg, 'Trophies'); }
+    await home(); if (await tap(pg, '[data-h=rules]')) { await pg.waitForTimeout(800); await scan('rules'); }
+    // a night vs bots: the table, the market, the end-ball pop-up
+    await home(); await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await tap(pg, '[data-cwho=bots]');
+    await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
+    await playUntil(pg, async () => pg.evaluate(() => { const L = window.__ln, S = L.S; return S.phase === 'play' && !S.players[S.cur].bot; }), { limit: 600 });
+    await scan('table'); await J.shot(pg, 'Table');
+    await playUntil(pg, async () => pg.evaluate(() => document.getElementById('drawer').classList.contains('open')), { limit: 800 });
+    if (await pg.evaluate(() => document.getElementById('drawer').classList.contains('open'))) { await scan('market'); await J.shot(pg, 'Market'); }
+    const fs2 = await import('node:fs'); fs2.writeFileSync(OUT + '/contrast-' + J.size + '.json', JSON.stringify(all, null, 1));
+    if (all.length) throw new Error(`${all.length} pieces of text under WCAG AA, first: "${all[0].t}" on ${all[0].where} (${all[0].ratio}:1, ${all[0].sel})`);
+  },
   // ---- ready-up: the host can't start until everyone has coined in; the last one gets a nudge
   'ready-up-em': async (J) => {
     const n = 400 + ++userN * 2, a = await J.player({ signIn: n, beta: true }), b = await J.player({ signIn: n + 1, beta: true });
@@ -592,9 +682,11 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em'])
+for (const name of ['new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'logo-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
+await run('contrast-em', 'desktop', J_LIST['contrast-em']);
+await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
 for (const name of ['reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
 await browser.close();
