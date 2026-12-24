@@ -347,3 +347,5 @@ body.lk-em #mbox .hsd .hsl{color:#ffb35c}
 body.lk-em #mbox .hsd .hsn,body.lk-em #mbox .hsd .hss{color:#e8a35a;font-family:Jost,sans-serif;opacity:1}
 body.lk-em #mbox .hsd .me,body.lk-em #mbox .hsd .me *{color:#fff2c4}
 body.lk-em #mbox .hsnames{color:var(--ink);opacity:.85}
+
+body.lk-em .linkb.mbc{display:block;margin:-6px auto 4px;font-size:13px}

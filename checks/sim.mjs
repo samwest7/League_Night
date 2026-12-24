@@ -3,8 +3,9 @@
 // node --experimental-strip-types checks/sim.mjs [--update]
 import * as G from '../src/engine/game.ts';
 import { TOUR_MACHINES } from '../src/engine/tour.ts';
+import { ED2 } from '../src/engine/originals2.ts';
 import fs from 'node:fs';
-const DEFS = G.M.concat(TOUR_MACHINES), GAMES = 150, out = { machines: {}, fail: [], warn: [] };
+const DEFS = G.M.concat(TOUR_MACHINES, ED2), GAMES = 150, out = { machines: {}, fail: [], warn: [] };
 const base = fs.existsSync(new URL('./baseline.json', import.meta.url)) ? JSON.parse(fs.readFileSync(new URL('./baseline.json', import.meta.url))) : {};
 let seed = 12345; const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const real = Math.random; Math.random = rand; // the same bot choices every run, so averages only move when the game does
@@ -36,12 +37,13 @@ for (let mi = 0; mi < DEFS.length; mi++) {
     for (const p of G.S.players) { if (!Number.isFinite(p.ms) || p.ms < 0) bad++; tot += p.ms; n++; wz += p.wzTot || 0; mb += p.mbTot || 0; }
   }
   const avg = n ? Math.round((tot / n) * 10000) : 0;
-  out.machines[m.name] = { era: m.era || 'classic', avg, wizardPct: +((100 * wz) / Math.max(1, n)).toFixed(1), multiballsPerGame: +(mb / Math.max(1, n)).toFixed(2), stuck };
-  out.skilled = out.skilled || {}; out.skilled[m.name] = { era: m.era || 'classic', ...runSkilled(mi) };
-  if (stuck) out.fail.push(`${m.name}: ${stuck} of ${GAMES} games got stuck`);
-  if (bad) out.fail.push(`${m.name}: ${bad} broken scores`);
-  const b = base[m.name];
-  if (b && b.avg && Math.abs(avg - b.avg) / b.avg > 0.25) out.warn.push(`${m.name}: average score ${avg.toLocaleString('en-US')} vs ${b.avg.toLocaleString('en-US')} before (${avg > b.avg ? '+' : ''}${Math.round((100 * (avg - b.avg)) / b.avg)}%)`);
+  const nm = m.board || m.name; // the reworked originals (ED2) report under their own board name
+  out.machines[nm] = { era: m.era || 'classic', avg, wizardPct: +((100 * wz) / Math.max(1, n)).toFixed(1), multiballsPerGame: +(mb / Math.max(1, n)).toFixed(2), stuck };
+  out.skilled = out.skilled || {}; out.skilled[nm] = { era: m.era || 'classic', ...runSkilled(mi) };
+  if (stuck) out.fail.push(`${nm}: ${stuck} of ${GAMES} games got stuck`);
+  if (bad) out.fail.push(`${nm}: ${bad} broken scores`);
+  const b = base[nm];
+  if (b && b.avg && Math.abs(avg - b.avg) / b.avg > 0.25) out.warn.push(`${nm}: average score ${avg.toLocaleString('en-US')} vs ${b.avg.toLocaleString('en-US')} before (${avg > b.avg ? '+' : ''}${Math.round((100 * (avg - b.avg)) / b.avg)}%)`);
 }
 Math.random = real;
 if (process.argv.includes('--update')) fs.writeFileSync(new URL('./baseline.json', import.meta.url), JSON.stringify(out.machines, null, 1));
