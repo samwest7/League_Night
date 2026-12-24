@@ -748,12 +748,13 @@ function cJoinHtml(){const inv=SITE?SOC.invites:[];
   <div class="c-panel"><div class="c-ph"><b>PUBLIC TABLES</b><button class="em-lnk" data-h="pubhost">Start one</button></div>${!ui.pubT?'<p class="c-note">Loading\u2026</p>':ui.pubT.length?ui.pubT.map(t=>`<div class="c-prow"><span class="c-pn">${esc(t.host)}\u2019s table<small> ${t.names.map(esc).join(', ')}${t.bots?' + '+t.bots+' bot'+(t.bots>1?'s':''):''} \u00b7 ${4-t.humans-t.bots} left</small></span><button class="c-mini" data-h="pubjoin" data-code="${esc(t.code)}">Join</button></div>`).join(''):'<p class="c-note">No open tables right now. Quick match starts one and others can join.</p>'}</div>`:''}
   <p class="c-onteal">Hosting? Pick <b>Friends online</b> on <button class="em-lnk light" data-h="play">Tonight</button>.</p></div>`}
 
-function cMachinesHtml(){const L=tnEntries(),sel=ui.cMach?L.find(e=>e.key===ui.cMach):null,free=new Set(freePlayList().map(e=>e.key));
+const NEW_MACH=new Set(['chalkitup','fundyfin']); // shown first with a NEW tag on the Machines screen
+function cMachinesHtml(){const L=tnEntries().sort((a,b)=>(NEW_MACH.has(b.key)?1:0)-(NEW_MACH.has(a.key)?1:0)),sel=ui.cMach?L.find(e=>e.key===ui.cMach):null,free=new Set(freePlayList().map(e=>e.key));
  const era=ui.cEra||'all';const shown=L.filter(e=>era==='all'||e.era===era);
  return `<div class="c-scr rays">${cTop('back','Machines')}
   ${cSeg([['all','All'],['em','EM'],['ss','SS'],['dmd','DMD'],['modern','Modern']],era,'data-cera')}
   ${sel?`<div class="c-panel c-msel">${wallInfo(sel,'cplay')}</div>`:'<p class="c-onteal">Tap a machine to see it and play it.</p>'}
-  <div class="c-grid">${shown.map(e=>`<button class="c-mc${sel&&sel.key===e.key?' on':''}" data-cmach="${esc(e.key)}" style="--mc:${e.col}">${cabSvg(e)}<b>${esc(e.name)}</b><small>${cGc(e.name)||(e.tour&&!free.has(e.key)?'tour machine':e.year)}</small></button>`).join('')}</div></div>`}
+  <div class="c-grid">${shown.map(e=>`<button class="c-mc${sel&&sel.key===e.key?' on':''}" data-cmach="${esc(e.key)}" style="--mc:${e.col}">${cabSvg(e)}<b>${esc(e.name)}</b><small>${NEW_MACH.has(e.key)?'<i class="c-new">NEW</i>':cGc(e.name)||(e.tour&&!free.has(e.key)?'tour machine':e.year)}</small></button>`).join('')}</div></div>`}
 
 function cProfileHtml(){
  return `<div class="c-scr rays">${cTop('back','Profile')}

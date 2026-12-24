@@ -328,6 +328,34 @@ const J_LIST = {
     await tap(pg, '[data-h=tour]'); await pg.waitForTimeout(1500);
     if (!(await pg.evaluate(() => window.__ln.ui.home === 'tour'))) throw new Error('City Tour does not open the tour straight from home');
   },
+  // ---- the two machines built from real ones: open Machines, play Chalk It Up vs a bot, play a ball
+  'new-machines-em': async (J) => {
+    const pg = await J.player({ beta: true });
+    await must(pg, '.c-play', 'the new home screen');
+    await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=chalkitup]', 'Chalk It Up on the Machines screen');
+    if (!(await pg.evaluate(() => /NEW/.test(document.querySelector('[data-cmach=fundyfin]')?.textContent || '')))) throw new Error('Fundy Fin is not marked NEW');
+    await J.shot(pg, 'Machines: the new ones first');
+    await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '[data-h=cplaym]', 'Play this machine');
+    await J.shot(pg, 'Chalk It Up picked');
+    await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-coinbar', 'Tonight with Chalk It Up');
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START');
+    await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    const nm = await pg.evaluate(() => window.__ln.S.cm && window.__ln.S.cm.name);
+    if (nm !== 'Chalk It Up') throw new Error('the night started on ' + nm);
+    await pg.evaluate(() => { const S = window.__ln.S; if (S.tut) S.tut = null; });
+    await J.shot(pg, 'Chalk It Up: the board');
+    // play the first ball: flip until it ends on its own or we stop at 2 warnings, then end it
+    for (let i = 0; i < 40; i++) {
+      const st = await pg.evaluate(() => { const S = window.__ln.S; return { me: !S.players[S.cur].bot, warn: S.warn, drained: S.drained, tw: S.tiltWait, ph: S.phase }; });
+      if (!st.me || st.ph !== 'play') break;
+      if (st.warn >= 2 || st.drained || st.tw) { const end = await pg.$('#mainBtn'); if (end) await end.click({ force: true }); await pg.waitForTimeout(600); const any = await pg.$('text=End ball anyway'); if (any) { await any.click(); await pg.waitForTimeout(800); } continue; }
+      const any0 = await pg.$('text=End ball anyway'); if (any0) { await any0.click(); await pg.waitForTimeout(800); continue; }
+      const f = await pg.$('#flipBtn'); if (f) await f.click({ force: true, timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(450);
+    }
+    await J.shot(pg, 'Chalk It Up: after a ball');
+    const hand = await pg.evaluate(() => window.__ln.S.players.flatMap((p) => p.hand).concat(window.__ln.S.lane || []));
+    if (!hand.length) throw new Error('no cards dealt on Chalk It Up');
+  },
   // ---- ready-up: the host can't start until everyone has coined in; the last one gets a nudge
   'ready-up-em': async (J) => {
     const n = 400 + ++userN * 2, a = await J.player({ signIn: n, beta: true }), b = await J.player({ signIn: n + 1, beta: true });
@@ -455,7 +483,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['new-player', 'bot-night', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'ready-up-em'])
+for (const name of ['new-player', 'bot-night', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)

@@ -259,3 +259,5 @@ body.lk-em .emobtn{background:var(--cream);border:3px solid var(--ink);box-shado
 body.lk-em .tile.wzt .wzl span{background:var(--paper);color:var(--muted);border:1.5px solid var(--rule);font:700 10px/14px Jost,sans-serif}
 body.lk-em .tile.wzt .wzl span.y{background:var(--green);color:var(--ivory);border-color:var(--ink)}
 body.lk-em .tile .pts em i{font-style:normal;margin-left:2px;font-weight:600}
+
+body.lk-em .c-new{font-style:normal;font:700 10.5px/1 Jost,sans-serif;letter-spacing:1px;background:var(--red);color:var(--ivory);border:2px solid var(--ink);border-radius:8px;padding:2px 6px}
