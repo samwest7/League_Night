@@ -20,7 +20,7 @@ const results = [];
 let userN = 0;
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
-async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false } = {}) {
+async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, look = 'classic' } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: !['desktop', 'wide'].includes(size), isMobile: !['desktop', 'wide'].includes(size) });
   // the site only switches on its online parts at flippergames.ca, so map that name to the test server
   // and carry the game's secure WebSocket over to the test server's plain one
@@ -45,7 +45,8 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   if (signIn != null) { await pg.goto(`http://flippergames.ca/api/auth/dev?u=${signIn}`); ctx._ck = (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; '); }
   pg._path = beta ? '/league-night-beta/' : '/league-night/';
   await pg.goto('http://flippergames.ca' + pg._path);
-  await pg.evaluate((s) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); }, settings);
+  // since v0.47 the main game opens in the new look; the older walkthroughs drive the classic look (look: 'new' for the new one)
+  await pg.evaluate(([s, lk]) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); if (lk === 'classic') localStorage.setItem('ln_look', 'classic'); }, [settings, look]);
   await pg.reload();
   await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
   await pg.waitForTimeout(600);
@@ -318,9 +319,9 @@ const J_LIST = {
     await J.shot(pg, 'Picked night starts');
   },
   'city-tour': async (J) => {
-    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
-    await tap(pg, '[data-h=testbench]'); await pg.waitForTimeout(400);
-    await J.shot(pg, 'Test bench');
+    // since v0.47 City Tour only opens on the private test build (/league-night-beta/)
+    const pg = await J.player({ beta: true, settings: { tutDone: true, speed: 'instant' } });
+    await J.shot(pg, 'Test build home');
     await tap(pg, '[data-h=tour]'); await pg.waitForTimeout(2500);
     await J.shot(pg, 'Tour opening');
     await tap(pg, '.iskip'); await must(pg, '.tmapcard', 'the tour map');
@@ -434,6 +435,38 @@ const J_LIST = {
     const games = (st.machines || []).reduce((n, m) => n + m.n, 0);
     if (!/Initials: JWS/.test(txt) || !/\u00b7 1 credit(?!s)/.test(txt) || games !== 1) throw new Error(`the profile should show initials JWS and 1 credit from 1 game: ${txt.slice(0, 120)} (games recorded: ${games})`);
     await J.shot(pg, 'Profile: initials and credits');
+  },
+  'release-em': async (J) => {
+    // v0.47: the main game opens in the new look, City Tour says Coming soon, and Settings can switch to the classic look and back
+    const pg = await J.player({ look: 'new' });
+    await must(pg, '.c-home', 'the new-look home screen');
+    if (!(await pg.evaluate(() => document.body.classList.contains('lk-em')))) throw new Error('the main game did not open in the new look');
+    await must(pg, '.c-card.c-soon', 'the City Tour Coming soon card');
+    if (await pg.evaluate(() => !!document.querySelector('#home [data-h=tour]'))) throw new Error('City Tour can still be opened on the main game');
+    await J.shot(pg, 'Main game home: City Tour coming soon');
+    await pg.evaluate(() => window.__ln && document.querySelector('.c-card.c-soon').click());
+    await pg.waitForTimeout(400);
+    if (await pg.evaluate(() => !!document.querySelector('.tmapcard'))) throw new Error('the tour map opened from the Coming soon card');
+    await tap(pg, '[data-h=cprofile]'); await pg.waitForTimeout(500);
+    await tap(pg, '[data-h=settings]'); await must(pg, '[data-look=classic]', 'the Look switch in Settings');
+    await J.shot(pg, 'Settings: Look switch');
+    await Promise.all([pg.waitForNavigation({ timeout: 15000 }).catch(() => {}), tap(pg, '[data-look=classic]')]);
+    await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await pg.waitForTimeout(800);
+    if (await pg.evaluate(() => document.body.classList.contains('lk-em'))) throw new Error('the classic look switch did not turn the new look off');
+    await must(pg, '[data-h=play]', 'the classic home screen');
+    await J.shot(pg, 'Classic look home');
+    await tap(pg, '[data-h=settings]'); await must(pg, '[data-look=new]', 'the Look switch in classic Settings');
+    await Promise.all([pg.waitForNavigation({ timeout: 15000 }).catch(() => {}), tap(pg, '[data-look=new]')]);
+    await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await pg.waitForTimeout(800);
+    if (!(await pg.evaluate(() => document.body.classList.contains('lk-em')))) throw new Error('switching back to the new look failed');
+    // a hand and objective tiles in the new look on the main game
+    await tap(pg, '[data-h=play]'); await pg.waitForTimeout(500);
+    await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(500); await tap(pg, '[data-h=cgo]');
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 15000 });
+    await pg.waitForTimeout(1500);
+    await J.shot(pg, 'Main game table: palette B cards and objectives');
   },
   'tonight-em': async (J) => {
     const pg = await J.player({ beta: true });
@@ -682,7 +715,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'logo-em'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'logo-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

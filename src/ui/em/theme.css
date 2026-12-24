@@ -338,3 +338,9 @@ body.lk-em #mbox .inid b.on{border-color:var(--red);box-shadow:0 0 0 3px var(--g
 body.lk-em #mbox .inibtn button{border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);font:700 18px Jost,sans-serif}
 body.lk-em #mbox .inif{background:var(--red);color:var(--ivory)}body.lk-em #mbox .inie{background:var(--gold);color:var(--ink)}
 body.lk-em #mbox .hsinv small{color:var(--ink)}
+/* high score board: the machine's own orange dot display keeps its colours inside the new look's modal (Dec 24) */
+body.lk-em #mbox .hsd,body.lk-em #mbox .hsd *{color:#ff9a2e;font-family:'Courier New',monospace}
+body.lk-em #mbox .hsd .hsl{color:#ffb35c}
+body.lk-em #mbox .hsd .hsn,body.lk-em #mbox .hsd .hss{color:#e8a35a;font-family:Jost,sans-serif;opacity:1}
+body.lk-em #mbox .hsd .me,body.lk-em #mbox .hsd .me *{color:#fff2c4}
+body.lk-em #mbox .hsnames{color:var(--ink);opacity:.85}

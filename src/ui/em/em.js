@@ -1,22 +1,23 @@
-// New EM look (beta, hidden). Turned on with ?look=em in the address, off with ?look=off.
-// Nothing here runs unless the look is on, so the current game is unchanged for everyone else.
+// The new look. Since v0.47 it is the main game's look; the classic look is one switch away in Settings.
+// ?look=em turns the new look on, ?look=off (or the switch) turns on the classic look.
 import kitCss from './kit/league-night.css?inline';
 import themeCss from './theme.css?inline';
 import './bundle.js';
 import { HOME_ART } from './homeArt.js';
 
 const KEY = 'ln_look';
+// the beta build (/league-night-beta/) and previews: always the new look, City Tour unlocked
 export const BETA = !!(import.meta.env && import.meta.env.VITE_LOOK === 'em');
+export const TOUR_ON = !!(import.meta.env && import.meta.env.VITE_TOUR === '1');
 export function emOn() {
   try {
     const m = /[?&#]look=(em|off)\b/.exec(location.search + location.hash);
-    if (m) localStorage.setItem(KEY, m[1] === 'em' ? 'em' : '');
-    // the beta and preview builds always show the new look; the old look is the main game
+    if (m) localStorage.setItem(KEY, m[1] === 'em' ? 'em' : 'classic');
     if (BETA) return true;
-    return localStorage.getItem(KEY) === 'em';
-  } catch (e) { return false; }
+    return localStorage.getItem(KEY) !== 'classic';
+  } catch (e) { return true; }
 }
-export function setEm(on) { try { localStorage.setItem(KEY, on ? 'em' : ''); } catch (e) {} }
+export function setEm(on) { try { localStorage.setItem(KEY, on ? 'em' : 'classic'); } catch (e) {} }
 
 let applied = false;
 export function applyEm() {
@@ -238,6 +239,7 @@ body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nt
 .c-card .go{margin-left:auto;font:400 22px 'Alfa Slab One',serif;font-style:normal}
 .c-card.gold{background:var(--gold)}.c-card.gold small{color:var(--ink)}
 .c-card.ink{background:var(--ink);color:var(--ivory)}.c-card.ink small{color:#d9d2bd}
+.c-card.c-soon{cursor:default;opacity:.92}.c-card.c-soon:active{transform:none;box-shadow:0 4px 0 var(--ink)}.c-soonb{margin-left:auto;flex:0 0 auto;background:var(--ink);color:var(--ivory);font:700 11px/1 Jost,sans-serif;letter-spacing:1px;text-transform:uppercase;border-radius:999px;padding:6px 9px;white-space:nowrap}
 .c-card svg{flex:none}
 .c-half{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .c-half .c-card{flex-direction:column;align-items:flex-start;gap:3px;padding:9px 11px}

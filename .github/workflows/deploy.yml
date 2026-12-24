@@ -94,9 +94,9 @@ jobs:
           rm -rf _cf && mkdir -p _cf/league-night
           cp -r site/. _cf/
           cp -r dist/. _cf/league-night/
-          # hidden beta of the new look: built from the art-em branch, served at /league-night-beta/ (not linked anywhere)
-          if git fetch -q --depth=1 origin art-em 2>/dev/null; then
-            rm -rf /tmp/beta && git worktree add -q /tmp/beta FETCH_HEAD && (cd /tmp/beta && npm ci --silent && VITE_LOOK=em npx vite build --outDir /tmp/beta-dist >/tmp/beta.txt 2>&1) && mkdir -p _cf/league-night-beta && cp -r /tmp/beta-dist/. _cf/league-night-beta/ && sed -i 's#<head>#<head><meta name="robots" content="noindex">#' _cf/league-night-beta/index.html
+          # Sam's private test build: built from the next branch with City Tour unlocked, served at /league-night-beta/ (noindex, not linked anywhere)
+          if git fetch -q --depth=1 origin next 2>/dev/null; then
+            rm -rf /tmp/beta && git worktree add -q /tmp/beta FETCH_HEAD && (cd /tmp/beta && npm ci --silent && VITE_LOOK=em VITE_TOUR=1 npx vite build --outDir /tmp/beta-dist >/tmp/beta.txt 2>&1) && mkdir -p _cf/league-night-beta && cp -r /tmp/beta-dist/. _cf/league-night-beta/ && sed -i 's#<head>#<head><meta name="robots" content="noindex">#' _cf/league-night-beta/index.html
             echo "beta build: $([ -f _cf/league-night-beta/index.html ] && echo ok || echo failed)" >> $LOG
           fi
           echo "google client id: ${#GOOGLE_CLIENT_ID} chars, secret: ${#GOOGLE_CLIENT_SECRET} chars" >> $LOG
