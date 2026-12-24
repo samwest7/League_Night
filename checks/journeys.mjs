@@ -177,7 +177,7 @@ const J_LIST = {
   },
   'match-initials': async (J) => {
     // a signed-in player finishes a machine: GAME OVER, the match (fixed to land on them), initials with flipper buttons, a credit, initials on the board
-    const pg = await J.player({ signIn: 1000 + (Date.now() % 50000) * 2 + ++userN }); // a fresh account even on a reused test server
+    const pg = await J.player({ signIn: 1000 + (Date.now() % 1900) * 2 + ++userN }); // a fresh account even on a reused test server
     await pg.evaluate(() => { window.__keepIni = 1; });
     await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
     await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
