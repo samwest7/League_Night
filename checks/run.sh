@@ -18,7 +18,7 @@ npx wrangler dev -c checks/wrangler.checks.jsonc --port 8787 --ip 127.0.0.1 --pe
   > checks-report/server.txt 2>&1 &
 SRV=$!
 for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8787/ && break; sleep 1; done
-echo "== phone walkthroughs"; node checks/journeys.mjs || STATUS=1
+echo "== phone walkthroughs"; node checks/journeys.mjs "$@" || STATUS=1
 kill $SRV 2>/dev/null; sleep 1; pkill -f "wrangler.checks" 2>/dev/null; rm -rf _cf "$STATE"
 node checks/report.mjs "$STATUS"
 exit $STATUS

@@ -360,7 +360,7 @@ function newGame(humans,bots){
 function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn,t:String(t).slice(0,200)};const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');noteTop(true);box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),2600)}
 const EM_NEW={IL:{color:'#2b7fa3',head:'#2b7fa3'},CR:{color:'#5d4a9e',head:'#5d4a9e'}}; // new-look colours for cards newer than the kit bundle
 // palette B (Sam, Dec 24): every shot keeps its own colour, muted and darkened into the kit so white header text passes 4.5:1
-const PAL_B={"LO": "#355a97", "RO": "#277f87", "LR": "#358240", "RR": "#74792a", "DT": "#a55a27", "KH": "#613b91", "ST": "#913b58", "TL": "#8c6f21", "PB": "#a33729", "BT": "#a55c27", "NU": "#91663b", "RL": "#547b32", "LZ": "#287c68", "SP": "#8c6921", "CB": "#913b61", "TY": "#9a5c32", "UF": "#358250", "SC": "#603b91", "MG": "#923a3a", "SW": "#3b6291", "IL": "#357997", "CR": "#4f3b91"};
+const PAL_B={"LO": "#355a97", "RO": "#25787f", "LR": "#327b3c", "RR": "#6d7127", "DT": "#a55a27", "KH": "#613b91", "ST": "#913b58", "TL": "#84681f", "PB": "#a33729", "BT": "#a15a26", "NU": "#8d633a", "RL": "#527731", "LZ": "#277865", "SP": "#886620", "CB": "#913b61", "TY": "#9a5c32", "UF": "#327b4c", "SC": "#603b91", "MG": "#923a3a", "SW": "#3b6291", "IL": "#32738f", "CR": "#4f3b91"};
 const emCol=c=>PAL_B[c]||(SH[c]&&SH[c].c);
 function emShot(c){const K=window.LeagueNight&&LeagueNight.SHOTS[c],n=EM_NEW[c],b=PAL_B[c];if(K)return b?{...K,color:b,head:b}:K;return n&&SH[c]?{...n,color:b||n.color,head:b||n.head,short:SH[c].s}:null}
 function cardHtml(c,cls,attrs,val){

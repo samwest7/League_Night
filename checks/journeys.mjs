@@ -454,8 +454,9 @@ const J_LIST = {
     await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
     await pg.waitForTimeout(800);
     if (await pg.evaluate(() => document.body.classList.contains('lk-em'))) throw new Error('the classic look switch did not turn the new look off');
-    await must(pg, '[data-h=play]', 'the classic home screen');
+    await must(pg, '[data-h=more]', 'the classic home screen');
     await J.shot(pg, 'Classic look home');
+    await tap(pg, '[data-h=more]'); await pg.waitForTimeout(400);
     await tap(pg, '[data-h=settings]'); await must(pg, '[data-look=new]', 'the Look switch in classic Settings');
     await Promise.all([pg.waitForNavigation({ timeout: 15000 }).catch(() => {}), tap(pg, '[data-look=new]')]);
     await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
