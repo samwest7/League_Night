@@ -20,7 +20,7 @@ const results = [];
 let userN = 0;
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
-async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, look = 'classic' } = {}) {
+async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, look = 'classic', intro = false } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: !['desktop', 'wide'].includes(size), isMobile: !['desktop', 'wide'].includes(size) });
   // the site only switches on its online parts at flippergames.ca, so map that name to the test server
   // and carry the game's secure WebSocket over to the test server's plain one
@@ -36,7 +36,7 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
     ws.onClose(() => { try { srv.close(); } catch {} });
   });
   // the new look's opening plays once per visit; the walkthroughs start past it
-  await ctx.addInitScript(() => { try { sessionStorage.setItem('ln_open', '1'); } catch (e) {} });
+  if (!intro) await ctx.addInitScript(() => { try { sessionStorage.setItem('ln_open', '1'); } catch (e) {} });
   const pg = await ctx.newPage();
   pg._ctx = ctx;
   pg._errs = [];
@@ -628,6 +628,25 @@ const J_LIST = {
     if (await pg.evaluate(() => document.getElementById('modal').classList.contains('open') && /All shot/.test(document.getElementById('mbox').textContent))) throw new Error('End ball did not close the pop-up');
   },
   // ---- logo easter egg: tap the banner reels, they spin and land back on LEAGUE NIGHT
+  // ---- the opening (Sam: bring back the ball plunge and bounce): plays on the home page, ends with the logo where it was
+  'intro-em': async (J) => {
+    const pg = await J.player({ beta: true, intro: true });
+    await must(pg, '.ci-wrap', 'the opening playfield', 15000);
+    const r0 = await pg.evaluate(() => { const r = document.querySelector('.c-logo').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+    await J.shot(pg, 'Opening: insert coin');
+    await pg.mouse.click(20, 400); await pg.waitForTimeout(1900);
+    if (!(await pg.evaluate(() => document.body.classList.contains('c-run')))) throw new Error('the ball run did not start');
+    await J.shot(pg, 'Opening: the ball in play');
+    await pg.waitForFunction(() => !document.body.classList.contains('c-intro'), null, { timeout: 8000 });
+    await pg.waitForFunction(() => !document.querySelector('.ci-wrap') && !document.body.classList.contains('c-in'), null, { timeout: 4000 });
+    const r1 = await pg.evaluate(() => { const r = document.querySelector('.c-logo').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+    if (r0.some((v, i) => Math.abs(v - r1[i]) > 0.5)) throw new Error(`the logo moved: ${r0} -> ${r1}`);
+    const word = await pg.evaluate(() => [...document.querySelectorAll('.c-logo .c-reels span')].map((s) => s.textContent).join(''));
+    if (word !== 'LEAGUENIGHT') throw new Error('the reels landed on ' + word);
+    const h = await pg.evaluate(() => document.querySelector('.c-home .c-hero').getBoundingClientRect().height);
+    if (Math.abs(h - 226) > 1) throw new Error('the banner ended at ' + h + 'px, not 226');
+    await J.shot(pg, 'Opening: home');
+  },
   'logo-em': async (J) => {
     const pg = await J.player({ beta: true });
     const spun = await pg.evaluate(async () => { document.querySelector('.c-logo').click(); await new Promise((r) => setTimeout(r, 150)); return !!document.querySelector('.c-logo.cspin .c-strip') || !!window.__lnSpun; });
@@ -792,7 +811,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'logo-em', 'reels-em', 'collect-em', 'testers-em'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'collect-em', 'testers-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

@@ -4,6 +4,7 @@ import kitCss from './kit/league-night.css?inline';
 import themeCss from './theme.css?inline';
 import './bundle.js';
 import { HOME_ART } from './homeArt.js';
+import { mountPlayfield, RUN_SOUND, INTRO_CSS } from './intro.js';
 
 const KEY = 'ln_look';
 // the beta build (/league-night-beta/) and previews: always the new look, City Tour unlocked
@@ -54,9 +55,10 @@ export function emChime() {
 }
 let chimeN = 0;
 
-// The opening (Sam, Dec 24): it plays on the home page itself. The banner fills the screen with a coin door
-// under the logo; a tap drops the coin, the logo's reels spin and stop on LEAGUE NIGHT where they already sit,
-// then the banner's bottom edge rises to its normal height and the buttons come up. Nothing moves or rescales.
+// The opening (Sam, Dec 24): it plays on the home page itself. The banner fills the screen with the little
+// playfield under the logo (intro.js); a tap drops the coin, the plunger fires, the ball orbits, pops the
+// bumpers and sinks in the saucer while the reels land on LEAGUE NIGHT where they already sit, then the
+// banner's bottom edge rises over the playfield to its normal height. The logo never moves or rescales.
 export let emAudio = null;
 const sndOn = () => { try { const v = localStorage.getItem('ln_settings'); return !(v && JSON.parse(v).sound === false); } catch (e) { return true; } };
 function audio() {
@@ -84,47 +86,62 @@ export function emSpinReels(logo, opt) {
     el.innerHTML = `<i class="c-strip">${seq.map((c) => `<b>${c}</b>`).join('')}</i>`;
     const strip = el.firstChild, end = -(seq.length - 1) * H, t = base + i * step;
     const an = strip.animate([{ transform: 'translateY(0)', filter: 'blur(1.2px)' }, { offset: 0.8, filter: 'blur(1px)' }, { transform: `translateY(${end}px)`, filter: 'blur(0)' }],
-      { duration: t, easing: 'cubic-bezier(.2,.62,.28,1.06)', fill: 'forwards' });
+      { duration: t, easing: opt.easing || 'cubic-bezier(.2,.62,.28,1.06)', fill: 'forwards' });
     ev.push([t / 1000 - 0.03, 'knock', 0.35 + (i % 2) * 0.1], [t / 1000 - 0.02, 'click', 0.5]);
     done.push(an.finished.catch(() => {}).then(() => { el.textContent = fin; el.classList.add('cland'); setTimeout(() => el.classList.remove('cland'), 260); }));
   });
-  for (let k = 0; k < base / 1000 + cells.length * step / 1000; k += 0.055) ev.push([k, 'click', 0.12]); // the spin's ratchet
+  for (let k = 0; k < base / 1000 + cells.length * step / 1000; k += 0.055) ev.push([k, 'click', opt.ratchet || 0.12]); // the spin's ratchet
   play(ev);
   return Promise.all(done).then(() => { emLogo.busy = false; logo.classList.remove('cspin'); if (opt.win !== false) play([[0, 'chime', 783.99, 0.22], [0.1, 'chime', 1046.5, 0.25], [0.2, 'chime', 1318.51, 0.28]]); });
 }
 // tap the banner logo: spin (or whatever a later easter egg wants)
 document.addEventListener('click', (e) => {
   const logo = e.target.closest && e.target.closest('.c-logo'); if (!logo || document.body.classList.contains('c-intro')) return;
+  if (held) { held = false; return; }
   if (emLogo.onTap && emLogo.onTap(logo, e) === true) return;
   emSpinReels(logo);
 });
-export function emOpening(done) {
-  let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
+export function emOpening(done, o) {
+  o = o || {};
+  let seen = false; try { seen = !o.replay && sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
+  if (o.replay && (document.body.classList.contains('c-intro') || document.body.classList.contains('c-in'))) return;
   const cov = () => { const c = document.getElementById('em-cover'); if (c) c.remove(); };
-  const home = document.querySelector('.c-home');
-  if (seen || !home || matchMedia('(prefers-reduced-motion: reduce)').matches) { cov(); try { sessionStorage.setItem('ln_open', '1'); } catch (e) {} done(); return; }
-  const B = document.body; B.classList.add('c-intro');
-  const door = document.createElement('div'); door.className = 'c-door'; door.setAttribute('role', 'button'); door.tabIndex = 0; door.setAttribute('aria-label', 'Tap to insert coin');
-  door.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); door.click(); } });
-  door.innerHTML = `<div class="cdoor-slot"><i class="cdoor-coin"></i><div class="cdoor-lbl">INSERT<br>COIN</div></div><div class="cdoor-tap">Tap to insert coin</div>`;
-  B.appendChild(door); cov();
-  let gone = false;
+  const hero = document.querySelector('.c-home .c-hero');
+  if (seen || !hero || matchMedia('(prefers-reduced-motion: reduce)').matches) { cov(); try { sessionStorage.setItem('ln_open', '1'); } catch (e) {} done(); return; }
+  const B = document.body; B.classList.add('c-intro'); if (o.replay) B.classList.add('c-drop');
+  // the playfield under the logo; a full-screen tap target and the "insert coin" pill
+  let gone = false, started = false;
+  const pf = mountPlayfield(hero, { onEnd: () => finish() });
+  const hit = document.createElement('button'); hit.type = 'button'; hit.className = 'ci-hit'; hit.setAttribute('aria-label', 'Tap to insert coin');
+  const go = document.createElement('div'); go.className = 'ci-go'; go.textContent = 'Tap to insert coin';
+  B.append(hit, go); cov();
+  // a home re-render mid-intro would drop the playfield: put it back in the new banner
+  const keep = setInterval(() => { if (gone) return; if (!pf.el.isConnected) { const h = document.querySelector('.c-home .c-hero'); if (h) h.appendChild(pf.el); } }, 120);
   const finish = () => {
-    if (gone) return; gone = true; try { sessionStorage.setItem('ln_open', '1'); } catch (e) {}
-    B.classList.add('c-in'); B.classList.remove('c-intro'); door.remove();
-    setTimeout(() => B.classList.remove('c-in'), 1300); done();
+    if (gone) return; gone = true; clearInterval(keep); try { sessionStorage.setItem('ln_open', '1'); } catch (e) {}
+    document.querySelectorAll('.c-reels .c-strip').forEach((st) => st.getAnimations().forEach((an) => { try { an.finish(); } catch (e) {} }));
+    hit.remove(); go.remove();
+    B.classList.add('c-in'); B.classList.remove('c-intro', 'c-run', 'c-drop');
+    setTimeout(() => { B.classList.remove('c-in'); pf.remove(); }, 1300); done();
   };
-  door.addEventListener('click', () => {
-    if (door.classList.contains('cdoor-go')) { finish(); return; } // a second tap skips
-    door.classList.add('cdoor-go'); audio();
-    play([[0, 'click', 0.5], [0.16, 'clunk', 0.55], [0.3, 'knock', 0.45]]);
-    setTimeout(() => {
-      const logo = document.querySelector('.c-logo');
-      if (logo) logo.classList.add('clit');
-      emSpinReels(logo, { base: 700, step: 120 }).then(() => setTimeout(finish, 350));
-    }, 420);
-  });
+  const begin = () => {
+    started = true; go.classList.add('ci-run'); hit.setAttribute('aria-label', 'Skip the opening'); audio();
+    play(RUN_SOUND); pf.start();
+    // the reels spin while the ball plays and land on LEAGUE NIGHT as it settles in the saucer
+    const logo = document.querySelector('.c-logo'); if (logo) logo.classList.add('clit');
+    emSpinReels(logo, { base: 2950, step: 50, win: false, ratchet: 0.06, easing: 'cubic-bezier(.3,.08,.3,1.03)' }); B.classList.add('c-run');
+  };
+  hit.addEventListener('click', () => { if (started) { pf.skip(); return; } begin(); }); // a second tap skips
+  if (o.replay) { go.remove(); setTimeout(() => { if (!gone && !started) begin(); }, 520); }
 }
+// Easter egg: press and hold the banner logo to drop the playfield back down and play a ball (no coin needed)
+let holdT = 0, held = false;
+document.addEventListener('pointerdown', (e) => {
+  const logo = e.target.closest && e.target.closest('.c-home .c-logo'); if (!logo || document.body.classList.contains('c-intro')) return;
+  clearTimeout(holdT); held = false;
+  holdT = setTimeout(() => { held = true; emOpening(() => {}, { replay: true }); }, 650);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => document.addEventListener(n, () => clearTimeout(holdT)));
 export function emSound(name) { try { const c = emAudio || audio(); if (c && window.LeagueNight) window.LeagueNight.playSound(c, name); } catch (e) {} }
 
 const B = (label, h, kind, extra) => `<button type="button" class="ln-btn${kind ? ' ln-btn--' + kind : ''} em-b" data-h="${h}"${extra || ''}>${label}</button>`;
@@ -153,7 +170,7 @@ export function emHomeHtml(x) {
 }
 
 // Styles for the parts of the new look that live in the game, not in the kit.
-export const EM_CSS = `
+export const EM_CSS = INTRO_CSS + `
 body.lk-em{background:var(--teal)}
 body.lk-em #home{background:var(--cream);font-family:Jost,sans-serif;color:var(--ink)}
 .em-home{position:relative;min-height:100%;background:var(--cream)}
@@ -203,18 +220,7 @@ body.c-in .c-tb{animation:cFade .5s .5s both}@keyframes cFade{from{opacity:0}to{
 body.c-in .em-paper{animation:emRise .6s .35s cubic-bezier(.2,.7,.3,1) both}
 body.c-in .em-stack>*{animation:emRise .5s cubic-bezier(.2,.7,.3,1) both}
 body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nth-child(2){animation-delay:.52s}body.c-in .em-stack>*:nth-child(3){animation-delay:.59s}body.c-in .em-stack>*:nth-child(n+4){animation-delay:.66s}
-.c-door{position:fixed;left:50%;top:58%;transform:translate(-50%,-50%);z-index:50;display:flex;flex-direction:column;align-items:center;gap:22px;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.cdoor-slot{position:relative;width:132px;height:168px;border-radius:12px;background:linear-gradient(#d9dde3,#9aa1ab);border:3px solid var(--ink);box-shadow:0 6px 0 var(--ink),inset 0 0 0 6px #2a2f45;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:16px}
-.cdoor-slot::before{content:'';position:absolute;top:26px;left:50%;width:12px;height:52px;margin-left:-6px;border-radius:6px;background:#140a12;box-shadow:0 0 0 5px #c9ced6,0 0 0 8px var(--ink)}
-.cdoor-lbl{background:var(--red);color:var(--ivory);border:2.5px solid var(--ink);border-radius:6px;font:400 15px/17px 'Alfa Slab One',serif;padding:5px 12px;text-align:center}
-.cdoor-coin{position:absolute;top:-58px;left:50%;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe08a,#e0a91f 60%,#a8741a);border:2.5px solid var(--ink);animation:cBob 1.4s ease-in-out infinite}
-@keyframes cBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-.c-door.cdoor-go .cdoor-coin{animation:cDrop .38s cubic-bezier(.5,0,.9,.6) forwards}
-@keyframes cDrop{0%{transform:translateY(0) scaleX(1)}55%{transform:translateY(62px) scaleX(.9)}100%{transform:translateY(80px) scaleX(.25);opacity:0}}
-.c-door.cdoor-go{animation:cDoorOut .45s .38s ease-in forwards}@keyframes cDoorOut{to{transform:translate(-50%,40vh);opacity:0}}
-.cdoor-tap{white-space:nowrap;background:var(--paper);border:3px solid var(--ink);border-radius:30px;padding:10px 26px;font:400 26px/1 Yellowtail,cursive;color:var(--red-ink);box-shadow:0 4px 0 var(--ink);animation:cPulse 1.6s ease-in-out infinite}
 @keyframes cPulse{50%{transform:scale(1.05)}}
-.c-door.cdoor-go .cdoor-tap{animation:none;opacity:0;transition:opacity .2s}
 @media (prefers-reduced-motion:reduce){body.c-in .c-home .c-hero,body.c-in .em-paper,body.c-in .em-stack>*{animation:none}}
 
 /* ---- new menus (direction C) ---- */
