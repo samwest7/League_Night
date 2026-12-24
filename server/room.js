@@ -444,7 +444,7 @@ export class Room extends DurableObject {
     const uid = /^u\d+$/.test(d.nudged) ? +d.nudged.slice(1) : null;
     if (!looking && uid && this.env.ACCOUNTS) {
       const host = d.lobby.find((x) => x.id === d.owner);
-      this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'They\u2019re waiting on you', body: `Everyone else has coined in at ${host ? host.nm + '\u2019s' : 'the'} table. Tap to insert your coin.`, url: '/league-night/?join=' + d.code, tag: 'rdy-' + d.code }).catch(() => {});
+      this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'They\u2019re waiting on you', body: `Everyone else has coined in at ${host ? host.nm + '\u2019s' : 'the'} table. Tap to insert your coin.`, url: '/league-night-beta/?join=' + d.code, tag: 'rdy-' + d.code }).catch(() => {});
       d.pushed = (d.pushed || 0) + 1;
     }
     this.changed();
