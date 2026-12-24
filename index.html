@@ -189,7 +189,9 @@ body.netdown #app{filter:brightness(.72) saturate(.8);transition:filter .3s}
 .cardx .b{background:var(--band);font:700 11.5px/1.3 'Barlow Condensed',sans-serif;padding:1px 2px;text-align:center;white-space:nowrap;overflow:hidden}
 .cardx svg{width:26px;height:26px;margin:auto;color:color-mix(in srgb,var(--band) 55%,#2a1a14)}
 .cardx.wild .b{background:linear-gradient(90deg,#b39dff,#7cc4c8,#e7b84a)}
-.cardx.new{animation:reveal .75s cubic-bezier(.2,.8,.25,1.15) both;transform-style:preserve-3d;z-index:2}
+.cardx.new{-webkit-animation:reveal .75s cubic-bezier(.2,.8,.25,1.15) both;animation:reveal .75s cubic-bezier(.2,.8,.25,1.15) both;z-index:2;will-change:transform,opacity}
+/* iOS Safari: a 3D context with overflow:hidden can freeze the flip and leave the back showing; the card is flat, so no preserve-3d. .settled = the flip is over, whatever the browser did */
+.cardx.new.settled,.cardx.new.settled::after,.cardx.new.settled::before{-webkit-animation:none!important;animation:none!important}.cardx.new.settled::after{opacity:0}.cardx.new.settled{transform:none;opacity:1}
 .cardx.new::after{content:'';position:absolute;inset:-2px;border-radius:inherit;background:repeating-linear-gradient(45deg,#4a2a22 0 6px,#3a1f19 6px 12px);border:2px solid #e7b84a;animation:backoff .75s linear both;pointer-events:none}
 .cardx.new::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 48%,transparent 62%);background-size:250% 100%;animation:shine .9s .55s ease-out both;pointer-events:none;z-index:3}
 .cardx.new.newwarn{animation:reveal .75s cubic-bezier(.2,.8,.25,1.15) both,warnflash .5s .7s ease-out 2}
