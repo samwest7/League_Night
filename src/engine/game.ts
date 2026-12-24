@@ -85,7 +85,9 @@ const PF=(n:number,u?:number)=>{const U=u||curU(),r=Math.round(n);return (r*U+du
 const PK=(n:number,u?:number)=>fmtK(Math.round(n)*(u||curU()));
 const PWD={my:'random award \u00b7 once a ball',kb:'\u22122 warnings \u00b7 once a ball',pf:'double points this ball'};
 const PWN={my:'Mystery',kb:'Light kickback',pf:'2\u00d7 Playfield'};
-const BXM=o=>o.bx===3?3:o.bx?2:1;
+const BXM=o=>o.bx>=3?o.bx:o.bx?2:1;
+// what an objective is worth right now: hurry-ups lose value every flip, frenzies grow with every hit this ball
+const curVal=(p,o)=>{if(o.hup){const t=(S.hu||{})[o.id];const el=t==null?0:Math.max(0,(S.flips||0)-t);return Math.max(o.hup.min||2,o.hup.from-o.hup.drop*el)}if(o.fz)return o.p*(1+((S.fz||{})[o.id]||0));return o.p};
 const kind=o=>o.pw?'pw':o.jp?'jp':o.mb?'mbs':/^l\d/.test(o.id)?'chain':o.eb||o.el?'eb':o.needs?'wz':'mode';
 // ---- machine config (editable in the Machine editor; saved per device)
 function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=(o,x?)=>Object.assign({n:o.n,r:o.r.slice(),p:o.p},x||{});
@@ -140,7 +142,8 @@ const modeB=o=>S.modeBonus&&/^m\d/.test(o.id)?Math.round(o.p*.43):0;
 const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.indexOf(p)?S.lane.map((c,i)=>({z:'l',i,c})):[]);
 const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!(p.done[x]||(p.ever&&p.ever[x]));
 function avail(p,o){
- if(o.jp)return p.mbLeft>0&&(!o.sj||(S.jpBall||0)>=o.sj&&!p.done[o.id]);
+ if(o.jp){if(o.jpOf&&S.mbId!==o.jpOf)return false;const jn=o.jpOf?((S.jpBy||{})[o.jpOf]||0):(S.jpBall||0);return p.mbLeft>0&&(!o.sj||jn>=o.sj&&!p.done[o.id])}
+ if(o.hup){const t=(S.hu||{})[o.id];if(t==null||(S.flips||0)-t>=o.hup.flips)return false}
  if(p.done[o.id]&&!o.lap&&!o.rep)return false;
  if(o.hurry&&S.flips>o.hurry)return false;
  if(o.bx&&(S.mult||1)>=BXM(o))return false; // a bonus multiplier is once per ball, and never a step down
@@ -170,19 +173,19 @@ function complete(p,o){
  if(S.keepBonus&&a.laneVal){S.kept=(S.kept||0)+a.laneVal;log(`${p.name}'s used inlane cards keep their ${PK(a.laneVal)} bonus`)}
  removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used inlane cards worth ${PK(a.cost)} bonus`);
  const sk=o.skill&&S.skillLive?2:1;S.skillHit=sk>1;S.skillLive=false;if(sk>1)log(`Skill shot! ${o.n} scores double for ${p.name}`);
- let pv=o.p;
+ let pv=curVal(p,o);if(o.fz){S.fz=S.fz||{};S.fz[o.id]=(S.fz[o.id]||0)+1;p.done[o.id]=1}if(o.hup&&S.hu)delete S.hu[o.id];if(o.lightHu){S.hu=S.hu||{};S.hu[o.lightHu]=S.flips||0;log(`${p.name} lit a hurry-up: ${objById(o.lightHu).n}`)}
  if(o.lap){p.laps=p.laps||{};pv+=o.lap*(p.laps[o.id]||0);p.laps[o.id]=(p.laps[o.id]||0)+1}
  if(o.ot)pv+=o.ot*(S.flips||0);
  if(o.race){S.raceBy=S.raceBy||{};if(S.raceBy[o.id]==null){S.raceBy[o.id]=S.cur;log(`${p.name} won the race: ${o.n}!`)}else if(S.raceBy[o.id]!==S.cur)pv=Math.round(pv/2)}
  const mbn=modeB(o)*sk,pgain=(pv*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if((!o.jp||o.sj)&&!o.lap&&!o.rep&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
- if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===3?'tripled':'doubled'}!`)}
+ if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===2?'doubled':S.mult===3?'tripled':S.mult+'\u00d7'}!`)}
  const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
- if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
+ if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;S.mbId=o.id;S.jpBy=S.jpBy||{};S.jpBy[o.id]=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
  const special=isSpecial(o); // an electromechanical machine's Special (or one marked spc, e.g. on solid state) is just a big score, not a wizard mode
  if(o.needs&&!special){if(S.warn)log(`Wizard Mode resets ${p.name}'s warnings`);S.warn=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
  if(special)log(`SPECIAL! ${p.name} lit the Special`);
  // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
- if(o.needs&&!o.mini&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
+ if(o.needs&&!o.mini&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs&&!special)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
@@ -303,16 +306,19 @@ function need(p,c){
  const all=p.hand.concat(S.players[S.cur]===p?S.lane:[]);let s=0;
  for(const o of mach().obj){
   if(!o.jp&&p.done[o.id])continue;const req=o.r.filter(t=>t===c).length;if(!req)continue;
-  const have=all.filter(x=>x===c).length;const w=avail(p,o)?1:.35;
+  const have=all.filter(x=>x===c).length;let w=avail(p,o)?1:.35;
+  if(p.skill&&(o.mb||o.slock||o.needs||feeds(o)))w*=2.2;
   if(have<req)s+=w*(o.p/o.r.length)*1.2;else s+=w*.4}
  const dup=all.filter(x=>x===c).length;if(dup>=2)s+=1.2;
  return s}
+function feeds(o){for(const x of mach().obj){if(x.needs&&x.needs.includes(o.id))return true;if(x.after===o.id&&(x.mb||x.slock))return true}return false}
 function botStep(){
  if(S.phase!=='play')return;const p=cur();if(!p.bot)return;
  const again=(ms?)=>{E.render();E.schedule(botStep,ms||700)};
  if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
  if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}
- if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;const a=alloc(p,o);const val=o.p+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0);if(a.ok&&val>=a.cost*S.mult&&(!best||o.p>best.p))best=o}
+ if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;const a=alloc(p,o);const val=o.p+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
+ if(best)best=best.o;
  if(best){E.complete(p,best);return again()}}
  if(!S.drained){
   const rl=p.hand.indexOf('RL');
@@ -330,27 +336,27 @@ function botStep(){
 
 export function createGame(players: any[], opts: any = {}){
  setS({phase:'play',rs:typeof opts.seed==='number'?opts.seed:undefined,nm:opts.nm||3,ballsN:opts.balls||undefined,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
- players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,bold:x.bold,cap:x.cap,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:S.ballsN||BALLS,taken:0}));
+ players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,bold:x.bold,cap:x.cap,skill:x.skill?1:0,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:S.ballsN||BALLS,taken:0}));
  if(opts.mdefs)S.mdefs=opts.mdefs;
  S.order=opts.machines?opts.machines.slice(0,S.nm):shuffle((S.mdefs||M).map((_,i)=>i)).slice(0,S.nm);
  S.anyTime=opts.anyTime!==false;S.flipNow=opts.flipNow!=null?+opts.flipNow:0.25;S.modeBonus=opts.modeBonus!==false;S.keepBonus=opts.keepBonus!==false;
  startMachine();return S}
 
 export const E: any={render(){},schedule(_f?,_ms?){},cancel(){},complete,useRL,takeRow,takeDeck,flip,tilt,finishBall,startBall,endMachine};
-export {SH,SHOTS,ORDER,WARN,BASE_WARN,curShots,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAMES,BOLD,DEF_M,PU,PF,PK,PWD,PWN,BXM,kind,machToCfg,cfgToMach,DEF_DECK,defCfg,CFG,M,migCfg,validCfg,applyCfg,fmt,mach,objById,cur,shuffle,newDeck,deal1,sortHand,log,gain,syncPot,busy,canPlay,modeB,cardsOf,needDone,avail,alloc,removeCards,complete,powerUp,discardCards,useRL,COST2,fixRow,takeRow,fixTakes,takeDeck,canFlip,flip,useLazarus,refuseLazarus,tilt,drain,endBall,finishBall,startGame,startMachine,startBall,endMachine,need,botStep};
+export {curVal,SH,SHOTS,ORDER,WARN,BASE_WARN,curShots,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAMES,BOLD,DEF_M,PU,PF,PK,PWD,PWN,BXM,kind,machToCfg,cfgToMach,DEF_DECK,defCfg,CFG,M,migCfg,validCfg,applyCfg,fmt,mach,objById,cur,shuffle,newDeck,deal1,sortHand,log,gain,syncPot,busy,canPlay,modeB,cardsOf,needDone,avail,alloc,removeCards,complete,powerUp,discardCards,useRL,COST2,fixRow,takeRow,fixTakes,takeDeck,canFlip,flip,useLazarus,refuseLazarus,tilt,drain,endBall,finishBall,startGame,startMachine,startBall,endMachine,need,botStep};
 
 // ---------------------------------------------------------------------------
 // Game-record layer: ball recaps, effect cues and the hand-in marker are game
 // state (the server sends them to every phone), so they live here, not in the UI.
 {
  const _startBall=E.startBall;
- E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.newLane=false;S.skillLive=true;S.jpBall=0;_startBall()};
+ E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.hu={};S.fz={};S.mbId=null;S.jpBy={};S.newLane=false;S.skillLive=true;S.jpBall=0;_startBall()};
  const _useRL=E.useRL;
  E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
  const _complete=E.complete;
  E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const w0=S.warn;S.drawn=null;const pfOn=(S.pfx||1)>1,locks0=S.lockBy||[];const r=_complete(p,o);
-  if(r){if(o.needs&&!o.mini){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
-   if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx===3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
+  if(r){if(o.hurry||o.hup)p.huTot=(p.huTot||0)+1;if(o.needs&&!o.mini){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
+   if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;if(S.mbId){S.jpBy=S.jpBy||{};S.jpBy[S.mbId]=(S.jpBy[S.mbId]||0)+1}if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx>=3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
   if(r){S.ballRec&&S.ballRec.obj.push({id:o.id,n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
    S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs&&!isSpecial(o),spc:isSpecial(o),bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed,cards:(o.mb&&!S.lockFx)||(o.needs&&!isSpecial(o))?(S.drawn||[]).slice():null,had:w0};S.resumed=0;S.drawn=null}
   return r};
