@@ -4,7 +4,9 @@ import kitCss from './kit/league-night.css?inline';
 import themeCss from './theme.css?inline';
 import './bundle.js';
 import { HOME_ART } from './homeArt.js';
-import { mountPlayfield, RUN_SOUND, INTRO_CSS } from './intro.js';
+import { INTRO_CSS } from './intro.js';
+import { mountPlayfield, KIT_OPEN_CSS } from './kitOpen.js';
+import { audioCtx, audioOut, withAudio, kitMixer } from '../audio.js';
 
 const KEY = 'ln_look';
 // the beta build (/league-night-beta/) and previews: always the new look, City Tour unlocked
@@ -38,34 +40,26 @@ export function applyEm() {
     emChime();
   }, true);
 }
-let chimeCtx = null;
 export function emChime() {
-  try {
-    if (localStorage.getItem('ln_settings') && JSON.parse(localStorage.getItem('ln_settings')).sound === false) return;
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    chimeCtx = emAudio || chimeCtx || new AC(); if (chimeCtx.state === 'suspended') chimeCtx.resume();
-    const c = chimeCtx, t = c.currentTime, f = [1046.5, 1318.5, 1568][(chimeN++) % 3];
+  try { if (localStorage.getItem('ln_settings') && JSON.parse(localStorage.getItem('ln_settings')).sound === false) return; } catch (e) {}
+  withAudio((c) => {
+    const t = c.currentTime + 0.01, f = [1046.5, 1318.5, 1568][(chimeN++) % 3], out = audioOut();
     // a struck bell: fundamental plus two inharmonic partials, fast attack, long ring
     [[1, 0.16], [2.76, 0.05], [5.4, 0.02]].forEach(([m, g]) => {
       const o = c.createOscillator(), v = c.createGain(); o.type = 'sine'; o.frequency.value = f * m;
       v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + 0.004); v.gain.exponentialRampToValueAtTime(0.0001, t + (m === 1 ? 0.9 : 0.35));
-      o.connect(v); v.connect(c.destination); o.start(t); o.stop(t + 1);
+      o.connect(v); v.connect(out); o.start(t); o.stop(t + 1);
     });
-  } catch (e) {}
+  });
 }
-let chimeN = 0;
-
 // The opening (Sam, Dec 24): it plays on the home page itself. The banner fills the screen with the little
 // playfield under the logo (intro.js); a tap drops the coin, the plunger fires, the ball orbits, pops the
 // bumpers and sinks in the saucer while the reels land on LEAGUE NIGHT where they already sit, then the
 // banner's bottom edge rises over the playfield to its normal height. The logo never moves or rescales.
 export let emAudio = null;
 const sndOn = () => { try { const v = localStorage.getItem('ln_settings'); return !(v && JSON.parse(v).sound === false); } catch (e) { return true; } };
-function audio() {
-  if (!sndOn()) return null;
-  try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; emAudio = emAudio || new AC(); if (emAudio.state === 'suspended') emAudio.resume(); return emAudio; } catch (e) { return null; }
-}
-function play(ev) { const c = audio(); if (!c || !window.LeagueNightOpening) return; try { window.LeagueNightOpening.sound(c, c.destination).run(ev, c.currentTime + 0.02); } catch (e) {} }
+function audio() { if (!sndOn()) return null; emAudio = audioCtx(); return emAudio; }
+function play(ev) { if (!sndOn() || !window.LeagueNightOpening) return; withAudio((c) => { const k = kitMixer(); if (k) k.run(ev, c.currentTime + 0.02); }); }
 const STRIP = 'ABCDEFGHIJKLMNOPRSTUVWXYZ';
 // Spin the logo's reels like a slot machine; they stop left to right, top row then bottom, and land on the
 // letters they started with. Returns a promise for when the last reel settles. Easter egg hook: emLogo.onTap.
@@ -91,7 +85,7 @@ export function emSpinReels(logo, opt) {
     done.push(an.finished.catch(() => {}).then(() => { el.textContent = fin; el.classList.add('cland'); setTimeout(() => el.classList.remove('cland'), 260); }));
   });
   for (let k = 0; k < base / 1000 + cells.length * step / 1000; k += 0.055) ev.push([k, 'click', opt.ratchet || 0.12]); // the spin's ratchet
-  play(ev);
+  if (!opt.quiet) play(ev);
   return Promise.all(done).then(() => { emLogo.busy = false; logo.classList.remove('cspin'); if (opt.win !== false) play([[0, 'chime', 783.99, 0.22], [0.1, 'chime', 1046.5, 0.25], [0.2, 'chime', 1318.51, 0.28]]); });
 }
 // tap the banner logo: spin (or whatever a later easter egg wants)
@@ -111,7 +105,7 @@ export function emOpening(done, o) {
   const B = document.body; B.classList.add('c-intro'); if (o.replay) B.classList.add('c-drop');
   // the playfield under the logo; a full-screen tap target and the "insert coin" pill
   let gone = false, started = false;
-  const pf = mountPlayfield(hero, { onEnd: () => finish() });
+  const pf = mountPlayfield(hero, { onEnd: () => finish(), sound: sndOn() });
   const hit = document.createElement('button'); hit.type = 'button'; hit.className = 'ci-hit'; hit.setAttribute('aria-label', 'Tap to insert coin');
   const go = document.createElement('div'); go.className = 'ci-go'; go.textContent = 'Tap to insert coin';
   B.append(hit, go); cov();
@@ -126,10 +120,10 @@ export function emOpening(done, o) {
   };
   const begin = () => {
     started = true; go.classList.add('ci-run'); hit.setAttribute('aria-label', 'Skip the opening'); audio();
-    play(RUN_SOUND); pf.start();
-    // the reels spin while the ball plays and land on LEAGUE NIGHT as it settles in the saucer
+    pf.start(); B.classList.add('c-run');
+    // the reels spin from the coin and land in the kit's rhythm: LEAGUE from 1.35 s, NIGHT from 2.02 s
     const logo = document.querySelector('.c-logo'); if (logo) logo.classList.add('clit');
-    emSpinReels(logo, { base: 2950, step: 50, win: false, ratchet: 0.06, easing: 'cubic-bezier(.3,.08,.3,1.03)' }); B.classList.add('c-run');
+    emSpinReels(logo, { base: 1350, step: 110, win: false, quiet: true, easing: 'cubic-bezier(.3,.5,.3,1.04)' });
   };
   hit.addEventListener('click', () => { if (started) { pf.skip(); return; } begin(); }); // a second tap skips
   if (o.replay) { go.remove(); setTimeout(() => { if (!gone && !started) begin(); }, 520); }
@@ -142,7 +136,7 @@ document.addEventListener('pointerdown', (e) => {
   holdT = setTimeout(() => { held = true; emOpening(() => {}, { replay: true }); }, 650);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => document.addEventListener(n, () => clearTimeout(holdT)));
-export function emSound(name) { try { const c = emAudio || audio(); if (c && window.LeagueNight) window.LeagueNight.playSound(c, name); } catch (e) {} }
+export function emSound(name) { if (!sndOn() || !window.LeagueNightOpening) return; withAudio((c) => { const k = kitMixer(), ev = window.LeagueNightOpening.game[name]; if (k && ev) k.run(ev, c.currentTime + 0.03); }); }
 
 const B = (label, h, kind, extra) => `<button type="button" class="ln-btn${kind ? ' ln-btn--' + kind : ''} em-b" data-h="${h}"${extra || ''}>${label}</button>`;
 
@@ -170,7 +164,7 @@ export function emHomeHtml(x) {
 }
 
 // Styles for the parts of the new look that live in the game, not in the kit.
-export const EM_CSS = INTRO_CSS + `
+export const EM_CSS = INTRO_CSS + KIT_OPEN_CSS + `
 body.lk-em{background:var(--teal)}
 body.lk-em #home{background:var(--cream);font-family:Jost,sans-serif;color:var(--ink)}
 .em-home{position:relative;min-height:100%;background:var(--cream)}
@@ -348,7 +342,7 @@ body.lk-em #home:has(.c-scr){background:repeating-conic-gradient(from 0deg at 50
 .c-mc svg{width:72px;height:auto}
 .c-mc b{font:400 12px/14px 'Alfa Slab One',serif;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c-mc small{font:600 10px Jost,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.c-mc.on{background:var(--gold)}
+.c-mc.on{background:var(--gold)}.c-mc.on small{color:var(--ink)}
 .c-msel .bwt b{font:400 19px 'Alfa Slab One',serif;display:block}.c-msel .bwt small{color:var(--muted);font:600 12px Jost,sans-serif}.c-msel p{margin:4px 0;font:500 14px/19px Jost,sans-serif}
 .c-msel .bwf{display:flex;flex-wrap:wrap;gap:5px}.c-msel .bwf span{font:700 11px Jost,sans-serif;border:2px solid var(--ink);border-radius:10px;padding:2px 7px;background:var(--paper)}
 .c-list{border:3px solid var(--ink);border-radius:14px;background:var(--paper);overflow:hidden;box-shadow:0 4px 0 var(--ink)}
