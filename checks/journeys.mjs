@@ -484,8 +484,8 @@ const J_LIST = {
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
     await J.shot(pg, 'Coin in: press start');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
-    const got = await pg.evaluate(() => ({ n: (window.__ln.S.mnames || []).length, m: window.__ln.S.cm && window.__ln.S.cm.name, p: window.__ln.S.players.length }));
-    if (got.n !== 1 || got.p !== 2 || 'o:' + got.m !== want && !want.endsWith(got.m)) throw new Error('the night did not start with the picked machine: ' + JSON.stringify(got) + ' wanted ' + want);
+    const got = await pg.evaluate(() => ({ n: (window.__ln.S.mnames || []).length, m: window.__ln.S.cm && window.__ln.S.cm.name, k: window.__ln.S.cm && window.__ln.S.cm.key, p: window.__ln.S.players.length }));
+    if (got.n !== 1 || got.p !== 2 || 'o:' + got.m !== want && !want.endsWith(got.m) && got.k !== want) // since v0.48 free play's originals are the reworked editions (keys like lighthouse2) throw new Error('the night did not start with the picked machine: ' + JSON.stringify(got) + ' wanted ' + want);
     await J.shot(pg, 'Night starts on the picked machine');
     await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again');
     for (const [h, sel, label] of [['cmachines', '.c-grid', 'Machines'], ['cjoin', '#netCode', 'Join a game'], ['cprofile', '.c-list', 'Profile']]) {
