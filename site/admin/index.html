@@ -72,6 +72,8 @@ a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:
 <div class="grid" id="rep"></div>
 <h1 style="margin-top:22px">Leagues</h1><p class="sub">Only you can create or edit leagues. Players join from the QR code or link, or by being within the radius.</p>
 <div class="grid" id="lg"></div>
+<h1 style="margin-top:22px">Testers</h1><p class="sub">Testers can play the newest machines (Chalk It Up, Fundy Fin, Sable Stampede) before they unlock in the City Tour. Add a friend by their friend code, or send a tester link: whoever signs in with it becomes a tester. You are always one.</p>
+<div class="grid" id="tst"></div>
 <script>
 const $=s=>document.querySelector(s);const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pts=n=>(Math.round(n||0)*10000).toLocaleString('en-US');
@@ -262,4 +264,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.dataset.key){if(confirm('Make a new QR code? The old poster will stop working (location joins still work).'))post(Object.assign(val(b.parentElement.querySelector('.lf')),{slug:b.dataset.key,newKey:1})).then(loadLeagues)}
  if(b.dataset.kick){if(confirm('Remove this member?'))post({op:'kick',slug:b.dataset.slug,uid:+b.dataset.kick}).then(loadLeagues)}});
 loadLeagues();
+// ---- testers
+const tpost=b=>fetch('/api/admin/tester',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+function loadTesters(){fetch('/api/admin/testers',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+ const rows=j.testers.length?`<table>${j.testers.map(t=>`<tr><td>${esc(t.name)}</td><td><code>${esc(t.code||'')}</code></td><td class="n"><button class="btn sec" style="margin:0;padding:3px 10px" data-trm="${t.id}">Remove</button></td></tr>`).join('')}</table>`:'<p class="empty">No testers yet (besides you).</p>';
+ const links=j.codes.length?`<table>${j.codes.map(c=>{const l=`${j.origin}/league-night/?tester=${c.code}`;return `<tr><td><code style="word-break:break-all">${esc(l)}</code><br><small>${c.uses} sign-in${c.uses===1?'':'s'} \u00b7 made ${new Date(c.created).toLocaleDateString()}</small></td><td class="n"><button class="btn sec" style="margin:0;padding:3px 10px" data-tcopy="${esc(l)}">Copy</button> <button class="btn sec" style="margin:0;padding:3px 10px" data-trev="${esc(c.code)}">Turn off</button></td></tr>`}).join('')}</table>`:'<p class="empty">No tester links yet.</p>';
+ $('#tst').innerHTML=card('Testers',rows+`<div style="display:flex;gap:8px;margin-top:10px"><input id="tadd" placeholder="Friend code" style="font:14px system-ui;padding:6px 8px;border:1px solid var(--line);border-radius:8px;flex:1"><button class="btn" data-tadd="1" style="margin:0">Make tester</button></div>`)+card('Tester links',links+'<button class="btn" data-tnew="1">New tester link</button>')})}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tadd){const v=$('#tadd').value.trim();if(v)tpost({op:'add',val:v}).then(r=>{if(r.error)alert(r.error);loadTesters()})}
+ if(b.dataset.trm){tpost({op:'rm',val:+b.dataset.trm}).then(loadTesters)}
+ if(b.dataset.tnew){tpost({op:'newcode'}).then(loadTesters)}
+ if(b.dataset.trev){if(confirm('Turn off this tester link? Testers who already used it stay testers.'))tpost({op:'revoke',val:b.dataset.trev}).then(loadTesters)}
+ if(b.dataset.tcopy){navigator.clipboard&&navigator.clipboard.writeText(b.dataset.tcopy).then(()=>{b.textContent='Copied'})}});
+loadTesters();
 </script></body></html>

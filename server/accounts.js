@@ -32,8 +32,10 @@ export class Accounts extends DurableObject {
       'ALTER TABLE users ADD COLUMN rgames INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN leaves INTEGER DEFAULT 0',
 
       'ALTER TABLE results ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE nights ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN code TEXT',
-      'ALTER TABLE users ADD COLUMN initials TEXT', 'ALTER TABLE users ADD COLUMN credits INTEGER DEFAULT 0', 'ALTER TABLE results ADD COLUMN matched INTEGER DEFAULT 0']) { try { this.sql.exec(q); } catch {} }
+      'ALTER TABLE users ADD COLUMN initials TEXT', 'ALTER TABLE users ADD COLUMN credits INTEGER DEFAULT 0', 'ALTER TABLE results ADD COLUMN matched INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN tester INTEGER DEFAULT 0']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_code ON users(code)`);
+    // testers: players who can play machines that are still locked (switched on by the admin, or by a private tester link)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS tester_codes (code TEXT PRIMARY KEY, created INTEGER, uses INTEGER DEFAULT 0, revoked INTEGER DEFAULT 0)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (a INTEGER, b INTEGER, ts INTEGER, PRIMARY KEY (a, b))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS freq (src INTEGER, dst INTEGER, ts INTEGER, PRIMARY KEY (src, dst))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY AUTOINCREMENT, src INTEGER, dst INTEGER, room TEXT, ts INTEGER)`);
@@ -323,6 +325,32 @@ export class Accounts extends DurableObject {
   async adminReports() {
     return this.q(`SELECT r.id, r.reason, r.ts, r.done, s.name src, d.id dst, d.name dname, d.banned FROM reports r LEFT JOIN users s ON s.id = r.src LEFT JOIN users d ON d.id = r.dst ORDER BY r.done, r.ts DESC LIMIT 50`);
   }
+  // ---- testers
+  async adminTesters() {
+    const testers = this.sql.exec('SELECT id, name, code FROM users WHERE tester = 1 ORDER BY name').toArray();
+    const codes = this.sql.exec('SELECT code, created, uses FROM tester_codes WHERE revoked = 0 ORDER BY created DESC').toArray();
+    return { testers, codes };
+  }
+  async adminTester(op, val) {
+    if (op === 'add') { // by friend code or player id
+      const v = String(val || '').trim().toUpperCase();
+      const u = this.sql.exec('SELECT id, name FROM users WHERE code = ? OR id = ?', v, /^\d+$/.test(v) ? +v : -1).toArray()[0];
+      if (!u) return { error: 'No player with that friend code' };
+      this.sql.exec('UPDATE users SET tester = 1 WHERE id = ?', u.id); return { ok: true, name: u.name };
+    }
+    if (op === 'rm') { this.sql.exec('UPDATE users SET tester = 0 WHERE id = ?', +val); return { ok: true }; }
+    if (op === 'newcode') { const code = rnd(10); this.sql.exec('INSERT INTO tester_codes (code, created) VALUES (?, ?)', code, Date.now()); return { ok: true, code }; }
+    if (op === 'revoke') { this.sql.exec('UPDATE tester_codes SET revoked = 1 WHERE code = ?', String(val || '')); return { ok: true }; }
+    return { error: 'unknown op' };
+  }
+  async claimTester(token, code) {
+    const u = await this.whoami(token); if (!u) return null;
+    const c = this.sql.exec('SELECT code FROM tester_codes WHERE code = ? AND revoked = 0', String(code || '').toUpperCase().slice(0, 16)).toArray()[0];
+    if (!c) return { error: 'That tester link has expired' };
+    this.sql.exec('UPDATE users SET tester = 1 WHERE id = ?', u.id); this.sql.exec('UPDATE tester_codes SET uses = uses + 1 WHERE code = ?', c.code);
+    return Object.assign(u, { tester: true });
+  }
+
   async adminMod(op, uid, id) {
     if (op === 'rename') this.sql.exec("UPDATE users SET name = 'Player' || id WHERE id = ?", uid);
     if (op === 'ban') this.sql.exec('UPDATE users SET banned = 1 WHERE id = ?', uid);
@@ -700,8 +728,8 @@ export class Accounts extends DurableObject {
 
   async whoami(token) {
     if (!token || token.length !== 64) return null;
-    const r = this.sql.exec('SELECT u.id, u.name, u.initials, u.credits FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha256(token), Date.now()).toArray()[0];
-    return r ? { id: r.id, name: r.name, initials: r.initials || '', credits: r.credits || 0 } : null;
+    const r = this.sql.exec('SELECT u.id, u.name, u.initials, u.credits, u.tester FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha256(token), Date.now()).toArray()[0];
+    return r ? { id: r.id, name: r.name, initials: r.initials || '', credits: r.credits || 0, tester: !!r.tester } : null;
   }
 
   async rename(token, name) {
@@ -709,7 +737,7 @@ export class Accounts extends DurableObject {
     const n = clean(name);
     if (!u || !n) return null;
     this.sql.exec('UPDATE users SET name = ? WHERE id = ?', n, u.id);
-    return { id: u.id, name: n, initials: u.initials, credits: u.credits };
+    return { id: u.id, name: n, initials: u.initials, credits: u.credits, tester: u.tester };
   }
 
   // High score initials: 1 to 3 letters, entered once like on a real machine (changeable later)

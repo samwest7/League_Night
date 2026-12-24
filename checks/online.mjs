@@ -18,7 +18,7 @@ const run = (name, args, need) => {
   if (fail) bad++;
   console.log(`${fail ? 'FAIL' : 'ok  '} ${name}`); if (fail || process.env.VERBOSE) console.log(out.replace(/^/gm, '     '));
 };
-run('room scenarios', ['checks/online/room-scenarios.mjs'], /ok +G lobby[\s\S]*ok +N old-client/);
+run('room scenarios', ['checks/online/room-scenarios.mjs'], /ok +G lobby[\s\S]*ok +N old-client[\s\S]*ok +Q no locked/);
 run('room plays a full night', ['checks/online/room-night.mjs'], /night finished/);
 run('phone connection code', ['checks/online/transport.mjs', 'src/ui/app.js'], /ok +3 /);
 fs.rmSync(dir, { recursive: true, force: true });

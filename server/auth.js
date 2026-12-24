@@ -57,13 +57,18 @@ export async function handleAuth(req, env, url) {
 
   if (p === '/api/me' && req.method === 'GET') {
     const u = await currentUser(req, env);
-    if (u) u.admin = String(env.ADMIN_USER_IDS || '1').split(',').map((x) => x.trim()).includes(String(u.id));
+    if (u) { u.admin = String(env.ADMIN_USER_IDS || '1').split(',').map((x) => x.trim()).includes(String(u.id)); u.tester = !!(u.tester || u.admin); }
     return json(u ? { signedIn: true, user: u, google: !!env.GOOGLE_CLIENT_ID } : { signedIn: false, google: !!env.GOOGLE_CLIENT_ID });
   }
   if (req.method !== 'POST') return new Response('not found', { status: 404 });
   // POSTs must come from our own pages
   if (req.headers.get('Origin') !== url.origin) return new Response('bad origin', { status: 403 });
   const t = cookies(req)[COOKIE];
+  if (p === '/api/me/tester') { // a private tester link: whoever signs in with it can play the locked machines
+    const body = await req.json().catch(() => ({}));
+    const u = t ? await acct(env).claimTester(t, body.code) : null;
+    return u ? json(u.error ? u : { signedIn: true, user: u }, u.error ? 400 : 200) : json({ error: 'not signed in' }, 401);
+  }
   if (p === '/api/me/name') {
     const body = await req.json().catch(() => ({}));
     const u = t ? await acct(env).rename(t, body.name) : null;

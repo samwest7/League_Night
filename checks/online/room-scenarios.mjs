@@ -219,4 +219,13 @@ const G = await import(new URL('../../src/engine/game.ts', import.meta.url).href
   await r.say(a, { t: 'next' }); await tick(20);
   out('P end of machine never stalls', !(between && r.d.S.mi === mi0 + 1 && r.d.S.phase === 'play'), between ? `next machine started at once (machine ${r.d.S.mi + 1})` : 'machine did not end');
 }
+// Q. a host can't put a locked machine (a tour machine, outside the original four) on an online table
+{
+  const { r, a, b } = await rdyRoom();
+  await r.say(a, { t: 'lineup', nm: 1, ms: [G.M.length + 2], bots: 0 }); await tick(5);
+  const lu = r.d.lu && r.d.lu.ms.slice();
+  await r.say(a, { t: 'ready', on: 1 }); await r.say(b, { t: 'ready', on: 1 }); await tick(CHG + 80); await r.say(a, { t: 'start', bots: 0 });
+  const name = r.d.S && r.d.S.cm && r.d.S.cm.name, orig = G.M.some((m) => m.name === name);
+  out('Q no locked machines online', !(lu && lu.length === 0 && orig), `lineup kept ${JSON.stringify(lu)}, game started on ${name}`);
+}
 process.exit(0);

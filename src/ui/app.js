@@ -647,7 +647,7 @@ const tnEntries=()=>ALL_DEFS().map(wallEntry);
 const tnEntry=k=>tnEntries().find(e=>e.key===k)||null;
 // online tables only use the original four machines until the server takes tour decks
 const tnOnline=()=>{const w=tnGet().who;return w==='online'||w==='quick'||!!(NET.srv&&NET.room&&NET.rdy)};
-function tnList(){const t=tnGet();if(tnOnline())return M.map(wallEntry);const L=freePlayList();for(const k of t.slots)if(k&&!L.some(e=>e.key===k)){const e=tnEntry(k);if(e)L.push(e)}return L}
+function tnList(){const t=tnGet();if(tnOnline())return M.map(wallEntry);const L=freePlayList();for(const k of t.slots)if(k&&!mLocked(k)&&!L.some(e=>e.key===k)){const e=tnEntry(k);if(e)L.push(e)}return L}
 const C_I={
  bots:`<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="5" y="9" width="20" height="16" rx="5" fill="#a9d3cf" stroke="#1d2340" stroke-width="2.5"/><circle cx="11" cy="16" r="2.4" fill="#1d2340"/><circle cx="19" cy="16" r="2.4" fill="#1d2340"/><path d="M11 21h8" stroke="#1d2340" stroke-width="2"/><path d="M15 9V4" stroke="#1d2340" stroke-width="2.5"/><circle cx="15" cy="4" r="2.4" fill="#c8321f" stroke="#1d2340" stroke-width="1.6"/></svg>`,
  pass:`<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="9" y="3" width="12" height="22" rx="3" fill="#fff8e6" stroke="#1d2340" stroke-width="2.5"/><path d="M3 21c4 0 5 3 9 3M27 21c-4 0-5 3-9 3" stroke="#1d2340" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="12" y="7" width="6" height="8" rx="1" fill="#f3b530"/></svg>`,
@@ -762,13 +762,18 @@ function cJoinHtml(){const inv=SITE?SOC.invites:[];
   <div class="c-panel"><div class="c-ph"><b>PUBLIC TABLES</b><button class="em-lnk" data-h="pubhost">Start one</button></div>${!ui.pubT?'<p class="c-note">Loading\u2026</p>':ui.pubT.length?ui.pubT.map(t=>`<div class="c-prow"><span class="c-pn">${esc(t.host)}\u2019s table<small> ${t.names.map(esc).join(', ')}${t.bots?' + '+t.bots+' bot'+(t.bots>1?'s':''):''} \u00b7 ${4-t.humans-t.bots} left</small></span><button class="c-mini" data-h="pubjoin" data-code="${esc(t.code)}">Join</button></div>`).join(''):'<p class="c-note">No open tables right now. Quick match starts one and others can join.</p>'}</div>`:''}
   <p class="c-onteal">Hosting? Pick <b>Friends online</b> on <button class="em-lnk light" data-h="play">Tonight</button>.</p></div>`}
 
-const NEW_MACH=new Set(['chalkitup','fundyfin']); // shown first with a NEW tag on the Machines screen
+const NEW_MACH=new Set(['chalkitup','fundyfin','sable']); // shown first with a NEW tag on the Machines screen
+// Newer machines stay locked until they're unlocked in the City Tour (Sam). Testers can play them: the admin, players the admin
+// switches on, anyone who signed in with a private tester link, and the City Tour test build.
+const LOCKED_M=new Set(['chalkitup','fundyfin','sable']);
+const isTester=()=>!!(TOUR_ON||(ACCT.user&&(ACCT.user.tester||ACCT.user.admin)));
+const mLocked=k=>LOCKED_M.has(k)&&!isTester();
 function cMachinesHtml(){const L=tnEntries().sort((a,b)=>(NEW_MACH.has(b.key)?1:0)-(NEW_MACH.has(a.key)?1:0)),sel=ui.cMach?L.find(e=>e.key===ui.cMach):null,free=new Set(freePlayList().map(e=>e.key));
  const era=ui.cEra||'all';const shown=L.filter(e=>era==='all'||e.era===era);
  return `<div class="c-scr rays">${cTop('back','Machines')}
   ${cSeg([['all','All'],['em','EM'],['ss','SS'],['dmd','DMD'],['modern','Modern']],era,'data-cera')}
   ${sel?`<div class="c-panel c-msel">${wallInfo(sel,'cplay')}</div>`:'<p class="c-onteal">Tap a machine to see it and play it.</p>'}
-  <div class="c-grid">${shown.map(e=>`<button class="c-mc${sel&&sel.key===e.key?' on':''}" data-cmach="${esc(e.key)}" style="--mc:${e.col}">${cabSvg(e)}<b>${esc(e.name)}</b><small>${NEW_MACH.has(e.key)?'<i class="c-new">NEW</i>':cGc(e.name)||(e.tour&&!free.has(e.key)?'tour machine':e.year)}</small></button>`).join('')}</div></div>`}
+  <div class="c-grid">${shown.map(e=>`<button class="c-mc${sel&&sel.key===e.key?' on':''}" data-cmach="${esc(e.key)}" style="--mc:${e.col}">${cabSvg(e)}<b>${esc(e.name)}</b><small>${mLocked(e.key)?'<i class="c-lock">\u{1F512} LOCKED</i>':NEW_MACH.has(e.key)?'<i class="c-new">NEW</i>':cGc(e.name)||(e.tour&&!free.has(e.key)?'tour machine':e.year)}</small></button>`).join('')}</div></div>`}
 
 function cProfileHtml(){
  return `<div class="c-scr rays">${cTop('back','Profile')}
@@ -820,7 +825,7 @@ function cNudgeWatch(){const me=(NET.lobby||[]).find(p=>p.id===NET.myId);const o
 document.addEventListener('visibilitychange',()=>{try{if(NET.srv&&NET.room&&NET.rdy)NET.room.cmd({t:'vis',h:document.visibilityState==='hidden'?1:0})}catch(e){}});
 
 // start a local night from the Tonight card
-function tonightStart(){const t=tnGet();
+function tonightStart(){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?null:k);
  const humans=t.who==='pass'?ui.passNames.map((n,i)=>n.trim().slice(0,14)||'Player '+(i+1)):['You'],bots=t.who==='pass'?ui.passBots:t.bots;
  if(humans.length+bots<1)return;
  const picked=t.slots.slice(0,t.n).some(Boolean);
@@ -862,7 +867,7 @@ function cClick(e,b){
  if(a==='cprofile'){showHome('profile');return true}
  if(a==='cjoin'){ui.pubT=null;showHome('join');loadTables();return true}
  if(a==='cmachines'){showHome('machines');return true}
- if(a==='cplaym'){const t=tnGet();t.n=1;t.slots=[b.dataset.k];if(t.who!=='bots'&&t.who!=='pass')t.who='bots';t.coin=0;tnSave();showHome('tonight');return true}
+ if(a==='cplaym'){if(mLocked(b.dataset.k)){toast('Unlock this machine in the City Tour');return true}const t=tnGet();t.n=1;t.slots=[b.dataset.k];if(t.who!=='bots'&&t.who!=='pass')t.who='bots';t.coin=0;tnSave();showHome('tonight');return true}
  if(a==='ctonight'){showHome('tonight');return true}
  return false}
 // old screens map onto the new ones in the new look
@@ -1678,9 +1683,13 @@ hot?.snapshot?.(()=>S);
 const SITE=/(^|\.)flippergames\.ca$/.test(location.hostname);
 const ACCT={signedIn:false,user:null,google:false,checked:false};
 function acctApply(){if(ACCT.signedIn&&ACCT.user){NET.myId='u'+ACCT.user.id;if(!NET.myName||NET.myName===store.get('ln_name',''))NET.myName=ACCT.user.name}}
-function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();if(!j.signedIn&&store.get('ln_fpend',''))setTimeout(friendPending,800);syncCollectibles();claimHold();socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
+function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();if(!j.signedIn&&store.get('ln_fpend',''))setTimeout(friendPending,800);syncCollectibles();claimHold();testerClaim();socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
   try{const q=new URLSearchParams(location.search);const r=q.get('signin');if(r){q.delete('signin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);toast(r==='ok'&&ACCT.signedIn?`Signed in as ${ACCT.user.name}`:'Sign-in didn\u2019t work. Try again?')}}catch(e){}
   if(!$('home').hidden)showHome(ui.home||'main');if(ACCT.signedIn)loadSlow()}).catch(()=>{})}
+// a private tester link (/league-night/?tester=CODE): whoever signs in with it can play the locked machines
+try{const q=new URLSearchParams(location.search),c=q.get('tester');if(c){store.set('ln_tester',c.slice(0,16));q.delete('tester');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}catch(e){}
+function testerClaim(){const c=store.get('ln_tester','');if(!c)return;if(!ACCT.signedIn){setTimeout(()=>toast('Sign in to turn on your tester access'),1200);return}
+ acctPost('/api/me/tester',{code:c}).then(j=>{store.set('ln_tester','');if(j&&j.user&&j.user.tester){ACCT.user.tester=true;toast('Tester access on: the newest machines are unlocked');if(!$('home').hidden)showHome(ui.home||'main')}else toast((j&&j.error)||'That tester link didn\u2019t work')}).catch(()=>{})}
 function acctHtml(){if(!SITE||!ACCT.checked||!ACCT.google&&!ACCT.signedIn)return '';
  if(ACCT.signedIn)return `<div class="acct">Signed in as <b>${esc(ACCT.user.name)}</b> \u00b7 Initials <button class="lnk" data-h="acctini">${esc(ACCT.user.initials||'set them')}</button> \u00b7 ${ACCT.user.credits||0} credit${ACCT.user.credits===1?'':'s'} \u00b7 <button class="lnk" data-h="acctname">Change name</button> \u00b7 <button class="lnk" data-h="signout">Sign out</button></div>`;
  return `<button class="instb gsign" data-h="signin"><span class="gg">G</span>Sign in with Google<small>Optional. Keeps your name and lets you rejoin games from any phone.</small></button>`}
@@ -2299,7 +2308,7 @@ function wallInfo(e,mode){if(!e)return '';const ERAS={em:'Electromechanical',ss:
  const city=e.city?CITIES.find(c=>c.key===e.city):null;
  let act='';if(mode==='try')act=`<button class="hb pri" data-h="${e.tour?'tourplay':'wallplay'}" data-k="${esc(e.key)}">Play this machine</button>`;
  if(mode==='cpick')act=`<button class="hb pri" data-h="cpickput" data-k="${esc(e.key)}">Put in slot ${(ui.cSlot|0)+1}</button>`;
- if(mode==='cplay')act=`<button class="hb pri" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`;
+ if(mode==='cplay')act=mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:`<button class="hb pri" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`;
  if(mode==='pick'){const inL=(ui.lineup||[]).includes(e.key);act=`<button class="hb pri" data-h="lineadd" data-k="${esc(e.key)}" ${inL||(ui.lineup||[]).length>=3?'disabled':''}>${inL?'In tonight\u2019s lineup':'Add to tonight\u2019s lineup'}</button>`}
  const hb=(histAll()[e.name]||[]).reduce((b,x)=>Math.max(b,x.s),0);
  return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}<button class="linkb mbl" data-h="mboard" data-k="${esc(e.name)}">\u{1F3C6} High scores${hb?' \u00b7 your best '+PF(hb,e.name):''}</button>`}

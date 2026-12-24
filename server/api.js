@@ -138,6 +138,7 @@ export async function handleApi(req, env, url) {
   if (p === '/api/admin/journey' && req.method === 'GET') return json(await acct(env).adminJourney(str(url.searchParams.get('who'), 20)));
   if (p === '/api/admin/feedback' && req.method === 'GET') return json({ feedback: await acct(env).adminFeedback() });
   if (p === '/api/admin/feedback' && req.method === 'POST') { if (req.headers.get('Origin') !== url.origin) return json({ error: 'bad origin' }, 403); const b = await req.json().catch(() => ({})); return json({ ok: await acct(env).feedbackDone(num(b.id, 0, 1e9), !!b.done) }); }
+  if (p === '/api/admin/testers' && req.method === 'GET') return json(Object.assign(await acct(env).adminTesters(), { origin: url.origin }));
   if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });
   if (p === '/api/admin/qr' && req.method === 'GET') {
     const qr = qrcode(0, 'M'); qr.addData(String(url.searchParams.get('u') || '').slice(0, 300)); qr.make();
@@ -227,6 +228,7 @@ export async function handleApi(req, env, url) {
     await acct(env).heartbeat(dev, uid, clip);
     return json({ ok: true });
   }
+  if (p === '/api/admin/tester') return json(await acct(env).adminTester(str(body.op, 8), body.val));
   if (p === '/api/admin/mod') return json(await acct(env).adminMod(str(body.op, 8), +body.uid, +body.id));
   if (p === '/api/report') return json(user ? await acct(env).report(user.id, +body.id, str(body.reason, 300)) : { error: 'Sign in first.' }, user ? 200 : 401);
   if (p === '/api/admin/league') {

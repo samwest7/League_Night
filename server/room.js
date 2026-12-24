@@ -106,7 +106,7 @@ export class Room extends DurableObject {
       me.ready = !!m.on; this.rdyTick(); return this.changed();
     }
     if (m.t === 'lineup' && this.d.rdy && !this.d.S && att.id === this.d.owner) { // the host's picks, shown to everyone; a change keeps coins in but opens a short coin-return window
-      const nm = [1, 3, 5].includes(m.nm) ? m.nm : 3, ms = (Array.isArray(m.ms) ? m.ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < 64).slice(0, nm);
+      const nm = [1, 3, 5].includes(m.nm) ? m.nm : 3, ms = (Array.isArray(m.ms) ? m.ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < G.M.length).slice(0, nm); // only the original machines play online: locked tour machines can't be picked
       const bots = Number.isInteger(m.bots) ? Math.max(0, Math.min(3, m.bots)) : this.d.bots;
       const lu = this.d.lu || { nm: 3, ms: [] }, same = lu.nm === nm && JSON.stringify(lu.ms) === JSON.stringify(ms) && this.d.bots === bots;
       this.d.lu = { nm, ms }; this.d.bots = bots;
