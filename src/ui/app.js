@@ -453,12 +453,12 @@ function modalHtml(){
   const stand=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins);
   const st=`<div class="rsub">League standings</div><div class="rboard sm">${stand.map((p,i)=>`<div class="rrow${isMe(p)?' me':''}"><span class="rpl">${i+1}</span><i class="dot" style="background:${p.color}"></i><span class="rnm">${esc(p.name)}</span><span class="rwn">${p.wins} win${p.wins===1?'':'s'}</span><span class="rlp big">${p.lp}<span class="u">LP</span></span></div>`).join('')}</div>`;
   const nextName=S.phase==='between'?esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name)):'';
-  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
+  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
   if(S.daily)return dailyOver();
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
   if(S.tutGame&&!ui.tutDoneTr){ui.tutDoneTr=1;track('tut',{s:'gameover'})}
   const fullNudge=S.tutGame&&!NET.mode?'<div class="tqual">Nice first game! Ready for a full league night? 3 machines, 3 bots.</div><div class="btns"><button data-a="fullnight">Play a full night</button></div>':'';
-  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${ratingHtml()}${addFriendsHtml()}${shareBtn()}<div class="btns"><button data-a="again">Play again</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button>${ratingHtml()}${addFriendsHtml()}${shareBtn()}${againNote()}<div class="btns"><button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):'Play again'}</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
@@ -701,6 +701,7 @@ function layoutHand(){
  els.forEach((e,i)=>{const sel=e.classList.contains('sel');const rot=(i-mid)*(n>5?3:2.5),y=Math.abs(i-mid)*2.5-(sel?16:0);e.style.left=start+i*step+'px';e.style.transform=`translateY(${y}px) rotate(${rot}deg)`;e.style.zIndex=i+1})}
 function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 function fitScores(){document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const box=el.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
+function againNote(){if(!NET.srv||!NET.againReq)return '';const r=NET.againReq;if(NET.lobOwner===NET.myId&&r.id!==NET.myId)return `<div class="againreq">\u{1F3B1} <b>${esc(r.nm)}</b> wants a rematch. Tap <b>Play again</b> to start one.</div>`;if(r.id===NET.myId)return '<div class="againreq">Waiting for the host to start the rematch\u2026</div>';return ''}
 function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return '';
  if(NET.dead)return `<div class="netpill bad">Can\u2019t reach the game <button data-a="netretry">Try again</button></div>`;
  if(NET.connected===false){const sec=Math.round((Date.now()-(NET.downAt||Date.now()))/1000);
@@ -989,7 +990,7 @@ function netOnPeers(ch){
  // guest
  const h=peers.find(p=>!p.isMe&&p.presence&&p.presence.r==='h');
  if(!h){if(NET.hostSeen&&!NET.hostGoneT)NET.hostGoneT=setTimeout(()=>{toast('The host left the game');NET.hostGone=true;if(S.phase==='setup')netStatus('The host left.');else render()},20000);return}
- clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
+ clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
  const ack=pr.ak&&pr.ak[NET.myId]||0;
  // after a refresh this phone starts counting taps from 0, but the server remembers the last tap it took from us:
@@ -1018,7 +1019,7 @@ function act(f,...x){
   if(NET.spec)return;
   if(NET.hostGone||NET.spec)return;{const sig=f+JSON.stringify(x||[]);if(sig===NET.lastSig&&Date.now()-NET.lastAt<180)return;
    // the same tap again while the first is still on its way: don't queue a second one, just nudge the line
-   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if((NET.connected===false||NET.pending&&Date.now()-NET.pendAt>3000)&&NET.q.length){NET.room.resync&&NET.room.resync();ui.netHold=Date.now();render();return}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
+   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if((NET.connected===false||NET.pending&&Date.now()-NET.pendAt>3000)&&NET.q.length){NET.room.resync&&NET.room.resync();ui.netHold=Date.now();render();return}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x,s:NET.sn});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});NET.retried=0;render();
   setTimeout(()=>{if(NET.pending&&NET.connected!==false&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
  const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;if(S.dlog&&S.phase==='play'){if(S.dlog.length<6000)S.dlog.push(x.length?[f,x]:[f]);applyAction(p,f,x)}else DO[f](p,...x);S.sel=[];render();if(S.dlog&&S.phase==='over')dailySubmit()}
@@ -1292,7 +1293,7 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
  else if(a==='next'){if(NET.srv&&NET.room)NET.room.cmd({t:'next'});else if(NET.mode!=='guest'&&S.phase==='between')startMachine()}
  else if(a==='again'&&NET.soloGame&&!S.daily){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots;netLeave();setS({phase:'setup'});if(!startServerSolo(nb))newGame(['You'],nb)}
- else if(a==='again'&&NET.srv&&NET.room){ui.modal=null;NET.room.cmd({t:'again'});showHome('lobby')}
+ else if(a==='again'&&NET.srv&&NET.room){if(NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame){NET.room.cmd({t:'again'});ui.againAsked=Date.now();toast('Asked the host for a rematch');render()}else{ui.modal=null;ui.againAsked=0;NET.room.cmd({t:'again'});showHome('lobby')}}
  else if(a==='again'){ui.modal=null;const wasNet=!!NET.mode;netLeave();setS({phase:'setup'});showHome(wasNet?'main':'play')}
  else if(a==='home'){clearTimeout(timer);ui.modal=null;if(NET.mode){netLeave(S.phase!=='over');setS({phase:'setup'});showHome('main');return}if(S.phase==='play'||S.phase==='between')store.set('ln_save',S);setS({phase:'setup'});showHome('main')}
  else if(a==='map'||a==='rules'||a==='settings'||a==='stats'){ui.modal=a;showModal()}
@@ -1402,6 +1403,11 @@ function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const bod
 // ---- every finished game's score per machine, kept on this device (works offline and in the artifact)
 function histAll(){return store.get('ln_hist',{})||{}}
 function histAdd(mn,e){const h=histAll();const l=h[mn]=h[mn]||[];l.unshift({...e,t:Date.now()});if(l.length>30)l.length=30;store.set('ln_hist',h)}
+// a guest whose score would make this machine's board gets an invitation to sign in (guest scores don't go on the board)
+async function hsInviteCheck(mname){if(!SITE||ACCT.user||!ACCT.checked||S.daily)return;const hs=localHumans();if(!hs.length)return;const best=Math.max(...hs.map(p=>p.ms||0));if(!(best>0))return;
+ try{const r=await fetch('/api/mboard?m='+encodeURIComponent(mname)+'&dev='+encodeURIComponent(devId()),{credentials:'same-origin'});if(!r.ok)return;const j=await r.json();const top=j.top||[];const rank=1+top.filter(t=>t.score>=best).length;
+  if(rank<=10){ui.hsInvite={m:mname,score:best,rank};render()}}catch(e){}}
+function hsInviteHtml(){const v=ui.hsInvite;if(!v||v.m!==mach().name||ACCT.user)return '';return `<div class="hsinv">\u{1F3C6} ${PF(v.score,v.m)} would be <b>#${v.rank}</b> on the ${esc(v.m)} board. <button class="linkb" data-a="signin">Sign in to save scores like this</button></div>`}
 function openBoard(mn){ui.mbName=mn;ui.mb=null;ui.modal='mboard';showModal();if(!SITE)return;
  fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.mb=j;if(ui.modal==='mboard')showModal()}).catch(()=>{ui.mb={err:1};if(ui.modal==='mboard')showModal()})}
 function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=>!b||x.s>b.s?x:b,null);
@@ -1452,6 +1458,7 @@ function statsWatch(){
  // a machine just ended
  if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=mach().name;
   localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;histAdd(mname,{s:p.ms,pl:rr.place,n:S.players.length,m:S.tour?'tour':gameMode(),who:localHumans().length>1?p.name:''});if(!NET.mode&&!S.daily)postResult({kind:'machine',mode:S.tour?'tour':gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
+  hsInviteCheck(mname);
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
    localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode&&!S.tour)postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
    if(NET.mode&&localHumans().length)gotCollectibles(['online']);
@@ -2073,14 +2080,14 @@ function tourOverModal(){const T=S.tour;if(!T.rec)tourRecord();if(/^cs/.test(T.k
   const nx=over?[]:nightMachines(c,s.night).map(tourMachine);
   const msg=!over?`<p class="tnext">Next: League Night ${s.night+1} on <b>${nx.map(m=>esc(m.name)).join(', ')}</b>.</p>`:s.qual?`<div class="tqual">Season over: you finished ${ord(myPl)} and qualified! Next: the champion match against <b>${esc(RIVALS[c.champ].name)}</b>.</div>`:`<div class="tmiss">Season over: you finished ${ord(myPl)}. Only the top 2 qualify for the champion match. Replay the season to try again.</div>`;
   return{k:'tourover'+n,h:`<div class="bh rhd"><small>${esc(c.venue.toUpperCase())} \u00b7 LEAGUE NIGHT ${n} OF ${c.nights}</small>Night ${n} results</div><div class="bb"><p class="lbnote">${ms.map(m=>esc(m.name)).join(' \u00b7 ')}</p><table class="tres">${rows}</table><div class="rsub">${esc(c.name)} season standings \u00b7 ${s.night}/${c.nights} nights \u00b7 top 2 qualify</div><table class="tres">${st}</table>${msg}
-   <button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+   ${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
  const ch=RIVALS[c.champ],sc=T.score||[0,0];
  if(T.win){const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];
   return{k:'tourwin',h:`<div class="bh twinh">${nx?esc(c.name)+' champion!':'Maritime champion!'}</div><div class="bb twinb">${confettiHtml()}<div class="twon">${trophySvg(k,true,'big')}</div>
    <p class="tbig">You beat <b>${esc(ch.name)}</b> ${sc[0]}\u2013${sc[1]}.</p><p class="lbnote">${nx?`The ${esc(c.name)} trophy is on your shelf. ${esc(tCity(nx).name)} is open: ${esc(tCity(nx).venue)} awaits.`:'You won every city on the tour. The Maritime Championship is open at Flippins: every champion is back for one last night.'}</p>
-   <button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
+   ${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
  return{k:'tourlose',h:`<div class="bh">${esc(ch.name)} keeps the title</div><div class="bb"><div class="tversus sm"><div>${faceSvg('you','big')}<b>${sc[0]} LP</b></div><i>VS</i><div class="tcrown">${faceSvg(c.champ,'big')}<b>${sc[1]} LP</b></div></div>
-  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p><button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p>${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
 
 // ---- installable app (PWA)
 let INSTALL=null;

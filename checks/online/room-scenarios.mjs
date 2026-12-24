@@ -26,6 +26,30 @@ function makeRoom(env = {}, stored = null) {
 }
 const out = (k, ok, msg) => console.log(`${ok ? 'BUG ' : 'ok  '} ${k}: ${msg}`);
 
+// H. Play again needs the host: a guest's tap only asks; the host's tap resets the table
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); r.d.S.phase = 'over';
+  await r.say(b, { t: 'again' });
+  const asked = !!r.d.S && r.d.againReq && r.d.againReq.id === 'pb';
+  await r.say(a, { t: 'again' });
+  out('H rematch needs host', !(asked && !r.d.S && !r.d.againReq), asked ? (r.d.S ? 'the host could not start the rematch' : 'a guest asked, the host started it') : 'a guest reset the table on their own');
+}
+// I. late taps: a flip made before the turn changed is skipped; a quick take-then-flip on your own turn both count
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); await tick(50);
+  const S = r.d.S, ai = S.players.findIndex((x) => x.pid === 'pa'); S.cur = ai; S.takes = 0; r.d.ak = {};
+  const bs = r.d.ballSn || 0, f0 = S.flips || 0;
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: [{ n: 1, f: 'flip', s: bs - 1 }] } });
+  const lateSkipped = (r.d.S.flips || 0) === f0;
+  const sn = r.d.sn || 0; r.d.S.takes = 1;
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: [{ n: 2, f: 'takeDeck', s: sn }, { n: 3, f: 'flip', s: sn }] } });
+  const quickOk = (r.d.S.flips || 0) > f0;
+  out('I late taps', !(lateSkipped && quickOk), `late flip ${lateSkipped ? 'skipped' : 'APPLIED'}, quick take-then-flip ${quickOk ? 'counted' : 'DROPPED'}`);
+}
 // A. lobby: both phones drop, the guest comes back first -> refused with no_host (client then dies silently)
 {
   const r = makeRoom(); const h = await r.connect(); await r.say(h, { t: 'pr', p: { id: 'phost', nm: 'Host', own: 1, q: [] } });
@@ -97,5 +121,62 @@ const out = (k, ok, msg) => console.log(`${ok ? 'BUG ' : 'ok  '} ${k}: ${msg}`);
   const g2 = await r.connect(); await r.say(g2, { t: 'pr', p: { id: 'pg', nm: 'Gus', q: [] } });
   const inGame = r.d.S.players.some((p) => p.pid === 'pg');
   out('G lobby blip at start', !inGame, inGame ? 'Gus kept his seat' : 'Gus reconnects into a running game he is not in (watcher only)');
+}
+const CHG = 400; // short coin-return window for the checks
+// J-N. Ready-up lobbies (new menus only): start waits for every coin, coin return, a lineup change pops coins,
+// the last one gets a nudge, and lobbies from older phones behave exactly as before.
+async function rdyRoom(env = {}) {
+  const r = makeRoom({ NUDGE_MS: 300, CHG_MS: CHG, ...env }); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Ann', own: 1, rdy: 1, q: [] } });
+  const b = await r.connect('u2'); await r.say(b, { t: 'pr', p: { id: 'u2', nm: 'Bob', q: [] } });
+  return { r, a, b };
+}
+{
+  const { r, a, b } = await rdyRoom();
+  await r.say(a, { t: 'ready', on: 1 }); await r.say(a, { t: 'start', bots: 0, nm: 1 });
+  const refused = !r.d.S;
+  await r.say(b, { t: 'ready', on: 1 }); await r.say(a, { t: 'start', bots: 0, nm: 1 });
+  out('J start waits for every coin', !(refused && r.d.S), refused ? (r.d.S ? 'refused until Bob coined in, then started' : 'never started') : 'started with Bob not ready');
+}
+{
+  const { r, a, b } = await rdyRoom();
+  await r.say(a, { t: 'ready', on: 1 }); await r.say(b, { t: 'ready', on: 1 }); await r.say(b, { t: 'ready', on: 0 });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 });
+  const seat = r.d.lobby.find((x) => x.id === 'u2');
+  out('K coin return', !(!r.d.S && !seat.ready), !r.d.S ? 'coin return un-readied Bob, start refused' : 'started after a coin return');
+}
+{
+  const { r, a, b } = await rdyRoom();
+  await r.say(a, { t: 'lineup', nm: 3, ms: [0], bots: 0 }); await r.say(a, { t: 'ready', on: 1 }); await r.say(b, { t: 'ready', on: 1 });
+  const before = r.d.popN || 0;
+  await r.say(a, { t: 'lineup', nm: 3, ms: [0], bots: 0 }); const keptSame = r.d.lobby.every((x) => x.ready);
+  await r.say(a, { t: 'lineup', nm: 3, ms: [1], bots: 0 }); const kept = r.d.lobby.every((x) => x.ready) && r.d.popN === before + 1;
+  await tick(70); const pr = r.last(b).p; const window = pr.chg > 0;
+  await r.say(a, { t: 'start' }); const waited = !r.d.S;
+  await r.say(a, { t: 'bots', n: 0 }); await tick(CHG + 80);
+  await r.say(a, { t: 'start' });
+  const order = r.d.S && r.d.S.order;
+  out('L lineup change keeps coins, with a coin-return window', !(keptSame && kept && window && waited && pr.rdy && pr.lu && pr.lu.ms[0] === 1 && order && order.length === 3 && order[0] === 1),
+    `same lineup kept coins: ${keptSame}, new pick kept them: ${kept}, window shown: ${window}, start waited: ${waited}, guests see the lineup: ${!!(pr.lu && pr.lu.ms[0] === 1)}, started with the host's lineup: ${!!(order && order[0] === 1 && order.length === 3)}`);
+}
+{
+  const sent = [];
+  const env = { ACCOUNTS: { idFromName: () => 1, get: () => ({ notify: async (uid, msg) => { sent.push([uid, msg]); }, slowSet: async () => {}, liveGame: async () => {} }) } };
+  const { r, a, b } = await rdyRoom(env);
+  await r.say(b, { t: 'vis', h: 1 }); await r.say(a, { t: 'ready', on: 1 });
+  await tick(70); const w = r.last(b).p.wait;
+  await tick(400); const pr = r.last(b).p;
+  out('M nudge the last one', !(w && w.id === 'u2' && pr.nudge === 'u2' && sent.length === 1 && sent[0][0] === 2),
+    `waiting on ${w && w.id}, nudged ${pr.nudge}, push sent ${sent.length} (to the hidden phone)`);
+  // looking at the game: no push, the in-app nudge only
+  const sent2 = []; const env2 = { ACCOUNTS: { idFromName: () => 1, get: () => ({ notify: async (u, m) => { sent2.push(m); }, slowSet: async () => {}, liveGame: async () => {} }) } };
+  const q = await rdyRoom(env2); await q.r.say(q.a, { t: 'ready', on: 1 }); await tick(450);
+  out('M2 no push when looking', !(q.r.d.nudged === 'u2' && sent2.length === 0), `nudged ${q.r.d.nudged}, pushes ${sent2.length}`);
+}
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+  await tick(70); const pr = r.last(b).p;
+  await r.say(a, { t: 'start', bots: 0, nm: 1 });
+  out('N old-client lobby unchanged', !(r.d.S && !pr.rdy && !('wait' in pr) && pr.lob.every((x) => !('rd' in x))), r.d.S ? 'starts without coins, no ready fields' : 'did not start');
 }
 process.exit(0);

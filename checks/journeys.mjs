@@ -187,6 +187,8 @@ const J_LIST = {
     await pg.waitForTimeout(2500);
     await must(pg, '#modal.open', 'the end-of-night results', 15000);
     await J.shot(pg, 'Results');
+    // a guest's score that would make the (nearly empty) test board gets the sign-in invitation
+    await must(pg, '#modal .hsinv', 'the sign-in invitation for a high score', 8000);
   },
   'high-scores': async (J) => {
     // two signed-in players post scores on one machine; the board shows the grand champion and your best

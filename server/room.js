@@ -10,7 +10,8 @@ const IDLE_MS = 60000;
 const SPEED = { normal: 700, fast: 260, instant: 60 }; // bot step delay for solo games
 const dayKey = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
 const SLOW_HRS = [1, 4, 12, 24]; // take-your-time games: hours each player gets for a turn
-const LOBBY_GRACE_MS = 90000; // a lobby seat (and the host role) is kept this long while a phone reconnects
+const LOBBY_GRACE_MS = 90000;
+const NUDGE_MS = 30000; // ready-up: the last player without a coin gets a nudge after this long // a lobby seat (and the host role) is kept this long while a phone reconnects
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
 
@@ -66,7 +67,9 @@ export class Room extends DurableObject {
           if (!stale || ownerHere) { ws.send(JSON.stringify({ t: 'err', code: 'code_taken' })); ws.close(4000, 'code taken'); return; }
           if (p.slow && !att.uid) { ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return; }
           this.d = { code: d.code, owner: p.id, slow: p.slow && SLOW_HRS.includes(p.slow.hrs) && !p.solo && !p.daily ? { hrs: p.slow.hrs } : null, lobby: [], bots: 0, S: null, ak: d.ak || {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
-            solo: p.solo && typeof p.solo === 'object' ? { bots: Math.max(1, Math.min(3, p.solo.bots | 0)) } : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal' };
+            solo: p.solo && typeof p.solo === 'object' ? { bots: Math.max(1, Math.min(3, p.solo.bots | 0)) } : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal',
+            // ready-up (opt-in, new menus only): every person coins in before the host can start
+            rdy: !!p.rdy && !p.pub && !p.solo && !p.daily };
         } else if (this.d.slow && !att.uid) {
           ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return;
         } else if (!this.d.S && !this.d.slow && !this.d.lobby.some((x) => x.id === p.id) && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner) || this.inGrace(this.d.owner)))) {
@@ -98,12 +101,32 @@ export class Room extends DurableObject {
     if (m.t === 'close' && !this.d.S && att.id === this.d.owner) return this.closeLobby(); // the host closes a lobby that never started
     if (m.t === 'leave') return this.leave(att);
     if (m.t === 'start') return this.start(att, m.bots, m.nm, m.ms);
+    if (m.t === 'ready' && this.d.rdy && !this.d.S) { // coin in (on) or coin return (off)
+      const me = this.d.lobby.find((x) => x.id === att.id); if (!me) return;
+      me.ready = !!m.on; this.rdyTick(); return this.changed();
+    }
+    if (m.t === 'lineup' && this.d.rdy && !this.d.S && att.id === this.d.owner) { // the host's picks, shown to everyone; a change keeps coins in but opens a short coin-return window
+      const nm = [1, 3, 5].includes(m.nm) ? m.nm : 3, ms = (Array.isArray(m.ms) ? m.ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < 64).slice(0, nm);
+      const bots = Number.isInteger(m.bots) ? Math.max(0, Math.min(3, m.bots)) : this.d.bots;
+      const lu = this.d.lu || { nm: 3, ms: [] }, same = lu.nm === nm && JSON.stringify(lu.ms) === JSON.stringify(ms) && this.d.bots === bots;
+      this.d.lu = { nm, ms }; this.d.bots = bots;
+      if (!same) this.popCoins();
+      return this.changed();
+    }
+    if (m.t === 'vis') { att.hidden = !!m.h; ws.serializeAttachment(att); return; } // is this phone looking at the game? (for the nudge)
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
-    if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') { this.d.S = null; this.d.fx = null; this.d.ts = null; return this.changed(); }
+    if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') {
+      // a rematch needs the host: anyone else's tap asks the host (unless the host has gone)
+      const d = this.d, hostHere = d.owner && (this.onlineIds().has(d.owner) || this.inGrace(d.owner));
+      if (att.id !== d.owner && hostHere) { const pl = (d.S.players || []).find((x) => x.pid === att.id); d.againReq = { id: att.id, nm: pl ? pl.name : 'A player' }; return this.changed(); }
+      d.S = null; d.fx = null; d.ts = null; d.againReq = null;
+      if (d.rdy) { for (const x of d.lobby) x.ready = false; d.wait = null; d.nudged = null; } // everyone coins in again for the rematch
+      return this.changed();
+    }
     // test server only (checks/run.sh sets CHECKS=1): put chosen cards on top of the deck and set the warnings
     if (m.t === 'rig' && this.env.CHECKS === '1' && this.d.S && Array.isArray(m.top)) { this.withGame(() => { G.S.deck.push(...m.top.map(String).slice(0, 10)); if (Number.isInteger(m.warn)) G.S.warn = m.warn; }); this.changed(); return; }
-    if (m.t === 'bots' && att.id === this.d.owner && !this.d.S) { this.d.bots = Math.max(0, Math.min(3, m.n | 0)); this.changed(); }
+    if (m.t === 'bots' && att.id === this.d.owner && !this.d.S) { const n = Math.max(0, Math.min(3, m.n | 0)); if (this.d.rdy && n !== this.d.bots) this.popCoins(); this.d.bots = n; this.changed(); }
   }
 
   async webSocketClose(ws, code) { try { ws.close(code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1000); } catch {} this.left(ws); }
@@ -119,6 +142,7 @@ export class Room extends DurableObject {
       if (!d.owner || (!d.slow && !online.has(d.owner) && !this.inGrace(d.owner))) d.owner = att.id;
       if (!d.lobby.some((x) => x.id === att.id) && d.lobby.length < MAX_PLAYERS) d.lobby.push({ id: att.id, nm: att.nm, uid: att.uid ? +att.uid.slice(1) : null });
       if (d.pub && d.lobby.length >= MAX_PLAYERS) { this.start({ id: d.owner }, 0); return; }
+      if (d.rdy) this.rdyTick();
     } else {
       this.withGame(() => {
         let pl = G.S.players.find((x) => x.pid === att.id);
@@ -141,7 +165,7 @@ export class Room extends DurableObject {
       const online = this.onlineIds(gone), now = Date.now();
       for (const x of d.lobby) if (!online.has(x.id) && !x.offAt) x.offAt = now;
       clearTimeout(this.graceT);
-      this.graceT = setTimeout(() => { this.graceT = null; this.tidyLobby(); this.changed(); }, LOBBY_GRACE_MS + 50);
+      this.graceT = setTimeout(() => { this.graceT = null; this.tidyLobby(); if (this.d.rdy) this.rdyTick(); this.changed(); }, LOBBY_GRACE_MS + 50);
     }
     this.changed();
   }
@@ -162,6 +186,9 @@ export class Room extends DurableObject {
     const lob = d.lobby.filter((x) => d.slow || online.has(x.id) || this.inGrace(x.id)).slice(0, MAX_PLAYERS); // a phone that is reconnecting keeps its seat
     const nb = Math.max(0, Math.min(Number.isInteger(bots) ? bots : d.bots, MAX_PLAYERS - lob.length));
     if (lob.length + nb < 2) return;
+    if (d.rdy && lob.some((x) => !x.ready)) { this.rdyTick(); return; } // ready-up: not until every person has coined in
+    if (d.rdy && d.chgUntil && Date.now() < d.chgUntil) return; // the lineup just changed: give people their moment to back out
+    if (d.rdy && d.lu) { nm = d.lu.nm; ms = d.lu.ms; }
     const players = lob.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true })));
     this.withGame(() => {
       // the host's picks: 1, 3 or 5 machines, chosen ones first, the rest random and never repeated
@@ -215,7 +242,7 @@ export class Room extends DurableObject {
   }
   leave(att) {
     const d = this.d;
-    if (!d.S) { d.lobby = d.lobby.filter((x) => x.id !== att.id); if (d.owner === att.id) d.owner = (d.lobby[0] || {}).id || null; return this.changed(); }
+    if (!d.S) { d.lobby = d.lobby.filter((x) => x.id !== att.id); if (d.owner === att.id) d.owner = (d.lobby[0] || {}).id || null; if (d.rdy) this.rdyTick(); return this.changed(); }
     this.withGame(() => {
       const pl = G.S.players.find((x) => x.pid === att.id);
       if (!pl || pl.left) return;
@@ -239,7 +266,7 @@ export class Room extends DurableObject {
         d.ak[att.id] = a.n; changed = true;
         // a tap made while looking at an older table: skip it if the ball has changed since, and skip a
         // risky one (flip / drain / end ball) if anything at all has changed, so a blind repeat can't tilt you
-        if (typeof a.s === 'number' && (a.s < (d.ballSn || 0) || (RISKY.has(String(a.f)) && a.s !== (d.sn || 0)))) { this.late = att.id; continue; }
+        if (typeof a.s === 'number' && a.s < (d.ballSn || 0)) { this.late = att.id; continue; } // made before the turn or ball changed: skip it (a quick take-then-flip on your own turn is fine)
         d.lastAct = Date.now();
         if (pl && !pl.left && G.applyAction(pl, String(a.f), a.x)) { pl.miss = 0; d.sn = (d.sn || 0) + 1; }
       }
@@ -389,6 +416,43 @@ export class Room extends DurableObject {
     this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).pubSet(this.d.code, info).catch(() => {});
   }
 
+  // ---- ready-up: coins in, coins out, and a nudge for the last one
+  nudgeMs() { const n = +this.env.NUDGE_MS; return n > 0 ? n : NUDGE_MS; }
+  chgMs() { const n = +this.env.CHG_MS; return n > 0 ? n : 4000; }
+  popCoins() { // Sam: coins stay in when the host changes the lineup; everyone gets a few seconds to press coin return, and start waits for that
+    const d = this.d; if (!d.lobby.some((x) => x.ready)) return;
+    d.popN = (d.popN || 0) + 1; d.chgUntil = Date.now() + this.chgMs();
+    clearTimeout(this.chgT); this.chgT = setTimeout(() => { this.chgT = null; this.changed(); }, this.chgMs() + 50);
+    this.rdyTick();
+  }
+  rdyTick() {
+    const d = this.d; if (!d || !d.rdy || d.S) return;
+    const online = this.onlineIds();
+    const seats = d.lobby.filter((x) => d.slow || online.has(x.id) || this.inGrace(x.id));
+    const out = seats.filter((x) => !x.ready);
+    if (seats.length >= 2 && out.length === 1) {
+      if (!d.wait || d.wait.id !== out[0].id) { d.wait = { id: out[0].id, since: Date.now() }; d.nudged = null; }
+      const due = d.wait.since + this.nudgeMs();
+      clearTimeout(this.nudgeT); this.nudgeT = setTimeout(() => this.rdyNudge(), Math.max(0, due - Date.now()) + 20);
+      this.ctx.storage.setAlarm(due + 50).catch(() => {});
+    } else { d.wait = null; d.nudged = null; clearTimeout(this.nudgeT); }
+  }
+  rdyNudge() {
+    const d = this.d; if (!d || !d.rdy || d.S || !d.wait || d.nudged === d.wait.id) return;
+    if (Date.now() < d.wait.since + this.nudgeMs()) return;
+    d.nudged = d.wait.id;
+    // a push only if they aren't looking at the game: phone gone (reconnecting, or a take-your-time lobby) or the tab is hidden
+    const ws = this.ctx.getWebSockets().find((w) => { const a = w.deserializeAttachment() || {}; return a.id === d.nudged && w.readyState === 1; });
+    const looking = ws && !(ws.deserializeAttachment() || {}).hidden;
+    const uid = /^u\d+$/.test(d.nudged) ? +d.nudged.slice(1) : null;
+    if (!looking && uid && this.env.ACCOUNTS) {
+      const host = d.lobby.find((x) => x.id === d.owner);
+      this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'They\u2019re waiting on you', body: `Everyone else has coined in at ${host ? host.nm + '\u2019s' : 'the'} table. Tap to insert your coin.`, url: '/league-night-beta/?join=' + d.code, tag: 'rdy-' + d.code }).catch(() => {});
+      d.pushed = (d.pushed || 0) + 1;
+    }
+    this.changed();
+  }
+
   presence() {
     const d = this.d;
     const owner = d.lobby.find((x) => x.id === d.owner);
@@ -398,9 +462,16 @@ export class Room extends DurableObject {
       const online = this.onlineIds();
       const lob = d.lobby.filter((x) => d.slow || online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm, off: !online.has(x.id) }));
       if (d.pub) this.pub(lob.length ? { host: (owner || lob[0]).nm, names: lob.map((x) => x.nm), humans: lob.length, bots: d.bots } : null);
+      if (d.rdy) { // ready-up lobbies: coin status per seat, the host's lineup, and who the table is waiting on
+        const rd = new Map(d.lobby.map((x) => [x.id, !!x.ready]));
+        lob.forEach((x) => { x.rd = rd.get(x.id) ? 1 : 0; });
+        base.rdy = 1; base.lu = d.lu || { nm: 3, ms: [] }; base.pop = d.popN || 0; base.chg = d.chgUntil ? Math.max(0, d.chgUntil - Date.now()) : 0;
+        base.wait = d.wait ? { id: d.wait.id, in: Math.max(0, d.wait.since + this.nudgeMs() - Date.now()) } : null;
+        base.nudge = d.nudged || null;
+      }
       return Object.assign(base, { lob, bots: d.bots, st: null });
     }
-    return Object.assign(base, { lob: null, st: null, v: d.v, sn: d.sn || 0, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
+    return Object.assign(base, { lob: null, st: null, v: d.v, sn: d.sn || 0, againReq: d.againReq || null, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
   }
 
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
@@ -492,6 +563,7 @@ export class Room extends DurableObject {
   async alarm() {
     await this.ready;
     const d = this.d;
+    if (d && d.rdy && !d.S && d.wait) { this.rdyNudge(); return; }
     if (!d || !d.slow || !d.S || !d.due || d.S.phase !== 'play') return;
     const now = Date.now();
     if (now < d.due - 1000) { // the one-hour reminder
@@ -514,5 +586,4 @@ export class Room extends DurableObject {
   }
 }
 
-const RISKY = new Set(['flip', 'drain', 'end']);
 const PCOL = ['#7cc4c8', '#e7b84a', '#b9a3ff', '#f0847a'];
