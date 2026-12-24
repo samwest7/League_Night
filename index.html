@@ -72,6 +72,36 @@ body[data-era=modern] .bsc.on{background:rgba(255,255,255,.1);border-color:rgba(
 .pc .n{font:700 20px/1 'Barlow Condensed',sans-serif}
 .pc small{font-size:11.5px;color:var(--mute)}
 .pc.mb .dot{box-shadow:0 0 0 3px var(--teal)}
+.hsinv small{display:block;font-weight:500;font-size:12px;opacity:.75;margin-top:3px}
+/* end of machine: GAME OVER beat and match, then initials */
+.gob{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(12,8,6,.78);opacity:0;transition:opacity .25s;cursor:pointer;padding:20px}
+.gob.in{opacity:1}
+.gobin{width:min(340px,92vw);background:#120b08;border:3px solid #c9a227;border-radius:16px;box-shadow:0 0 0 3px #120b08,0 12px 40px rgba(0,0,0,.6),inset 0 0 30px rgba(255,140,40,.12);padding:22px 18px 14px;text-align:center;color:#ffb347;font-family:'Courier New',monospace}
+.gobt{font:900 38px/1 'Courier New',monospace;letter-spacing:4px;color:#ff9a2e;text-shadow:0 0 12px rgba(255,140,40,.7);animation:gobp 1s ease-in-out infinite alternate}
+.gobt.sm{font-size:26px;letter-spacing:6px}
+@keyframes gobp{from{opacity:.75}to{opacity:1}}
+.gobm{margin-top:10px;font:700 15px system-ui,sans-serif;color:#f3e2c0;letter-spacing:1px;text-transform:uppercase}
+.gobn b{display:inline-block;margin:10px 0 8px;font:900 54px/1 'Courier New',monospace;color:#ffd166;min-width:2.4ch;border:2px solid #5a3a14;border-radius:10px;padding:4px 10px;background:#000}
+.gobn b.land{animation:gobl .5s ease-out}
+@keyframes gobl{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.gobp{display:flex;flex-direction:column;gap:4px;margin:4px 0 6px}
+.gobr{display:grid;grid-template-columns:12px 1fr auto 64px;align-items:center;gap:8px;padding:4px 8px;border-radius:8px;font:600 15px system-ui,sans-serif;color:#f3e2c0;text-align:left}
+.gobr b{font:900 18px 'Courier New',monospace;color:#ffb347}
+.gobr em{font:800 12px system-ui,sans-serif;font-style:normal;color:#120b08;text-align:center}
+.gobr.hit{background:#ffd166;color:#120b08}.gobr.hit b{color:#120b08}.gobr.hit em{background:#c8321f;color:#fff;border-radius:6px;padding:2px 0}
+.gobc{min-height:20px;font:800 16px system-ui,sans-serif;color:#ffd166}
+.gobskip{display:block;margin-top:10px;font:500 11px system-ui,sans-serif;color:#a08a6a;letter-spacing:1px;text-transform:uppercase}
+.mstrip{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 2px;padding:6px 10px;border-radius:10px;background:#1d2340;color:#fff;font:600 13px system-ui,sans-serif}
+.mstrip .mnum{font:800 12px system-ui,sans-serif;letter-spacing:1px;color:#ffd166}.mstrip .mnum b{font:900 16px 'Courier New',monospace;margin-left:2px}
+.rmt{font-style:normal;font:800 10px system-ui,sans-serif;letter-spacing:.5px;background:#c8321f;color:#fff;border-radius:5px;padding:2px 5px;margin-left:6px}
+.inib{text-align:center}.inib p{margin:4px 0 10px}
+.inid{display:flex;justify-content:center;gap:10px;margin:6px 0 14px}
+.inid b{display:grid;place-items:center;width:58px;height:70px;background:#000;border:3px solid #5a3a14;border-radius:10px;font:900 44px/1 'Courier New',monospace;color:#ff9a2e;text-shadow:0 0 10px rgba(255,140,40,.6)}
+.inid b.on{border-color:#ffd166;animation:gobp .6s ease-in-out infinite alternate}.inid b.off{color:#5a3a14}
+.inibtn{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px;align-items:center}
+.inibtn button{height:58px;border-radius:14px;font:800 18px system-ui,sans-serif;border:3px solid #1d2340;box-shadow:0 4px 0 #1d2340}
+.inif{background:#c8321f;color:#fff}.inie{background:#ffd166;color:#1d2340}
+.inihelp{font-size:12px;opacity:.7;margin-top:10px!important}
 .hsinv{margin:8px 0;padding:8px 12px;border:2px dashed #1d2340;border-radius:12px;background:#fffaf0;font:600 14px/1.35 system-ui,sans-serif;color:#1d2340;text-align:center}.hsinv .linkb{display:block;margin:4px auto 0}
 .againreq{margin:10px 0 2px;padding:9px 12px;border:2px solid #1d2340;border-radius:12px;background:#fff4d6;font:600 14px/1.35 system-ui,sans-serif;color:#1d2340;text-align:center}
 #netpill{position:fixed;left:50%;top:calc(4px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:61;pointer-events:none}
