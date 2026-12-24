@@ -896,7 +896,7 @@ const J_LIST = {
   },
   // ---- trophies: the trophy case, pinning 3 to the profile card, a friend's view and compare, the share picture
   trophies: async (J) => {
-    const n = 7000 + (Date.now() % 1000) * 4 + ++userN * 3;
+    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
     const a = await J.player({ signIn: n, look: 'new' }), b = await J.player({ signIn: n + 1, look: 'new' });
     const post = (pg, path, body) => pg.evaluate(([u, x]) => fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), [path, body]);
     // a plays every free play machine (one over a million) and has a jackpot and a wizard on record
@@ -942,6 +942,36 @@ const J_LIST = {
     await must(g, '#mbox [data-a=trocol]', 'Collectibles for a guest');
     await g.waitForTimeout(700); await J.shot(g, 'Trophies for a guest');
   },
+  // ---- machine select: top 5 and your best on the machine's panel without a tap; History opens your scores
+  'machine-top5': async (J) => {
+    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
+    const o = await J.player({ signIn: n, look: 'new' }), pg = await J.player({ signIn: n + 1, look: 'new' });
+    const post = (p, sc) => p.evaluate((x) => fetch('/api/results', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: 'pmt5', r: { kind: 'machine', mode: 'solo', machine: 'Space Cowboy II', score: x, place: 1, players: 1 } }) }), sc);
+    await post(o, 61); await post(pg, 47);
+    await pg.evaluate(() => localStorage.setItem('ln_hist', JSON.stringify({ 'Space Cowboy II': [{ s: 47, pl: 1, n: 1, m: 'solo', t: Date.now() }] })));
+    await pg.reload(); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(800);
+    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach=cowboy2]'); await must(pg, '.c-msel .wt5', 'the top 5 on the machine panel');
+    await pg.waitForFunction(() => document.querySelectorAll('.c-msel .wt5 .t5r:not(.ph)').length >= 2, null, { timeout: 8000 }).catch(() => { throw new Error('the machine panel does not show the top 5 rows'); });
+    const best = await pg.$eval('.c-msel .wt5me b', (e) => e.textContent);
+    if (!/\d/.test(best)) throw new Error('Your best is missing on the machine panel: ' + best);
+    await pg.evaluate(() => document.querySelector('.c-msel .wt5').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300);
+    await J.shot(pg, 'Machine panel: top 5 and your best');
+    await tap(pg, '.c-msel [data-h=mhist]'); await must(pg, '#mbox [data-a=mbtab][data-k=mine].on', 'History opens Your scores');
+    await pg.waitForTimeout(600); await J.shot(pg, 'History from the machine panel');
+    await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(300);
+    // the classic look's bar wall shows it too
+    const c = await J.player({ signIn: n + 2 });
+    await tap(c, '[data-h=play]'); await c.waitForTimeout(300); await tap(c, '[data-h=pickm]'); await must(c, '.barwall', 'the bar wall');
+    await must(c, '.bwinfo .wt5', 'the top 5 on the bar wall');
+    await c.waitForFunction(() => document.querySelector('.bwinfo .wt5 .t5r:not(.ph), .bwinfo .wt5 .t5m'), null, { timeout: 8000 }).catch(() => {});
+    await c.evaluate(() => document.querySelector('.bwinfo .wt5').scrollIntoView({ block: 'center' })); await c.waitForTimeout(300);
+    await J.shot(c, 'Bar wall: top 5 and your best');
+    // a guest: the board, and your best from this phone
+    const g = await J.player({ look: 'new' });
+    await tap(g, '[data-h=cmachines]'); await tap(g, '[data-cmach=cowboy2]'); await must(g, '.c-msel .wt5 .wt5me', 'Your best for a guest');
+    await g.waitForTimeout(1200); await g.evaluate(() => document.querySelector('.c-msel .wt5').scrollIntoView({ block: 'center' })); await g.waitForTimeout(300);
+    await J.shot(g, 'Machine panel for a guest');
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -955,7 +985,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'trophies'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'trophies', 'machine-top5'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

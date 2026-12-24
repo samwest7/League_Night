@@ -6,6 +6,7 @@ import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {ED2} from '../engine/originals2.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
+import {initWallTop5,wallTop5Html} from './walltop5.js'; // top 5 and your best on the machine panels
 import {initTrophies,trophyModal,trophyClick,trophyProfileHtml,trophyEntryHtml,openCase} from './trophies.js'; // trophy case, pins, friend compare
 import {emOn,applyEm,setEm,emHomeHtml,emOpening,EM_CSS,BETA as BETA_C,TOUR_ON} from './em/em.js';
 const EM=emOn();if(EM){applyEm();const st=document.createElement('style');st.textContent=EM_CSS;document.head.appendChild(st)}
@@ -1715,6 +1716,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;showHome('main')})}}
  else if(a==='iostip'){SET.iosTipOff=true;saveSet();showHome('main')}
  else if(a==='mboard'){openBoard(b.dataset.k);return}
+ else if(a==='mhist'){openBoard(b.dataset.k);ui.mbTab='mine';showModal();return} // History on a machine panel: the board's Your scores tab
  else if(a==='mbtab'){ui.mbTab=b.dataset.k;showModal();return}
  else if(a==='leaders'){ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard').then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};showModal()})}
  else if(a==='collection')openCollection();
@@ -1853,6 +1855,7 @@ const MYCOL=store.get('ln_col',{});
 const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
 function openCollection(){ui.ms=null;ui.modal='collection';showModal();if(ACCT.signedIn)fetch('/api/me/stats',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.ms=j;(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL);if(ui.modal==='collection')showModal()}).catch(()=>{})}
 // trophies (src/ui/trophies.js)
+initWallTop5({esc,PF,site:SITE,signedIn:()=>ACCT.signedIn,devId,hist:histAll,trophy:TROPHY});
 initTrophies({esc,PF,ACCT,ui,showModal,toast,acctPost,col:()=>MYCOL,site:SITE,openProfile,openCollection,shareToast,inClaude:IN_CLAUDE});
 const colVis=()=>COLLECTIBLES.filter(c=>!c.tour||tourOn()||store.get('ln_tb',false)||MYCOL[c.k]);
 function gotCollectibles(keys){const fresh=keys.filter(k=>colInfo(k)&&!MYCOL[k]);if(!fresh.length)return;fresh.forEach(k=>MYCOL[k]=Date.now());store.set('ln_col',MYCOL);
@@ -2423,8 +2426,7 @@ function wallInfo(e,mode){if(!e)return '';const ERAS={em:'Electromechanical',ss:
  if(mode==='cpick')act=`<button class="hb pri" data-h="cpickput" data-k="${esc(e.key)}">Put in slot ${(ui.cSlot|0)+1}</button>`;
  if(mode==='cplay')act=mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:`<button class="hb pri" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`;
  if(mode==='pick'){const inL=(ui.lineup||[]).includes(e.key);act=`<button class="hb pri" data-h="lineadd" data-k="${esc(e.key)}" ${inL||(ui.lineup||[]).length>=3?'disabled':''}>${inL?'In tonight\u2019s lineup':'Add to tonight\u2019s lineup'}</button>`}
- const hb=(histAll()[bName(e.def)]||[]).reduce((b,x)=>Math.max(b,x.s),0);
- return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}<button class="linkb mbl hsbtn" data-h="mboard" data-k="${esc(bName(e.def))}">${TROPHY}<span>High scores${hb?`<small>your best ${PF(hb,e.name)}</small>`:''}</span></button>${e.ed?`<button class="linkb mbc hsbtn ghost" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:''}`}
+ return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}${wallTop5Html(bName(e.def),e.name)}${e.ed?`<button class="linkb mbc hsbtn ghost" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:''}`}
 // Keep the machine nearest the middle lit, like walking along the wall
 function initWalls(){document.querySelectorAll('.barwall').forEach(w=>{if(w._init)return;w._init=1;const row=w.querySelector('.bwrow'),id=w.dataset.wall,mode=w.dataset.mode;const list=WALL_LISTS[id]?WALL_LISTS[id]():[];
   const pick=()=>{const r=row.getBoundingClientRect(),mid=r.left+r.width/2;let best=0,bd=1e9;row.querySelectorAll('.bwcab').forEach((b,i)=>{const br=b.getBoundingClientRect(),d=Math.abs(br.left+br.width/2-mid);if(d<bd){bd=d;best=i}});
