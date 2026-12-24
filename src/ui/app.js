@@ -1692,7 +1692,7 @@ function beatStart(){const old=$('gobeat');if(old)old.remove();(ui.beatT||[]).fo
  ui.beatT.push(setTimeout(beatEnd,t1+1300+1500))}
 // ---- initials, set once per account, entered like a real machine: flippers change the letter, the middle button enters
 const INI_L='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-function iniNeeded(){return SITE&&ACCT.signedIn&&ACCT.user&&!ACCT.user.initials&&!ui.iniAsked&&localHumans().length>0}
+function iniNeeded(){return SITE&&ACCT.signedIn&&ACCT.user&&!ACCT.user.initials&&!ui.iniAsked&&!S.daily&&!S.tutGame&&localHumans().length>0} // not after a daily or weekly run or the tutorial game: those don't go on machine boards
 function iniOpen(edit){ui.iniAsked=1;ui.ini={l:[0],i:0,edit:!!edit};ui.modal='initials';if(edit)showModal();else render()}
 function iniHtml3(){const v=ui.ini;return [0,1,2].map(i=>`<b class="${i===v.i?'on':''}${i>v.i?' off':''}">${i<=v.i?INI_L[v.l[i]||0]:'_'}</b>`).join('')}
 function initialsHtml(){if(!ui.ini)ui.ini={l:[0],i:0};return{k:'initials',h:`<div class="bh">Enter your initials</div><div class="bb inib">

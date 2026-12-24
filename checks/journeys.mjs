@@ -180,7 +180,7 @@ const J_LIST = {
   },
   'match-initials': async (J) => {
     // a signed-in player finishes a machine: GAME OVER, the match (fixed to land on them), initials with flipper buttons, a credit, initials on the board
-    const pg = await J.player({ signIn: 1000 + (Date.now() % 50000) * 2 + ++userN }); // a fresh account even on a reused test server
+    const pg = await J.player({ signIn: 1000 + (Date.now() % 1900) * 2 + ++userN }); // a fresh account even on a reused test server
     await pg.evaluate(() => { window.__keepIni = 1; });
     await tap(pg, '[data-h=play]'); await pg.waitForTimeout(300);
     await tap(pg, '[data-h=startbots]'); await pg.waitForTimeout(800);
@@ -373,7 +373,7 @@ const J_LIST = {
   // ---- the new menus (beta build): Tonight -> pick a machine -> coin -> press start
   'match-em': async (J) => {
     // the new look: GAME OVER, the match, initials on score reels, the board, then initials and credits on the profile
-    const pg = await J.player({ beta: true, signIn: 3000 + (Date.now() % 50000) * 2 + ++userN });
+    const pg = await J.player({ beta: true, signIn: 5000 + (Date.now() % 1900) * 2 + ++userN });
     await pg.evaluate(() => { window.__keepIni = 1; });
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
@@ -389,8 +389,8 @@ const J_LIST = {
     await tap(pg, '#mbox [data-a=inie]');
     for (let i = 0; i < 4; i++) await tap(pg, '#mbox [data-a=inil]');   // A -> W
     await tap(pg, '#mbox [data-a=inie]');
+    await pg.waitForTimeout(900); await J.shot(pg, 'Initials (new look)');
     await pg.keyboard.press('s');
-    await J.shot(pg, 'Initials (new look)');
     await pg.waitForFunction(() => document.querySelector('#mbox .mstrip'), null, { timeout: 8000 }).catch(() => { throw new Error('the results never showed the match'); });
     await J.shot(pg, 'Results with the match (new look)');
     await pg.evaluate(() => { const L = window.__ln; L.SET.speed = 'normal'; L.ui.beatDone = null; L.ui.beatKey = null; L.ui.modal = null; L.render(); });
@@ -405,7 +405,9 @@ const J_LIST = {
     await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again');
     await tap(pg, '[data-h=cprofile]'); await must(pg, '.c-acct', 'the profile');
     const txt = await pg.evaluate(() => document.querySelector('.c-panel').textContent);
-    if (!/Initials: JWS/.test(txt) || !/1 credit\b/.test(txt)) throw new Error('the profile does not show initials JWS and 1 credit: ' + txt.slice(0, 120));
+    const st = await pg.evaluate(() => fetch('/api/me/stats', { credentials: 'same-origin' }).then((r) => r.json()));
+    const games = (st.machines || []).reduce((n, m) => n + m.n, 0);
+    if (!/Initials: JWS/.test(txt) || !/\u00b7 1 credit(?!s)/.test(txt) || games !== 1) throw new Error(`the profile should show initials JWS and 1 credit from 1 game: ${txt.slice(0, 120)} (games recorded: ${games})`);
     await J.shot(pg, 'Profile: initials and credits');
   },
   'tonight-em': async (J) => {
