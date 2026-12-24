@@ -110,7 +110,7 @@ body.lk-em #lane{background:var(--cream);border:3px solid var(--ink);border-radi
 body.lk-em .lanehead{color:var(--ink)}
 body.lk-em .lanehead b,body.lk-em #lanelab{font:400 16px 'Alfa Slab One',serif;color:var(--ivory);text-shadow:0 2px 0 var(--ink)}
 body.lk-em[data-era="em"] .lanehead b,body.lk-em[data-era="ss"] .lanehead b{color:var(--ink);text-shadow:none}
-body.lk-em #bonusPill,body.lk-em .bonus{background:var(--ink);color:var(--ivory);border:2px solid var(--chrome)}
+body.lk-em #bonusPill,body.lk-em .bonus{background:var(--ink);color:var(--ivory);border:2px solid var(--chrome)}body.lk-em .bonus.atmax{border-color:#e8a33d;box-shadow:0 0 0 2px rgba(232,163,61,.35)}body.lk-em .bonus.atmax small{color:#ffcf6e}
 
 /* Flip and End ball */
 body.lk-em .actions .big{border:3px solid var(--ink);border-radius:30px;box-shadow:0 4px 0 var(--ink);font:700 24px/24px Jost,sans-serif;transition:transform .06s,box-shadow .06s}
