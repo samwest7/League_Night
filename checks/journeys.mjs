@@ -524,6 +524,82 @@ const J_LIST = {
     const hand = await pg.evaluate(() => window.__ln.S.players.flatMap((p) => p.hand).concat(window.__ln.S.lane || []));
     if (!hand.length) throw new Error('no cards dealt on Chalk It Up');
   },
+  // ---- v0.48: a reworked original in free play, its EM-style score reels spinning with blank leading drums, and the classic board
+  'reels-em': async (J) => {
+    const pg = await J.player({ look: 'new' });
+    await must(pg, '.c-play', 'the new home screen');
+    await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=kraken2]', 'the reworked Kraken Cruise');
+    if (await pg.$('[data-cmach="o:Kraken Cruise"]')) throw new Error('the classic Kraken Cruise is listed twice');
+    await tap(pg, '[data-cmach=kraken2]'); await must(pg, '.linkb.mbc', 'the Classic board link');
+    await tap(pg, '.linkb.mbc'); await pg.waitForFunction(() => /CLASSIC/.test(document.querySelector('#mbox .bh')?.textContent || ''), null, { timeout: 6000 });
+    await J.shot(pg, 'Kraken Cruise: the classic board');
+    await tap(pg, '#mbox [data-a=close]');
+    await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-coinbar', 'Tonight with Kraken Cruise');
+    await tap(pg, '[data-h=ccoin]'); await tap(pg, '[data-h=cgo]');
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    const ed = await pg.evaluate(() => ({ n: window.__ln.S.cm.name, ed: window.__ln.S.cm.ed }));
+    if (ed.n !== 'Kraken Cruise' || ed.ed !== 2) throw new Error('free play started ' + JSON.stringify(ed));
+    await pg.evaluate(() => { const S = window.__ln.S; if (S.tut) S.tut = null; });
+    await must(pg, '#players .emreel .emr-d', 'spinning score reels');
+    const blank = await pg.evaluate(() => document.querySelectorAll('#players .bsc[data-pl="0"] .emreel .emr-blank').length);
+    if (blank < 5) throw new Error('only ' + blank + ' blank leading drums on a zero score');
+    await pg.evaluate(() => { const L = window.__ln; L.S.players[0].ms += 23.25; L.render(); });
+    await pg.waitForTimeout(220); await J.shot(pg, 'Score reels mid-spin');
+    await pg.waitForFunction(() => { const r = document.querySelector('#players .bsc[data-pl="0"] .emreel'); return r && /^[0-9,]+ points$/.test(r.getAttribute('aria-label') || '') && !document.querySelector('#players .bsc[data-pl="0"] .emr-blur'); }, null, { timeout: 8000 });
+    await pg.waitForTimeout(1500);
+    const shown = await pg.evaluate(() => { const r = document.querySelector('#players .bsc[data-pl="0"] .emreel'); return [...r.querySelectorAll('.emr-d')].map((d) => d.classList.contains('emr-blank') ? '' : (d.querySelector('.emr-s').style.transform.match(/-?[0-9.]+px,0/) || ['0'])[0]).length; });
+    const want = await pg.evaluate(() => (document.querySelector('#players .bsc[data-pl="0"] .emreel').getAttribute('aria-label')));
+    await J.shot(pg, 'Score reels landed: ' + want);
+    if (!/^23[2-4],[0-9]{3} points$/.test(want)) throw new Error('the reels landed on ' + want); // 23.25 units = 232,500 plus the low 'dust' digits
+  },
+  // ---- bonus collect: Corner Pocket Collect banks the ball bonus on the spot (test build, where the newest machines are open)
+  'collect-em': async (J) => {
+    const pg = await J.player({ beta: true });
+    await must(pg, '.c-play', 'the new home screen');
+    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '[data-h=cplaym]', 'Play this machine');
+    await tap(pg, '[data-h=cplaym]'); await tap(pg, '[data-h=ccoin]'); await tap(pg, '[data-h=cgo]');
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && !window.__ln.S.players[window.__ln.S.cur].bot, null, { timeout: 8000 });
+    await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; if (S.tut) S.tut = null; p.hand = ['SC', 'TL']; S.lane = ['LO', 'RO']; S.laneV = [2, 3]; S.kept = 0; S.mult = 1; S.flips = 2; S.takes = 0; S.anyTime = true; L.render(); });
+    await must(pg, '.tb.cl', 'the COLLECT BONUS tag');
+    const before = await pg.evaluate(() => window.__ln.S.players[window.__ln.S.cur].ms);
+    await pg.evaluate(() => window.__ln.act('obj', 'cp'));
+    await pg.waitForFunction(() => window.__ln.S.pot === 0, null, { timeout: 6000 });
+    await pg.waitForTimeout(900);
+    const after = await pg.evaluate(() => window.__ln.S.players[window.__ln.S.cur].ms);
+    if (after - before < 5) throw new Error(`the collect added ${after - before} units, not the 5-unit bonus`);
+    await J.shot(pg, 'Bonus collected');
+  },
+  // ---- locked newest machines: a plain player sees padlocks; the admin's switch and a tester link open them
+  'testers-em': async (J) => {
+    const n = 3000 + (Date.now() % 1000) * 4 + ++userN * 2;
+    const ad = await J.player({ signIn: 1, look: 'new' }); // the admin (account 1 on a fresh test server)
+    const pg = await J.player({ signIn: n, look: 'new' });
+    await must(pg, '.c-play', 'the new home screen');
+    await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=chalkitup] .c-lock', 'a padlock on Chalk It Up');
+    await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '.c-lockmsg', 'Unlock in the City Tour');
+    if (await pg.$('[data-h=cplaym]')) throw new Error('a locked machine can still be started');
+    await J.shot(pg, 'Locked machines for a player');
+    const uid = await pg.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.user.id));
+    // the admin switches this player on
+    const res = await ad.evaluate((id) => fetch('/api/admin/tester', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'add', val: String(id) }) }).then((r) => r.json()), uid);
+    if (!res.ok) throw new Error('admin could not add a tester: ' + JSON.stringify(res));
+    const code = await ad.evaluate(() => fetch('/api/admin/tester', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'newcode' }) }).then((r) => r.json()).then((j) => j.code));
+    await ad.goto('http://flippergames.ca/admin'); await must(ad, '#tst [data-tnew]', 'the Testers panel');
+    await ad.evaluate(() => document.getElementById('tst').scrollIntoView()); await J.shot(ad, 'Admin: testers and tester links');
+    await pg.reload(); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(1500);
+    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '[data-h=cplaym]', 'Play this machine for a tester');
+    await J.shot(pg, 'Tester: the machines are open');
+    // a friend signs in with the tester link
+    const fr = await J.player({ signIn: n + 1, look: 'new' });
+    await fr.goto('http://flippergames.ca/league-night/?tester=' + code); await fr.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await fr.waitForFunction(() => { try { return !localStorage.getItem('ln_tester') || localStorage.getItem('ln_tester') === '\"\"'; } catch (e) { return false; } }, null, { timeout: 8000 }).catch(() => {});
+    await fr.waitForTimeout(1500);
+    const t = await fr.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => !!(j.user && j.user.tester)));
+    if (!t) throw new Error('the tester link did not turn on tester access');
+    await tap(fr, '[data-h=cmachines]'); await must(fr, '[data-cmach=sable]', 'Sable Stampede');
+    if (await fr.$('[data-cmach=sable] .c-lock')) throw new Error('Sable Stampede still locked after the tester link');
+    await J.shot(fr, 'Friend with the tester link');
+  },
   // ---- the end-ball pop-up stays open: shoot several objectives from it, then end the ball (Sam's playtest note)
   'endball-em': async (J) => {
     const pg = await J.player({ beta: true });
@@ -716,7 +792,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'logo-em'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'logo-em', 'reels-em', 'collect-em', 'testers-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);
