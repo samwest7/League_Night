@@ -105,7 +105,7 @@ export class Room extends DurableObject {
       const me = this.d.lobby.find((x) => x.id === att.id); if (!me) return;
       me.ready = !!m.on; this.rdyTick(); return this.changed();
     }
-    if (m.t === 'lineup' && this.d.rdy && !this.d.S && att.id === this.d.owner) { // the host's picks, shown to everyone; changing them pops the coins out
+    if (m.t === 'lineup' && this.d.rdy && !this.d.S && att.id === this.d.owner) { // the host's picks, shown to everyone; a change keeps coins in but opens a short coin-return window
       const nm = [1, 3, 5].includes(m.nm) ? m.nm : 3, ms = (Array.isArray(m.ms) ? m.ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < 64).slice(0, nm);
       const bots = Number.isInteger(m.bots) ? Math.max(0, Math.min(3, m.bots)) : this.d.bots;
       const lu = this.d.lu || { nm: 3, ms: [] }, same = lu.nm === nm && JSON.stringify(lu.ms) === JSON.stringify(ms) && this.d.bots === bots;
@@ -187,6 +187,7 @@ export class Room extends DurableObject {
     const nb = Math.max(0, Math.min(Number.isInteger(bots) ? bots : d.bots, MAX_PLAYERS - lob.length));
     if (lob.length + nb < 2) return;
     if (d.rdy && lob.some((x) => !x.ready)) { this.rdyTick(); return; } // ready-up: not until every person has coined in
+    if (d.rdy && d.chgUntil && Date.now() < d.chgUntil) return; // the lineup just changed: give people their moment to back out
     if (d.rdy && d.lu) { nm = d.lu.nm; ms = d.lu.ms; }
     const players = lob.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true })));
     this.withGame(() => {
@@ -417,10 +418,12 @@ export class Room extends DurableObject {
 
   // ---- ready-up: coins in, coins out, and a nudge for the last one
   nudgeMs() { const n = +this.env.NUDGE_MS; return n > 0 ? n : NUDGE_MS; }
-  popCoins() {
+  chgMs() { const n = +this.env.CHG_MS; return n > 0 ? n : 4000; }
+  popCoins() { // Sam: coins stay in when the host changes the lineup; everyone gets a few seconds to press coin return, and start waits for that
     const d = this.d; if (!d.lobby.some((x) => x.ready)) return;
-    for (const x of d.lobby) x.ready = false;
-    d.popN = (d.popN || 0) + 1; this.rdyTick();
+    d.popN = (d.popN || 0) + 1; d.chgUntil = Date.now() + this.chgMs();
+    clearTimeout(this.chgT); this.chgT = setTimeout(() => { this.chgT = null; this.changed(); }, this.chgMs() + 50);
+    this.rdyTick();
   }
   rdyTick() {
     const d = this.d; if (!d || !d.rdy || d.S) return;
@@ -462,7 +465,7 @@ export class Room extends DurableObject {
       if (d.rdy) { // ready-up lobbies: coin status per seat, the host's lineup, and who the table is waiting on
         const rd = new Map(d.lobby.map((x) => [x.id, !!x.ready]));
         lob.forEach((x) => { x.rd = rd.get(x.id) ? 1 : 0; });
-        base.rdy = 1; base.lu = d.lu || { nm: 3, ms: [] }; base.pop = d.popN || 0;
+        base.rdy = 1; base.lu = d.lu || { nm: 3, ms: [] }; base.pop = d.popN || 0; base.chg = d.chgUntil ? Math.max(0, d.chgUntil - Date.now()) : 0;
         base.wait = d.wait ? { id: d.wait.id, in: Math.max(0, d.wait.since + this.nudgeMs() - Date.now()) } : null;
         base.nudge = d.nudged || null;
       }
