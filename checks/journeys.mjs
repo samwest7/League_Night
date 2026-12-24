@@ -246,6 +246,12 @@ const J_LIST = {
     await playUntil(pg, async (st) => st === 'over' || st === 'between', { limit: 4000 });
     await pg.waitForTimeout(1500);
     await J.shot(pg, 'After the first machine');
+    // finish the night: the results card shows each machine's score and points, never a sum of scores
+    await playUntil(pg, async (st) => st === 'over', { limit: 12000 });
+    await must(pg, '#mbox .tnight', 'the night results with each machine', 15000);
+    const cells = await pg.evaluate(() => document.querySelectorAll('#mbox .tnight tr.me td.tmc b').length);
+    if (cells < 3) throw new Error(`night results show ${cells} machine columns, not 3`);
+    await J.shot(pg, 'Night results');
   },
   challenges: async (J) => {
     const pg = await J.player({ signIn: 20 + ++userN });

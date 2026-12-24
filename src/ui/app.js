@@ -198,7 +198,7 @@ const _endMachine=E.endMachine;
 E.endMachine=function(){setTimeout(()=>{if(S.phase==='over')try{localStorage.removeItem('ln_host');localStorage.removeItem('ln_guest')}catch(e){}},0);_endMachine();
  if(solo()){const me=S.players.find(p=>!p.bot);STATS.best=Math.max(STATS.best,me.ms);
   if(S.phase==='over'){STATS.nights++;const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];if(!w.bot)STATS.wins++}saveStats()}
- if(S.tour&&S.tour.city){S.players.forEach(p=>{p.tt=(p.tt||0)+p.ms;p.ttPts=(p.ttPts||0)+Math.round(p.ms*4)/4*unitOf(S.cm)});if(S.phase==='over')tourRecord()}
+ if(S.tour&&S.tour.city){S.players.forEach(p=>{p.tt=(p.tt||0)+p.ms;p.mres=p.mres||[];const had=p.mres.reduce((a,x)=>a+x.lp,0);p.mres.push({ms:p.ms,u:unitOf(S.cm),lp:p.lp-had})});if(S.phase==='over')tourRecord()}
  if(S.phase==='over')store.set('ln_save',null)};
 const _takeRow=E.takeRow,_takeDeck=E.takeDeck;
 E.takeRow=function(p,i){const r=_takeRow(p,i);if(r&&!p.bot)snd('take');return r};
@@ -2329,14 +2329,16 @@ function tourHard(){const old=tourGet();if(!confirm('Start a new tour in hard mo
 function confettiHtml(){const cols=['#ffd166','#ef476f','#06d6a0','#7cc4c8','#b9a3ff','#f08a3c'];let h='';for(let i=0;i<34;i++)h+=`<i style="left:${(i*29)%100}%;background:${cols[i%6]};animation-delay:${((i*7)%20)/10}s;animation-duration:${2.2+(i%5)*.35}s;transform:rotate(${i*37}deg)"></i>`;return `<div class="confetti">${h}</div>`}
 function tourOverModal(){const T=S.tour;if(!T.rec)tourRecord();if(/^cs/.test(T.kind||''))return csOverModal(T);const k=T.city,c=tCity(k),s=tourCityS(k);
  if(T.kind==='night'){const n=(T.night||0)+1,ms=(T.ms||[]).map(tourMachine).filter(Boolean);
-  const res=S.players.map(p=>({p,key:p.bot?rivalKey(p.name):'you'})).sort((a,b)=>b.p.lp-a.p.lp||(b.p.tt||0)-(a.p.tt||0));
-  const rows=res.map((r,i)=>`<tr class="${r.key==='you'?'me':''}"><td>#${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.p.name)}</td><td>${r.p.ttPts!=null?Math.round(r.p.ttPts).toLocaleString('en-US'):PF(r.p.tt||r.p.ms)}</td><td>+${r.p.lp} LP</td></tr>`).join('');
+  const res=S.players.map(p=>({p,key:p.bot?rivalKey(p.name):'you'})).sort((a,b)=>b.p.lp-a.p.lp||(b.p.wins||0)-(a.p.wins||0));
+  // Sam: never add scores from different machines. Each machine's score and the league points it earned, then the night's points.
+  const nM=Math.max(ms.length,...res.map(r=>(r.p.mres||[]).length));
+  const rows=`<tr class="thd"><td></td><td></td><td></td>${Array.from({length:nM},(_,j)=>`<td class="tmc">${j+1}</td>`).join('')}<td class="tlp">Night</td></tr>`+res.map((r,i)=>`<tr class="${r.key==='you'?'me':''}"><td>#${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.p.name)}</td>${Array.from({length:nM},(_,j)=>{const x=(r.p.mres||[])[j];return `<td class="tmc">${x?`<b>+${x.lp}</b><small>${PK0(x.ms,x.u)}</small>`:'\u2013'}</td>`}).join('')}<td class="tlp"><b>${r.p.lp}</b> LP</td></tr>`).join('');
   const before=T.before||[];const tb=tourTable(k);
   const st=tb.map((r,i)=>{const b=before.indexOf(r.key),mv=b<0||b===i?'':b>i?'<i class="mvu">\u25B2</i>':'<i class="mvd">\u25BC</i>';return `<tr class="${r.key==='you'?'me':''}${i===1?' qline':''}"><td>${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.name)} ${mv}</td><td>${r.pts} LP</td></tr>`}).join('');
   const over=s.night>=c.nights,myPl=tb.findIndex(r=>r.key==='you')+1;
   const nx=over?[]:nightMachines(c,s.night).map(tourMachine);
   const msg=!over?`<p class="tnext">Next: League Night ${s.night+1} on <b>${nx.map(m=>esc(m.name)).join(', ')}</b>.</p>`:s.qual?`<div class="tqual">Season over: you finished ${ord(myPl)} and qualified! Next: the champion match against <b>${esc(RIVALS[c.champ].name)}</b>.</div>`:`<div class="tmiss">Season over: you finished ${ord(myPl)}. Only the top 2 qualify for the champion match. Replay the season to try again.</div>`;
-  return{k:'tourover'+n,h:`<div class="bh rhd"><small>${esc(c.venue.toUpperCase())} \u00b7 LEAGUE NIGHT ${n} OF ${c.nights}</small>Night ${n} results</div><div class="bb"><p class="lbnote">${ms.map(m=>esc(m.name)).join(' \u00b7 ')}</p><table class="tres"><tr class="thd"><td></td><td></td><td></td><td>Night total</td><td></td></tr>${rows}</table><div class="rsub">${esc(c.name)} season standings \u00b7 ${s.night}/${c.nights} nights \u00b7 top 2 qualify</div><table class="tres">${st}</table>${msg}
+  return{k:'tourover'+n,h:`<div class="bh rhd"><small>${esc(c.venue.toUpperCase())} \u00b7 LEAGUE NIGHT ${n} OF ${c.nights}</small>Night ${n} results</div><div class="bb"><p class="lbnote">${ms.map((m,j)=>`${j+1}. ${esc(m.name)}`).join(' \u00b7 ')}</p><table class="tres tnight">${rows}</table><div class="rsub">${esc(c.name)} season standings \u00b7 ${s.night}/${c.nights} nights \u00b7 top 2 qualify</div><table class="tres">${st}</table>${msg}
    ${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(mach().name)}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
  const ch=RIVALS[c.champ],sc=T.score||[0,0];
  if(T.win){const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];
