@@ -99,7 +99,7 @@ function allocFor(p,o){if(cur()===p)return alloc(p,o);const L=S.lane,V=S.laneV;S
 
 // ---- sound + haptics
 // League points, shown everywhere as this one label (Sam, Dec 24: "LP" confuses people). One change here.
-const PTS='pts';
+const PTS='pts';const ptsN=n=>n+' '+(n===1?'pt':PTS); // 1 pt, 2 pts
 let AC=null;
 // new look: the kit's real machine sounds (struck chimes, relay clicks, the knocker) stand in where they exist
 const EMSND={click:null,take:'draw',flip:'flip',warn:'warning',danger2:'warning',tilt:'tilt',obj:'objective',mb:'multiball',knock:'special',mult:'bonus',match:'match',tick:null,rl:'objective',saved:'bonus'};
@@ -2007,7 +2007,7 @@ async function drawShare(){const D=nightData();const em=document.body.classList.
  const rowH=D.mach.length>4?92:112,nst=Math.min(D.ranked.length,6),off=Math.max(0,Math.min(120,((H-190)-(562+D.mach.length*rowH+40+Math.ceil(nst/3)*70))/2));
  const ord=['1st','2nd','3rd','4th','5th','6th'][D.place-1]||D.place+'th';
  F(400,D.place===1?96:104,C.head);T(D.place===1?'WON THE NIGHT':ord.toUpperCase()+' PLACE',W/2,410+off,D.place===1?C.hi:C.ink);
- F(700,44,C.body);T(fit(D.me.name,W-260)+'  \u00b7  '+D.me.lp+' '+PTS+'  \u00b7  '+D.me.wins+' win'+(D.me.wins===1?'':'s'),W/2,474+off,C.sub);
+ F(700,44,C.body);T(fit(D.me.name,W-260)+'  \u00b7  '+ptsN(D.me.lp)+'  \u00b7  '+D.me.wins+' win'+(D.me.wins===1?'':'s'),W/2,474+off,C.sub);
  let y=540+off;F(700,26,C.body);T('MACHINE BY MACHINE',110,y,C.sub,'left');T('SCORE \u00b7 '+PTS.toUpperCase(),970,y,C.sub,'right');y+=22;
  D.mach.forEach(m=>{BG=C.row;rr(100,y,880,rowH-14,18);g.fillStyle=C.row;g.fill();if(em){g.lineWidth=4;g.strokeStyle=C.ink;g.stroke()}
   const cy=y+(rowH-14)/2;if(m.pl){rr(122,cy-30,60,60,30);const pb=m.pl===1?C.gold:(em?C.card:'#57392f');g.fillStyle=pb;g.fill();if(em){g.lineWidth=3;g.strokeStyle=C.ink;g.stroke()}F(400,30,C.head);BG=pb;T(String(m.pl),152,cy+11,m.pl===1&&!em?'#1a0b08':C.ink)}
@@ -2020,7 +2020,7 @@ async function drawShare(){const D=nightData();const em=document.body.classList.
  const st=D.ranked.slice(0,6),cw=880/Math.min(st.length,3),rows=Math.ceil(st.length/3);
  st.forEach((p,i)=>{const col=i%3,row=Math.floor(i/3),x=100+col*cw,yy=y+row*70;const me=p===D.me;
   rr(x+4,yy,cw-8,58,14);BG=me?C.gold:C.row;g.fillStyle=BG;g.fill();if(em){g.lineWidth=3;g.strokeStyle=C.ink;g.stroke()}
-  F(700,28,C.body);const tc=me?(em?C.ink:'#1a0b08'):C.ink;T(fit((i+1)+'. '+p.name,cw-120),x+22,yy+39,tc,'left');T(p.lp+' '+PTS,x+cw-22,yy+39,tc,'right')});
+  F(700,28,C.body);const tc=me?(em?C.ink:'#1a0b08'):C.ink;T(fit((i+1)+'. '+p.name,cw-120),x+22,yy+39,tc,'left');T(ptsN(p.lp),x+cw-22,yy+39,tc,'right')});
  BG=C.card;// footer: the brand and where to play
  F(400,em?40:34,C.head);T('flippergames.ca/league-night',W/2,H-110,em?C.hi:C.gold);
  F(600,26,C.body);T('A pinball league in a deck of cards',W/2,H-72,C.sub);
@@ -2405,7 +2405,7 @@ function pickHtml(){const L=ui.lineup||(ui.lineup=[]);const list=freePlayList();
   ${list.length<=4?'<p class="lbnote">Win cities on the City Tour (Test bench) to put their machines on this wall.</p>':''}</div>`}
 function fbContext(){const me=S.players&&S.players.find(p=>!p.bot);const t=store.get('ln_tour',null);
  return{v:APP_V,where:ui.fbWhere||($('home').hidden?(S.phase==='over'?'game over':'in game'):'home'),mode:S.players?gameMode()+(S.tour?' \u00b7 tour':''):'',machine:S.cm?S.cm.name:'',machines:(S.mnames||[]).join(', '),
-  score:me?PF(me.tt||me.ms)+' \u00b7 '+me.lp+' '+PTS:'',place:me&&S.phase==='over'?String(1+[...S.players].sort((a,b)=>b.lp-a.lp).indexOf(me)):'',
+  score:me?PF(me.tt||me.ms)+' \u00b7 '+ptsN(me.lp):'',place:me&&S.phase==='over'?String(1+[...S.players].sort((a,b)=>b.lp-a.lp).indexOf(me)):'',
   tour:t&&t.fmt===2?Object.keys(t.c||{}).filter(k=>t.c[k].won).length+'/4 cities'+(t.hard?' hard':''):'',tut:SET.tutDone?'tutorial done':'in tutorial',w:innerWidth+'x'+innerHeight}}
 function fbSend(){const f=ui.fb;if(!f)return;const txt=(($('fbtext')||{}).value||f.text||'').trim();
  const done=ok=>{if(ok){track('fb',{r:f.rating,cat:f.cat});ui.fb=null;ui.modal=null;render();if(!$('home').hidden)showModal();toast('Thanks! Sam reads every one.')}else toast('Couldn\u2019t send right now. Try again in a bit.')};
