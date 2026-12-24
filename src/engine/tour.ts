@@ -12,19 +12,21 @@ const deck = (cards: Record<string, number>, warn: Record<string, number>) => ({
 
 export const TOUR_MACHINES: any[] = [
   // ------------------------------------------------------------------ Halifax
-  { key: 'ferry', name: 'Harbour Ferry', era: 'em', year: 1968, city: 'hfx', col: '#5fb3c9',
+  { key: 'ferry', name: 'Harbour Ferry', era: 'em', year: 1968, city: 'hfx', bmax: 10, col: '#5fb3c9',
     blurb: 'Gentle 1960s add-a-ball game about the oldest saltwater ferry crossing. Spell FERRY to light the Special.',
     deck: deck({ TL: 7, ST: 8, SC: 7, PB: 8, SP: 7, DT: 7, NU: 4, RL: 3, LZ: 1 }, { PB: 1, SP: 1, DT: 1 }),
     obj: [
-      { id: 'm1', n: 'Top Lanes A-B-C', bx: 1, r: ['TL', 'TL', 'TL'], p: 3 },
-      { id: 'el', n: 'Drop the Nets', r: ['DT', 'DT', 'DT'], p: 3, el: 1 },
+      { id: 'm1', n: 'Top Lanes A-B-C', bx: 1, r: ['TL', 'TL', 'TL'], p: 3 },              // rollovers light 2× bonus
+      { id: 'el', n: 'Drop the Nets', r: ['DT', 'DT', 'DT'], p: 3, el: 1 },               // drop bank lights the saucer for an extra ball
       { id: 'eb', n: 'Collect extra ball', r: ['SC'], p: 3, eb: 1, after: 'el' },
-      { id: 'f1', n: 'F-E-R', r: ['ST', 'ST', 'ST'], p: 4 },
+      { id: 'f1', n: 'F-E-R', r: ['ST', 'ST', 'ST'], p: 4 },                              // standups spell FERRY
       { id: 'f2', n: 'R-Y', r: ['ST', 'ST', 'TL'], p: 5, after: 'f1', skill: 1 },
       { id: 'dk', n: 'Dock the Ferry', r: ['SC', 'PB', 'SP'], p: 4 },
+      { id: 'cb', n: 'Purser Collects', rep: 1, collect: 1, r: ['SC', 'TL', 'PB'], p: 1 },      // saucer collects the bonus ladder (max 10,000) so it can build again
       { id: 'r1', n: 'Ring the Bell', rep: 1, r: ['SP', 'PB'], p: 2 },
       { id: 'r2', n: 'Harbour Lights', rep: 1, r: ['PB', 'PB', 'DT'], p: 2 },
-      { id: 'wz', n: 'Ferry Special', r: ['SC', 'TL', 'ST', 'PB', 'DT'], p: 25, needs: ['f2', 'dk', 'el', 'm1'] }] },
+      { id: 'wz', n: 'Ferry Special', r: ['SC', 'TL', 'ST', 'PB', 'DT'], p: 25, needs: ['f2', 'dk', 'el', 'm1'] }
+    ] },
   { key: 'citadel', name: 'Citadel Noon Gun', era: 'dmd', year: 1991, city: 'hfx', col: '#ff5a4e',
     blurb: 'Early dot matrix fortress game. Wind the clock and fire the noon gun before it goes quiet.',
     deck: deck({ LO: 5, RO: 5, LR: 6, TL: 4, ST: 4, DT: 6, SC: 5, PB: 4, BT: 5, NU: 4, RL: 3, LZ: 1 }, { PB: 2, LO: 1, RO: 1 }),
@@ -76,21 +78,23 @@ export const TOUR_MACHINES: any[] = [
       { id: 'r1', n: 'Harbour Traffic', rep: 1, r: ['LO', 'SP', 'PB'], p: 2, lightHu: 'hu' },
       { id: 'wz', n: 'Fastest Fleet', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'SC'], p: 80, needs: ['sj', 'sj2', 't2', 'v2', 's2', 'h2', 'k2'] }] },
   // ------------------------------------------------------------------ Moncton
-  { key: 'rail', name: 'Hub City Rail', era: 'em', year: 1972, city: 'mct', col: '#e0a64a',
-    blurb: 'Railway-yard EM. Follow the timetable stop by stop for the Express Line special.',
+  { key: 'rail', name: 'Hub City Rail', era: 'em', year: 1972, city: 'mct', bmax: 12, col: '#e0a64a',
+    blurb: 'Railway-yard EM from 1972. Run the old line from Moncton to Halifax station by station, couple the cars for an extra ball, and the Express Line Special.',
     deck: deck({ SC: 7, ST: 8, TL: 7, PB: 8, DT: 8, SP: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 1, DT: 1, SP: 1 }),
     obj: [
-      { id: 't1', n: 'Depart the station', r: ['SC'], p: 2 },
-      { id: 't2', n: 'Mile post', r: ['ST', 'ST'], p: 3, after: 't1' },
-      { id: 't3', n: 'Junction', r: ['TL', 'TL', 'DT'], p: 5, after: 't2' },
-      { id: 't4', n: 'Arrive on Time', r: ['SC', 'ST', 'TL', 'DT'], p: 8, after: 't3' },
-      { id: 'm1', n: 'Whistle Stop', bx: 1, r: ['PB', 'PB', 'SP'], p: 6, skill: 1 },
-      { id: 'x3', n: 'Full Steam', bx: 3, after: 'm1', r: ['PB', 'PB', 'SP', 'SC'], p: 4 },
-      { id: 'el', n: 'Light extra ball', r: ['DT', 'DT'], p: 2, el: 1 },
-      { id: 'eb', n: 'Collect extra ball', r: ['ST', 'SC', 'TL'], p: 3, eb: 1, after: 'el' },
+      // the timetable: each station on the old line, saucer = the platform, standups = mile posts
+      { id: 't1', n: 'Depart Moncton', r: ['SC'], p: 2 },
+      { id: 't2', n: 'Shediac Spur', after: 't1', r: ['ST', 'ST'], p: 3 },
+      { id: 't3', n: 'Sackville Marsh', after: 't2', r: ['TL', 'TL', 'DT'], p: 5 },
+      { id: 't4', n: 'Arrive Halifax', after: 't3', r: ['SC', 'ST', 'TL', 'DT'], p: 8 },
+      { id: 'm1', n: 'Whistle Stop 2×', bx: 1, skill: 1, r: ['PB', 'PB', 'SP'], p: 6 },  // EM: 2× is the only multiplier
+      { id: 'cp', n: 'Couple the Cars', el: 1, r: ['DT', 'DT', 'DT'], p: 4 },           // drop bank lights the extra ball
+      { id: 'eb', n: 'Collect extra ball', after: 'cp', eb: 1, r: ['SC', 'TL'], p: 3 },
+      { id: 'fc', n: 'Freight Collect', rep: 1, collect: 1, r: ['SC', 'TL', 'DT'], p: 1 },     // saucer collects the bonus (max 12,000)
       { id: 'r1', n: 'Crossing Bell', rep: 1, r: ['PB', 'SP', 'TL'], p: 2 },
-      { id: 'r2', n: 'Coal Tender', rep: 1, r: ['DT', 'ST', 'SC'], p: 2 },
-      { id: 'wz', n: 'Express Line Special', r: ['SC', 'TL', 'ST', 'DT', 'PB'], p: 25, needs: ['t4', 'm1'] }] },
+      { id: 'r2', n: 'Coal Tender', rep: 1, r: ['ST', 'PB', 'SP'], p: 2 },
+      { id: 'wz', n: 'Express Line Special', r: ['SC', 'TL', 'ST', 'DT', 'PB'], p: 25, needs: ['t4', 'm1'] }
+    ] },
   { key: 'hill', name: 'Magnetic Hill', era: 'dmd', year: 1995, city: 'mct', col: '#b46bff',
     blurb: '90s dot-matrix game where the ball rolls uphill. Climb the magnet ladder to multiball.',
     deck: deck({ LO: 5, RO: 5, LR: 5, RR: 4, SC: 5, SP: 5, MG: 5, CB: 4, PB: 5, NU: 5, RL: 3, LZ: 1 }, { PB: 2, SP: 1, MG: 1, LO: 1 }),
@@ -125,21 +129,23 @@ export const TOUR_MACHINES: any[] = [
       { id: 'r2', n: 'Draft Pass', rep: 1, r: ['TY', 'UF', 'LO'], p: 2 },
       { id: 'wz', n: 'Checkered Flag', r: ['LO', 'LR', 'RR', 'RO'], p: 55, needs: ['mb', 'm1', 'm2'] }] },
   // ------------------------------------------------------------------ Saint John
-  { key: 'steps', name: 'Uptown Steps', era: 'em', year: 1966, city: 'sj', col: '#d9534f',
-    blurb: 'Steep-hill EM. Every step up costs one more shot than the last.',
+  { key: 'steps', name: 'Uptown Steps', era: 'em', year: 1966, city: 'sj', bmax: 12, col: '#d9534f',
+    blurb: 'Steep-hill EM from 1966. Climb Saint John from Market Slip to Fort Howe; every step up costs one more shot than the last.',
     deck: deck({ TL: 8, ST: 8, SC: 7, PB: 7, DT: 7, SP: 7, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }),
     obj: [
-      { id: 's1', n: 'First step', r: ['ST'], p: 2 },
-      { id: 's2', n: 'Second step', r: ['ST', 'TL'], p: 4, after: 's1' },
-      { id: 's3', n: 'Third step', r: ['ST', 'TL', 'SC'], p: 6, after: 's2' },
-      { id: 's4', n: 'Top of the Hill', r: ['ST', 'TL', 'SC', 'DT'], p: 10, after: 's3' },
-      { id: 'm1', n: 'Double Bonus', bx: 1, r: ['TL', 'TL', 'TL'], p: 4 },
-      { id: 'm2', n: 'Brick Row', r: ['PB', 'PB', 'SP'], p: 6, skill: 1 },
-      { id: 'el', n: 'Light extra ball', r: ['DT', 'DT', 'SC'], p: 2, el: 1 },
-      { id: 'eb', n: 'Collect extra ball', r: ['TL', 'ST'], p: 3, eb: 1, after: 'el' },
-      { id: 'r1', n: 'Corner Store', rep: 1, r: ['PB', 'SP', 'TL'], p: 2, collect: 2 },
+      // the climb up King Street: each step needs one more shot
+      { id: 's1', n: 'Market Slip', r: ['ST'], p: 2 },
+      { id: 's2', n: 'King Street', after: 's1', r: ['ST', 'TL'], p: 4 },
+      { id: 's3', n: 'King Square', after: 's2', r: ['ST', 'TL', 'SC'], p: 6 },
+      { id: 's4', n: 'Fort Howe Lookout', after: 's3', r: ['ST', 'TL', 'SC', 'DT'], p: 10 },
+      { id: 'm1', n: 'Double Bonus', bx: 1, r: ['TL', 'TL', 'TL'], p: 4 },            // A-B-C rollovers
+      { id: 'm2', n: 'City Market', skill: 1, r: ['PB', 'PB', 'SP'], p: 6 },
+      { id: 'el', n: 'Light extra ball', el: 1, r: ['DT', 'DT', 'SC'], p: 2 },
+      { id: 'eb', n: 'Collect extra ball', after: 'el', eb: 1, r: ['TL', 'ST'], p: 3 },
+      { id: 'r1', n: 'Corner Store Collect', rep: 1, collect: 1, r: ['PB', 'SP', 'TL'], p: 2 }, // collects the bonus (max 12,000)
       { id: 'r2', n: 'Brick Sidewalk', rep: 1, r: ['DT', 'ST', 'SC'], p: 2 },
-      { id: 'wz', n: 'Hilltop Special', r: ['SC', 'TL', 'ST', 'PB'], p: 28, needs: ['s4', 'm1', 'm2'] }] },
+      { id: 'wz', n: 'Hilltop Special', r: ['SC', 'TL', 'ST', 'PB', 'DT'], p: 28, needs: ['s4', 'm1', 'm2'] }
+    ] },
   { key: 'fog', name: 'Fog City', era: 'dmd', year: 1997, city: 'sj', col: '#9fb4c7',
     blurb: 'Brutal 90s harbour game. Shots hide in the fog until you flip them, and the pops bite.',
     deck: deck({ LO: 4, RO: 5, LR: 5, RR: 5, SC: 5, DT: 5, PB: 5, SP: 5, CB: 4, NU: 5, RL: 3, LZ: 1 }, { PB: 2, SP: 1, LO: 1, RO: 1, DT: 1 }),
@@ -174,35 +180,39 @@ export const TOUR_MACHINES: any[] = [
       { id: 'r2', n: 'Dock Crew', rep: 1, r: ['RO', 'TY', 'SC'], p: 2 },
       { id: 'wz', n: 'Full Manifest', r: ['LO', 'LR', 'RR', 'RO', 'TY'], p: 60, needs: ['mb', 'sj', 'm2'] }] },
   // ------------------------------------------------------------------ Fredericton (Flippins)
-  { key: 'bridge', name: 'Covered Bridge', era: 'em', year: 1964, city: 'fct', col: '#c98a4b',
-    blurb: 'Country-road EM from 1964. Cross the bridge three times and beat the toll booth.',
+  { key: 'bridge', name: 'Covered Bridge', era: 'em', year: 1964, city: 'fct', bmax: 15, col: '#c98a4b',
+    blurb: "Country-road EM from 1964. Cross the world's longest covered bridge, pay the toll to collect your bonus, and win the Special.",
     deck: deck({ TL: 8, ST: 8, SC: 8, PB: 7, SP: 7, DT: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }),
     obj: [
-      { id: 'm1', n: 'Cross the Bridge', r: ['ST', 'ST', 'ST'], p: 6 },
-      { id: 'm2', n: 'Hay Wagon', bx: 1, r: ['TL', 'TL', 'SC'], p: 5 },
-      { id: 'm3', n: 'Barn Dance', r: ['PB', 'PB', 'SP'], p: 6, skill: 1 },
-      { id: 'hu', n: 'Toll Booth', hurry: 3, r: ['SC', 'ST'], p: 8 },
-      { id: 'el', n: 'Light extra ball', r: ['DT', 'DT', 'TL'], p: 2, el: 1 },
-      { id: 'eb', n: 'Collect extra ball', r: ['SC', 'SP'], p: 3, eb: 1, after: 'el' },
+      { id: 'm1', n: 'Hartland Crossing', r: ['ST', 'ST', 'ST'], p: 6 },               // standups = the bridge spans
+      { id: 'm2', n: 'Hay Wagon 2×', bx: 1, r: ['TL', 'TL', 'SC'], p: 5 },
+      { id: 'm3', n: 'Barn Dance', skill: 1, r: ['PB', 'PB', 'SP'], p: 6 },
+      { id: 'kb', n: 'Kissing Bridge', r: ['SC', 'ST', 'PB'], p: 7 },                         // what locals called covered bridges
+      { id: 'pt', n: 'Pay the Toll', rep: 1, collect: 1, r: ['SC', 'SP', 'TL'], p: 1 },          // saucer collects the bonus (max 15,000)
+      { id: 'el', n: 'Light extra ball', el: 1, r: ['DT', 'DT', 'TL'], p: 2 },
+      { id: 'eb', n: 'Collect extra ball', after: 'el', eb: 1, r: ['SC', 'SP'], p: 3 },
       { id: 'r1', n: 'Hay Bales', rep: 1, r: ['PB', 'DT', 'TL'], p: 2 },
-      { id: 'r2', n: 'River Ferry', rep: 1, r: ['SP', 'ST', 'SC'], p: 2 },
-      { id: 'wz', n: 'Longest Bridge Special', r: ['SC', 'TL', 'ST', 'PB', 'DT'], p: 30, needs: ['m1', 'm2', 'm3'] }] },
-  { key: 'garrison', name: 'Garrison Guard', era: 'ss', year: 1980, city: 'fct', col: '#ff4040',
-    blurb: 'Early solid-state redcoat game. Alternate sides for the changing of the guard.',
+      { id: 'r2', n: 'Saint John River', rep: 1, r: ['SP', 'ST', 'SC'], p: 2 },
+      { id: 'wz', n: 'Longest Bridge Special', r: ['SC', 'TL', 'ST', 'PB', 'DT'], p: 30, needs: ['m1', 'm2', 'm3', 'kb'] }
+    ] },
+  { key: 'garrison', name: 'Garrison Guard', era: 'ss', year: 1980, city: 'fct', bmax: 15, col: '#ff4040',
+    blurb: 'Early solid-state redcoat game from 1980. Muster the guard for Parade Multiball, alternate sides for the changing of the guard, and fire the twenty-one gun salute.',
     deck: deck({ LO: 6, RO: 6, ST: 6, BT: 4, DT: 7, SC: 5, PB: 5, TL: 5, NU: 4, RL: 3, LZ: 1 }, { PB: 2, LO: 1, RO: 1, BT: 1 }),
     obj: [
-      { id: 'm1', n: 'Changing of the Guard', r: ['LO', 'RO', 'LO', 'RO'], p: 8, skill: 1 },
+      { id: 'm1', n: 'Changing of the Guard', skill: 1, r: ['LO', 'RO', 'LO', 'RO'], p: 8 }, // alternate orbits, like the sentries swapping posts
       { id: 'm2', n: 'Long Watch', ot: 1, r: ['ST', 'ST', 'SC'], p: 4 },
-      { id: 'l1', n: 'Muster the guard', r: ['DT', 'SC'], p: 3 },
-      { id: 'mb', n: 'Parade Multiball', r: ['SC', 'BT', 'TL'], p: 5, after: 'l1', mb: 1 },
-      { id: 'jp', n: 'Parade jackpot', r: ['LO', 'RO'], p: 10, jp: 1 },
-      { id: 'm3', n: 'Cannon Salute', bx: 1, r: ['DT', 'DT', 'BT'], p: 6 },
-      { id: 'x3', n: 'Twenty-One Guns', bx: 3, after: 'm3', r: ['DT', 'DT', 'BT', 'SC'], p: 4 },
+      { id: 'l1', n: 'Muster the Guard', r: ['DT', 'DT', 'SC'], p: 3 },                 // drop bank = the ranks
+      { id: 'l2', n: 'Fall In', after: 'l1', r: ['BT', 'TL'], p: 4 },
+      { id: 'mb', n: 'Parade Multiball', after: 'l2', mb: 1, r: ['SC', 'BT', 'TL'], p: 6 },
+      { id: 'jp', n: 'Parade Jackpot', jp: 1, r: ['LO', 'RO'], p: 10 },
+      { id: 'm3', n: 'Cannon Salute 2×', bx: 1, r: ['DT', 'DT', 'BT'], p: 6 },
+      { id: 'x3', n: 'Twenty-One Guns 3×', bx: 3, after: 'm3', r: ['DT', 'DT', 'BT', 'SC'], p: 4 },
       { id: 'rc', n: 'Sentry Duty', race: 1, r: ['ST', 'TL', 'ST', 'TL'], p: 12 },
       { id: 'kb', n: 'Light kickback', pw: 'kb', r: ['LO', 'ST'], p: 1 },
-      { id: 'r1', n: 'Sentry Box', rep: 1, r: ['PB', 'TL', 'ST'], p: 2 },
-      { id: 'r2', n: 'Drum Roll', rep: 1, r: ['BT', 'DT', 'SC'], p: 2 },
-      { id: 'wz', n: 'Full Parade', r: ['LO', 'RO', 'BT', 'SC'], p: 50, needs: ['m1', 'mb', 'm3'] }] },
+      { id: 'sc', n: 'Sentry Box Collect', rep: 1, collect: 1, r: ['SC', 'TL', 'ST'], p: 1 },  // collects the bonus (max 150K)
+      { id: 'r1', n: 'Drum Roll', rep: 1, r: ['BT', 'PB', 'TL'], p: 2 },
+      { id: 'os', n: 'Officers\' Square Review', r: ['LO', 'RO', 'BT', 'SC'], p: 18 }  // solid state: no wizard mode, a big award instead
+    ] },
   { key: 'fiddle', name: 'Fiddlehead Frenzy', era: 'modern', year: 2022, city: 'fct', col: '#62c462',
     blurb: 'Balanced modern game: lots of small modes, no single best route. Forage in the video mode.',
     deck: deck({ LO: 5, RO: 5, LR: 5, RR: 5, SC: 4, UF: 5, TY: 5, SP: 3, PB: 3, DT: 4, NU: 5, RL: 2, LZ: 1 }, { PB: 2, SP: 1, LO: 1, RO: 1, TY: 1 }),
@@ -241,7 +251,7 @@ export const TOUR_MACHINES: any[] = [
       { id: 'wz', n: 'Headliner Set', r: ['LO', 'LR', 'RR', 'RO'], p: 55, needs: ['mb', 'm1', 'm2'] }] },
   // Built from the real-machine study (parody names, original wording). Playable from Machines on the beta; no city yet.
   {
-  key: 'chalkitup', name: 'Chalk It Up', era: 'ss', year: 1981, home: 'flippins' /* Sam, Dec 23: lives at Flippins in Fredericton (World 3) */, col: '#2f8f5b',
+  key: 'chalkitup', name: 'Chalk It Up', era: 'ss', year: 1981, bmax: 10 /* bonus max 100K; Corner Pocket collects it */, home: 'flippins' /* Sam, Dec 23: lives at Flippins in Fredericton (World 3) */, col: '#2f8f5b',
   blurb: 'Early solid-state pool hall. Clear the rack, sink the eight, spell POCKET. The rack carries over between balls.',
   // 52 cards: drops lead like the real 7-bank; no ramps, no orbits except the left loop; no multiball.
   deck: deck(
@@ -267,7 +277,7 @@ export const TOUR_MACHINES: any[] = [
     { id: 'bk', n: 'Bank Shot', r: ['BT', 'IL', 'IL'], p: 5 },                           // 50k (or special): a hard backhand
     { id: 'cp', n: 'Corner Pocket Collect', rep: 1, r: ['SC', 'TL'], p: 3, collect: 1 },             // ball returns to the A-B lanes
     // The Special. Completing it resets the modes for another round (tour rule) = racking up again.
-    { id: 'wz', n: 'Run the Table', r: ['DT', 'DT', 'SC'], p: 16, needs: ['k4'] }] },
+    { id: 'wz', n: 'Run the Table', r: ['DT', 'DT', 'DT', 'SC'], p: 16, needs: ['k4'] } /* one more drop: bots stopped wasting cards on early collects, which had been holding the Special down */] },
   {
   key: 'fundyfin', name: 'Fundy Fin', era: 'modern', year: 2024, home: 'saintjohn' /* Sam, Dec 23: lives in Saint John, on the Bay of Fundy (World 3) */, col: '#1f6f9e',
   blurb: 'Something big came in with the tide. Chum the water, harpoon barrels to the fin, close the beaches and win three multiballs before the showdown.',
