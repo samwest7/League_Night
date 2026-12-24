@@ -43,7 +43,7 @@ export function wallTop5Html(mn, name) {
   return `<div class="t5 wt5" data-wt5="${X.esc(mn)}" data-nm="${X.esc(name)}">${inner(mn, name)}</div>`;
 }
 
-// the same backglass-style board as after a machine, in both looks
+// the same backglass-style board as after a machine
 const CSS = `
 .wt5{margin:10px 0 4px}.wt5 .t5r.ph{opacity:.35}
 .wt5 .wt5me{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:6px 8px 2px;border-top:1px dashed #3a2a18;text-align:left}

@@ -1,26 +1,13 @@
-// The new look. Since v0.47 it is the main game's look; the classic look is one switch away in Settings.
-// ?look=em turns the new look on, ?look=off (or the switch) turns on the classic look.
+// The game's look (the EM-era kit: cream paper, ink, teal). Since v0.54 it is the only look; the classic look retired.
 import kitCss from './kit/league-night.css?inline';
 import themeCss from './theme.css?inline';
 import './bundle.js';
-import { HOME_ART } from './homeArt.js';
 import { INTRO_CSS } from './intro.js';
 import { mountPlayfield, KIT_OPEN_CSS } from './kitOpen.js';
 import { audioCtx, audioOut, withAudio, kitMixer } from '../audio.js';
 
-const KEY = 'ln_look';
-// the beta build (/league-night-beta/) and previews: always the new look, City Tour unlocked
-export const BETA = !!(import.meta.env && import.meta.env.VITE_LOOK === 'em');
+// the test build (/league-night-beta/): City Tour unlocked
 export const TOUR_ON = !!(import.meta.env && import.meta.env.VITE_TOUR === '1');
-export function emOn() {
-  try {
-    const m = /[?&#]look=(em|off)\b/.exec(location.search + location.hash);
-    if (m) localStorage.setItem(KEY, m[1] === 'em' ? 'em' : 'classic');
-    if (BETA) return true;
-    return localStorage.getItem(KEY) !== 'classic';
-  } catch (e) { return true; }
-}
-export function setEm(on) { try { localStorage.setItem(KEY, on ? 'em' : 'classic'); } catch (e) {} }
 
 let applied = false;
 export function applyEm() {
@@ -145,31 +132,6 @@ document.addEventListener('pointerdown', (e) => {
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => document.addEventListener(n, () => clearTimeout(holdT)));
 export function emSound(name) { if (!sndOn() || !window.LeagueNightOpening) return; withAudio((c) => { const k = kitMixer(), ev = window.LeagueNightOpening.game[name]; if (k && ev) k.run(ev, c.currentTime + 0.03); }); }
-
-const B = (label, h, kind, extra) => `<button type="button" class="ln-btn${kind ? ' ln-btn--' + kind : ''} em-b" data-h="${h}"${extra || ''}>${label}</button>`;
-
-// Main menu in the new look. `x` carries the bits the game already knows how to draw.
-export function emHomeHtml(x) {
-  const resume = x.resume ? `<button type="button" class="em-resume" data-h="${x.resume.h}">
-      <svg width="52" height="36" viewBox="-54 -1 108 68" aria-hidden="true"><rect x="-52" y="0" width="104" height="66" fill="#8fd0cc" stroke="#c9ced6" stroke-width="4"/><path d="M-50 44 q8 -7 17 0 t17 0 t17 0 t17 0 t17 0 t15 0 V64 H-50 Z" fill="#17777a"/><path d="M-28 30 H28 L22 44 H-22 Z" fill="#c8321f" stroke="#1d2340" stroke-width="2"/><rect x="-16" y="20" width="32" height="10" fill="#f3b530" stroke="#1d2340" stroke-width="2"/><rect x="-4" y="9" width="8" height="11" fill="#c8321f" stroke="#1d2340" stroke-width="2"/></svg>
-      <span><b>${x.resume.t}</b>${x.resume.s}</span></button>${x.resume.discard ? `<button type="button" class="em-link" data-h="${x.resume.discard}">Discard it</button>` : ''}` : '';
-  return `<div class="em-home">
-  <div class="em-hero" aria-hidden="true"><div class="em-art">${HOME_ART}</div></div>
-  <h1 class="em-sr">League Night</h1>
-  <div class="em-paper"><div class="em-stack">
-    ${resume}
-    ${B('Play', 'play', '', ' style="height:60px;border-radius:30px;font-size:25px"')}
-    ${B('City Tour', 'testbench', 'gold', ' style="height:50px;border-radius:25px;font-size:20px"')}
-    <div class="em-row">${x.daily ? B('Challenges' + (x.streak ? ` <span class="em-badge">${x.streak}</span>` : ''), 'daily', 'cream') : ''}${x.site ? B('Friends' + (x.friendBadge ? ` <span class="em-badge">${x.friendBadge}</span>` : ''), 'friends', 'cream') : ''}</div>
-    ${x.site ? `<div class="em-row">${B('Leagues', 'leagues', 'cream')}${B('Trophies', 'collection', 'cream')}</div>` : ''}
-    <div class="em-row">${B('How to play', 'rules', 'cream')}${B('Settings', 'more', 'cream')}</div>
-    <div class="em-row em-small">${x.site ? B('Leaderboard', 'leaders', 'cream') : ''}${B('Send feedback', 'fbhome', 'cream')}</div>
-    ${x.extra || ''}
-    <p class="em-foot">Beta, version ${x.ver}. <button type="button" class="em-lnk" data-h="changes">What\u2019s new</button></p>
-    <p class="em-foot em-foot2">New look beta. ${BETA ? (location.hostname.endsWith('flippergames.ca') ? '<a class="em-lnk" href="/league-night/">Open the main game</a>' : '') : '<button type="button" class="em-lnk" data-h="emoff">Back to the old look</button>'}</p>
-  </div></div>
-  <div class="em-rail l"></div><div class="em-rail r"></div></div>`;
-}
 
 // Styles for the parts of the new look that live in the game, not in the kit.
 export const EM_CSS = INTRO_CSS + KIT_OPEN_CSS + `

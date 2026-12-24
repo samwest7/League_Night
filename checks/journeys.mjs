@@ -470,6 +470,29 @@ const J_LIST = {
     await pg.waitForTimeout(1500);
     await J.shot(pg, 'Main game table: palette B cards and objectives');
   },
+  // ---- v0.54: the classic look retired. Someone who had it on gets the new look, a one-time note with a feedback button,
+  // and no Look switch anywhere; an old ?look=off link is tidied away too
+  'look-retired': async (J) => {
+    const pg = await J.player({ before: { ln_look: 'classic' } });
+    await must(pg, '.coltoast.lookgone', 'the classic look retired note', 6000);
+    const st = await pg.evaluate(() => ({ em: document.body.classList.contains('lk-em'), look: localStorage.getItem('ln_look'), txt: document.querySelector('.coltoast.lookgone').textContent }));
+    if (!st.em || st.look !== null) throw new Error('the old classic look setting was not cleared: ' + JSON.stringify(st));
+    if (!/classic look has retired/i.test(st.txt) || !/Tell Sam what you miss/.test(st.txt)) throw new Error('the note says: ' + st.txt);
+    await pg.waitForTimeout(500); await J.shot(pg, 'The classic look retired: one-time note');
+    await tap(pg, '.coltoast.lookgone .lg-fb'); await must(pg, '#mbox .fbb', 'Send feedback from the note');
+    await J.shot(pg, 'Feedback from the note');
+    await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(300);
+    await pg.reload(); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-home'), null, { timeout: 15000 }); await pg.waitForTimeout(2000);
+    if (await pg.$('.coltoast.lookgone')) throw new Error('the note showed a second time');
+    if (await pg.$('[data-h=emoff]')) throw new Error('the home screen still links to the classic look');
+    await tap(pg, '[data-h=cprofile]'); await pg.waitForTimeout(400); await tap(pg, '[data-h=settings]'); await must(pg, '#mbox [data-sp]', 'Settings');
+    if (await pg.$('#mbox [data-look]')) throw new Error('Settings still has the Look switch');
+    await pg.waitForTimeout(600); await J.shot(pg, 'Settings: no Look switch');
+    await pg.goto('http://flippergames.ca' + pg._path + '?look=off&from=chk'); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-home'), null, { timeout: 15000 });
+    await must(pg, '.coltoast.lookgone', 'the note for an old ?look=off link', 6000);
+    const q = await pg.evaluate(() => location.search);
+    if (q !== '?from=chk') throw new Error('the old look link was not tidied: ' + q);
+  },
   'tonight-em': async (J) => {
     const pg = await J.player({ beta: true });
     await must(pg, '.c-play', 'the new home screen');
@@ -1081,8 +1104,7 @@ const J_LIST = {
     await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.NET.slow, null, { timeout: 10000 });
     await J.shot(pg, 'Take-your-time lobby');
-    // the new look's lobby has no Close this lobby button yet: send the close the old button sent
-    await pg.evaluate(() => window.__ln.NET.room.cmd({ t: 'close' }));
+    if (!(await tap(pg, '[data-h=lobclose]'))) throw new Error('no Close this lobby button in a take-your-time lobby');
     await pg.waitForFunction(() => !window.__ln.NET.mode, null, { timeout: 10000 });
     const list = await pg.evaluate(() => fetch('/api/slow', { credentials: 'same-origin' }).then((r) => r.json()));
     if ((list.games || []).some((g) => g.phase === 'lobby')) throw new Error('the closed lobby is still in Your games');
@@ -1180,7 +1202,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

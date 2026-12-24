@@ -33,7 +33,6 @@ body.lk-em .playcard .pcl span{font:500 14px Jost,sans-serif;color:var(--ink)}
 body.lk-em .linkb{color:var(--ivory);text-decoration:underline;font:600 15px Jost,sans-serif;background:none;border:0}
 body.lk-em .foot{color:var(--ivory);opacity:.9}
 body.lk-em .namein{background:var(--paper);border:3px solid var(--ink);border-radius:14px;color:var(--ink);font:600 17px Jost,sans-serif;min-height:50px}
-body.lk-em .betab{background:none;border:0;color:var(--ivory);font:600 13px Jost,sans-serif}
 /* panels and lists that menu screens draw */
 body.lk-em #home .box,body.lk-em #home .livebox,body.lk-em #home .slowr,body.lk-em #home .frow,body.lk-em #home .rrow,body.lk-em #home .colc,body.lk-em #home .dycard{
   background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:none}
@@ -391,3 +390,7 @@ body.lk-em #hand .cardx.justdrawn{animation:emjust 1.3s ease-out}
 body.lk-em #mbox .lzopt small,body.lk-em #mbox.res .lzopt small{opacity:1!important}
 body.lk-em #mbox .lzopt.save small,body.lk-em #mbox.res .lzopt.save small{color:#efe7d4!important}
 body.lk-em #mbox .lzopt.tilt small,body.lk-em #mbox.res .lzopt.tilt small{color:#ffd6cf!important}
+/* v0.54: the one-time note that the classic look retired, with a feedback button */
+body.lk-em .coltoast.lookgone{width:min(380px,calc(100vw - 16px));border-radius:18px;padding:8px}
+body.lk-em .coltoast.lookgone span{flex:1;min-width:0}
+body.lk-em .coltoast .lg-fb{margin-left:4px;border:0;border-radius:999px;padding:8px 12px;background:#e8b84a;color:#1d2340;font:700 13px Jost,sans-serif;white-space:nowrap;cursor:pointer;flex:none}

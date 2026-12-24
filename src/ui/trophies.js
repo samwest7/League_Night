@@ -120,21 +120,18 @@ export function trophyClick(a, b) {
 // ---- share picture (1080x1350, like Share my night): the 3 pinned trophies, the name and a couple of numbers
 export async function drawTrophyShare(T, stats) {
   T = T || X.ui.tro; stats = stats || {};
-  const em = document.body.classList.contains('lk-em');
-  try { await Promise.race([Promise.all((em ? ['400 60px "Alfa Slab One"', '400 60px Yellowtail', '700 40px Jost', '600 30px Jost'] : ['400 60px Bungee', '700 40px Barlow']).map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+  try { await Promise.race([Promise.all(['400 60px "Alfa Slab One"', '400 60px Yellowtail', '700 40px Jost', '600 30px Jost'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const C = em ? { bg: '#1d2340', card: '#f6ecd6', ink: '#1d2340', sub: '#4a4f6a', hi: '#b3261e', gold: '#e8b84a', row: '#fffaf0', brand: 'Yellowtail', head: '"Alfa Slab One"', body: 'Jost' }
-    : { bg: '#1c0f0c', card: '#2e1814', ink: '#fff3d6', sub: '#d9c7b2', hi: '#ffd77a', gold: '#e7b84a', row: '#3b221d', brand: 'Bungee', head: 'Bungee', body: 'Barlow' };
+  const C = { bg: '#1d2340', card: '#f6ecd6', ink: '#1d2340', sub: '#4a4f6a', hi: '#b3261e', gold: '#e8b84a', row: '#fffaf0', brand: 'Yellowtail', head: '"Alfa Slab One"', body: 'Jost' };
   const F = (wt, sz, fam) => (g.font = `${wt} ${sz}px ${fam},system-ui,sans-serif`);
   const T_ = (t, x, y, col, al) => { g.fillStyle = col; g.textAlign = al || 'center'; g.fillText(t, x, y); };
   const fit = (t, max) => { t = String(t); while (t.length > 3 && g.measureText(t).width > max) t = t.slice(0, -2) + '\u2026'; return t; };
   const fitF = (t, max, wt, sz, min, fam) => { for (; sz > min; sz -= 2) { F(wt, sz, fam); if (g.measureText(t).width <= max) return t; } F(wt, min, fam); return fit(t, max); }; // shrink before cutting
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
   g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
-  g.save(); g.translate(W / 2, 250); for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.fillStyle = i % 2 ? (em ? '#262d52' : '#24130f') : C.bg; g.beginPath(); g.moveTo(0, 0); g.lineTo(-90, -1400); g.lineTo(90, -1400); g.fill(); } g.restore();
-  rr(50, 50, W - 100, H - 100, 40); g.fillStyle = C.card; g.fill(); g.lineWidth = em ? 10 : 6; g.strokeStyle = em ? C.ink : C.gold; g.stroke();
-  if (em) { g.save(); rr(50, 50, W - 100, H - 100, 40); g.clip(); g.fillStyle = C.hi; g.fillRect(50, 50, W - 100, 190); g.restore(); g.fillStyle = C.ink; g.fillRect(50, 236, W - 100, 8); F(400, 124, C.brand); T_('League Night', W / 2, 175, '#fff3e0'); }
-  else { F(400, 88, C.brand); T_('LEAGUE NIGHT', W / 2, 165, C.gold); g.fillStyle = C.gold; g.fillRect(120, 205, W - 240, 4); }
+  g.save(); g.translate(W / 2, 250); for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.fillStyle = i % 2 ? '#262d52' : C.bg; g.beginPath(); g.moveTo(0, 0); g.lineTo(-90, -1400); g.lineTo(90, -1400); g.fill(); } g.restore();
+  rr(50, 50, W - 100, H - 100, 40); g.fillStyle = C.card; g.fill(); g.lineWidth = 10; g.strokeStyle = C.ink; g.stroke();
+  { g.save(); rr(50, 50, W - 100, H - 100, 40); g.clip(); g.fillStyle = C.hi; g.fillRect(50, 50, W - 100, 190); g.restore(); g.fillStyle = C.ink; g.fillRect(50, 236, W - 100, 8); F(400, 124, C.brand); T_('League Night', W / 2, 175, '#fff3e0'); }
   F(600, 34, C.body); T_('TROPHY CASE', W / 2, 300, C.sub);
   T_(fitF(T.name || 'Player', W - 220, 400, 92, 60, C.head), W / 2, 410, C.ink);
   const got = T.trophies.filter((t) => t.got), pins = (T.pins && T.pins.length ? T.pins : got.slice(0, 3).map((t) => ({ k: t.k, held: t.held }))).slice(0, 3);
@@ -148,7 +145,7 @@ export async function drawTrophyShare(T, stats) {
     // ribbon
     g.fillStyle = C.hi; g.beginPath(); g.moveTo(-60, -R - 60); g.lineTo(-20, -R + 30); g.lineTo(20, -R + 30); g.lineTo(60, -R - 60); g.closePath(); g.fill();
     const gr = g.createRadialGradient(-35, -40, 10, 0, 0, R); gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, hi); gr.addColorStop(1, lo);
-    g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fillStyle = gr; g.fill(); g.lineWidth = 8; g.strokeStyle = em ? C.ink : C.gold; g.stroke();
+    g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fillStyle = gr; g.fill(); g.lineWidth = 8; g.strokeStyle = C.ink; g.stroke();
     g.beginPath(); g.arc(0, 0, R - 22, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.25)'; g.stroke();
     F(400, t.g.length > 2 ? 70 : 104, C.head); g.textBaseline = 'middle'; T_(t.g, 0, 6, '#1d2340'); g.textBaseline = 'alphabetic';
     g.restore();
@@ -159,9 +156,9 @@ export async function drawTrophyShare(T, stats) {
   // headline numbers
   const nums = [[String(got.length), 'trophies'], ...(stats.rating ? [[String(stats.rating), 'rating']] : []), ...(stats.best ? [[stats.best, 'best score']] : [])].slice(0, 3);
   const bw = 880 / nums.length;
-  nums.forEach(([v, l], i) => { const x = 100 + i * bw; rr(x + 8, 990, bw - 16, 150, 22); g.fillStyle = C.row; g.fill(); if (em) { g.lineWidth = 4; g.strokeStyle = C.ink; g.stroke(); }
+  nums.forEach(([v, l], i) => { const x = 100 + i * bw; rr(x + 8, 990, bw - 16, 150, 22); g.fillStyle = C.row; g.fill(); g.lineWidth = 4; g.strokeStyle = C.ink; g.stroke();
     T_(fitF(v, bw - 50, 400, 60, 34, C.head), x + bw / 2, 1070, C.ink); F(700, 28, C.body); T_(l.toUpperCase(), x + bw / 2, 1114, C.sub); });
-  F(400, em ? 40 : 34, C.head); T_('flippergames.ca/league-night', W / 2, H - 110, em ? C.hi : C.gold);
+  F(400, 40, C.head); T_('flippergames.ca/league-night', W / 2, H - 110, C.hi);
   F(600, 26, C.body); T_('A pinball league in a deck of cards', W / 2, H - 72, C.sub);
   return c;
 }
