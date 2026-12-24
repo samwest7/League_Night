@@ -45,16 +45,18 @@
     // option to compare (Sam): the dry chick of a reel's ratchet advancing, instead of the solenoid's thunk
     chick(place, t) {
       if (!this.ok()) return; t = t || this.ctx.currentTime; const j = 0.92 + Math.random() * 0.16;
-      this.noise(t, 0.007, 0.26, 5200 * j, 3.5);
-      this.noise(t + 0.004, 0.01, 0.12, 2600 * j, 2.2);
-      this.osc(t, 'square', 1900 * j, 1400 * j, 0.012, 0.02);
+      this.noise(t, 0.007, 0.45, 5200 * j, 3.5); // louder so the chick-chick reads over the chimes
+      this.noise(t + 0.004, 0.01, 0.22, 2600 * j, 2.2);
+      this.osc(t, 'square', 1900 * j, 1400 * j, 0.012, 0.04);
     },
+    // ring n chimes in a row (one for a flip, a short run for objectives and multiballs)
+    ring(n, place) { if (!this.ok() || !this.chimes) return; const t0 = this.ctx.currentTime; for (let i = 0; i < n; i++) this.chime(place == null ? (i % 3) : place, t0 + i * 0.16); },
     step(place, t) { if (this.scroll) this.chick(place, t); else this.clack(place, t); },
     // EM chime box: three bars, 10s, 100s and 1000s
     chime(place, t) {
       if (!this.ok() || !this.chimes) return; t = t || this.ctx.currentTime;
       const f = [1568, 1175, 784][Math.min(2, Math.max(0, place))];
-      this.osc(t, 'sine', f, f, 1.1, 0.16); this.osc(t, 'sine', f * 2.76, f * 2.76, 0.35, 0.05); this.osc(t, 'triangle', f / 2, f / 2, 0.25, 0.03);
+      const k = this.scroll ? 0.3 : 1; this.osc(t, 'sine', f, f, 1.1, 0.16 * k); this.osc(t, 'sine', f * 2.76, f * 2.76, 0.35, 0.05 * k); this.osc(t, 'triangle', f / 2, f / 2, 0.25, 0.03 * k);
     },
     knock(t) { if (!this.ok()) return; t = t || this.ctx.currentTime; this.osc(t, 'sine', 90, 40, 0.25, 0.6); this.noise(t, 0.06, 0.4, 600, 0.7); },
     bell(t) { if (!this.ok()) return; t = t || this.ctx.currentTime; for (let i = 0; i < 4; i++) { this.osc(t + i * 0.07, 'sine', 980, 980, 0.5, 0.12); this.osc(t + i * 0.07, 'sine', 2700, 2700, 0.18, 0.04); } },
@@ -122,7 +124,7 @@
         const place = this.queue.shift();
         const n = this.queue.length, dt = n > 14 ? o.fast : n > 5 ? Math.round((o.step + o.fast) / 2) : o.step;
         this._step(place, Math.min(dt * 0.9, 120));
-        sound.step(place); if (n < 30 || place > 0) sound.chime(place);
+        sound.step(place);
         this.busy = setTimeout(() => { this.busy = null; this._pump(); }, dt);
       },
       _snap(v) {

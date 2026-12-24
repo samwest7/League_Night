@@ -244,7 +244,7 @@ function bonusCountFx(r){if(!$('home').hidden)return;const p=S.players[r.pi];if(
  if(mult>1)steps.push({ms:520,lab:'BONUS \u00d7'+mult,from:base,to:r.bonus,fmt:PK,sound:'mult',cls:'mx'});
  steps.push({ms:Math.min(900,420+r.bonus*20),lab:(p.name==='You'||(NET.mode&&p.pid===NET.myId)?'YOUR':esc(p.name).toUpperCase()+'\u2019S')+' SCORE',from:start,to:end,fmt:PF,sound:'tick',cls:'sc'});
  let i=0,raf=0,skipped=false;
- const cellS=()=>document.querySelector(`#players .bsc[data-pl="${r.pi}"] .bs`);const RL=EM&&(!mach().era||mach().era==='em')&&REELS[r.pi];if(RL){ui.bonusPi=r.pi;RL.r.setScore(pfNum(PF(start)),1,{instant:true})}const setCell=(c,v)=>{if(RL){RL.r.setScore(pfNum(v),1);return}if(EM)c.innerHTML=emScore(v);else c.textContent=v};{const c=cellS();if(c&&!RL)setCell(c,PF(start))} // keep the machine's own score display (reels) through the count
+ const cellS=()=>document.querySelector(`#players .bsc[data-pl="${r.pi}"] .bs`);const RL=EM&&(!mach().era||mach().era==='em')&&REELS[r.pi];if(RL){ui.bonusPi=r.pi;RL.ms=Infinity;RL.r.setScore(pfNum(PF(start)),1,{instant:true})}const setCell=(c,v)=>{if(RL){RL.r.setScore(pfNum(v),1);return}if(EM)c.innerHTML=emScore(v);else c.textContent=v};{const c=cellS();if(c&&!RL)setCell(c,PF(start))} // keep the machine's own score display (reels) through the count
  const show=(st,k)=>{const v=st.fmt(Math.round(st.from+(st.to-st.from)*k));bg.textContent=v;if(st.cls==='sc'){const c=cellS();if(c)setCell(c,v)}};
  const next=()=>{if(skipped||!o.isConnected)return;if(i>=steps.length){fin(500);return}
   const st=steps[i++];sm.textContent=st.lab;o.classList.toggle('mx',st.cls==='mx');o.classList.toggle('sc',st.cls==='sc');snd(st.sound);let t0=null;
@@ -975,7 +975,7 @@ function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 // repeatable objective, new look: two arrows chasing round a circle (unlike the one-way shot arrows)
 const REP_TAG='<span class="tb rp rpi" role="img" aria-label="Repeatable" title="Repeatable: shoot it as often as you like"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11a7.5 7.5 0 0 1 13-4.6"/><path d="M18.5 2.8v4h-4"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4.6"/><path d="M5.5 21.2v-4h4"/></svg></span>';
 function emScore(t){const era=S&&S.cm&&S.cm.era;if(era!=='em'&&era!=='ss'&&era)return t;const d=t.replace(/,/g,'');return '<span class="reel">'+d.split('').map(x=>'<i>'+x+'</i>').join('')+'</span>'}
-// ---- EM machines: real spinning score reels (Sam: blank leading drums, a few worn reels, chimes on every score change)
+// ---- EM machines: real spinning score reels (Sam: no blank drums, a few worn reels; one chime per score event, quieter when the reel scroll sound is on)
 const REELS={};
 const pfNum=v=>+String(v).replace(/[^0-9]/g,'')||0;
 function reelSound(){const R=window.EMReels;if(!R)return;R.sound.muted=!SET.sound;R.sound.scroll=!!SET.reelScroll;if(SET.sound){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();R.sound.enable(AC)}catch(e){}}}
@@ -987,9 +987,9 @@ function attachReels(m){
   const key=m.name+'|'+S.mi+'|'+p.name;let R=REELS[pi];
   if(!R||R.key!==key){if(R)R.r.destroy();const host=document.createElement('span');host.className='emreel';
    let h=2166136261;for(const ch of m.name+'#'+pi){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}
-   const r=EMReels.create(host,{digits:6,fixed:1,h:24,w:15,wear:h>>>0});r.setScore(pfNum(PF(p.ms)),1,{instant:true});R=REELS[pi]={host,r,key}}
+   const r=EMReels.create(host,{digits:6,fixed:1,h:24,w:15,wear:h>>>0});r.setScore(pfNum(PF(p.ms)),1,{instant:true});R=REELS[pi]={host,r,key,ms:p.ms}}
   cell.textContent='';cell.classList.remove('lg','xl');cell.appendChild(R.host);
-  if(!(ui.bonusPi===pi&&Date.now()<(ui.bonusUntil||0)))R.r.setScore(pfNum(PF(p.ms)),1)})}
+  if(!(ui.bonusPi===pi&&Date.now()<(ui.bonusUntil||0))){const d=p.ms-(R.ms||0);if(d>0&&!(SET.speed==='instant'))EMReels.sound.ring(d>=10?5:d>=2?3:1);R.ms=p.ms;R.r.setScore(pfNum(PF(p.ms)),1)}})} // Sam: one chime for a flip, a short run for objectives (3) and big scores like multiballs and jackpots (5)
 function fitScores(){document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const er=el.querySelector('.emreel');if(er){er.style.transform='';const box=el.parentElement,cs=getComputedStyle(box),max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2,w=er.getBoundingClientRect().width/ZF;if(max>30&&w>max){er.style.transform=`scale(${(max/w).toFixed(3)})`;er.style.transformOrigin='left center'}return}const box=el.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
 function againNote(){if(!NET.srv||!NET.againReq)return '';const r=NET.againReq;if(NET.lobOwner===NET.myId&&r.id!==NET.myId)return `<div class="againreq">\u{1F3B1} <b>${esc(r.nm)}</b> wants a rematch. Tap <b>Play again</b> to start one.</div>`;if(r.id===NET.myId)return '<div class="againreq">Waiting for the host to start the rematch\u2026</div>';return ''}
 function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return '';
