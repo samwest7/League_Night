@@ -117,5 +117,19 @@
   "wizardPct": 2.8,
   "multiballsPerGame": 0.17,
   "stuck": 0
+ },
+ "Chalk It Up": {
+  "era": "ss",
+  "avg": 664404,
+  "wizardPct": 3.3,
+  "multiballsPerGame": 0,
+  "stuck": 0
+ },
+ "Fundy Fin": {
+  "era": "modern",
+  "avg": 944550,
+  "wizardPct": 0,
+  "multiballsPerGame": 0.67,
+  "stuck": 0
  }
 }

@@ -11,10 +11,12 @@ const SH={
  TL:{n:'Top Lanes',s:'Top Lanes',c:'#f2cf63'},ST:{n:'Standup Targets',s:'Standups',c:'#ff8fb1'},
  KH:{n:'Kickout Hole',s:'Kickout',c:'#a98cff'},BT:{n:'Bullseye Target',s:'Bullseye',c:'#ffb13d'},
  MG:{n:'Magnet',s:'Magnet',c:'#ff6b6b'},UF:{n:'Upper Flipper',s:'Upper Flip',c:'#8fe388'},
- TY:{n:'Toy',s:'Toy',c:'#ffa35c'},SW:{n:'Subway',s:'Subway',c:'#93a6bd'}};
+ TY:{n:'Toy',s:'Toy',c:'#ffa35c'},SW:{n:'Subway',s:'Subway',c:'#93a6bd'},
+ // new cards go at the END: the wire format numbers cards by their place in this list
+ IL:{n:'Inline Drops',s:'Inline',c:'#7cc3e6'},CR:{n:'Centre Ramp',s:'C Ramp',c:'#a08cf0'}};
 const SHOTS=['LO','LR','SC','SP','CB','DT','PB','RR','RO'];
 // Kickout (KH) folded into Scoop and Subway (SW) retired, Dec 23. Both stay in SH so the wire format and old saves keep their letters; no machine deals them.
-const ORDER=[...SHOTS,'TL','ST','BT','MG','UF','TY','NU','RL','LZ'];
+const ORDER=[...SHOTS,'IL','CR','TL','ST','BT','MG','UF','TY','NU','RL','LZ'];
 const BASE_WARN={PB:2,SP:1,DT:1,LO:1,RO:1};
 const WARN: Record<string,number>={...BASE_WARN};
 const SPECIAL=['NU','LZ','RL'];

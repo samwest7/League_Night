@@ -239,6 +239,74 @@ export const TOUR_MACHINES: any[] = [
       { id: 'r1', n: 'Encore', rep: 1, r: ['SP', 'PB', 'DT'], p: 2 },
       { id: 'r2', n: 'Tip Jar', rep: 1, r: ['CB', 'SC', 'RO'], p: 2 },
       { id: 'wz', n: 'Headliner Set', r: ['LO', 'LR', 'RR', 'RO'], p: 55, needs: ['mb', 'm1', 'm2'] }] },
+  // Built from the real-machine study (parody names, original wording). Playable from Machines on the beta; no city yet.
+  {
+  key: 'chalkitup', name: 'Chalk It Up', era: 'ss', year: 1981, home: 'truro' /* not on the route yet: Truro or Flippins, Sam to decide */, col: '#2f8f5b',
+  blurb: 'Early solid-state pool hall. Clear the rack, sink the eight, spell POCKET. The rack carries over between balls.',
+  // 52 cards: drops lead like the real 7-bank; no ramps, no orbits except the left loop; no multiball.
+  deck: deck(
+    { DT: 11, TL: 5, ST: 7, PB: 5, LO: 5, IL: 5, SC: 5, BT: 3, NU: 3, RL: 2, LZ: 1 },
+    { PB: 2, DT: 1 }), // pops are wild; drop-bank shots send the ball sideways toward the outlanes
+  obj: [
+    // The rack: one chain tile. Stage progress keeps between balls, just like the real bank stays down.
+    { id: 'k1', n: 'Balls 1-2-3', r: ['DT', 'DT'], p: 1 },
+    { id: 'k2', n: 'Balls 4 to 7', after: 'k1', r: ['DT', 'DT', 'TL'], p: 2 },          // TL: A-B-C-D spots a ball
+    { id: 'k3', n: 'Sink the Eight', after: 'k2', r: ['SC', 'TL'], p: 6 },                // A-B-C-D raises the 8's value; 56k super bonus
+    { id: 'k4', n: 'Spell P-O-C-K-E-T', after: 'k3', r: ['ST', 'ST', 'ST'], p: 5 },       // 50k award, resets the rack
+    // Bonus multiplier ladder at the inline drops: one chain tile, 2x -> 5x.
+    { id: 'b2', n: '2\u00d7 Bonus', bx: 1, r: ['IL', 'PB'], p: 1 },
+    { id: 'b3', n: '3\u00d7 Bonus', bx: 3, after: 'b2', r: ['IL', 'TL'], p: 1 },
+    { id: 'b4', n: '4\u00d7 Bonus', bx: 4, after: 'b3', r: ['IL', 'IL'], p: 2 },
+    { id: 'b5', n: '5\u00d7 Bonus', bx: 5, after: 'b4', r: ['IL', 'IL', 'BT'], p: 2 },
+    // Left loop award ladder: 1, 3, 5, 7 units = 10k, 30k, 50k, 70k, then stays at 70k+.
+    { id: 'lp', n: 'Left Loop Lane', lap: 2, r: ['LO', 'TL'], p: 1 },
+    { id: 'el', n: 'Loop lights extra ball', r: ['LO', 'LO', 'TL'], p: 3, el: 1 },
+    { id: 'eb', n: 'Collect extra ball', after: 'el', r: ['LO'], p: 3, eb: 1 },          // 25k score alternative
+    { id: 'ab', n: 'A-B-C-D Lanes', rep: 1, r: ['TL', 'TL', 'PB'], p: 1 },
+    { id: 'fz', n: 'Flashing Thumpers', fz: 1, rep: 1, r: ['PB', 'PB'], p: 1 },          // grows each hit this ball
+    { id: 'bk', n: 'Bank Shot', r: ['BT', 'IL', 'IL'], p: 5 },                           // 50k (or special): a hard backhand
+    { id: 'cp', n: 'Corner Pocket Collect', rep: 1, r: ['SC', 'TL'], p: 3 },             // ball returns to the A-B lanes
+    // The Special. Completing it resets the modes for another round (tour rule) = racking up again.
+    { id: 'wz', n: 'Run the Table', r: ['DT', 'DT', 'SC'], p: 16, needs: ['k4'] }] },
+  {
+  key: 'fundyfin', name: 'Fundy Fin', era: 'modern', year: 2024, home: 'yarmouth' /* not on the route yet: Yarmouth/Digby or St. John's, Sam to decide */, col: '#1f6f9e',
+  blurb: 'Something big came in with the tide. Chum the water, harpoon barrels to the fin, close the beaches and win three multiballs before the showdown.',
+  deck: deck(
+    { LO: 5, LR: 5, CR: 5, SP: 4, RR: 5, CB: 5, TY: 5, BT: 4, ST: 5, UF: 4, PB: 1, NU: 2, RL: 1, LZ: 1 },
+    { PB: 2, SP: 1, LO: 1, UF: 1, TY: 1 }),
+  obj: [
+    // Multiball 1 row (repeatable path)
+    { id: 'l1', n: 'Chum the Water', r: ['BT', 'LR'], p: 2 },
+    { id: 'l2', n: 'Harpoon a Barrel', after: 'l1', r: ['UF', 'TY'], p: 3 },
+    { id: 'mb', n: 'Fin Sighting Multiball', after: 'l2', r: ['CR', 'LO'], p: 5, mb: 1 },
+    { id: 'jp', n: 'Jackpot', r: ['LR', 'RR'], p: 12, jp: 1 },
+    { id: 'sj', n: 'Super Jackpot', sj: 2, jp: 1, r: ['TY', 'CB'], p: 30 },
+    // Multiballs 2 and 3: one chain tile
+    { id: 'p1', n: 'Chum + Two Barrels', r: ['BT', 'TY'], p: 4 },
+    { id: 'mb2', n: 'Pursuit Multiball', after: 'p1', r: ['RR', 'LR', 'CR'], p: 6, mb: 1 },
+    { id: 'p2', n: 'Chum + Three Barrels', after: 'mb2', r: ['BT', 'UF', 'TY', 'TY'], p: 6 },
+    { id: 'mb3', n: 'Shark Cage Multiball', after: 'p2', r: ['CR', 'CB'], p: 8, mb: 1 },
+    // Five beach encounters (encounter strip): captive ball lights, beach shot starts, fin finishes
+    { id: 'm1', n: 'Midnight Swim', r: ['CB', 'LO', 'TY'], p: 8 },
+    { id: 'm2', n: 'Tidal Bore Bite', r: ['CB', 'LR', 'TY'], p: 8 },
+    { id: 'm3', n: 'Wharf Attack', lightHu: 'hu', r: ['CB', 'CR', 'TY'], p: 9 },
+    { id: 'm4', n: 'Lobster Boat Scare', r: ['CB', 'SP'], p: 8 },
+    { id: 'm5', n: 'Kayak Rescue', r: ['CB', 'RR', 'TY'], p: 9 },
+    { id: 'fw', n: 'Lighthouse Night', mini: 1, needs: ['m1', 'm2', 'm3', 'm4', 'm5'], r: ['TY'], p: 40 }, // mini-wizard
+    // Bounty hunts: chain of 3, the last is a multiball
+    { id: 'h1', n: 'Bounty: Mako', r: ['RR', 'RR', 'SP'], p: 6 },
+    { id: 'h3', n: 'Bounty: Hammerhead', after: 'h1', r: ['RR', 'LR', 'SP', 'CB'], p: 10 },
+    { id: 'h4', n: 'Bounty: Tiger Multiball', after: 'h3', r: ['RR', 'RR', 'SP', 'SP', 'TY'], p: 12, mb: 1 },
+    // Swimmers -> hurry-up
+    { id: 'rs', n: 'Rescue Swimmers', rep: 1, skill: 1, lightHu: 'hu', r: ['ST', 'ST'], p: 2 },
+    { id: 'hu', n: 'Close the Beach', rep: 1, hup: { from: 25, drop: 3, flips: 6 }, r: ['CR'], p: 25 },
+    // Quickshots -> extra ball
+    { id: 'el', n: 'Two Quickshots', r: ['UF', 'TY', 'UF'], p: 3, el: 1 },
+    { id: 'eb', n: 'Third Quickshot', after: 'el', r: ['UF', 'TY'], p: 4, eb: 1 },
+    // Powers row
+    { id: 'pf', n: 'Gaff Hook 2\u00d7', pw: 'pf', r: ['TY', 'CB'], p: 1 },
+    // Final wizard
+    { id: 'wz', n: 'Showdown at Sea', once: 1, r: ['LO', 'LR', 'CR', 'SP', 'RR'], p: 80, needs: ['mb3', 'fw', 'h4'] }] }
 ];
 
 // Bot personalities: bold = how often they push on at 2 warnings, cap = max flips per ball

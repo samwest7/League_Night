@@ -24,7 +24,9 @@ const I={
  MG:'<path d="M9 6v14a11 11 0 0 0 22 0V6h-7v14a4 4 0 0 1-8 0V6z"/><path d="M9 11h7M24 11h7"/>',
  UF:'<path d="M9 27l21-9a3 3 0 0 0-1.5-5.7L8.5 20"/><circle cx="9" cy="23.5" r="3.8"/><path d="M27 31l5 3" opacity=".6"/>',
  TY:'<rect x="7" y="15" width="26" height="17" rx="3"/><path d="M13 15l7-9 7 9"/><circle cx="20" cy="23.5" r="3.5"/>',
- SW:'<path d="M7 31V19a13 13 0 0 1 26 0v12"/><path d="M20 11v13M14.5 18.5L20 24l5.5-5.5"/>'};
+ SW:'<path d="M7 31V19a13 13 0 0 1 26 0v12"/><path d="M20 11v13M14.5 18.5L20 24l5.5-5.5"/>',
+ IL:'<rect x="9" y="26" width="22" height="8" rx="1.5"/><rect x="13" y="16" width="14" height="6" rx="1.5"/><rect x="16.5" y="7.5" width="7" height="4.5" rx="1"/>',
+ CR:'<path d="M10 34l6-21M30 34l-6-21"/><path d="M13.5 13L20 6l6.5 7"/>'};
 function icon(c){
  let g=c==='LO'||c==='RO'?I.orbit:c==='LR'||c==='RR'?I.ramp:I[c];
  if(c==='RO'||c==='LR')g=`<g transform="translate(40 0) scale(-1 1)">${g}</g>`;
@@ -348,7 +350,7 @@ function cardHtml(c,cls,attrs,val){
  const w=WARN[c]?`<i class="wn">${'!'.repeat(WARN[c])}</i>`:c==='RL'?'<i class="wn calm">-1</i>':c==='LZ'?'<i class="wn calm">-2</i>':'';
  const v=val?`<i class="valm">+${PK(val)}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
-const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB',TL:'TL',ST:'ST',KH:'KH',BT:'BT',MG:'MG',UF:'UF',TY:'TY',SW:'SW'};
+const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB',TL:'TL',ST:'ST',KH:'KH',BT:'BT',MG:'MG',UF:'UF',TY:'TY',SW:'SW',IL:'IL',CR:'CR'};
 function slotsHtml(o,cover,show,bankAt,nuAt){const vp=S.players?viewer():null,fogR=o.fog&&vp?((vp.fogR||{})[o.id]||[]):[];return o.r.map((t,i)=>{if(o.fog&&i>=o.r.length-o.fog&&!fogR.includes(i)&&!(show&&cover[i]))return `<span class="sl fogsl" title="Hidden in the fog: flip this shot to reveal it">?</span>`;const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}" style="--c:${SH[t].c}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
 function ptsHtml(o){if(S&&S.players&&(o.hup||o.fz))o={...o,p:curVal(cur(),o)};const sk=o.skill&&S&&S.skillLive&&S.phase==='play'&&!cur().done[o.id]?2:1,b=modeB(o)*sk,m=(S&&S.pfx>1?S.pfx:1);o={...o,p:o.p*sk};return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
@@ -1925,7 +1927,7 @@ function wallEntry(def){const tour=!!def.deck;const meta=tour?def:(ORIG_META[def
  return{key:tour?def.key:'o:'+def.name,name:def.name,era:meta.era,year:meta.year,blurb:meta.blurb||'',col:tour?def.col:machColor(def.name),def,tour,city:def.city}}
 // Free play list: the original four plus tour machines from cities you've won (all of them while testing)
 function freePlayList(){const t=store.get('ln_tour',null);const won=k=>t&&t.fmt===2&&(t.testAll||(t.c&&t.c[k]&&t.c[k].won)||(t.prev&&t.prev.c&&t.prev.c[k]));
- return M.map(wallEntry).concat(TOUR_MACHINES.filter(m=>won(m.city)).map(wallEntry))}
+ return M.map(wallEntry).concat(TOUR_MACHINES.filter(m=>m.city&&won(m.city)).map(wallEntry))}
 function cabSvg(e){const c=e.col||'#e7b84a',era=e.era,nm=esc(e.name.length>16?e.name.split(' ')[0]:e.name).toUpperCase();
  const legs='<path d="M20,178 L22,200 M100,178 L98,200 M34,178 L35,196 M86,178 L85,196" stroke="#888" stroke-width="3"/>';
  const body={em:'#7a4a24',ss:'#161616',dmd:'#1c1c22',modern:'#121226'}[era]||'#1c1c22';
