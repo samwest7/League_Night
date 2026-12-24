@@ -3,6 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { safeName } from './names.js';
 import { makeVapid, sendPush } from './push.js';
+import { trophySchema, trophyTouch, trophyCase, pinsOf, trophyPin, trophyCompare } from './trophies.js';
 
 const SESSION_DAYS = 365;
 const rnd = (n) => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => A[b % A.length]).join(''); };
@@ -65,6 +66,7 @@ export class Accounts extends DurableObject {
       this.sql.exec('INSERT INTO leagues (slug, name, venue, lat, lng, radius, night, goal_n, jkey, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         'flippins', 'Flippins League', 'Flippins Bar/Arcade, 375 King St, Fredericton', 45.9612, -66.6423, 200, 'Thursdays 7 pm', 100, rnd(10), Date.now());
     }
+    trophySchema(this.sql); // trophies: server/trophies.js
     this.ensureSchedule();
   }
   q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
@@ -78,6 +80,7 @@ export class Accounts extends DurableObject {
         now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0, p.matched ? 1 : 0);
       if (p.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', p.uid); // the room's own match draw: the server's record is the truth
     }
+    trophyTouch(this, String(g.machine).slice(0, 40));
     return true;
   }
   async recordNight(g) {
@@ -404,6 +407,20 @@ export class Accounts extends DurableObject {
       WHERE r.ts >= ? AND (r.uid = ? OR r.uid IN (SELECT b FROM friends WHERE a = ?)) GROUP BY r.uid, r.machine ORDER BY r.machine, score DESC`, uid, since, uid, uid);
   }
 
+  // ---- trophies (the rules are in server/trophies.js)
+  async trophies(viewer, id, c) {
+    if (viewer !== id && !this.areFriends(viewer, id) && !this.shareLeague(viewer, id)) return { error: 'Add each other as friends to see their trophies.' };
+    if (!this.q('SELECT 1 FROM users WHERE id = ?', id)[0]) return { error: 'Player not found.' };
+    return Object.assign(trophyCase(this, id, c), { name: this.nameOf(id), me: viewer === id });
+  }
+  async trophyPins(id) { return pinsOf(this, id); }
+  async trophySetPins(uid, keys, c) { return trophyPin(this, uid, keys, c); }
+  async trophyVs(me, id, c) {
+    if (!id || me === id) return { error: 'Pick a friend to compare with.' };
+    if (!this.areFriends(me, id) && !this.shareLeague(me, id)) return { error: 'Add each other as friends to compare.' };
+    return trophyCompare(this, me, id, c);
+  }
+
   // ---- leagues
   leagueBySlug(slug) { return this.q('SELECT * FROM leagues WHERE slug = ?', String(slug || '').toLowerCase())[0] || null; }
   async leaguesNear(lat, lng) {
@@ -639,6 +656,7 @@ export class Accounts extends DurableObject {
     if (r.kind === 'machine') {
       this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp, r.matched ? 1 : 0);
       if (uid && r.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', uid); // a match earns a credit
+      if (uid) trophyTouch(this, r.machine);
     }
     else if (r.kind === 'night') this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.lp, r.place, r.players, r.multiballs || 0, r.wizards || 0);
     return true;
@@ -763,6 +781,7 @@ export class Accounts extends DurableObject {
     const row = this.sql.exec('SELECT id, matched FROM results WHERE dev = ? AND uid IS NULL AND machine = ? AND score = ? AND ts > ? ORDER BY ts DESC LIMIT 1', dev, String(machine).slice(0, 40), Math.round((+score || 0) * 4) / 4, Date.now() - 864e5).toArray()[0];
     if (!row) return { ok: false };
     this.sql.exec('UPDATE results SET uid = ? WHERE id = ?', uid, row.id);
+    trophyTouch(this, String(machine).slice(0, 40));
     if (row.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', uid);
     return { ok: true };
   }
@@ -776,7 +795,7 @@ export class Accounts extends DurableObject {
     const u = await this.whoami(token);
     if (!u) return false;
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', u.id);
-    for (const t of ['DELETE FROM collect WHERE uid = ?', 'DELETE FROM lmembers WHERE uid = ?', 'DELETE FROM friends WHERE a = ?1 OR b = ?1', 'DELETE FROM freq WHERE src = ?1 OR dst = ?1',
+    for (const t of ['DELETE FROM collect WHERE uid = ?', 'DELETE FROM trophies WHERE uid = ?', 'DELETE FROM trophy_pins WHERE uid = ?', 'DELETE FROM lmembers WHERE uid = ?', 'DELETE FROM friends WHERE a = ?1 OR b = ?1', 'DELETE FROM freq WHERE src = ?1 OR dst = ?1',
       'DELETE FROM invites WHERE src = ?1 OR dst = ?1', 'DELETE FROM blocks WHERE a = ?1 OR b = ?1', 'DELETE FROM pushsubs WHERE uid = ?', 'UPDATE dailies SET uid = NULL, name = \'(deleted)\' WHERE uid = ?', 'UPDATE results SET uid = NULL WHERE uid = ?', 'UPDATE nights SET uid = NULL WHERE uid = ?', 'UPDATE events SET uid = NULL WHERE uid = ?']) this.sql.exec(t, u.id);
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     return true;

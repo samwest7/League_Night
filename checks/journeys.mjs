@@ -894,6 +894,51 @@ const J_LIST = {
     if (fr !== 1) throw new Error('opening a friend link did not add the friend');
     await J.shot(b, 'Friends after a friend link');
   },
+  // ---- trophies: the trophy case, pinning 3 to the profile card, a friend's view and compare, the share picture
+  trophies: async (J) => {
+    const n = 7000 + (Date.now() % 1000) * 4 + ++userN * 3;
+    const a = await J.player({ signIn: n, look: 'new' }), b = await J.player({ signIn: n + 1, look: 'new' });
+    const post = (pg, path, body) => pg.evaluate(([u, x]) => fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), [path, body]);
+    // a plays every free play machine (one over a million) and has a jackpot and a wizard on record
+    for (const m of ['Haunted Lighthouse II', 'Kraken Cruise II', 'Disco Inferno II', 'Space Cowboy II']) await post(a, '/api/results', { dev: 'ptro' + (n % 1000), r: { kind: 'machine', mode: 'solo', machine: m, score: m.startsWith('Disco') ? 140 : 30, place: 1, players: 1 } });
+    await post(a, '/api/collect', { keys: ['jp', 'wz:Kraken Cruise'] });
+    await post(b, '/api/results', { dev: 'ptrb' + (n % 1000), r: { kind: 'machine', mode: 'solo', machine: 'Kraken Cruise II', score: 45, place: 1, players: 1 } });
+    // friends by friend link
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    await b.goto('http://flippergames.ca' + link); await b.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
+    await b.reload(); await b.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await b.waitForTimeout(1500);
+    // the trophy case opens from Trophies on the home screen
+    await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await a.waitForTimeout(1500);
+    await tap(a, '[data-h=collection]'); await must(a, '#mbox [data-a=trophies]', 'the way into the trophy case');
+    await tap(a, '#mbox [data-a=trophies]'); await must(a, '#mbox .tro-card', 'the trophy case');
+    await must(a, '#mbox [data-a=tropick][data-k=allm]', 'a Pin button on Full Lineup');
+    await a.waitForTimeout(700); await J.shot(a, 'Trophy case');
+    for (const k of ['allm', 'million', 'jackpot']) { await tap(a, `#mbox [data-a=tropick][data-k=${k}]`); await a.waitForTimeout(350); }
+    if (await a.$$eval('#mbox .tro-card .tro-slot:not(.empty)', (l) => l.length) !== 3) throw new Error('the profile card does not show 3 pinned trophies');
+    await a.waitForTimeout(800);
+    const pins = await a.evaluate(() => fetch('/api/trophies', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.pins.map((p) => p.k)));
+    if (pins.length !== 3) throw new Error('pinning 3 trophies did not save: ' + JSON.stringify(pins));
+    await a.waitForTimeout(700); await J.shot(a, 'Three trophies pinned');
+    // the friend sees the pinned card on a's profile, then compares
+    await tap(b, '[data-h=friends]'); await must(b, '#mbox [data-a=prof]', 'the friend in the friends list');
+    await tap(b, '#mbox [data-a=prof]'); await must(b, '#mbox .tro-card', 'the profile card');
+    await b.waitForFunction(() => document.querySelectorAll('#mbox .tro-card .tro-slot:not(.empty)').length === 3, null, { timeout: 8000 }).catch(() => { throw new Error('a friend does not see the 3 pinned trophies'); });
+    await b.waitForTimeout(700); await J.shot(b, 'A friend\u2019s profile card');
+    await tap(b, '#mbox [data-a=trovs]'); await must(b, '#mbox .tro-vs', 'friend compare');
+    await must(b, '#mbox .tro-vm td.win', 'who\u2019s ahead on a machine');
+    await b.waitForTimeout(700); await J.shot(b, 'Friend compare');
+    // the share picture
+    const dim = await a.evaluate(async () => { const c = await window.__lnTro.draw(); const img = document.createElement('img'); img.id = 'troshot'; img.src = c.toDataURL('image/png');
+      img.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:99999'; document.body.appendChild(img); await img.decode(); return [c.width, c.height]; });
+    if (dim[0] !== 1080 || dim[1] !== 1350) throw new Error('the share picture is ' + dim.join('x'));
+    await J.shot(a, 'Trophy share picture');
+    // a guest gets a friendly sign-in note
+    const g = await J.player({ look: 'new' });
+    await tap(g, '[data-h=collection]'); await must(g, '#mbox [data-a=trophies]', 'the way into the trophy case (guest)');
+    await tap(g, '#mbox [data-a=trophies]'); await must(g, '#mbox .tro-guest [data-a=trosignin]', 'Sign in to collect trophies');
+    await g.waitForTimeout(700); await J.shot(g, 'Trophies for a guest');
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -907,7 +952,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'trophies'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

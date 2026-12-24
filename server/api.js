@@ -123,7 +123,13 @@ export async function handleApi(req, env, url) {
     if (!user) return json({ error: 'not signed in' }, 401);
     if (p === '/api/social') { const so = await acct(env).social(user.id, Date.now()); if (so && so.code) so.linkK = await friendSig(env, so.code); return json(so); }
     const pr = await acct(env).profile(user.id, +url.searchParams.get('id') || user.id);
+    if (pr) pr.pins = await acct(env).trophyPins(pr.id); // the 3 pinned trophies show on the profile card for anyone
     return pr ? json(pr) : json({ error: 'not found' }, 404);
+  }
+  if (req.method === 'GET' && (p === '/api/trophies' || p === '/api/trophies/vs')) { // trophy case and friend compare: signed-in players
+    if (!user) return json({ error: 'not signed in' }, 401);
+    const c = { now: Date.now(), today: dailyDay(), week: weekKey(), t: times() }, id = +url.searchParams.get('id') || user.id;
+    return json(p === '/api/trophies' ? await acct(env).trophies(user.id, id, c) : await acct(env).trophyVs(user.id, id, c));
   }
   if (p.startsWith('/api/admin/') && !isAdmin(env, user)) return json({ error: 'not allowed', signedIn: !!user }, 403);
   if (p === '/api/admin/live' && req.method === 'GET') return json(Object.assign(await acct(env).adminLive(Date.now()), { myNet: await netTag(req, env) }));
@@ -253,6 +259,10 @@ export async function handleApi(req, env, url) {
     if (p === '/api/invite/drop') return json({ ok: await A.dropInvite(user.id, +body.id) });
     if (p === '/api/league/join') return json(await A.leagueJoin(user.id, str(body.slug), Number.isFinite(body.lat) ? body.lat : NaN, Number.isFinite(body.lng) ? body.lng : NaN, str(body.k, 20)));
     return json(await A.leagueLeave(user.id, str(body.slug)));
+  }
+  if (p === '/api/trophies/pin') {
+    if (!user) return json({ error: 'Sign in first.' }, 401);
+    return json(await acct(env).trophySetPins(user.id, Array.isArray(body.keys) ? body.keys.slice(0, 3).map((k) => str(k, 20)) : null, { now: Date.now(), today: dailyDay(), week: weekKey(), t: times() }));
   }
   if (p === '/api/collect') {
     if (!user) return json({ error: 'not signed in' }, 401);

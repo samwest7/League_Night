@@ -6,6 +6,7 @@ import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {ED2} from '../engine/originals2.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
+import {initTrophies,trophyModal,trophyClick,trophyProfileHtml,trophyEntryHtml} from './trophies.js'; // trophy case, pins, friend compare
 import {emOn,applyEm,setEm,emHomeHtml,emOpening,EM_CSS,BETA as BETA_C,TOUR_ON} from './em/em.js';
 const EM=emOn();if(EM){applyEm();const st=document.createElement('style');st.textContent=EM_CSS;document.head.appendChild(st)}
 import './em/reels.js';
@@ -540,6 +541,7 @@ function modalHtml(){
   return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb">${BETA_C?'':`<div class="setrow"><span>Look<small>The new look, or the classic look the game launched with</small></span></div><div class="seg" style="margin-bottom:6px"><button class="tog${EM?' on':''}" data-look="new">New</button><button class="tog${EM?'':' on'}" data-look="classic">Classic</button></div>`}<div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${EM?tg('reelScroll','EM reel scroll sound','Try it: a crisp chick-chick as each score reel advances, instead of the heavier thunk'):''}${tg('bigUI','Bigger on large screens','Scales the game up on tablets and computers (never so much that objectives scroll)')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${EM?tg('emCircles','Round shot circles','New look: try round shot circles with the new drawings on objectives, instead of the simple shot cubes'):''}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
  if(m==='daily')return{k:m,h:`<div class="bh">Challenges ${close}</div><div class="bb"><div class="chtabs"><button class="${ui.chTab!=='week'?'on':''}" data-a="chtab" data-v="day">Daily</button><button class="${ui.chTab==='week'?'on':''}" data-a="chtab" data-v="week">Weekly</button></div>${ui.chTab==='week'?weeklyModal():ui.dayView?pastDayModal():dailyModal()}</div>`};
  if(m==='friends')return{k:m,h:`<div class="bh">Friends ${close}</div><div class="bb">${friendsModal()}</div>`};
+ {const tm=trophyModal(m);if(tm)return tm} // trophies
  if(m==='profile')return{k:m+(ui.prof&&ui.prof.id),h:`<div class="bh">${esc(ui.prof&&ui.prof.name||'Player')} ${close}</div><div class="bb">${profileModal()}</div>`};
  if(m==='leagues')return{k:m,h:`<div class="bh">Leagues ${close}</div><div class="bb">${leaguesModal()}</div>`};
  if(m==='league')return{k:m+ui.lgSlug,h:`<div class="bh">${esc(ui.lg&&ui.lg.info?ui.lg.info.name:'League')} ${close}</div><div class="bb">${leagueModal()}</div>`};
@@ -551,7 +553,7 @@ function modalHtml(){
   return{k:m,h:`<div class="bh">Leaderboard ${close}</div><div class="bb">${body}</div>`}}
  if(m==='collection'){const st=ui.ms;const card=c=>{const got=MYCOL[c.k];return `<div class="colc${got?' got':''}${c.m?' wz':''}" title="${esc(c.d)}"><i>${got?(c.m?'\u2726':'\u2605'):'?'}</i><b>${got?esc(c.n):'Locked'}</b><small>${esc(c.d)}</small></div>`};
   const stats=!ACCT.signedIn?'<p class="lbnote">Sign in with Google on the home screen to keep your collection and stats on every phone. Cards you earn now are saved on this phone.</p>':!st?'<p>Loading your stats\u2026</p>':`<div class="mystats"><div><b>${(st.nights&&st.nights.n)||0}</b><small>nights</small></div><div><b>${(st.nights&&st.nights.wins)||0}</b><small>wins</small></div><div><b>${+((st.nights&&st.nights.lp)||0).toFixed(1)}</b><small>league pts</small></div></div>${(st.machines||[]).length?`<table class="mst"><tr><th>Machine</th><th>Played</th><th>Best</th></tr>${st.machines.map(r=>`<tr><td>${esc(r.machine)}</td><td>${r.n}</td><td>${PF(r.best)}</td></tr>`).join('')}</table>`:''}`;
-  return{k:m,h:`<div class="bh">Collection ${close}</div><div class="bb">${stats}<p class="lbnote">${Object.keys(MYCOL).filter(k=>colVis().some(c=>c.k===k)).length} of ${colVis().length} collected</p><div class="colg">${colVis().map(card).join('')}</div></div>`}}
+  return{k:m,h:`<div class="bh">Collection ${close}</div><div class="bb">${trophyEntryHtml()}${stats}<p class="lbnote">${Object.keys(MYCOL).filter(k=>colVis().some(c=>c.k===k)).length} of ${colVis().length} collected</p><div class="colg">${colVis().map(card).join('')}</div></div>`}}
  if(m==='changes')return{k:m,h:`<div class="bh">What\u2019s new ${close}</div><div class="bb"><p class="betan">League Night is in <b>beta</b>. It changes often while it\u2019s being built, so expect rough edges and rules that move around. Saved games may not carry over between versions.</p>${changesHtml()}</div>`};
  if(m==='stats')return{k:m,h:`<div class="bh">Your stats ${close}</div><div class="bb"><table class="stats"><tr><td>Nights played vs bots</td><td>${STATS.nights}</td></tr><tr><td>Nights won</td><td>${STATS.wins}</td></tr><tr><td>Best machine score</td><td>${STATS.best}</td></tr><tr><td>Multiballs started</td><td>${STATS.multiballs}</td></tr><tr><td>Wizard Modes</td><td>${STATS.wizards}</td></tr></table><p style="color:var(--brown)">Stats are kept on this device only.</p></div>`};
  if(m&&m.startsWith('board:')){const q=S.players[+m.slice(6)];const st=id=>{const o=objById(id);return q.done[id]?'\u2713':avail(q,o)?'open':'locked'};
@@ -1566,6 +1568,7 @@ $('mbox').addEventListener('click',e=>{
  const lk=e.target.closest('[data-look]');if(lk){const on=lk.dataset.look==='new';if(on!==EM){setEm(on);location.reload()}return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();if(NET.srv&&NET.room)NET.room.cmd({t:'speed',v:SET.speed});showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
+ if(trophyClick(a,b))return; // trophies
  if(a==='acctdelete'){if(confirm('Delete your League Night account? Your name and sign-in are removed. This can\u2019t be undone.'))acctPost('/api/me/delete').then(()=>{ACCT.signedIn=false;ACCT.user=null;toast('Account deleted');setTimeout(()=>location.reload(),800)});return}
  if(a==='ecshoot'){ui.modal=null;showModal();ui.ecKey=ecBall();shootObj(b.dataset.id);ecReopen();return} // Sam: shoot as many as you like from the pop-up, then end the ball
  if(a==='ecclose'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();return}
@@ -1847,6 +1850,8 @@ const PLAY_BOTS_ONLINE=false;
 const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?'pass':'solo';
 const MYCOL=store.get('ln_col',{});
 const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
+// trophies (src/ui/trophies.js)
+initTrophies({esc,PF,ACCT,ui,showModal,toast,acctPost,col:()=>MYCOL,site:SITE,openProfile,shareToast,inClaude:IN_CLAUDE});
 const colVis=()=>COLLECTIBLES.filter(c=>!c.tour||tourOn()||store.get('ln_tb',false)||MYCOL[c.k]);
 function gotCollectibles(keys){const fresh=keys.filter(k=>colInfo(k)&&!MYCOL[k]);if(!fresh.length)return;fresh.forEach(k=>MYCOL[k]=Date.now());store.set('ln_col',MYCOL);
  fresh.forEach((k,i)=>setTimeout(()=>colToast(colInfo(k)),900+i*3200));
@@ -2081,10 +2086,10 @@ function friendsModal(){
  ${(SOC.blocked||[]).length?`<h3 class="lbh">Blocked</h3>${SOC.blocked.map(x=>`<div class="frow"><span class="fname">${esc(x.name)}</span><button class="fbtn" data-a="funblock" data-id="${x.id}">Unblock</button></div>`).join('')}`:''}`}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 function profileModal(){const pr=ui.prof;if(!pr)return '<p>Loading\u2026</p>';if(pr.err)return '<p>Couldn\u2019t load this player.</p>';
- if(pr.limited)return `<p>${esc(pr.name)} hasn\u2019t added you yet.</p><button class="hb pri" data-a="fadd" data-id="${pr.id}">Add friend</button><div class="modl"><button class="linkb" data-a="fblock" data-id="${pr.id}">Block</button><button class="linkb" data-a="frep" data-id="${pr.id}">Report</button></div>`;
+ if(pr.limited)return `${trophyProfileHtml(pr)}<p>${esc(pr.name)} hasn\u2019t added you yet.</p><button class="hb pri" data-a="fadd" data-id="${pr.id}">Add friend</button><div class="modl"><button class="linkb" data-a="fblock" data-id="${pr.id}">Block</button><button class="linkb" data-a="frep" data-id="${pr.id}">Report</button></div>`;
  const rk=pr.ranked||{};const cards=(pr.cards||[]).map(c=>colInfo(c.k)).filter(Boolean);
  const solo=Object.fromEntries((pr.solo||[]).map(r=>[r.machine,r.score]));
- return `<div class="mystats four"><div><b>${rk.rgames?rk.rating:'\u2013'}</b><small>rating</small></div><div><b>${rk.n||0}</b><small>ranked nights</small></div><div><b>${rk.wins||0}</b><small>wins</small></div><div><b>${cards.length}/${COLLECTIBLES.length}</b><small>collected</small></div></div>
+ return `${trophyProfileHtml(pr)}<div class="mystats four"><div><b>${rk.rgames?rk.rating:'\u2013'}</b><small>rating</small></div><div><b>${rk.n||0}</b><small>ranked nights</small></div><div><b>${rk.wins||0}</b><small>wins</small></div><div><b>${cards.length}/${COLLECTIBLES.length}</b><small>collected</small></div></div>
  ${rk.rgames?`<p class="lbnote">Finished ${rk.rgames-(rk.leaves||0)} of ${rk.rgames} ranked games${rk.leaves>=3&&rk.leaves/rk.rgames>0.2?' \u00b7 leaves a lot of games':''}</p>`:''}
  ${cards.length?`<div class="showc">${cards.slice(0,6).map(c=>`<span class="${c.m?'wz':''}">${c.m?'\u2726':'\u2605'} ${esc(c.n)}</span>`).join('')}</div>`:''}
  ${(pr.best||[]).length?`<table class="mst"><tr><th>Machine</th><th>Best</th><th>Solo best</th></tr>${pr.best.map(r=>`<tr><td>${esc(r.machine)}</td><td>${PF(r.score)}</td><td>${solo[r.machine]!=null?PF(solo[r.machine]):'\u2013'}</td></tr>`).join('')}</table>`:'<p class="lbe">No games yet.</p>'}

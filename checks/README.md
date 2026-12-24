@@ -11,7 +11,7 @@ update stops and flippergames.ca stays on the last good version.
 | Report | `checks/report.mjs` | Builds the page at samwest7.github.io/League_Night/checks/ and marks screens that look different from last time | No |
 
 Journeys: new player, bot night, bar wall, City Tour, daily and weekly challenges, online (two players, reconnect),
-take-your-time lobby, friend link, admin dashboard.
+take-your-time lobby, friend link, trophies (case, pins, friend compare, share picture), admin dashboard.
 
 The walkthroughs run against a private test server started from `checks/wrangler.checks.jsonc`. It is never
 deployed. Its entry, `checks/test-worker.js`, adds a sign-in for made-up test accounts that only works when the
