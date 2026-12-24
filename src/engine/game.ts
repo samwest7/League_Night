@@ -133,6 +133,7 @@ function sortHand(p){p.hand.sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b))}
 function log(t){S.log.unshift(t);S.log=S.log.slice(0,4)}
 const gain=n=>Math.ceil(n/3);
 const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)+(S.kept||0)};
+const potAll=()=>S.pot/(1-(S.flipNow||0)); // for bot risk choices: the bonus as it would be without the score-now split
 const busy=()=>!!(S.lzAsk||S.trim>0);
 const canPlay=()=>!busy()&&!S.tilted&&(S.anyTime||!(S.flips>0&&!S.drained));
 const modeB=o=>S.modeBonus&&/^m\d/.test(o.id)?Math.round(o.p*.43):0;
@@ -216,16 +217,17 @@ function canFlip(){return S.phase==='play'&&!S.drained&&S.takes===0&&!busy()&&(S
 function flip(p){
  if(!canFlip())return;const c=deal1();if(!c)return;
  S.flips++;const fv=gain(S.flips);const w=WARN[c]||0;S.warn+=w;S.sel=[];
- S.lastFlip={c,w,res:'lane',pot:S.pot+fv,fv,who:p.name};
- if(c!=='RL')log(`${p.name} flipped ${SH[c].n}${w?` (+${w} warning${w>1?'s':''})`:''}, worth +${PK(fv)} bonus`);
+ const fnow=c==='RL'||c==='LZ'?0:fv*(S.flipNow||0); // Sam, Dec 23: a quarter of each flip scores now, three quarters goes to the ball bonus
+ S.lastFlip={c,w,res:'lane',pot:S.pot+fv-fnow,fv,now:fnow,who:p.name};
+ if(c!=='RL')log(`${p.name} flipped ${SH[c].n}${w?` (+${w} warning${w>1?'s':''})`:''}, ${fnow?`, +${PK(fnow)} now and +${PK(fv-fnow)} bonus`:`, worth +${PK(fv)} bonus`}`);
  if(S.warn>=3){
   const hasDS=!p.dsUsed;
-  if(hasDS&&p.bot){if(S.pot*(S.mult||1)>=4||p.ballsLeft<=1){useLazarus(p,c,w);return}}
+  if(hasDS&&p.bot){if(potAll()*(S.mult||1)>=4||p.ballsLeft<=1){useLazarus(p,c,w);return}}
   else if(hasDS){S.lzAsk={c,w};S.lastFlip.res='lzask';return}
   S.disc.push(c);S.lastFlip.res='tilt';E.tilt(p);return}
  if(c==='LZ'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-2);S.lastFlip.res='lzr';S.lastFlip.had=was;S.lastFlip.pot=S.pot;log(`Lazarus flipped! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
  if(c==='RL'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-1);S.lastFlip.res='rl';S.lastFlip.pot=S.pot;log(`Return Lane! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
- S.lane.push(c);S.laneV.push(fv);syncPot();
+ if(fnow){p.ms+=fnow;S.flipPts=(S.flipPts||0)+fnow}S.lane.push(c);S.laneV.push(fv-fnow);syncPot();
 }
 function useLazarus(p,c,w){
  if(p.dsUsed)return;p.dsUsed=true;earn(p,'save');
@@ -275,7 +277,7 @@ function startMachine(){
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);E.startBall()}
 function startBall(){
- const p=cur();S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.pfx=1;S.warn=0;S.pot=0;S.flips=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
+ const p=cur();S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.pfx=1;S.warn=0;S.pot=0;S.flips=0;S.flipPts=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
  S.lit=null;
  S.takes=Math.max(0,HAND-p.hand.length);S.takeTot=S.takes;
  if(p.taken===0&&p.hand.length===0){for(let i=0;i<HAND;i++){const c=deal1();if(c)p.hand.push(c)}sortHand(p);S.takes=0;S.dealt=S.cur;log(`${p.name} was dealt ${HAND} random cards for their first ball`)}else S.dealt=null;
@@ -316,7 +318,7 @@ function botStep(){
   const rl=p.hand.indexOf('RL');
   if(S.warn>=2&&rl>=0){E.useRL(p,{z:'h',i:rl});return again()}
   const lzi=p.hand.indexOf('LZ');if(S.warn>=2&&lzi>=0){E.useRL(p,{z:'h',i:lzi});return again()}
-  const go=canFlip()&&(S.warn<=1&&S.flips<(p.cap||7)||S.warn===2&&(!p.dsUsed&&S.pot<4||Math.random()<(p.bold!=null?p.bold:BOLD[p.name])));
+  const go=canFlip()&&(S.warn<=1&&S.flips<(p.cap||7)||S.warn===2&&(!p.dsUsed&&potAll()<4||Math.random()<(p.bold!=null?p.bold:BOLD[p.name])));
   if(go){E.flip(p);return again(800)}
   drain(p);return again()}
  // finishing: discard lit singles and dead cards for fresh draws
@@ -331,7 +333,7 @@ export function createGame(players: any[], opts: any = {}){
  players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,bold:x.bold,cap:x.cap,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:S.ballsN||BALLS,taken:0}));
  if(opts.mdefs)S.mdefs=opts.mdefs;
  S.order=opts.machines?opts.machines.slice(0,S.nm):shuffle((S.mdefs||M).map((_,i)=>i)).slice(0,S.nm);
- S.anyTime=opts.anyTime!==false;S.modeBonus=opts.modeBonus!==false;S.keepBonus=opts.keepBonus!==false;
+ S.anyTime=opts.anyTime!==false;S.flipNow=opts.flipNow!=null?+opts.flipNow:0.25;S.modeBonus=opts.modeBonus!==false;S.keepBonus=opts.keepBonus!==false;
  startMachine();return S}
 
 export const E: any={render(){},schedule(_f?,_ms?){},cancel(){},complete,useRL,takeRow,takeDeck,flip,tilt,finishBall,startBall,endMachine};

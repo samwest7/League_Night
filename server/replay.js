@@ -22,6 +22,6 @@ export function replayRun(g, log) {
       else G.applyAction(a[0] === 'recapok' ? S.players[S.recapP] : p, a[0], Array.isArray(a[1]) ? a[1] : []);
       G.S.fx = null;
     }
-    return G.S.phase === 'over' ? G.S.players[0].ms | 0 : null;
+    return G.S.phase === 'over' ? Math.round(G.S.players[0].ms * 4) / 4 : null // flips score quarters of a unit;
   } catch (e) { return null; } finally { [G.E.render, G.E.cancel, G.E.schedule] = keep; }
 }

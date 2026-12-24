@@ -70,7 +70,7 @@ export class Accounts extends DurableObject {
   async recordMachine(g) {
     const now = Date.now();
     for (const p of g.players) if (p.uid) this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)',
-      now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), p.score | 0, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0);
+      now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0);
     return true;
   }
   async recordNight(g) {
@@ -117,7 +117,7 @@ export class Accounts extends DurableObject {
     return { streak: n, earned: out };
   }
   async dailyFinish(day, who, code, score) {
-    this.sql.exec('UPDATE dailies SET score = ?, done = 1, ts = ? WHERE day = ? AND who = ? AND code = ? AND done = 0', score | 0, Date.now(), day, who, code);
+    this.sql.exec('UPDATE dailies SET score = ?, done = 1, ts = ? WHERE day = ? AND who = ? AND code = ? AND done = 0', Math.round((+score || 0) * 4) / 4, Date.now(), day, who, code);
     return true;
   }
   streakOf(who, today) {
@@ -159,10 +159,10 @@ export class Accounts extends DurableObject {
   }
   async weeklyRun(who, tok) { return this.q('SELECT week, done FROM weekly_runs WHERE tok = ? AND who = ?', tok, who)[0] || null; }
   async weeklyFinish(week, who, tok, score) {
-    this.sql.exec('UPDATE weekly_runs SET done = 1, score = ? WHERE tok = ?', score | 0, tok);
+    this.sql.exec('UPDATE weekly_runs SET done = 1, score = ? WHERE tok = ?', Math.round((+score || 0) * 4) / 4, tok);
     const r = this.q('SELECT best, done FROM weeklies WHERE week = ? AND who = ?', week, who)[0];
     const better = !r.done || score > r.best;
-    if (better) this.sql.exec('UPDATE weeklies SET best = ?, done = 1, ts = ? WHERE week = ? AND who = ?', score | 0, Date.now(), week, who);
+    if (better) this.sql.exec('UPDATE weeklies SET best = ?, done = 1, ts = ? WHERE week = ? AND who = ?', Math.round((+score || 0) * 4) / 4, Date.now(), week, who);
     return { best: better ? score : r.best, newBest: better };
   }
   async weeklyBoard(week, who, today) {
