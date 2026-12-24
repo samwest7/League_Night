@@ -17,7 +17,8 @@ export async function currentUser(req, env) {
   const t = cookies(req)[COOKIE];
   return t ? acct(env).whoami(t) : null;
 }
-const safeReturn = (r) => (typeof r === 'string' && /^\/[A-Za-z0-9\-_/]*$/.test(r) ? r : '/');
+// only a path on this site: letters, digits, - _ . / (so /league-night/index.html works too); never //host or ..
+const safeReturn = (r) => (typeof r === 'string' && /^\/(?!\/)[A-Za-z0-9\-_/.]*$/.test(r) && !r.includes('..') ? r : '/');
 const json = (o, status = 200, headers = {}) => Response.json(o, { status, headers: Object.assign({ 'Cache-Control': 'no-store' }, headers) });
 
 export async function handleAuth(req, env, url) {

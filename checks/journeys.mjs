@@ -749,6 +749,11 @@ const J_LIST = {
     await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
     await playUntil(pg, async () => pg.evaluate(() => { const L = window.__ln, S = L.S; return S.phase === 'play' && !S.players[S.cur].bot; }), { limit: 600 });
     await scan('table'); await J.shot(pg, 'Table');
+    // tilt incoming (Death Save or Tilt): the small lines under both choices
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.lzAsk = { c: 'TL', w: 1 }; L.ui.lzHold = 0; L.render(); }); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => { window.__ln.ui.lzHold = 0; window.__ln.render(); }); await must(pg, '#mbox .lzopt.save small', 'the tilt incoming choice');
+    await scan('tilt incoming'); await J.shot(pg, 'Tilt incoming');
+    await pg.evaluate(() => { const L = window.__ln; L.S.lzAsk = null; L.ui.modal = null; L.render(); }); await pg.waitForTimeout(400);
     await playUntil(pg, async () => pg.evaluate(() => document.getElementById('drawer').classList.contains('open')), { limit: 800 });
     if (await pg.evaluate(() => document.getElementById('drawer').classList.contains('open'))) { await scan('market'); await J.shot(pg, 'Market'); }
     // the end of the first machine: the machine's top 5 under the results
@@ -893,6 +898,86 @@ const J_LIST = {
     const d2 = await other.evaluate(() => fetch('/api/daily', { credentials: 'same-origin' }).then((r) => r.json()));
     if (!mine.me || !mine.me.done) throw new Error('after signing in, the guest daily try is not on the account');
     if (!d2.top.some((r) => r.score === mine.me.score)) throw new Error('after signing in, the daily try is not on the public board');
+  },
+  // ---- sign-in from the daily (Sam, Dec 24: "it says sign in but there's no button"). Every sign-in note is a real button;
+  // tapping it goes to Google with this page as the way back; back from Google, the guest's try is on the board under the account.
+  'daily-signin': async (J) => {
+    const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4;
+    const pg = await J.player({ look: 'new' });
+    const starts = [];
+    // Google can't be reached from the checks: the real start route still runs (its redirect and kept return path are checked),
+    // then the "Google page" is a stand-in and the test signs in with a made-up account and comes back the way Google would.
+    await pg._ctx.route('**/api/auth/google/start*', async (route) => {
+      const u = new URL(route.request().url());
+      const r = await route.fetch({ url: BASE + u.pathname + u.search, maxRedirects: 0 });
+      const ret = decodeURIComponent((/fg_state=[^.]*\.([^;]*)/.exec(r.headers()['set-cookie'] || '') || [])[1] || '');
+      starts.push({ status: r.status(), google: /accounts\.google\.com/.test(r.headers().location || ''), ret });
+      await route.fulfill(pg._stay ? { status: 204 } : { status: 200, contentType: 'text/html', body: '<p>Google</p>' });
+    });
+    const realTap = async (sel, what) => { const el = await pg.$(sel); if (!el) throw new Error(`${what}: no sign-in button (${sel})`); await el.scrollIntoViewIfNeeded(); const b = await el.boundingBox(); if (!b) throw new Error(`${what}: sign-in button not visible`); await pg.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+    // the sign-in notes on screens a guest sees: each one has a button that really starts sign-in
+    pg._stay = true;
+    const check = async (what, open, sel = '#mbox .sgnb') => {
+      await open(); await pg.waitForTimeout(700); const before = starts.length; await realTap(sel, what); await pg.waitForTimeout(700);
+      if (starts.length !== before + 1) throw new Error(`${what}: tapping sign-in did nothing`);
+    };
+    const closeAll = async () => { await pg.evaluate(() => { window.__ln.ui.modal = null; document.getElementById('modal').classList.remove('open'); }); };
+    await check('daily screen', () => tap(pg, '[data-h=daily]'));
+    await J.shot(pg, 'Daily screen: sign-in button for a guest');
+    await check('weekly screen', () => tap(pg, '#mbox [data-a=chtab][data-v=week]'));
+    await closeAll(); await check('friends', () => tap(pg, '[data-h=friends]'));
+    await closeAll(); await check('trophies', () => tap(pg, '[data-h=trophycase]'), '#mbox [data-a=trosignin]');
+    await closeAll(); await check('home profile', () => tap(pg, '[data-h=cprofile]'), '[data-h=signin]');
+    await pg.goto('http://flippergames.ca' + pg._path); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(600);
+    if (starts.some((x) => !x.google || x.status !== 302 || x.ret !== pg._path)) throw new Error('sign-in start did not go to Google with the way back: ' + JSON.stringify(starts));
+    // a guest plays today's daily; the results say it counted on this phone, with a sign-in button under the board
+    pg._stay = false;
+    await tap(pg, '[data-h=daily]'); await must(pg, '#mbox [data-a=dailyplay]', 'the daily challenge card');
+    await tap(pg, '#mbox [data-a=dailyplay]'); await pg.waitForTimeout(1500);
+    await playUntil(pg, async (st) => st === 'over');
+    await must(pg, '#mbox .dres.ok', 'the "your score counted" line on the daily results', 15000);
+    await pg.waitForFunction(() => document.querySelector('#mbox .chres .lb li.me'), null, { timeout: 15000 }).catch(() => {});
+    const myScore = await pg.evaluate(() => window.__ln.S.players[0].ms);
+    await J.shot(pg, 'Daily results: sign in to post');
+    await realTap('#mbox .chres .sgnb', 'daily results');
+    await pg.waitForFunction(() => /Google/.test(document.body.textContent) && !window.__ln, null, { timeout: 8000 }).catch(() => { throw new Error('the sign-in button on the daily results did not leave for Google'); });
+    const back = starts[starts.length - 1].ret;
+    await pg.goto(`http://flippergames.ca/api/auth/dev?u=${n}`); pg._ctx._ck = (await pg._ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+    await pg.goto('http://flippergames.ca' + back + '?signin=ok');
+    await pg.waitForFunction(() => window.__ln && window.__ln.ui.modal === 'daily' && window.__ln.ui.daily && window.__ln.ui.daily.me, null, { timeout: 15000 }).catch(() => { throw new Error('back from sign-in, the daily screen did not reopen with your try'); });
+    await pg.waitForTimeout(800);
+    const row = await pg.evaluate(() => { const li = document.querySelector('#mbox .lb li.me'); return li ? li.textContent : ''; });
+    if (!row.includes('Tester' + n) || /not signed in/.test(row)) throw new Error('after signing in, the daily try is not on the board under the account: ' + row);
+    const pub = await pg.evaluate(() => fetch('/api/daily').then((r) => r.json()));
+    if (!pub.top.some((r) => r.name === 'Tester' + n && r.score === myScore)) throw new Error('the public daily board does not have the guest try under the account');
+    await J.shot(pg, 'Back from sign-in: on the board');
+  },
+  // ---- a signed-in daily with the real speed and a trip to the menu and a reload part way: the server's replay matches the phone
+  'daily-posted': async (J) => {
+    const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4 + 2;
+    const pg = await J.player({ signIn: n, look: 'new', settings: { tutDone: true, speed: 'normal' } });
+    const fin = [];
+    pg.on('response', async (r) => { if (/\/api\/daily\/finish/.test(r.url())) { try { fin.push(await r.json()); } catch {} } });
+    await tap(pg, '[data-h=daily]'); await must(pg, '#mbox [data-a=dailyplay]', 'the daily challenge card');
+    await tap(pg, '#mbox [data-a=dailyplay]'); await pg.waitForTimeout(1500);
+    // play some, tapping the skip button and the recap card when they show, then leave to the menu and reload the page
+    await playUntil(pg, async () => (await pg.evaluate(() => { document.querySelector('#skipBtn:not([hidden])')?.click(); document.getElementById('recapc')?.click(); return window.__ln.S.players[0].taken >= 1; })), { limit: 3000 });
+    await pg.evaluate(() => window.__ln.act && document.querySelector('#mbox [data-a=close]')?.click());
+    await pg.evaluate(() => { const L = window.__ln; L.ui.modal = 'menu'; L.render(); }); await pg.waitForTimeout(300);
+    await pg.evaluate(() => { const b = document.querySelector('#mbox [data-a=home]'); if (b) b.click(); else { window.__ln.ui.modal = null; } });
+    await pg.waitForTimeout(800); await pg.reload(); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(1200);
+    await tap(pg, '[data-h=daily]'); await must(pg, '#mbox [data-a=dailyresume]', 'Finish your official try, after leaving part way', 10000);
+    await J.shot(pg, 'Daily: finish your official try');
+    await tap(pg, '#mbox [data-a=dailyresume]'); await pg.waitForTimeout(800);
+    await playUntil(pg, async (st) => { await pg.evaluate(() => document.querySelector('#skipBtn:not([hidden])')?.click()); return st === 'over'; }, { limit: 6000 });
+    await must(pg, '#mbox .dres.ok', 'Posted to today\u2019s board', 20000);
+    const mine = await pg.evaluate(() => window.__ln.S.players[0].ms);
+    const ok = fin.find((j) => j.official);
+    if (!ok) throw new Error('the daily was not accepted: ' + JSON.stringify(fin).slice(0, 200));
+    if (ok.score !== mine) throw new Error(`the server's replay (${ok.score}) doesn't match the phone's score (${mine})`);
+    const pub = await pg.evaluate(() => fetch('/api/daily').then((r) => r.json()));
+    if (!pub.top.some((r) => r.name === 'Tester' + n && r.score === mine)) throw new Error('the signed-in daily is not on the board');
+    await J.shot(pg, 'Daily posted');
   },
   // ---- live build (no City Tour yet): friends with tour progress keep playing it; new players see Coming soon
   'tour-live-em': async (J) => {
@@ -1114,7 +1199,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'tour-live-em', 'trophies', 'machine-top5'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

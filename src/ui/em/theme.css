@@ -387,3 +387,7 @@ body.lk-em .drawfly .cardx,body.lk-em .rlfly .cardx{box-shadow:0 6px 14px rgba(0
 body.lk-em .drawfly,body.lk-em .rlfly{background:none}
 body.lk-em #hand .cardx.justdrawn{animation:emjust 1.3s ease-out}
 @keyframes emjust{0%{box-shadow:0 0 0 3px #ffd166}100%{box-shadow:0 0 0 0 rgba(255,209,102,0)}}
+/* tilt incoming: the small line under Death Save / Tilt sits on a dark button, so it gets light ink (Sam, Dec 24: it was muted grey on dark) */
+body.lk-em #mbox .lzopt small,body.lk-em #mbox.res .lzopt small{opacity:1!important}
+body.lk-em #mbox .lzopt.save small,body.lk-em #mbox.res .lzopt.save small{color:#efe7d4!important}
+body.lk-em #mbox .lzopt.tilt small,body.lk-em #mbox.res .lzopt.tilt small{color:#ffd6cf!important}

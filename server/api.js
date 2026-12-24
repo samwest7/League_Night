@@ -106,9 +106,9 @@ export async function handleApi(req, env, url) {
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
     const who = user ? 'u' + user.id : dev;
-    if (user && dev) await acct(env).dailyClaim(day, dev, user.id, safeName(String(user.name || 'Player').slice(0, 20)) || 'Player');
+    const claim = user && dev ? await acct(env).dailyClaim(day, dev, user.id, safeName(String(user.name || 'Player').slice(0, 20)) || 'Player') : null;
     const mi = (seedOf('m' + day) >>> 0) % M.length;
-    return json(Object.assign(await acct(env).dailyBoard(day, who), { machine: M[mi].name }));
+    return json(Object.assign(await acct(env).dailyBoard(day, who), { machine: M[mi].name }, claim ? { claim } : {}));
   }
   if (p === '/api/leagues/near' && req.method === 'GET') { // the location is only compared, never stored
     const lat = +url.searchParams.get('lat'), lng = +url.searchParams.get('lng');
@@ -194,18 +194,24 @@ export async function handleApi(req, env, url) {
   if (p === '/api/weekly/finish') {
     const who = user ? 'u' + user.id : dev, tok = str(body.tok, 14);
     const run = who && tok ? await acct(env).weeklyRun(who, tok) : null;
-    if (!run || run.done) return json({ ok: true, official: false });
+    if (!run || run.done) return json({ ok: true, official: false, why: run ? 'played' : 'none' });
     const score = replayRun({ seed: seedOf('w' + run.week), mdefs: weekDefs(), mi: weekMachine(run.week), balls: 1, daily: { day: run.week, kind: 'week', official: true } }, body.log);
     if (score == null) return json({ ok: false, error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     return json(Object.assign({ ok: true, official: true, score }, await acct(env).weeklyFinish(run.week, who, tok, score)));
   }
   if (p === '/api/daily/finish') { // replay the taps on the server, so only the real score counts
-    const who = user ? 'u' + user.id : dev, tok = str(body.tok, 14);
-    const row = who && tok ? await acct(env).dailyRow(who, tok) : null;
-    if (!row || row.done) return json({ ok: true, official: false });
+    let who = user ? 'u' + user.id : dev;
+    const tok = str(body.tok, 14);
+    let row = who && tok ? await acct(env).dailyRow(who, tok) : null;
+    // started as a guest on this phone, signed in before the end: finish it as the guest's try, then move it to the account
+    let moveTo = null;
+    if (!row && user && dev && tok) { row = await acct(env).dailyRow(dev, tok); if (row) { who = dev; moveTo = user; } }
+    if (!row) return json({ ok: true, official: false, why: who ? await acct(env).dailyWhy(dailyDay(), who) : 'none' });
+    if (row.done) return json({ ok: true, official: false, why: 'played' });
     const score = replayDaily(row.day, body.log);
-    if (score == null) return json({ ok: false, error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
+    if (score == null) return json({ ok: false, official: false, why: 'check', error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     await acct(env).dailyFinish(row.day, who, tok, score);
+    if (moveTo && await acct(env).dailyClaim(row.day, dev, moveTo.id, safeName(String(moveTo.name || 'Player').slice(0, 20)) || 'Player') === 'moved') who = 'u' + moveTo.id;
     const aw = await acct(env).streakAwards(who, uid, row.day, STREAKS);
     return json({ ok: true, official: true, score, streak: aw.streak, earned: aw.earned });
   }
