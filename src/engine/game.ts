@@ -190,8 +190,8 @@ function complete(p,o){
  // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
  if(o.needs&&!o.mini&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs&&!special)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
- // Bonus collect (o.collect): bank this ball's bonus now, multiplier and all, safe from a tilt. The inlane cards stay; their bonus is spent.
- let colN=0;if(o.collect){syncPot();colN=S.pot*(S.mult||1);if(colN){p.ms+=colN;S.laneV=(S.laneV||[]).map(()=>0);S.kept=0;syncPot();S.colN=(S.colN||0)+1;S.colAmt=colN}}
+ // Bonus collect (o.collect): bank this ball's bonus now, multiplier and all, safe from a tilt. collect:1 spends the bonus (it drops to 0); collect:2 keeps it building, like machines that collect without resetting (Sam, Dec 24: some of both).
+ let colN=0;if(o.collect){syncPot();colN=S.pot*(S.mult||1);if(colN){p.ms+=colN;if(o.collect!==2){S.laneV=(S.laneV||[]).map(()=>0);S.kept=0;syncPot()}S.colN=(S.colN||0)+1;S.colAmt=colN}}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
  log(`${p.name} completed ${o.n} for ${PK(pgain)}${mbn?` + ${PK(mbn)} bonus`:''}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}${colN?` \u2014 collected a ${PK(colN)} bonus`:o.collect?' (no bonus to collect yet)':''}`);return true}

@@ -127,7 +127,7 @@
       },
       _snap(v) {
         this.queue = []; clearTimeout(this.busy); this.busy = null;
-        let x = v; const nd = v > 0 ? String(v).length : 0;
+        let x = v; const nd = v > 0 ? String(v).length : 1; // a 0 score shows one drum
         drums.forEach((d, i) => { const dg = x % 10; x = Math.floor(x / 10); d.n = dg; d.cur = d.to = d.from = dg; this._paint(d); d.blank = i >= nd; d.el.classList.toggle('emr-blank', d.blank); });
         this.shown = v;
         const r = this.resolves; this.resolves = []; r.forEach((f) => f());
@@ -174,7 +174,7 @@
 .emr-s i{display:block;height:var(--h);font:400 calc(var(--h) * .7)/var(--h) 'Alfa Slab One',serif;font-style:normal;text-align:center;color:#1d2340}
 .emr-blur i{text-shadow:0 calc(var(--h) * -.22) 0 rgba(29,35,64,.28),0 calc(var(--h) * .22) 0 rgba(29,35,64,.28)}
 .emr-fixed .emr-s i{color:#1d2340}
-.emr-blank .emr-s{visibility:hidden}
+.emr-blank{display:none} /* Sam: no leading zeros and no blank drums: only as many drums as the score has digits */
 .emr-w1 .emr-s{top:var(--wy,1px)}
 .emr-w2 .emr-s i{color:#4a4d5e;opacity:.8}
 .emr-w3{background:linear-gradient(#c4b493,#f2e7cc 22%,#f7eedb 50%,#efe3c6 78%,#c4b493)}
