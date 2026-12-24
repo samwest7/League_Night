@@ -116,6 +116,14 @@ export class Accounts extends DurableObject {
     const r = this.q('SELECT code FROM dailies WHERE day = ? AND who = ?', day, who)[0];
     return { official: !!r && r.code === code };
   }
+  // a guest who signs in after today's official try: the finished try moves to their account (once, and only if
+  // the account has no try of its own today), so it goes on the board under their name
+  async dailyClaim(day, dev, uid, name) {
+    const who = 'u' + uid;
+    if (this.q('SELECT 1 FROM dailies WHERE day = ? AND who = ?', day, who).length) return false;
+    this.sql.exec('UPDATE dailies SET who = ?, uid = ?, name = ? WHERE day = ? AND who = ? AND uid IS NULL AND done = 1', who, uid, name, day, dev);
+    return true;
+  }
   async dailyRow(who, code) { return this.q('SELECT day, done FROM dailies WHERE who = ? AND code = ? ORDER BY ts DESC LIMIT 1', who, code)[0] || null; }
   // daily streak collectibles are only given by the server, when a daily is finished
   async streakAwards(who, uid, day, steps) {

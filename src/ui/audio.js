@@ -14,7 +14,7 @@
 // hidden, and the audio session is "ambient" where the browser supports it, so iOS respects the silent
 // switch and the ringer volume.
 
-let ctx = null, master = null, kit = null, waking = null;
+let ctx = null, master = null, kit = null, waking = null, up = false;
 const AC = () => window.AudioContext || window.webkitAudioContext;
 
 export function audioCtx() {
@@ -28,21 +28,28 @@ export function audioCtx() {
     master.connect(lim); lim.connect(ctx.destination);
     document.addEventListener('visibilitychange', () => {
       if (!ctx || !document.hidden || ctx.state !== 'running') return;
-      const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t);
-      ctx.suspend().catch(() => {});
+      down(); ctx.suspend().catch(() => {});
     });
+    // v0.51 fix (Sam: menu chimes went silent after the end-of-game screen while the opening still had sound):
+    // the opening's kit resumes the shared context itself, so withAudio saw it "running" and never faded the master
+    // back up after a suspend, and everything through the master stayed at 0. Now the master follows the context's
+    // own state, whoever wakes it: down whenever it stops running, faded up whenever it runs again.
+    ctx.addEventListener && ctx.addEventListener('statechange', () => { if (ctx.state === 'running') fadeIn(); else down(); });
     if (ctx.state === 'running') fadeIn();
   } catch (e) { ctx = null; }
   return ctx;
 }
 export function audioOut() { audioCtx(); return master; }
-function fadeIn() { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.linearRampToValueAtTime(1, t + 0.12); }
+function fadeIn() { if (up) return; up = true; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.linearRampToValueAtTime(1, t + 0.12); }
+function down() { up = false; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); }
+// for the walkthroughs: is the context running and the master up?
+export function audioState() { return ctx ? { state: ctx.state, up, gain: master.gain.value } : null; }
 
 // Run fn(ctx) now if audio is running; if it is suspended (first tap, or back after a while) wake it with
 // the master faded down and run fn once it is running, so nothing plays against a stale clock.
 export function withAudio(fn) {
   const c = audioCtx(); if (!c) return;
-  if (c.state === 'running') { try { fn(c); } catch (e) {} return; }
+  if (c.state === 'running') { fadeIn(); try { fn(c); } catch (e) {} return; }
   if (!waking) waking = c.resume().then(() => { waking = null; fadeIn(); }).catch(() => { waking = null; });
   waking && waking.then(() => { if (c.state === 'running') { try { fn(c); } catch (e) {} } });
 }

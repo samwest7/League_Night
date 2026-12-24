@@ -40,6 +40,8 @@ export function applyEm() {
     emChime();
   }, true);
 }
+// v0.51: the bell counter went missing in batch 2 (v0.49), so every menu chime threw inside withAudio and was silent
+let chimeN = 0;
 export function emChime() {
   try { if (localStorage.getItem('ln_settings') && JSON.parse(localStorage.getItem('ln_settings')).sound === false) return; } catch (e) {}
   withAudio((c) => {

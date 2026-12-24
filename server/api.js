@@ -106,6 +106,7 @@ export async function handleApi(req, env, url) {
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
     const who = user ? 'u' + user.id : dev;
+    if (user && dev) await acct(env).dailyClaim(day, dev, user.id, safeName(String(user.name || 'Player').slice(0, 20)) || 'Player');
     const mi = (seedOf('m' + day) >>> 0) % M.length;
     return json(Object.assign(await acct(env).dailyBoard(day, who), { machine: M[mi].name }));
   }

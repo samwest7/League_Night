@@ -11,7 +11,8 @@ import {initTrophies,trophyModal,trophyClick,trophyProfileHtml,trophyEntryHtml,o
 import {emOn,applyEm,setEm,emHomeHtml,emOpening,EM_CSS,BETA as BETA_C,TOUR_ON} from './em/em.js';
 const EM=emOn();if(EM){applyEm();const st=document.createElement('style');st.textContent=EM_CSS;document.head.appendChild(st)}
 import './em/reels.js';
-import {audioCtx,audioOut,withAudio,playKit} from './audio.js';
+import {audioCtx,audioOut,withAudio,playKit,audioState} from './audio.js';
+import {eraPanel,eraTiming} from './em/era.js';
 import {MAP_W,MAP_H,MAP_LAND,MAP_TOWNS,MAP_GRID,MAP_KM100} from './mapdata.js';
 const I={
  orbit:'<path d="M27 31a12 12 0 1 1 5-14"/><path d="M33 8v9h-9"/>',
@@ -149,7 +150,24 @@ E.startBall=function(){
  if(!p.bot){S.skip=false;if(!NET.mode&&!solo()&&S.lastHuman!==S.cur)S.passTo=S.cur;S.lastHuman=S.cur}
  _startBall()};
 
+// ---- era display panels (new look, v0.51): the centre display shows each notice the way the machine's era would
+// (EM lamp panel, SS orange segments, DMD dots, modern LCD). The classic look keeps its dot-matrix overlay.
+const eraOf=()=>{const m=S&&S.cm&&mach();return (m&&m.era)||'dmd'};
+function eraRect(){const mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box)return null;const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9);return{left:mr.left+mr.width/2-ww/2,top:br.top+5,width:ww,height:br.height-10}}
+function eraBox(extra,say){const r=eraRect();if(!r)return null;document.querySelectorAll('#fx .erafx').forEach(e=>e.remove());
+ const o=document.createElement('div');o.className='erafx'+(extra?' '+extra:'');o.setAttribute('role','status');o.dataset.era=eraOf();
+ Object.assign(o.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+ const host=document.createElement('div');host.className='erahost';host.style.transform=`scale(${Math.min(r.width/266,r.height/112).toFixed(3)})`;o.appendChild(host);
+ const sr=document.createElement('span');sr.className='sr';sr.textContent=say||'';o.appendChild(sr);$('fx').appendChild(o);
+ const p=cur(),bl=Math.min(5,Math.max(BALLS,(p&&p.taken||0)+1));
+ eraTiming(p&&p.bot&&SET.speed==='fast'?.65:SET.speed==='instant'?.4:1,SET.speed==='instant'||matchMedia('(prefers-reduced-motion: reduce)').matches);
+ o._p=eraPanel(eraOf(),host,{machine:S.cm?mach().name:'',players:Math.min(4,Math.max(1,S.players.length)),balls:bl,p:Math.min(4,S.cur+1),ball:Math.min(bl,(p&&p.taken||0)+1),warn:S.warn||0,accent:S.cm?machColor(mach().name):undefined});
+ o._say=sr;return o}
+const NOTE_SAY={warn:'Warning',danger:'Danger: next warning tilts',tilt:'Tilt',turn:'',again:'Shoot again',mode:'Mode started',mb:'Multiball',hurry:'Hurry-up',ballover:'Ball over',match:'Match'};
+function notice(n){if(!EM||ffQuiet()||!$('home').hidden)return false;const o=eraBox('',(NOTE_SAY[n.t]||'')+(n.name?' '+n.name:''));if(!o)return false;
+ const id=ui.noteId=(ui.noteId||0)+1;o._p.show(n).catch(()=>{}).then(()=>{if(ui.noteId!==id||!o.isConnected){o.remove();return}o.classList.add('out');setTimeout(()=>o.remove(),260)});return true}
 function turnFx(){if(ui.bonusUntil>Date.now()+40){clearTimeout(ui.turnT);ui.turnT=setTimeout(turnFx,ui.bonusUntil-Date.now()+380);return}const mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box||S.phase!=='play')return;const p=cur();if(!p)return;
+ const mine0=NET.mode?p.pid===NET.myId:!p.bot;if(EM&&notice({t:'turn',p:S.cur+1,name:p.name+(mine0&&NET.mode?' (you)':''),ball:Math.min(p.taken+1,BALLS+3),color:p.color,sub:mine0?'your shot':'is up'}))return;
  const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9);
  const d=document.createElement('div');d.className='dmdwarn turnann';d.style.left=(mr.left+mr.width/2-ww/2)+'px';d.style.top=(br.top+5)+'px';d.style.width=ww+'px';d.style.height=(br.height-10)+'px';d.style.setProperty('--pc',p.color||'#e7b84a');
  const mine=NET.mode?p.pid===NET.myId:!p.bot;d.innerHTML=`<b>PLAYER ${S.cur+1}</b><small>${esc(p.name)}${mine&&NET.mode?' (you)':''} \u00b7 ball ${Math.min(p.taken+1,BALLS+3)}</small>`;
@@ -158,7 +176,7 @@ function warnFx(level,bot){if(ui.fxOther)return;const fx=$('fx'),mid=document.qu
  const d=document.createElement('div');d.className='dmdwarn'+(level>=2?' danger':'');d.style.left=r.left+'px';d.style.top=r.top+'px';d.style.width=r.width+'px';d.style.height=r.height+'px';
  d.innerHTML=`<b>${level>=2?'DANGER':'WARNING'}</b><small>${level>=2?'next one tilts':'careful'}</small>`;
  const lw=$('lanewarn');if(lw){lw.textContent=level>=2?'\u26a0 DANGER':'\u26a0 WARNING';lw.className=level>=2?'danger on':'on';clearTimeout(ui.lwT);ui.lwT=setTimeout(()=>{lw.className=lw.className.replace(' on','').replace('on','')},1600)}
- const ln=$('lane');if(ln){ln.classList.remove('warnflash','dangerflash');void ln.offsetWidth;ln.classList.add(level>=2?'dangerflash':'warnflash')}fx.appendChild(d);setTimeout(()=>d.remove(),1700);
+ const ln=$('lane');if(ln){ln.classList.remove('warnflash','dangerflash');void ln.offsetWidth;ln.classList.add(level>=2?'dangerflash':'warnflash')}if(!(EM&&notice({t:level>=2?'danger':'warn'}))){fx.appendChild(d);setTimeout(()=>d.remove(),1700)}
  const wm=$('wm');if(wm){wm.classList.remove('warnhit');void wm.offsetWidth;wm.classList.add('warnhit')}
  const app=$('app');app.classList.remove('nudgeshk');void app.offsetWidth;app.classList.add('nudgeshk');
  snd(level>=2?'danger2':'warn');if(!bot)buzz(level>=2?[70,50,70,50,70]:[50,40,50])}
@@ -247,15 +265,22 @@ function showRecapCard(r){
 // End-of-ball bonus, counted in the centre display like a real machine: each thing that built the bonus,
 // then the multiplier, then it all counts into the score. A tap skips to the end. The next player shows after.
 function bonusCountFx(r){if(!$('home').hidden)return;const p=S.players[r.pi];if(!p)return;
- const quick=p.bot&&(SET.speed==='instant'||S.skip||NET.skipping);if(quick||(!r.tilt&&!r.bonus))return;
+ const quick=p.bot&&(SET.speed==='instant'||S.skip||NET.skipping);
+ if(EM&&!quick&&!r.tilt&&!r.bonus){const nx=cur();if(notice({t:'ballover',ball:r.ball,next:nx&&nx!==p?nx.name:''})){ui.bonusUntil=Date.now()+1500;ui.resHold=Math.max(ui.resHold||0,ui.bonusUntil)}return}
+ if(quick||(!r.tilt&&!r.bonus))return;
  const mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box)return;
  document.querySelectorAll('.bcnt2').forEach(e=>e.remove());clearTimeout(ui.bcT);
  const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9);
- const o=document.createElement('div');o.className='dmdwarn bcnt2'+(r.tilt?' danger':'');o.style.cssText=`left:${mr.left+mr.width/2-ww/2}px;top:${br.top+5}px;width:${ww}px;height:${br.height-10}px;--pc:${p.color||'#e7b84a'}`;
+ let o,sm,bg,eraK=null;
+ if(EM&&!ffQuiet()&&(o=eraBox('bcnt2'+(r.tilt?'':' tap'),r.tilt?'Tilt':'Bonus count'))){// new look: the count runs on the machine's own era panel (EM lamps light the bonus ladder)
+  const v={lab:'',val:'',k:0,mult:1},up=()=>o._p.frame(v.lab,v.val,v.k,v.mult);eraK=v;
+  sm={set textContent(x){v.lab=x;up()}};bg={set textContent(x){v.val=x;up()}};
+  if(!r.tilt){const em=document.createElement('em');em.className='bck erask';em.textContent='tap to skip';o.appendChild(em)}}
+ else{o=document.createElement('div');o.className='dmdwarn bcnt2'+(r.tilt?' danger':'');o.style.cssText=`left:${mr.left+mr.width/2-ww/2}px;top:${br.top+5}px;width:${ww}px;height:${br.height-10}px;--pc:${p.color||'#e7b84a'}`;
  o.innerHTML='<small class="bcs"></small><b class="bcb"></b><em class="bck">tap to skip</em>';$('fx').appendChild(o);
- const sm=o.querySelector('.bcs'),bg=o.querySelector('.bcb');
+ sm=o.querySelector('.bcs');bg=o.querySelector('.bcb')}
  const fin=(ms)=>{ui.bonusUntil=Date.now()+ms;ui.resHold=Math.max(ui.resHold||0,ui.bonusUntil);clearTimeout(ui.bcT);ui.bcT=setTimeout(()=>{o.classList.add('out');setTimeout(()=>o.remove(),300);off()},ms)};
- if(r.tilt){sm.textContent=(p.name==='You'?'':p.name+' \u00b7 ')+'bonus lost';bg.textContent='TILT';o.querySelector('.bck').remove();snd('tilt');fin(1500);return}
+ if(r.tilt){if(eraK){o._p.show({t:'tilt',sub:(p.name==='You'?'':p.name+' \u00b7 ')+'bonus lost'});snd('tilt');fin(1800);return}sm.textContent=(p.name==='You'?'':p.name+' \u00b7 ')+'bonus lost';bg.textContent='TILT';o.querySelector('.bck').remove();snd('tilt');fin(1500);return}
  // what built the bonus: shots that add to it, then whatever came from the inlane
  const mult=r.mult||1,base=mult>1?Math.round(r.bonus/mult):r.bonus;
  let items=r.obj.filter(x=>x.bp>0).map(x=>[x.n,x.bp]);const fromObj=items.reduce((a,x)=>a+x[1],0);
@@ -270,9 +295,9 @@ function bonusCountFx(r){if(!$('home').hidden)return;const p=S.players[r.pi];if(
  const cellS=()=>document.querySelector(`#players .bsc[data-pl="${r.pi}"] .bs`);const RL=EM&&(!mach().era||mach().era==='em')&&REELS[r.pi];if(RL){ui.bonusPi=r.pi;RL.ms=Infinity;RL.r.setScore(pfNum(PF(start)),1,{instant:true})}const setCell=(c,v)=>{if(RL){RL.r.setScore(pfNum(v),1);return}if(EM)c.innerHTML=emScore(v);else c.textContent=v};{const c=cellS();if(c&&!RL)setCell(c,PF(start))} // keep the machine's own score display (reels) through the count
  const show=(st,k)=>{const v=st.fmt(Math.round(st.from+(st.to-st.from)*k));bg.textContent=v;if(st.cls==='sc'){const c=cellS();if(c)setCell(c,v)}};
  const next=()=>{if(skipped||!o.isConnected)return;if(i>=steps.length){fin(500);return}
-  const st=steps[i++];sm.textContent=st.lab;o.classList.toggle('mx',st.cls==='mx');o.classList.toggle('sc',st.cls==='sc');snd(st.sound);let t0=null;
-  const step=ts=>{if(skipped||!o.isConnected)return;if(t0==null)t0=ts;const k=Math.min(1,(ts-t0)/st.ms);show(st,1-Math.pow(1-k,2));if(k<1)raf=requestAnimationFrame(step);else setTimeout(next,90)};raf=requestAnimationFrame(step)};
- const skip=e=>{if(skipped)return;skipped=true;cancelAnimationFrame(raf);e&&(e.preventDefault(),e.stopPropagation());const st=steps[steps.length-1];sm.textContent=st.lab;o.classList.add('sc');show(st,1);o.querySelector('.bck')?.remove();fin(450)};
+  const st=steps[i++];if(eraK){eraK.k=(i-1)/steps.length;eraK.mult=st.cls==='mx'||st.cls==='sc'&&mult>1?mult:1}sm.textContent=st.lab;o.classList.toggle('mx',st.cls==='mx');o.classList.toggle('sc',st.cls==='sc');snd(st.sound);let t0=null;
+  const step=ts=>{if(skipped||!o.isConnected)return;if(t0==null)t0=ts;const k=Math.min(1,(ts-t0)/st.ms);if(eraK)eraK.k=(i-1+k)/steps.length;show(st,1-Math.pow(1-k,2));if(k<1)raf=requestAnimationFrame(step);else setTimeout(next,90)};raf=requestAnimationFrame(step)};
+ const skip=e=>{if(skipped)return;skipped=true;cancelAnimationFrame(raf);e&&(e.preventDefault(),e.stopPropagation());const st=steps[steps.length-1];if(eraK){eraK.k=1;eraK.mult=mult}sm.textContent=st.lab;o.classList.add('sc');show(st,1);o.querySelector('.bck')?.remove();fin(450)};
  function off(){try{document.removeEventListener('pointerdown',skip,true)}catch(e){}} // on a tilt there is no skip listener yet
  document.addEventListener('pointerdown',skip,true);
  const total=steps.reduce((a,x)=>a+x.ms+90,0)+500;ui.bonusUntil=Date.now()+total;ui.resHold=Math.max(ui.resHold||0,ui.bonusUntil);
@@ -339,7 +364,7 @@ function afterShot(p,o,pref){const a=pref?allocWith(p,o,pref):alloc(p,o);const H
 // the end-ball pop-up comes back after each objective it shot (once its effects and any bank choice are done), until the ball ends
 function ecBall(){const p=cur();return S.mi+':'+S.cur+':'+(p?p.ballsLeft:'')}
 function ecReopen(){clearTimeout(ui.ecT);let n=0;const tick=()=>{if(!ui.ecKey)return;if(++n>120||S.phase!=='play'||!myTurnNow()||ecBall()!==ui.ecKey||!(S.drained||S.tiltWait||S.anyTime)){ui.ecKey=null;return}
- if(busy()||ui.modal||document.querySelector('#fx .hero,#fx .dmdwarn,#fx .bankfx,#fx .stamp,.vmode,.bcnt')){ui.ecT=setTimeout(tick,250);return}
+ if(busy()||ui.modal||document.querySelector('#fx .hero,#fx .dmdwarn,#fx .erafx,#fx .bankfx,#fx .stamp,.vmode,.bcnt')){ui.ecT=setTimeout(tick,250);return}
  ui.ecAfter=1;ui.modal='endconfirm';showModal()};ui.ecT=setTimeout(tick,400)}
 function shootObj(id){const p=mine();const o=objById(id);if(!p||!o||busy())return;const a=alloc(p,o);const b=allocWith(p,o,'bank');
  ui.bankPref=null;
@@ -385,18 +410,20 @@ function newGame(humans,bots){
 function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn,t:String(t).slice(0,200)};if(ffQuiet())return; // fast-forward: one summary later instead
  const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');noteTop(true);box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),2600)}
 const EM_NEW={IL:{color:'#2b7fa3',head:'#2b7fa3'},CR:{color:'#5d4a9e',head:'#5d4a9e'}}; // new-look colours for cards newer than the kit bundle
-// palette B (Sam, Dec 24): every shot keeps its own colour, muted and darkened into the kit so white header text passes 4.5:1
-const PAL_B={"LO": "#355a97", "RO": "#25787f", "LR": "#327b3c", "RR": "#6d7127", "DT": "#a55a27", "KH": "#613b91", "ST": "#913b58", "TL": "#84681f", "PB": "#a33729", "BT": "#a15a26", "NU": "#8d633a", "RL": "#527731", "LZ": "#277865", "SP": "#886620", "CB": "#913b61", "TY": "#9a5c32", "UF": "#327b4c", "SC": "#603b91", "MG": "#923a3a", "SW": "#3b6291", "IL": "#32738f", "CR": "#4f3b91"};
+// Bright Kit (Sam, Dec 24, option B): every shot keeps its own bright colour; the header text is ivory or ink, whichever passes 4.5:1
+const PAL_BK={LO:['#2f66c4',0],RO:['#1c9dab',1],LR:['#3f9f4c',1],RR:['#9aa31f',1],CR:['#6750b8',0],UF:['#23a062',1],SP:['#eba91a',1],TL:['#d99a10',1],PB:['#d4341f',0],DT:['#e8731c',1],IL:['#2f97c4',1],ST:['#e25f87',1],BT:['#d8701f',1],SC:['#7a50b3',0],CB:['#dc6a9f',1],MG:['#c4302a',0],TY:['#c57a3c',1],RL:['#68a631',1],LZ:['#269d81',1],KH:['#8356c4',0],SW:['#5e94dc',1],NU:['#eba91a',1]};
+const PAL_B=Object.fromEntries(Object.entries(PAL_BK).map(([k,v])=>[k,v[0]]));
+const emInk=c=>PAL_BK[c]&&PAL_BK[c][1]?'#1d2340':'#fff6df';
 const emCol=c=>PAL_B[c]||(SH[c]&&SH[c].c);
-function emShot(c){const K=window.LeagueNight&&LeagueNight.SHOTS[c],n=EM_NEW[c],b=PAL_B[c];if(K)return b?{...K,color:b,head:b}:K;return n&&SH[c]?{...n,color:b||n.color,head:b||n.head,short:SH[c].s}:null}
+function emShot(c){const K=window.LeagueNight&&LeagueNight.SHOTS[c],n=EM_NEW[c],b=PAL_B[c],ink=emInk(c);if(K)return b?{...K,color:b,head:b,ink}:{...K,ink};return n&&SH[c]?{...n,color:b||n.color,head:b||n.head,ink,short:SH[c].s}:null}
 function cardHtml(c,cls,attrs,val){
  const w=WARN[c]?`<i class="wn">${'!'.repeat(WARN[c])}</i>`:c==='RL'?'<i class="wn calm">-1</i>':c==='LZ'?'<i class="wn calm">-2</i>':'';
  const v=val?`<i class="valm">+${PK(val)}</i>`:'';const a=SH[c].a?`: ${SH[c].a}`:'';
  if(EM&&window.LeagueNight&&emShot(c)){const K=emShot(c),disc=`<span class="emic">${icon(c)}</span>`;
-  return `<button class="cardx emc${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--shot:${K.color};--shot-head:${K.head}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="emh">${esc(K.short)}</span><span class="emd">${disc}</span>${w}${v}</button>`}
+  return `<button class="cardx emc${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--shot:${c==='NU'?'#1d2340':K.color};--shot-head:${K.head};--shot-ink:${K.ink}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="emh">${esc(K.short)}</span><span class="emd">${disc}</span>${w}${v}</button>`}
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB',TL:'TL',ST:'ST',KH:'KH',BT:'BT',MG:'MG',UF:'UF',TY:'TY',SW:'SW',IL:'IL',CR:'CR'};
-function slotsHtml(o,cover,show,bankAt,nuAt){const vp=S.players?viewer():null,fogR=o.fog&&vp?((vp.fogR||{})[o.id]||[]):[];return o.r.map((t,i)=>{if(o.fog&&i>=o.r.length-o.fog&&!fogR.includes(i)&&!(show&&cover[i]))return `<span class="sl fogsl" title="Hidden in the fog: flip this shot to reveal it">?</span>`;const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}${EM?(SET.emCircles?' emsl':' emcube'):''}" style="--c:${EM?emCol(t):SH[t].c}${EM&&emShot(t)?';--ch:'+emShot(t).head:''}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${EM&&SET.emCircles&&window.LeagueNight&&LeagueNight.SHOTS[t]?(LeagueNight.chip(t,true).match(/<svg[\s\S]*<\/svg>/)||[''])[0]:icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
+function slotsHtml(o,cover,show,bankAt,nuAt){const vp=S.players?viewer():null,fogR=o.fog&&vp?((vp.fogR||{})[o.id]||[]):[];return o.r.map((t,i)=>{if(o.fog&&i>=o.r.length-o.fog&&!fogR.includes(i)&&!(show&&cover[i]))return `<span class="sl fogsl" title="Hidden in the fog: flip this shot to reveal it">?</span>`;const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}${EM?(SET.emCircles?' emsl':' emcube'):''}" style="--c:${EM?emCol(t):SH[t].c}${EM&&emShot(t)?';--ch:'+emShot(t).head+';--chi:'+emShot(t).ink:''}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${EM&&SET.emCircles&&window.LeagueNight&&LeagueNight.SHOTS[t]?(LeagueNight.chip(t,true).match(/<svg[\s\S]*<\/svg>/)||[''])[0]:icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
 function ptsHtml(o){if(S&&S.players&&(o.hup||o.fz))o={...o,p:curVal(cur(),o)};const sk=o.skill&&S&&S.skillLive&&S.phase==='play'&&!cur().done[o.id]?2:1,b=modeB(o)*sk,m=(S&&S.pfx>1?S.pfx:1);o={...o,p:o.p*sk};return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnView()&&cur()===p;
@@ -445,7 +472,7 @@ function tourObjHtml(p){
  return out.join('')}
 const ERA_NAME={em:'Electromechanical',ss:'Solid-state',dmd:'Dot matrix',modern:'Modern'};
 function deckHtml(){const dk=mach().deck;if(!dk)return '';const tot=Object.values(dk.cards).reduce((a,b)=>a+b,0);
- return `<h3 class="lbh">This machine\u2019s deck: ${tot} cards</h3><div class="deckl">${Object.keys(dk.cards).map(k=>`<span style="--c:${EM?emCol(k):SH[k].c}"><i>${icon(k)}</i>${esc(SH[k].s)} <b>\u00d7${dk.cards[k]}</b>${dk.warn[k]?`<em>${'!'.repeat(dk.warn[k])}</em>`:''}</span>`).join('')}</div><p class="lbnote">! = warnings when flipped. Every machine on the City Tour has its own deck.</p>`}
+ return `<h3 class="lbh">This machine\u2019s deck: ${tot} cards</h3><div class="deckl">${Object.keys(dk.cards).map(k=>`<span style="--c:${EM?emCol(k)+';--ci:'+emInk(k):SH[k].c}"><i>${icon(k)}</i>${esc(SH[k].s)} <b>\u00d7${dk.cards[k]}</b>${dk.warn[k]?`<em>${'!'.repeat(dk.warn[k])}</em>`:''}</span>`).join('')}</div><p class="lbnote">! = warnings when flipped. Every machine on the City Tour has its own deck.</p>`}
 function tourMapHtml(p){
  const ob=mach().obj,by=id=>ob.find(o=>o.id===id),t=o=>avail(p,o)||(p.done[o.id]&&!o.jp)?tileHtml(o,p):tileHtml(o,p,{preview:true}),arr='<span class="maparr">\u203a</span>';
  const used=new Set(['wz','x3','el','eb']);const sec=[];
@@ -495,8 +522,9 @@ function modalHtml(){
   <button class="lzopt tilt" data-a="lzno"><b>Tilt</b><small>lose ${PK(lose)} bonus${S.lane.length?' and your inlane':''}</small></button></div>`}}
  if((S.phase==='between'||S.phase==='over')&&S.res&&beatRun())return null;
  if(ui.modal==='initials')return initialsHtml();
- if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true;return tourOverModal()}
- if(S.phase==='between'||S.phase==='over'){
+ const fbUp=ui.modal==='feedback'||ui.modal==='daily'; // Send feedback (and a challenge's Leaderboard) from a results screen open over it; closing goes back to the results // Send feedback from a results screen opens over it; closing it goes back to the results
+ if(!fbUp&&S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true;return tourOverModal()}
+ if(!fbUp&&(S.phase==='between'||S.phase==='over')){
   const isMe=p=>p&&(NET.mode?p.pid===NET.myId:!p.bot);const pOf=r=>S.players.find(x=>x.name===r.name);
   const rows=`<div class="rboard">${S.res.map(r=>`<div class="rrow${isMe(pOf(r))?' me':''}${r.place===1?' first':''}"><span class="rpl">${r.place}</span><i class="dot" style="background:${r.color}"></i><span class="rnm">${esc(r.name)}</span><span class="rsc">${PF(r.ms)}</span><span class="rlp">+${r.g}<span class="u">${PTS}</span></span>${matchOf(pOf(r))?'<i class="rmt">MATCH</i>':''}</div>`).join('')}</div>${matchStrip()}`;
   const stand=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins);
@@ -569,8 +597,10 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.50';
+const APP_V='0.51';
 const CHANGES=[
+ ['0.52','Dec 24',['Trophy case: tap Trophies on the menu. Earn trophies for topping a machine\u2019s high score board, daily and weekly challenge places, league badges and milestones. Pin 3 to your profile card for everyone to see.','Compare with a friend: open their profile to see who\u2019s ahead on each machine, your trophies side by side and your head-to-head record.','Share my trophies: a picture of your 3 pinned trophies for the group chat.','Each machine screen now shows its top 5 high scores and your best right there, with a small History button for your own scores.','Daily and weekly results show the challenge leaderboard right away, and a guest try moves to your account when you sign in.','Friends partway through the City Tour can keep playing it while the new tour is built.','Cards drawn from multiballs and objectives fly into your hand without the yellow box.']],
+ ['0.51','Dec 24',['Each machine\u2019s centre display now matches its era: lamps on an EM backbox (warning bulbs, TILT, SAME PLAYER SHOOTS AGAIN, the bonus ladder and the match number in the GAME OVER window), orange segment letters on solid-state machines, a tidier dot matrix, and a colour LCD on modern machines. Warnings, your turn, modes, multiball, hurry-ups, the bonus count, ball over and the match all show there.','Brighter card colours (the Bright Kit): every shot keeps its own colour, with dark header text where the colour is light. The Nudge is a rainbow wild card.','The scoreboard no longer shows league points during play; they\u2019re on the summary after each machine.','Send feedback and Sign in to post now work on the end-of-game screen.','Fixed the menu chimes going quiet after the end-of-game screen.']],
  ['0.50','Dec 24',['The opening starts clean: no flashes of the banner behind the coin door, and the reels read INSERT 1COIN until you tap.','The playfield fades away as the menu comes in.','Worn EM reels look more like a real machine: just one printed digit here and there is faded or scuffed.','Fast forward is clean: scores jump straight to where they land, it stays quiet, and one short note says what happened while you skipped.','Online: the skip button comes back after you use it once.']],
  ['0.49','Dec 24',['The pinball opening is back: the ball bounces into the saucer as the reels land on LEAGUE NIGHT. Press and hold the logo to play it again.','After each machine you see its top 5 high scores, and the board has a Your scores tab with your history on every machine.','Share my night shares a picture of your results card.','League points now show as pts.','Bonus max on older machines: collect it to build again. City Tour machines are reworked (coming soon).','EM chimes calmed down: one per flip, a short run for objectives.','Fixed a loud first sound after coming back to the game, and hard-to-read text on the high score boards and daily screen.']],
  ['0.48','Dec 24',['The four original machines are reworked for free play: real rules with a lock path into multiball, jackpots and a super jackpot, three modes, a frenzy, a hurry-up and a wizard. They start fresh high score boards; the classic boards are still there. Online games and the daily challenge keep the classics for now','EM machines have real spinning score reels, with blank leading drums, a few worn ones and a chime per count. Try the reel scroll sound in Settings','Bonus collect: Corner Pocket Collect on Chalk It Up, Pit Lane, Corner Store and Tip Jar bank your ball bonus on the spot, safe from a tilt','New machine: Sable Stampede, wild horses for the Sable Island bonus stop','The newest machines unlock in the City Tour. Testers can play them now']],
@@ -730,7 +760,7 @@ function cHomeHtml(){
  <div class="em-paper"><div class="em-stack c-stack">
   ${resume}
   <button class="c-play" data-h="play">Play<small>${playSub}</small></button>
-  ${TOUR_ON?`<button class="c-card gold" data-h="tour">${cFogMap()}<span><b>City Tour</b><small>${tsub}</small></span><span class="go">\u203a</span></button>`:`<div class="c-card gold c-soon" aria-disabled="true">${cFogMap()}<span><b>City Tour</b><small>A pinball road trip across the Maritimes</small></span><span class="c-soonb">Coming soon</span></div>`}
+  ${tourOk()?`<button class="c-card gold" data-h="tour">${cFogMap()}<span><b>City Tour</b><small>${tsub}</small></span><span class="go">\u203a</span></button>`:`<div class="c-card gold c-soon" aria-disabled="true">${cFogMap()}<span><b>City Tour</b><small>A pinball road trip across the Maritimes</small></span><span class="c-soonb">Coming soon</span></div>`}
   <div class="c-half">
    <button class="c-card" data-h="cjoin">${C_I.key}<b>Join a game${joinBadge?` <span class="c-badge">${joinBadge}</span>`:''}</b><small>code \u00b7 quick match${slowN?` \u00b7 your turn in ${slowN}`:''}</small></button>
    ${SITE&&SRV_URL?`<button class="c-card" data-h="daily">${C_I.cal}<b>Daily${D&&D.streak?` <span class="c-badge gold">${D.streak}</span>`:''}</b><small>${dSub}</small></button>`:`<button class="c-card" data-h="rules">${C_I.cal}<b>How to play</b><small>rules and tips</small></button>`}
@@ -795,6 +825,12 @@ const NEW_MACH=new Set(['chalkitup','fundyfin','sable']); // shown first with a 
 // Newer machines stay locked until they're unlocked in the City Tour (Sam). Testers can play them: the admin, players the admin
 // switches on, anyone who signed in with a private tester link, and the City Tour test build.
 const LOCKED_M=new Set(['chalkitup','fundyfin','sable']);
+// City Tour on the live build (Sam, Dec 24): friends partway through the current tour keep playing it while the redesign
+// is under way. Open for the beta (TOUR_ON), testers and admins, and anyone who already has tour progress on this
+// device or their account; new players still see Coming soon.
+let TOUR=null,tourSyncT=null;
+const tourProg=()=>{const t=TOUR||store.get('ln_tour',null);return !!(t&&t.v===1&&t.fmt===2&&(Object.keys(t.c||{}).length>0||t.done>0))};
+const tourOk=()=>!!(TOUR_ON||(ACCT.user&&(ACCT.user.tester||ACCT.user.admin))||tourProg());
 const isTester=()=>!!(TOUR_ON||(ACCT.user&&(ACCT.user.tester||ACCT.user.admin)));
 const mLocked=k=>LOCKED_M.has(k)&&!isTester();
 function cMachinesHtml(){const rk=e=>NEW_MACH.has(e.key)?2:e.ed?1:0,L=tnEntries().filter(e=>!/^o:/.test(e.key)).sort((a,b)=>rk(b)-rk(a)),sel=ui.cMach?L.find(e=>e.key===ui.cMach):null,free=new Set(freePlayList().map(e=>e.key));
@@ -903,7 +939,7 @@ function cClick(e,b){
 const C_MAP={play:'tonight',bots:'tonight',pass:'tonight',pickm:'tonight',online:'join',testbench:'main',tourbench:'machines'};
 
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){if(EM&&C_MAP[v])v=C_MAP[v];if(!TOUR_ON&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='play'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls()}
+function showHome(v){if(EM&&C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='play'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls()}
 // While the opening plays in the home banner, a re-render (account, friends, live tables arriving) must not
 // replace the banner: that dropped the playfield for a few frames and flashed the bare teal banner (Sam, Dec 24).
 // Keep the live banner, swap everything around it, and re-render once when the opening is done.
@@ -957,7 +993,7 @@ function renderCoach(){
  {const nk=noteKey();if(nk)setTimeout(()=>{if(noteKey()===nk)showNote(nk)},900)}
  const k=coachKey(),c=$('coach');if(!k){c.hidden=true;if(ui.coachK==='refill')S.tutSeen[S.cur+'refill']=1;ui.coachK=null;return}
  // wait until the big effects (banners, bank shot, tilt, bonus count) have finished, then a short beat
- const busyFx=!!document.querySelector('#fx .hero,#fx .dmdwarn,#fx .bankfx,#fx .stamp,#fx .redflash,.rlfly,.drawfly,.bcnt,.vmode')||$('modal').classList.contains('open');
+ const busyFx=!!document.querySelector('#fx .hero,#fx .dmdwarn,#fx .erafx,#fx .bankfx,#fx .stamp,#fx .redflash,.rlfly,.drawfly,.bcnt,.vmode')||$('modal').classList.contains('open');
  if(busyFx){ui.fxClearAt=0;c.hidden=true;ui.coachK=null;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,200);return}
  if(!ui.fxClearAt){ui.fxClearAt=Date.now()}
  if(Date.now()-ui.fxClearAt<250){c.hidden=true;clearTimeout(ui.coachT);ui.coachT=setTimeout(renderCoach,260-(Date.now()-ui.fxClearAt));return}
@@ -993,7 +1029,9 @@ function playFx(){
  else if(f.t==='danger'&&ui.fxOther){snd('tilt');hero('DANGER','one more warning tilts')}
  else if(f.t==='danger'){snd('tilt');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400);ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}
  else if(f.t==='obj'){const oth=ui.fxOther;const aw=Math.max(0,(ui.objAnimUntil||0)-Date.now());const inPlace=f.bank&&Date.now()-(ui.skipBankFx||0)<4000;setTimeout(()=>{snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
-  const big0=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',PK(f.pts)+' \u00b7 ding!');snd('knock')}};
+  const big0=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb&&EM&&notice({t:'mb',sub:'+3 cards \u00b7 warnings reset'}));else if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',PK(f.pts)+' \u00b7 ding!');snd('knock')}
+   // new look: the era panel also calls out modes, extra balls and hurry-ups
+   const ob=EM&&objById(f.id);if(ob&&!f.mb&&!f.wz&&!f.spc){if(/^m\d/.test(ob.id))notice({t:'mode',name:ob.n,sub:'mode started'});else if(ob.eb)notice({t:'again'});else if(ob.lightHu){const h=objById(ob.lightHu);if(h&&h.hup)notice({t:'hurry',from:h.hup.from,to:Math.max(h.hup.min||2,h.hup.from-h.hup.drop*h.hup.flips),secs:2.4,f:v=>PK(v),name:h.n})}}};
   const big=()=>{const o0=ui.fxOther;ui.fxOther=oth;try{big0()}finally{ui.fxOther=o0}};
   if(oth&&f.bank&&!inPlace){ui.fxOther=true;hero('BANK SHOT',esc(SH[f.bank].n)+' \u00d73');ui.fxOther=oth}
   const wait=f.bank&&!inPlace&&!oth?1500:0;if(f.bank&&!inPlace&&!oth){bankFx(f.bank);if(!f.bot)buzz([30,40,30,40,60]);setTimeout(big,1500)}else big();
@@ -1046,7 +1084,7 @@ function render(){requestAnimationFrame(fitScores);drawNetPill();
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/${S.nm||3} \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
-   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b><em>${p.lp} ${PTS}${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${EM?emScore(PF(p.ms)):PF(p.ms)}</span></button>`};
+   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b>${p.mbLeft>0?'<em>MB</em>':''}</span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${EM?emScore(PF(p.ms)):PF(p.ms)}</span></button>`};
   const ballNo=cp.taken+1;
   H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  attachReels(m);
@@ -1575,6 +1613,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='ecclose'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();return}
  if(a==='csgo'||a==='csback'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(a==='csgo')csPlay();else showHome('tourcs');return}
  if(a==='tourgo'||a==='tourback'||a==='tourmapgo'){const k=S.tour&&S.tour.city;ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(a==='tourgo'&&k){ui.tourCity=k;tourPlay(k)}else if(a==='tourmapgo')tourOpen();else{ui.tourCity=k;showHome('tourcity')}return}
+ if(a==='signin'){location.href='/api/auth/google/start?return='+encodeURIComponent(location.pathname);return} // Sign in to post it, on a results screen
  if(a==='fbopen'){ui.fbWhere=null;ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';render();showModal();return}
  if(a==='fbrate'||a==='fbcat'){const f=ui.fb;const t=$('fbtext');if(t)f.text=t.value;if(a==='fbrate')f.rating=+b.dataset.v;else f.cat=f.cat===b.dataset.v?'':b.dataset.v;render();showModal();return}
  if(a==='fbsend'){fbSend();return}
@@ -1685,6 +1724,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='tourcity'){if(!b.dataset.k)return;ui.tourCity=b.dataset.k;showHome('tourcity');$('home').scrollTop=0}
  else if(a==='tourgo')tourPlay(ui.tourCity||tourGet().at);
  else if(a==='tourreplay'){const k=ui.tourCity,s=tourCityS(k);if(!confirm('Replay the '+tCity(k).name+' season from night 1?'))return;const w=s.won,tr=s.tries;tourGet().c[k]={night:0,pts:{},sc:{},log:[],qual:null,tries:tr||0,won:w||0};tourSave();showHome('tourcity')}
+ else if(a==='tourreset'&&!isTester()){toast('Starting over opens with the new City Tour, coming soon.')}
  else if(a==='tourreset'){if(confirm('Start the whole City Tour over? Trophies and standings are cleared.')){TOUR=tourNew();tourSave();showHome('tour')}}
  else if(a==='tourbench')showHome('tourbench');
  else if(a==='fbhome'){ui.fbWhere=b.dataset.w||'home';ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';showModal()}
@@ -1727,7 +1767,7 @@ hot?.snapshot?.(()=>S);
 const SITE=/(^|\.)flippergames\.ca$/.test(location.hostname);
 const ACCT={signedIn:false,user:null,google:false,checked:false};
 function acctApply(){if(ACCT.signedIn&&ACCT.user){NET.myId='u'+ACCT.user.id;if(!NET.myName||NET.myName===store.get('ln_name',''))NET.myName=ACCT.user.name}}
-function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();if(!j.signedIn&&store.get('ln_fpend',''))setTimeout(friendPending,800);syncCollectibles();claimHold();testerClaim();socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
+function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();if(!j.signedIn&&store.get('ln_fpend',''))setTimeout(friendPending,800);syncCollectibles();claimHold();testerClaim();if(ACCT.signedIn&&!TOUR_ON&&!tourProg())tourPull().then(ch=>{if(ch&&tourProg()&&!$('home').hidden&&(ui.home||'main')==='main')showHome('main')});socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
   try{const q=new URLSearchParams(location.search);const r=q.get('signin');if(r){q.delete('signin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);toast(r==='ok'&&ACCT.signedIn?`Signed in as ${ACCT.user.name}`:'Sign-in didn\u2019t work. Try again?')}}catch(e){}
   if(!$('home').hidden)showHome(ui.home||'main');if(ACCT.signedIn)loadSlow()}).catch(()=>{})}
 // a private tester link (/league-night/?tester=CODE): whoever signs in with it can play the locked machines
@@ -1768,14 +1808,19 @@ function beatStart(){const old=$('gobeat');if(old)old.remove();(ui.beatT||[]).fo
  snd('click');
  const t1=1500;
  if(!showMatch){ui.beatT.push(setTimeout(beatEnd,t1));return}
+ // new look: the match spins on the machine's own era panel (EM: the number in the GAME OVER window)
+ const eraM=EM&&!matchMedia('(prefers-reduced-motion: reduce)').matches?1:EM?2:0,tLand=t1+(eraM?2200:1300);
  ui.beatT.push(setTimeout(()=>{const g=el.querySelector('.gobgo'),m=el.querySelector('.gobmt');if(g)g.hidden=true;if(m)m.hidden=false;let n=0;const num=$('gobnum');
+  if(eraM&&m){const w=document.createElement('div');w.className='erafx gobera';w.dataset.era=eraOf();w.setAttribute('aria-hidden','true');const h=document.createElement('div');h.className='erahost';w.appendChild(h);m.querySelector('.gobn').replaceWith(w);eraTiming(1,eraM===2);
+   const hit=S.players.filter(matchOf),mine=hit.filter(p=>NET.mode?p.pid===NET.myId:!p.bot);
+   eraPanel(eraOf(),h,{machine:mach().name,players:Math.min(4,S.players.length),balls:Math.min(5,BALLS)}).show({t:'match',n:S.match.n*10,matched:hit.map(p=>p.name),credit:mine.length&&ACCT.signedIn?'+1 credit':'',hold:3000}).catch(()=>{});return}
   ui.beatSpin=setInterval(()=>{n=(n+1)%10;if(num)num.textContent=n+'0';},70)},t1));
  ui.beatT.push(setTimeout(()=>{clearInterval(ui.beatSpin);const num=$('gobnum');if(num){num.textContent=S.match.n+'0';num.classList.add('land')}
   const hit=S.players.filter(matchOf);el.querySelectorAll('.gobr').forEach(r=>{const p=S.players[+r.dataset.i];if(matchOf(p)){r.classList.add('hit');r.querySelector('em').textContent='MATCH!'}});
   const mine=hit.filter(p=>NET.mode?p.pid===NET.myId:!p.bot);const c=$('gobc');
   if(c)c.textContent=hit.length?(mine.length?(ACCT.signedIn?'+1 credit!':'Sign in to keep credits'):hit.map(p=>p.name).join(' & ')+' matched'):'No match';
-  if(hit.length)snd('knock');else snd('click');},t1+1300));
- ui.beatT.push(setTimeout(beatEnd,t1+1300+1500))}
+  if(hit.length)snd('knock');else snd('click');},tLand));
+ ui.beatT.push(setTimeout(beatEnd,tLand+1500))}
 // ---- initials, set once per account, entered like a real machine: flippers change the letter, the middle button enters
 const INI_L='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 function iniNeeded(){return SITE&&ACCT.signedIn&&ACCT.user&&!ACCT.user.initials&&!ui.iniAsked&&!S.daily&&!S.tutGame&&localHumans().length>0} // not after a daily or weekly run or the tutorial game: those don't go on machine boards
@@ -1949,11 +1994,11 @@ function ratingHtml(){const r=S.rating&&S.rating[NET.myId];if(!r)return NET.mode
 // ---- daily challenge
 function dailyBtn(){if(!SITE||!SRV_URL)return '';const D=ui.daily;const st=D&&D.me&&D.me.done?'played \u00b7 '+PF(D.me.score)+(D.me.rank?' \u00b7 #'+D.me.rank:''):D?D.machine:'same shuffle for everyone';
  return `<button class="hb daily" data-h="daily">Daily & weekly challenges${D&&D.streak?` <span class="streak">\u{1F525}${D.streak}</span>`:''}<small>${esc(st)}</small></button>`}
-function loadDaily(){if(!SITE||!SRV_URL)return Promise.resolve();return fetch('/api/daily?dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.daily=j;if(!$('home').hidden&&ui.home==='main')showHome('main');if(ui.modal==='daily')showModal()}).catch(()=>{})}
+function loadDaily(){if(!SITE||!SRV_URL)return Promise.resolve();return fetch('/api/daily?dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.daily=j;if(!$('home').hidden&&ui.home==='main')showHome('main');if(ui.modal==='daily'||S.daily&&S.phase==='over')showModal()}).catch(()=>{})}
 setTimeout(loadDaily,900);
 function openDaily(){ui.modal='daily';ui.dayView=null;ui.weekView=null;showModal();loadDaily();loadDays();loadWeekly()}
 function chGet(u){return fetch(u+(u.includes('?')?'&':'?')+'dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json())}
-function chRefresh(){if(ui.modal==='daily')showModal()}
+function chRefresh(){if(ui.modal==='daily'||S.daily&&S.phase==='over')showModal()}
 function loadDays(){if(!SITE)return;chGet('/api/daily/days').then(j=>{ui.days=j.days||[];chRefresh()}).catch(()=>{})}
 function loadWeekly(){if(!SITE)return;chGet('/api/weekly').then(j=>{if(j&&j.week){ui.weekly=j;chRefresh();if(!$('home').hidden&&ui.home==='main')showHome('main')}}).catch(()=>{})}
 const dShort=d=>new Date(d+'T12:00:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
@@ -1984,13 +2029,19 @@ function startWeekly(){if(NET.mode&&!confirm('Leave the game you\u2019re in?'))r
   S.dlog=[];S.dtok=tok||null;S.tut=false;S.tips=false;S.tutSeen={};S.tutGame=0;ui.recSeen=0;$('home').hidden=true;render();track('weekly',{official:official?1:0});setTimeout(()=>hero('ONE BALL',official?'Make it count!':'Practice: this one doesn\u2019t count'),400)};
  fetch('/api/weekly/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),nm})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;go(j.week,j.mi,j.official,j.tok)})
   .catch(()=>toast('The weekly challenge needs a connection to start.'))}
+// Today's board with your own score in it: a guest's score is ranked against the signed-in players but isn't on
+// the server's list, so it is added in its place, marked, with a nudge to sign in (Sam: "my score shows above but not in the top 5").
+function dayTopRows(D,n){const rows=(D.top||[]).map(r=>({name:r.name,score:r.score,me:!!(ACCT.user&&r.uid===ACCT.user.id)}));
+ if(D.me&&D.me.done&&!rows.some(r=>r.me)){const at=rows.findIndex(r=>r.score<D.me.score);rows.splice(at<0?rows.length:at,0,{name:ACCT.user?ACCT.user.name:'You',score:D.me.score,me:true,guest:!ACCT.user})}
+ return rows.slice(0,n||rows.length).concat(n&&rows.length>n&&!rows.slice(0,n).some(r=>r.me)?rows.filter(r=>r.me):[])}
+function dayTopHtml(D,n,empty){const rows=dayTopRows(D,n);return rows.length?`<ol class="lb">${rows.map(r=>`<li${r.me?' class="me"':''}><span>${esc(r.name)}${r.guest?' <small>(not signed in)</small>':''}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>${rows.some(r=>r.guest)?'<p class="lbnote">Sign in to put your score on the board for everyone.</p>':''}`:`<p class="lbe">${empty}</p>`}
 function dailyModal(){const D=ui.daily;if(!D)return '<p>Loading\u2026</p>';const played=D.me&&D.me.started;const done=D.me&&D.me.done;
  const day=new Date(D.day+'T12:00:00').toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
  return `<p class="lbnote">${esc(day)} \u00b7 ${D.players} played so far</p><div class="dycard"><b>${esc(D.machine)}</b><span>One machine, three balls, no bots. Everyone gets the same machine and the same shuffle today.</span></div>
  ${done?`<p>Your score today: <b>${PF(D.me.score)}</b>${D.me.rank?` \u00b7 <b>#${D.me.rank}</b>`:''}</p>`:played?'<p>You started today\u2019s official try. Practice games don\u2019t count.</p>':''}
  ${D.streak?`<p class="streakln">\u{1F525} ${D.streak}-day streak${done?'':'. Play today to keep it going.'}</p>`:''}
  <button class="hb pri" data-a="dailyplay">${played?'Practice':'Play today\u2019s challenge'}<small>${played?'doesn\u2019t count':'your first game today is your official score'}</small></button>
- <h3 class="lbh">Today\u2019s top scores</h3>${D.top.length?`<ol class="lb">${D.top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet today. Be the first!</p>'}
+ <h3 class="lbh">Today\u2019s top scores</h3>${dayTopHtml(D,0,'No scores yet today. Be the first!')}
  <h3 class="lbh">Past days</h3>${pastRows(ui.days,'day','pastday')}
  ${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the daily leaderboard and keep a streak.</p>'}`}
 // The daily runs on the phone: the server hands out today's game, then replays your taps to check the score.
@@ -2009,9 +2060,15 @@ function startDaily(){let custom=false;try{custom=!!localStorage.getItem('ln_cfg
  if(!SITE||!SRV_URL){toast('The daily challenge needs the game server');return}if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();
  ui.modal=null;showModal();NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  NET.dailyWant=true;NET.status='Setting up today\u2019s challenge\u2026';netConnect(genCode(),true,false,{daily:true}).then(ok=>{NET.dailyWant=false;if(!ok){NET.fail=false;netLeave();toast('Can\u2019t reach the game server. Try again when you have signal.');showHome('main')}})}
+function chResBoard(wk){if(!SITE)return '';{const key=(S.daily&&S.daily.day)+':'+(S.dlog?S.dlog.length:0)+':'+(wk?'w':'d');if(ui.chResKey!==key){ui.chResKey=key;setTimeout(()=>wk?loadWeekly():loadDaily(),300)}}
+ if(wk){const W=ui.weekly;if(!W||!S.daily||W.week!==S.daily.day)return '<div class="chres"><h3 class="lbh">This week\u2019s top 5</h3><p class="lbnote">Loading\u2026</p></div>';
+  const top=(W.top||[]).slice(0,5);const me=W.me&&W.me.best!=null?W.me:null;
+  return `<div class="chres"><h3 class="lbh">This week\u2019s top 5</h3>${me&&me.rank?`<p class="chrank">You\u2019re <b>#${me.rank}</b> this week \u00b7 best ${PF(me.best,W.machine)}</p>`:''}${top.length?`<ol class="lb">${top.map(r=>`<li${ACCT.user&&r.uid===ACCT.user.id?' class="me"':''}><span>${esc(r.name)}</span><b>${PF(r.score,W.machine)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet this week.</p>'}${ACCT.signedIn?'':'<p class="lbnote">Sign in to put your score on the board for everyone.</p>'}</div>`}
+ const D=ui.daily;if(!D||!S.daily||D.day!==S.daily.day)return '<div class="chres"><h3 class="lbh">Today\u2019s top 5</h3><p class="lbnote">Loading\u2026</p></div>';
+ return `<div class="chres"><h3 class="lbh">Today\u2019s top 5</h3>${D.me&&D.me.done&&D.me.rank?`<p class="chrank">You\u2019re <b>#${D.me.rank}</b> today of ${D.players}</p>`:''}${dayTopHtml(D,5,'No scores yet today.')}</div>`}
 function dailyOver(){if(S.dlog)dailySubmit();const p=S.players[0];const off=S.daily&&S.daily.official;
- if(S.daily&&S.daily.kind==='week')return{k:'overd',h:`<div class="bh">Weekly challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 one ball \u00b7 ${off?'official try':'practice (doesn\u2019t count)'}</p>${shareBtn()}<div class="btns"><button data-a="weekopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`};
- return{k:'overd',h:`<div class="bh">Daily challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 ${off?'your official score today':'practice game (doesn\u2019t count)'}</p>${shareBtn()}<div class="btns"><button data-a="dailyopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+ if(S.daily&&S.daily.kind==='week')return{k:'overd',h:`<div class="bh">Weekly challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 one ball \u00b7 ${off?'official try':'practice (doesn\u2019t count)'}</p>${chResBoard(true)}${shareBtn()}<div class="btns"><button data-a="weekopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`};
+ return{k:'overd',h:`<div class="bh">Daily challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 ${off?'your official score today':'practice game (doesn\u2019t count)'}</p>${chResBoard(false)}${shareBtn()}<div class="btns"><button data-a="dailyopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
 // share a picture of your night
 function shareBtn(){return !IN_CLAUDE&&S.players&&viewer()&&!viewer().bot?'<button class="hb" data-a="shareres">Share my night<small>picture for your group chat</small></button>':''}
 // "Share my night": the result summary card as a picture (1080x1350, the shape group chats show whole).
@@ -2182,7 +2239,7 @@ const tourOn=()=>!!(ACCT.user&&ACCT.user.admin)||store.get('ln_tourdev',false);
 // Save shape: {v:1, ts, start, at, unlocked:[city keys], anim:city|null, done, c:{[city]:{night, pts:{}, sc:{}, log:[], qual, tries, won}}}
 const TCOL={hfx:'#3fb8c8',mct:'#f08a3c',sj:'#93a6dc',fct:'#e8b84a'};
 const TOUR_ROUTE=['hfx','mct','sj','fct'];
-let TOUR=null,tourSyncT=null;
+
 function tourHomeSub(){const t=store.get('ln_tour',null);if(!t||t.fmt!==2)return 'City Tour and new machines, early';if(t.titles&&t.titles.mc&&!(t.hard&&!t.cs))return '\u265B Maritime Champion'+(t.hard?' \u00b7 hard mode':'');return t.done?'Maritime Championship':Object.keys(t.c||{}).length?'City Tour \u00b7 continue in '+esc(tCity(t.at).name):'City Tour and new machines, early'}
 function tourNew(){return{v:1,fmt:2,ts:0,start:Date.now(),at:'hfx',unlocked:['hfx'],anim:null,done:0,c:{}}}
 function tourGet(){if(!TOUR){const t=store.get('ln_tour',null);TOUR=t&&t.v===1&&t.fmt===2?t:tourNew()}return TOUR}
@@ -2195,7 +2252,7 @@ function tourPull(){if(!SITE||!ACCT.signedIn)return Promise.resolve(false);
   const srv=j&&j.data&&j.data.v===1&&j.data.fmt===2?j.data:null;
   if(srv&&(srv.ts||0)>(loc.ts||0)){TOUR=srv;store.set('ln_tour',TOUR);return true}
   if(loc.ts&&(!srv||(srv.ts||0)<loc.ts))tourSave();return false}).catch(()=>false)}
-function tourOpen(){if(!TOUR_ON){toast('City Tour is coming soon.');return}const t0=tourGet();showHome('tour');if(!t0.introSeen){t0.introSeen=1;tourSave();tourIntro(()=>{const c=$('tcar');if(c){c.classList.add('drop');setTimeout(()=>c.classList.remove('drop'),900)}})}tourPull().then(ch=>{if(ch&&/^tour/.test(ui.home||''))showHome(ui.home)})}
+function tourOpen(){if(!tourOk()){toast('City Tour is coming soon.');return}const t0=tourGet();showHome('tour');if(!t0.introSeen){t0.introSeen=1;tourSave();tourIntro(()=>{const c=$('tcar');if(c){c.classList.add('drop');setTimeout(()=>c.classList.remove('drop'),900)}})}tourPull().then(ch=>{if(ch&&/^tour/.test(ui.home||''))showHome(ui.home)})}
 const tCity=k=>CITIES.find(c=>c.key===k);
 const tOpen=k=>{const t=tourGet();return !!t.testAll||t.unlocked.includes(k)};
 const rivalKey=name=>Object.keys(RIVALS).find(k=>RIVALS[k].name===name);
@@ -2572,7 +2629,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();{const c=document.getElementById('em-cover');if(c)c.remove()}if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main');if(EM)emOpening(()=>{})}}
