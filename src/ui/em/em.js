@@ -27,7 +27,7 @@ export function applyEm() {
   document.body.classList.add('lk-em');
   // the opening is coming: hide the page underneath until it is up, so the old screen never flashes
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
-  if (!seen) { const c = document.createElement('div'); c.id = 'em-cover'; c.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#140a12'; document.body.appendChild(c); setTimeout(() => c.remove(), 4000); }
+  if (!seen) { const c = document.createElement('div'); c.id = 'em-cover'; c.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#17777a'; document.body.appendChild(c); setTimeout(() => c.remove(), 4000); }
   // menus chime: a struck bell on every button press outside the table
   // only on a real press of a button (a click, not a touch or a scroll), and not while flicking through the machines
   document.addEventListener('click', (e) => {
@@ -53,45 +53,78 @@ export function emChime() {
 }
 let chimeN = 0;
 
-// The opening: waits on "Tap to insert coin" (that tap also unlocks sound), once per visit.
+// The opening (Sam, Dec 24): it plays on the home page itself. The banner fills the screen with a coin door
+// under the logo; a tap drops the coin, the logo's reels spin and stop on LEAGUE NIGHT where they already sit,
+// then the banner's bottom edge rises to its normal height and the buttons come up. Nothing moves or rescales.
 export let emAudio = null;
+const sndOn = () => { try { const v = localStorage.getItem('ln_settings'); return !(v && JSON.parse(v).sound === false); } catch (e) { return true; } };
+function audio() {
+  if (!sndOn()) return null;
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; emAudio = emAudio || new AC(); if (emAudio.state === 'suspended') emAudio.resume(); return emAudio; } catch (e) { return null; }
+}
+function play(ev) { const c = audio(); if (!c || !window.LeagueNightOpening) return; try { window.LeagueNightOpening.sound(c, c.destination).run(ev, c.currentTime + 0.02); } catch (e) {} }
+const STRIP = 'ABCDEFGHIJKLMNOPRSTUVWXYZ';
+// Spin the logo's reels like a slot machine; they stop left to right, top row then bottom, and land on the
+// letters they started with. Returns a promise for when the last reel settles. Easter egg hook: emLogo.onTap.
+export const emLogo = { onTap: null, busy: false };
+export function emSpinReels(logo, opt) {
+  opt = opt || {};
+  const cells = logo ? [...logo.querySelectorAll('.c-reels span')] : [];
+  if (!cells.length || emLogo.busy) return Promise.resolve();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  emLogo.busy = true; logo.classList.add('cspin'); try { window.__lnSpun = (window.__lnSpun || 0) + 1; } catch (e) {}
+  const H = cells[0].getBoundingClientRect().height || 38, base = opt.base || 650, step = opt.step || 115;
+  const ev = [], done = [];
+  cells.forEach((el, i) => {
+    const fin = el.dataset.l || el.textContent; el.dataset.l = fin;
+    const n = 14 + i * 2, seq = [];
+    for (let k = 0; k < n; k++) seq.push(STRIP[(Math.random() * STRIP.length) | 0]);
+    seq.push(fin);
+    el.innerHTML = `<i class="c-strip">${seq.map((c) => `<b>${c}</b>`).join('')}</i>`;
+    const strip = el.firstChild, end = -(seq.length - 1) * H, t = base + i * step;
+    const an = strip.animate([{ transform: 'translateY(0)', filter: 'blur(1.2px)' }, { offset: 0.8, filter: 'blur(1px)' }, { transform: `translateY(${end}px)`, filter: 'blur(0)' }],
+      { duration: t, easing: 'cubic-bezier(.2,.62,.28,1.06)', fill: 'forwards' });
+    ev.push([t / 1000 - 0.03, 'knock', 0.35 + (i % 2) * 0.1], [t / 1000 - 0.02, 'click', 0.5]);
+    done.push(an.finished.catch(() => {}).then(() => { el.textContent = fin; el.classList.add('cland'); setTimeout(() => el.classList.remove('cland'), 260); }));
+  });
+  for (let k = 0; k < base / 1000 + cells.length * step / 1000; k += 0.055) ev.push([k, 'click', 0.12]); // the spin's ratchet
+  play(ev);
+  return Promise.all(done).then(() => { emLogo.busy = false; logo.classList.remove('cspin'); if (opt.win !== false) play([[0, 'chime', 783.99, 0.22], [0.1, 'chime', 1046.5, 0.25], [0.2, 'chime', 1318.51, 0.28]]); });
+}
+// tap the banner logo: spin (or whatever a later easter egg wants)
+document.addEventListener('click', (e) => {
+  const logo = e.target.closest && e.target.closest('.c-logo'); if (!logo || document.body.classList.contains('c-intro')) return;
+  if (emLogo.onTap && emLogo.onTap(logo, e) === true) return;
+  emSpinReels(logo);
+});
 export function emOpening(done) {
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
-  if (seen || !window.LeagueNightOpening) { const c = document.getElementById('em-cover'); if (c) c.remove(); done(); return; }
-  const home = document.querySelector('.em-home'); if (home) home.classList.add('em-intro');
-  const cov = document.getElementById('em-cover');
-  const op = window.LeagueNightOpening.play(document.body, {
-    menu: false,
-    onDone: () => {
-      emAudio = op.ctx || null;
-      try { sessionStorage.setItem('ln_open', '1'); } catch (e) {}
-      done();
-      handOff(op);
-    },
+  const cov = () => { const c = document.getElementById('em-cover'); if (c) c.remove(); };
+  const home = document.querySelector('.c-home');
+  if (seen || !home || matchMedia('(prefers-reduced-motion: reduce)').matches) { cov(); try { sessionStorage.setItem('ln_open', '1'); } catch (e) {} done(); return; }
+  const B = document.body; B.classList.add('c-intro');
+  const door = document.createElement('div'); door.className = 'c-door'; door.setAttribute('role', 'button'); door.tabIndex = 0; door.setAttribute('aria-label', 'Tap to insert coin');
+  door.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); door.click(); } });
+  door.innerHTML = `<div class="cdoor-slot"><i class="cdoor-coin"></i><div class="cdoor-lbl">INSERT<br>COIN</div></div><div class="cdoor-tap">Tap to insert coin</div>`;
+  B.appendChild(door); cov();
+  let gone = false;
+  const finish = () => {
+    if (gone) return; gone = true; try { sessionStorage.setItem('ln_open', '1'); } catch (e) {}
+    B.classList.add('c-in'); B.classList.remove('c-intro'); door.remove();
+    setTimeout(() => B.classList.remove('c-in'), 1300); done();
+  };
+  door.addEventListener('click', () => {
+    if (door.classList.contains('cdoor-go')) { finish(); return; } // a second tap skips
+    door.classList.add('cdoor-go'); audio();
+    play([[0, 'click', 0.5], [0.16, 'clunk', 0.55], [0.3, 'knock', 0.45]]);
+    setTimeout(() => {
+      const logo = document.querySelector('.c-logo');
+      if (logo) logo.classList.add('clit');
+      emSpinReels(logo, { base: 700, step: 120 }).then(() => setTimeout(finish, 350));
+    }, 420);
   });
-  op.el.id = 'em-open'; if (cov) setTimeout(() => cov.remove(), 30);
 }
-// The opening's last frame glides into the home screen's header, then the buttons rise in.
-function handOff(op) {
-  const home = document.querySelector('.em-home');
-  const from = op.el.querySelector('[style*="top: 372px"]') || op.el.querySelector('div > div:nth-child(2)');
-  const to = home && home.querySelector('.em-art [role=img]');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finish = () => { if (home) { home.classList.remove('em-intro'); home.classList.add('em-in'); setTimeout(() => home.classList.remove('em-in'), 1200); } };
-  if (!from || !to || still) { finish(); return; }
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-  const k = b.width / a.width, dx = b.left - a.left * k, dy = b.top - a.top * k;
-  const w = op.el; w.style.transformOrigin = '0 0'; w.style.background = 'transparent';
-  // keep only the part that becomes the header: everything below the red line is cut away as it shrinks
-  const hero = home.querySelector('.em-hero').getBoundingClientRect();
-  const cut = Math.max(0, w.clientHeight - (hero.bottom - dy) / k);
-  w.style.clipPath = 'inset(0 0 0 0)';
-  w.style.transition = 'transform .7s cubic-bezier(.3,.1,.2,1), clip-path .7s cubic-bezier(.3,.1,.2,1)';
-  requestAnimationFrame(() => requestAnimationFrame(() => { w.style.transform = `translate(${dx}px,${dy}px) scale(${k})`; w.style.clipPath = `inset(0 0 ${cut}px 0)`; }));
-  setTimeout(() => { w.style.transition = 'opacity .25s'; w.style.opacity = '0'; finish(); }, 720);
-  setTimeout(() => op.remove(), 1000);
-}
-export function emSound(name) { try { if (emAudio && window.LeagueNight) window.LeagueNight.playSound(emAudio, name); } catch (e) {} }
+export function emSound(name) { try { const c = emAudio || audio(); if (c && window.LeagueNight) window.LeagueNight.playSound(c, name); } catch (e) {} }
 
 const B = (label, h, kind, extra) => `<button type="button" class="ln-btn${kind ? ' ln-btn--' + kind : ''} em-b" data-h="${h}"${extra || ''}>${label}</button>`;
 
@@ -150,6 +183,39 @@ body.lk-em #home{background:var(--cream);font-family:Jost,sans-serif;color:var(-
 @media (prefers-reduced-motion:reduce){.em-in .em-paper,.em-in .em-stack>*{animation:none}}
 .em-extra .hb,.em-extra .instb{font-family:Jost,sans-serif}
 
+
+/* the opening on the home page (no shift, no rescale) */
+.c-logo{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.c-reels span{position:relative;overflow:hidden}
+.c-strip{position:absolute;left:0;right:0;top:0;display:block;font-style:normal;will-change:transform}
+.c-strip b{display:block;height:38px;font-weight:400}
+.c-reels span.cland{animation:cLand .26s ease-out}
+@keyframes cLand{0%{box-shadow:inset 0 5px 4px -3px rgba(40,20,5,.65),inset 0 -5px 4px -3px rgba(40,20,5,.65),0 0 0 2px #ffd166}100%{box-shadow:inset 0 5px 4px -3px rgba(40,20,5,.65),inset 0 -5px 4px -3px rgba(40,20,5,.65)}}
+.c-logo.clit{animation:cLit 1.6s steps(8) 1}
+@keyframes cLit{0%,100%{box-shadow:0 0 0 3px var(--ink)}12%,37%,62%,87%{box-shadow:0 0 0 3px var(--ink),0 0 18px 4px #ffd166}}
+body.c-intro .c-home .c-hero{height:100vh;height:100dvh}
+body.c-intro .c-tb{opacity:0}
+body.c-intro .em-paper{transform:translateY(100vh)}
+body.c-in .c-home .c-hero{animation:cRaise .75s cubic-bezier(.45,0,.2,1) both}
+@keyframes cRaise{from{height:100vh;height:100dvh}to{height:226px}}
+body.c-in .c-tb{animation:cFade .5s .5s both}@keyframes cFade{from{opacity:0}to{opacity:1}}
+body.c-in .em-paper{animation:emRise .6s .35s cubic-bezier(.2,.7,.3,1) both}
+body.c-in .em-stack>*{animation:emRise .5s cubic-bezier(.2,.7,.3,1) both}
+body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nth-child(2){animation-delay:.52s}body.c-in .em-stack>*:nth-child(3){animation-delay:.59s}body.c-in .em-stack>*:nth-child(n+4){animation-delay:.66s}
+.c-door{position:fixed;left:50%;top:58%;transform:translate(-50%,-50%);z-index:50;display:flex;flex-direction:column;align-items:center;gap:22px;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cdoor-slot{position:relative;width:132px;height:168px;border-radius:12px;background:linear-gradient(#d9dde3,#9aa1ab);border:3px solid var(--ink);box-shadow:0 6px 0 var(--ink),inset 0 0 0 6px #2a2f45;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:16px}
+.cdoor-slot::before{content:'';position:absolute;top:26px;left:50%;width:12px;height:52px;margin-left:-6px;border-radius:6px;background:#140a12;box-shadow:0 0 0 5px #c9ced6,0 0 0 8px var(--ink)}
+.cdoor-lbl{background:var(--red);color:var(--ivory);border:2.5px solid var(--ink);border-radius:6px;font:400 15px/17px 'Alfa Slab One',serif;padding:5px 12px;text-align:center}
+.cdoor-coin{position:absolute;top:-58px;left:50%;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe08a,#e0a91f 60%,#a8741a);border:2.5px solid var(--ink);animation:cBob 1.4s ease-in-out infinite}
+@keyframes cBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.c-door.cdoor-go .cdoor-coin{animation:cDrop .38s cubic-bezier(.5,0,.9,.6) forwards}
+@keyframes cDrop{0%{transform:translateY(0) scaleX(1)}55%{transform:translateY(62px) scaleX(.9)}100%{transform:translateY(80px) scaleX(.25);opacity:0}}
+.c-door.cdoor-go{animation:cDoorOut .45s .38s ease-in forwards}@keyframes cDoorOut{to{transform:translate(-50%,40vh);opacity:0}}
+.cdoor-tap{white-space:nowrap;background:var(--paper);border:3px solid var(--ink);border-radius:30px;padding:10px 26px;font:400 26px/1 Yellowtail,cursive;color:var(--red-ink);box-shadow:0 4px 0 var(--ink);animation:cPulse 1.6s ease-in-out infinite}
+@keyframes cPulse{50%{transform:scale(1.05)}}
+.c-door.cdoor-go .cdoor-tap{animation:none;opacity:0;transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){body.c-in .c-home .c-hero,body.c-in .em-paper,body.c-in .em-stack>*{animation:none}}
+
 /* ---- new menus (direction C) ---- */
 .c-home .c-hero{height:226px;background:repeating-conic-gradient(from 0deg at 50% 14%,#17777a 0deg 9deg,#1f8a8a 9deg 18deg)}
 .c-hero .em-art{position:absolute;left:50%;top:84px;width:auto;height:auto;margin:0;transform:translateX(-50%)}
@@ -157,10 +223,10 @@ body.lk-em #home{background:var(--cream);font-family:Jost,sans-serif;color:var(-
 .c-reels{display:flex;gap:4px}
 .c-reels span{width:31px;height:38px;border-radius:4px;background:var(--cream);box-shadow:inset 0 5px 4px -3px rgba(40,20,5,.65),inset 0 -5px 4px -3px rgba(40,20,5,.65);font:400 26px/38px 'Alfa Slab One',serif;text-align:center;color:var(--ink)}
 .c-reels span:nth-child(even){color:var(--red)}
-.c-tb{position:absolute;top:16px;left:18px;right:18px;display:flex;justify-content:space-between;z-index:2}
+.c-tb{position:absolute;top:16px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;z-index:2}
 .c-avatar{display:flex;align-items:center;gap:6px;background:var(--paper);border:2.5px solid var(--ink);border-radius:20px;padding:3px 10px 3px 3px;font:700 13px Jost,sans-serif;color:var(--ink);box-shadow:0 3px 0 var(--ink);cursor:pointer;max-width:60%;overflow:hidden;white-space:nowrap}
 .c-avatar i{width:26px;height:26px;flex:none;border-radius:50%;background:var(--gold);border:2px solid var(--ink);font:400 11px/22px 'Alfa Slab One',serif;text-align:center;font-style:normal}
-.c-iconbtn{width:38px;height:38px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.c-iconbtn{flex:none;width:38px;height:38px;min-width:38px;min-height:38px;max-height:38px;aspect-ratio:1;box-sizing:border-box;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .c-stack{padding:16px 20px 0;gap:11px}
 .c-play{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:64px;border:3px solid var(--ink);border-radius:32px;background:var(--red);color:var(--ivory);font:700 26px/26px Jost,sans-serif;box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:6px 18px}
 .c-play small{display:block;font:500 13px/16px Jost,sans-serif;opacity:.92;margin-top:2px}
@@ -206,8 +272,8 @@ body.lk-em #home:has(.c-scr){background:repeating-conic-gradient(from 0deg at 50
 .c-ph .em-lnk{font:600 13px Jost,sans-serif}
 .c-note{font:500 12.5px/16px Jost,sans-serif;color:var(--muted);margin:0}
 .c-seg{display:flex;border:3px solid var(--ink);border-radius:24px;overflow:hidden;background:var(--paper);flex:1}
-.c-seg button{flex:1;border:0;background:none;text-align:center;font:700 15px Jost,sans-serif;color:var(--ink);min-height:38px;cursor:pointer;padding:0 4px}
-.c-seg>*+*{border-left:2px solid var(--ink)!important}
+.c-seg button{flex:1;border:0;background:none;text-align:center;font:700 15px Jost,sans-serif;color:var(--ink);min-height:38px;cursor:pointer;padding:0 4px;border-radius:0!important;box-shadow:none!important;margin:0}
+.c-seg>*+*{border-left:2px solid rgba(29,35,64,.25)!important}.c-seg>.on+*{border-color:transparent!important}.c-seg>.on{border-left-color:transparent!important}
 .c-seg .on{background:var(--ink);color:var(--ivory)}
 .c-seg button:disabled{opacity:.35}
 .c-row{display:flex;gap:8px;align-items:center}
