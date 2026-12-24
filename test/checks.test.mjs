@@ -128,3 +128,34 @@ test('bonus collect banks the ball bonus (with its multiplier) now, safe from a 
   G.E.tilt(p);
   assert.ok(p.ms >= before + 12, 'a tilt after the collect keeps the collected bonus');
 });
+
+test('bonus max caps the ball bonus: flips past it still score their quarter now, and a collect:1 empties it so it can build again', () => {
+  const mi = TOUR_MACHINES.findIndex((m) => m.key === 'chalkitup');
+  const { p, o } = readyFor(TOUR_MACHINES, mi, 'cp');
+  const max = G.S.cm.bmax;
+  assert.ok(max > 0, 'Chalk It Up has a bonus max');
+  G.S.lane = []; G.S.laneV = []; G.S.kept = max - 1; G.S.mult = 1; G.S.warn = 0;
+  G.S.deck = ['LO', 'LO', 'LO']; // three safe flips
+  const ms0 = p.ms;
+  for (let i = 0; i < 3; i++) G.E.flip(p);
+  assert.ok(Math.abs(G.S.pot - max) < 1e-9, `the bonus stops at its max (${G.S.pot} vs ${max})`);
+  assert.equal(G.S.atMax, 1, 'the bonus shows MAX');
+  assert.ok(G.S.wasted > 0, 'bonus past the max is wasted');
+  assert.ok(p.ms > ms0, 'each flip still scores its quarter now');
+  p.hand = o.r.slice(); G.S.warn = 0;
+  const before = p.ms;
+  assert.equal(G.E.complete(p, o), true);
+  assert.ok(p.ms - before >= max, 'the collect banks the full max');
+  assert.equal(G.S.pot, 0, 'collect:1 empties the bonus');
+  assert.equal(G.S.atMax, 0, 'no longer at max');
+});
+
+test('machines without a bonus max keep an uncapped bonus', () => {
+  const mi = TOUR_MACHINES.findIndex((m) => m.key === 'fundyfin');
+  G.E.schedule = () => {};
+  G.createGame([{ name: 'You', bot: false }, { name: 'B', bot: true }], { seed: 5, mdefs: TOUR_MACHINES, machines: [mi], nm: 1 });
+  assert.ok(!G.S.cm.bmax, 'modern machines are uncapped');
+  G.S.kept = 500; G.S.lane = ['LO']; G.S.laneV = [3];
+  G.E.flip(G.cur());
+  assert.ok(G.S.pot >= 503, 'the bonus keeps growing');
+});

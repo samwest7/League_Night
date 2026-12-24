@@ -137,8 +137,13 @@ function deal1(){if(!S.deck.length){if(!S.disc.length)return null;S.deck=shuffle
 function sortHand(p){p.hand.sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b))}
 function log(t){S.log.unshift(t);S.log=S.log.slice(0,4)}
 const gain=n=>Math.ceil(n/3);
-const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)+(S.kept||0)};
-const potAll=()=>S.pot/(1-(S.flipNow||0)); // for bot risk choices: the bonus as it would be without the score-now split
+const syncPot=()=>{S.pot=(S.laneV||[]).reduce((a,b)=>a+b,0)+(S.kept||0);const m=(S.cm&&+S.cm.bmax)||0;S.atMax=m&&S.pot>=m-1e-9?1:0};
+const potAll=()=>S.pot/(1-(S.flipNow||0));
+// Bonus max (Sam, Dec 24): older machines cap the ball bonus (before the multiplier), like a real bonus ladder that tops out.
+// Bonus past the cap is wasted (the score-now quarter of a flip still scores). collect:1 empties the bonus so it can build again.
+const bmaxOf=()=>(S&&S.cm&&+S.cm.bmax)||0;
+const bonusRoom=(v:number)=>{const m=bmaxOf();if(!m||v<=0)return v;const r=Math.max(0,m-(S.pot||0));const got=Math.min(v,r);if(got<v){S.wasted=(S.wasted||0)+(v-got);if(r>0)log(`Bonus max! This ball's bonus is capped at ${PK(m)}`)}return got};
+const addKept=(v:number)=>{syncPot();S.kept=(S.kept||0)+bonusRoom(v);syncPot()}; // for bot risk choices: the bonus as it would be without the score-now split
 const busy=()=>!!(S.lzAsk||S.trim>0);
 const canPlay=()=>!busy()&&!S.tilted&&(S.anyTime||!(S.flips>0&&!S.drained));
 const modeB=o=>S.modeBonus&&/^m\d/.test(o.id)?Math.round(o.p*.43):0;
@@ -180,7 +185,7 @@ function complete(p,o){
  if(o.lap){p.laps=p.laps||{};pv+=o.lap*(p.laps[o.id]||0);p.laps[o.id]=(p.laps[o.id]||0)+1}
  if(o.ot)pv+=o.ot*(S.flips||0);
  if(o.race){S.raceBy=S.raceBy||{};if(S.raceBy[o.id]==null){S.raceBy[o.id]=S.cur;log(`${p.name} won the race: ${o.n}!`)}else if(S.raceBy[o.id]!==S.cur)pv=Math.round(pv/2)}
- const mbn=modeB(o)*sk,pgain=(pv*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn){S.kept=(S.kept||0)+mbn;syncPot()}if((!o.jp||o.sj)&&!o.lap&&!o.rep&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
+ const mbn=modeB(o)*sk,pgain=(pv*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn)addKept(mbn);if((!o.jp||o.sj)&&!o.lap&&!o.rep&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
  if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===2?'doubled':S.mult===3?'tripled':S.mult+'\u00d7'}!`)}
  const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
  if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;S.mbId=o.id;S.jpBy=S.jpBy||{};S.jpBy[o.id]=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
@@ -201,8 +206,8 @@ function powerUp(p,o){
  else if(o.pw==='my'){const opts=['draw','bonus','nudge'];if(S.warn>0)opts.push('warn','warn');const k=opts[Math.floor(rnd()*opts.length)];
   if(k==='draw'){let g=0;for(let i=0;i<2;i++){const c=deal1();if(c){p.hand.push(c);g++}}sortHand(p);S.pwTxt=`Draw ${g} card${g===1?'':'s'}`}
   else if(k==='warn'){S.warn--;S.pwTxt='\u22121 warning'}
-  else if(k==='nudge'){let i=S.deck.indexOf('NU'),src=S.deck;if(i<0){i=S.disc.indexOf('NU');src=S.disc}if(i>=0){src.splice(i,1);p.hand.push('NU');sortHand(p);S.pwTxt='Free Nudge (wild)'}else{S.kept=(S.kept||0)+2;syncPot();S.pwTxt='+20K bonus'}}
-  else{S.kept=(S.kept||0)+2;syncPot();S.pwTxt='+20K bonus'}
+  else if(k==='nudge'){let i=S.deck.indexOf('NU'),src=S.deck;if(i<0){i=S.disc.indexOf('NU');src=S.disc}if(i>=0){src.splice(i,1);p.hand.push('NU');sortHand(p);S.pwTxt='Free Nudge (wild)'}else{addKept(2);S.pwTxt='+20K bonus'}}
+  else{addKept(2);S.pwTxt='+20K bonus'}
   log(`Mystery award for ${p.name}: ${S.pwTxt}`)}}
 function discardCards(p,list,forced?){
  const out=removeCards(p,list);out.forEach(c=>S.disc.push(c));S.sel=[];
@@ -235,7 +240,7 @@ function flip(p){
   S.disc.push(c);S.lastFlip.res='tilt';E.tilt(p);return}
  if(c==='LZ'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-2);S.lastFlip.res='lzr';S.lastFlip.had=was;S.lastFlip.pot=S.pot;log(`Lazarus flipped! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
  if(c==='RL'){S.disc.push(c);const was=S.warn;S.warn=Math.max(0,S.warn-1);S.lastFlip.res='rl';S.lastFlip.pot=S.pot;log(`Return Lane! Warnings ${was} \u2192 ${S.warn} (no bonus)`);return}
- if(fnow){p.ms+=fnow;S.flipPts=(S.flipPts||0)+fnow}S.lane.push(c);S.laneV.push(fv-fnow);syncPot();
+ if(fnow){p.ms+=fnow;S.flipPts=(S.flipPts||0)+fnow}syncPot();S.lane.push(c);S.laneV.push(bonusRoom(fv-fnow));syncPot();
 }
 function useLazarus(p,c,w){
  if(p.dsUsed)return;p.dsUsed=true;earn(p,'save');
@@ -285,7 +290,7 @@ function startMachine(){
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);E.startBall()}
 function startBall(){
- const p=cur();S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.pfx=1;S.warn=0;S.pot=0;S.flips=0;S.flipPts=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
+ const p=cur();S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.pfx=1;S.warn=0;S.pot=0;S.flips=0;S.flipPts=0;S.atMax=0;S.wasted=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
  S.lit=null;
  S.takes=Math.max(0,HAND-p.hand.length);S.takeTot=S.takes;
  if(p.taken===0&&p.hand.length===0){for(let i=0;i<HAND;i++){const c=deal1();if(c)p.hand.push(c)}sortHand(p);S.takes=0;S.dealt=S.cur;log(`${p.name} was dealt ${HAND} random cards for their first ball`)}else S.dealt=null;
@@ -334,7 +339,8 @@ function botStep(){
  const again=(ms?)=>{E.render();E.schedule(botStep,ms||700)};
  if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
  if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}
- if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;const a=alloc(p,o);const val=o.p+(o.collect?S.pot*(S.mult||1)*(0.25+0.2*(S.warn||0)):0)+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
+ if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;if(o.collect&&!S.atMax&&S.pot*(S.mult||1)<(bmaxOf()?bmaxOf()*0.6:6))continue; // collect when the bonus is worth banking (near its max, or big)
+const a=alloc(p,o);const val=o.p+(o.collect?S.pot*(S.mult||1)*((S.atMax&&o.collect!==2?0.9:0.25)+0.2*(S.warn||0)):0)+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
  if(best)best=best.o;
  if(best){E.complete(p,best);return again()}}
  if(!S.drained){
