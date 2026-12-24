@@ -31,7 +31,7 @@ export function applyEm() {
   document.body.classList.add('lk-em');
   // the opening is coming: hide the page underneath until it is up, so the old screen never flashes
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
-  if (!seen) { const c = document.createElement('div'); c.id = 'em-cover'; c.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#17777a'; document.body.appendChild(c); setTimeout(() => c.remove(), 4000); }
+  if (!seen) { const c = document.createElement('div'); c.id = 'em-cover'; c.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#140a12'; document.body.appendChild(c); setTimeout(() => c.remove(), 4000); }
   // menus chime: a struck bell on every button press outside the table
   // only on a real press of a button (a click, not a touch or a scroll), and not while flicking through the machines
   document.addEventListener('click', (e) => {
@@ -109,14 +109,20 @@ export function emOpening(done, o) {
   const hit = document.createElement('button'); hit.type = 'button'; hit.className = 'ci-hit'; hit.setAttribute('aria-label', 'Tap to insert coin');
   const go = document.createElement('div'); go.className = 'ci-go'; go.textContent = 'Tap to insert coin';
   B.append(hit, go); cov();
+  // before the coin: the reels read INSERT / 1COIN (Sam), then the coin spins them to LEAGUE NIGHT
+  const insertCoin = () => { const cells = [...document.querySelectorAll('.c-home .c-reels span')]; const w = 'INSERT1COIN';
+    if (cells.length !== w.length) return; cells.forEach((c, i) => { if (!c.dataset.l) c.dataset.l = c.textContent; if (!c.querySelector('.c-strip')) c.textContent = w[i]; }); };
+  insertCoin();
   // a home re-render mid-intro would drop the playfield: put it back in the new banner
-  const keep = setInterval(() => { if (gone) return; if (!pf.el.isConnected) { const h = document.querySelector('.c-home .c-hero'); if (h) h.appendChild(pf.el); } }, 120);
+  const reattach = () => { if (gone) return; if (!pf.el.isConnected) { const h = document.querySelector('.c-home .c-hero'); if (h) h.appendChild(pf.el); } };
+  const mo = new MutationObserver(reattach); const homeEl = document.getElementById('home'); if (homeEl) mo.observe(homeEl, { childList: true, subtree: true }); // same frame, before paint
+  const keep = setInterval(reattach, 120);
   const finish = () => {
-    if (gone) return; gone = true; clearInterval(keep); try { sessionStorage.setItem('ln_open', '1'); } catch (e) {}
+    if (gone) return; gone = true; clearInterval(keep); mo.disconnect(); try { sessionStorage.setItem('ln_open', '1'); } catch (e) {}
     document.querySelectorAll('.c-reels .c-strip').forEach((st) => st.getAnimations().forEach((an) => { try { an.finish(); } catch (e) {} }));
     hit.remove(); go.remove();
     B.classList.add('c-in'); B.classList.remove('c-intro', 'c-run', 'c-drop');
-    setTimeout(() => { B.classList.remove('c-in'); pf.remove(); }, 1300); done();
+    setTimeout(() => { B.classList.remove('c-in'); pf.remove(); document.dispatchEvent(new Event('em-intro-done')); }, 1300); done();
   };
   const begin = () => {
     started = true; go.classList.add('ci-run'); hit.setAttribute('aria-label', 'Skip the opening'); audio();

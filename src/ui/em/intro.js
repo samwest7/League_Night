@@ -242,7 +242,6 @@ body.c-intro .c-hero .ci-wrap{animation:ciIn .55s cubic-bezier(.2,.8,.3,1) both}
 .ci-go{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;white-space:nowrap;background:var(--paper);border:3px solid var(--ink);border-radius:30px;padding:9px 24px;font:400 25px/1 Yellowtail,cursive;color:var(--red-ink);box-shadow:0 4px 0 var(--ink);cursor:pointer;animation:ciPulse 1.6s ease-in-out infinite}
 @keyframes ciPulse{50%{transform:translateX(-50%) scale(1.05)}}
 .ci-go.ci-run{animation:none;opacity:0;transition:opacity .2s;pointer-events:none}
-body.c-intro:not(.c-run) .c-reels span{color:transparent}
 body.c-drop .c-home .c-hero{animation:ciDrop .5s cubic-bezier(.3,0,.2,1) both}
 @keyframes ciDrop{from{height:226px}to{height:100vh;height:100dvh}}
 body.c-drop .em-paper{transition:transform .5s cubic-bezier(.3,0,.2,1)}

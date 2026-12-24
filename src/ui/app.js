@@ -77,6 +77,22 @@ let ui={modal:null,home:'main',homeBots:2,passNames:['Player 1','Player 2'],pass
 const NET={mode:null,room:null,code:'',myId:store.get('ln_pid',null),myName:store.get('ln_name','')||'',v:null,seq:0,q:[],ack:{},fx:null,fxn:0,toast:null,tsn:0,lobby:[],status:''};
 if(!NET.myId||!/^p[a-z0-9]+$/.test(NET.myId)){NET.myId='p'+Math.random().toString(36).slice(2,10);store.set('ln_pid',NET.myId)}
 function botDelay(ms){if(S.skip)return 40;if(SET.speed==='instant')return 60;if(SET.speed==='fast')return Math.round(ms*.4);return ms}
+// ---- fast forward (Sam, Dec 24): while bot turns are skipped, everything settles at once and quietly (reels jump,
+// no bells, chimes or pop-ups); when a person's turn comes back, nothing is left spinning and one short note
+// says what happened ("While you skipped: Ace +120K and started multiball; Rookie tilted").
+function ffOn(){return !!(S.skip||NET.skipping)}
+function ffQuiet(){const c=S.phase==='play'&&S.players&&S.players[S.cur];return !!(c&&c.bot&&ffOn())}
+function ffStart(){if(ui.ff)return;ui.ff={from:S.players.map(p=>p.ms),lines:[],last:(S.log||[])[0]};try{if(window.EMReels)EMReels.sound.muted=true}catch(e){}}
+function ffTrack(){const f=ui.ff;if(!f)return;const L=S.log||[],nu=[];for(const l of L){if(l===f.last)break;nu.push(l)}if(nu.length){f.lines.push(...nu.reverse());f.last=L[0]}}
+function ffEnd(){const f=ui.ff;if(!f)return;ffTrack();ui.ff=null;if(S.phase!=='play')S.skip=false;
+ for(const k in REELS){const R=REELS[k],p=S.players[k];if(R&&p){R.r.setScore(pfNum(PF(p.ms)),1,{instant:true});R.ms=p.ms}} // nothing left rolling
+ ui.bonusUntil=0;clearTimeout(ui.turnT);const fx=$('fx');if(fx)fx.innerHTML='';const tb=$('toasts');if(tb)tb.innerHTML='';
+ reelSound();
+ const parts=[];S.players.forEach((p,i)=>{if(!p.bot)return;const d=p.ms-(f.from[i]||0),ev=[];
+  for(const l of f.lines){if(String(l).indexOf(p.name)<0)continue;const m=/super jackpot|jackpot|multiball|tilt|wizard|extra ball|special|hurry/i.exec(l);if(!m)continue;const w=m[0].toLowerCase();
+   const t=w==='tilt'?'tilted':w==='multiball'?'started multiball':w==='extra ball'?'got an extra ball':w==='hurry'?'made a hurry-up':w==='wizard'?'reached the wizard mode':'hit the '+w;if(!ev.includes(t))ev.push(t)}
+  if(d>0||ev.length)parts.push(p.name+(d>0?' +'+PK(d):'')+(ev.length?(d>0?' and ':' ')+ev.join(', '):''))});
+ if(parts.length)setTimeout(()=>toast('While you skipped: '+parts.join('; ')),80)}
 const solo=()=>S.players&&S.players.filter(p=>!p.bot).length===1;
 // ---- bigger on tablets and desktops: zoom the whole page, but never so much that the objectives need scrolling
 let ZM=1,ZF=1;
@@ -103,7 +119,7 @@ const PTS='pts';const ptsN=n=>n+' '+(n===1?'pt':PTS); // 1 pt, 2 pts
 let AC=null;
 // new look: the kit's real machine sounds (struck chimes, relay clicks, the knocker) stand in where they exist
 const EMSND={click:null,take:'draw',flip:'flip',warn:'warning',danger2:'warning',tilt:'tilt',obj:'objective',mb:'multiball',knock:'special',mult:'bonus',match:'match',tick:null,rl:'objective',saved:'bonus'};
-function snd(k){if(!SET.sound)return;
+function snd(k){if(!SET.sound)return;if(ffQuiet())return;
  if(EM&&window.LeagueNight&&EMSND[k]!==undefined){if(EMSND[k])playKit(EMSND[k]);return}
  withAudio(c=>{AC=c;sndNow(k)})}
 function sndNow(k){try{
@@ -364,7 +380,8 @@ function newGame(humans,bots){
   const now=document.elementFromPoint(e.clientX,e.clientY);const el=now&&now.closest&&now.closest(TAP);if(el&&!el.disabled)el.click()},30)},true)}
 
 // ---- small helpers
-function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn,t:String(t).slice(0,200)};const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');noteTop(true);box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),2600)}
+function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn,t:String(t).slice(0,200)};if(ffQuiet())return; // fast-forward: one summary later instead
+ const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');noteTop(true);box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),2600)}
 const EM_NEW={IL:{color:'#2b7fa3',head:'#2b7fa3'},CR:{color:'#5d4a9e',head:'#5d4a9e'}}; // new-look colours for cards newer than the kit bundle
 // palette B (Sam, Dec 24): every shot keeps its own colour, muted and darkened into the kit so white header text passes 4.5:1
 const PAL_B={"LO": "#355a97", "RO": "#25787f", "LR": "#327b3c", "RR": "#6d7127", "DT": "#a55a27", "KH": "#613b91", "ST": "#913b58", "TL": "#84681f", "PB": "#a33729", "BT": "#a15a26", "NU": "#8d633a", "RL": "#527731", "LZ": "#277865", "SP": "#886620", "CB": "#913b61", "TY": "#9a5c32", "UF": "#327b4c", "SC": "#603b91", "MG": "#923a3a", "SW": "#3b6291", "IL": "#32738f", "CR": "#4f3b91"};
@@ -549,8 +566,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.49';
+const APP_V='0.50';
 const CHANGES=[
+ ['0.50','Dec 24',['The opening starts clean: no flashes of the banner behind the coin door, and the reels read INSERT 1COIN until you tap.','The playfield fades away as the menu comes in.','Worn EM reels look more like a real machine: just one printed digit here and there is faded or scuffed.','Fast forward is clean: scores jump straight to where they land, it stays quiet, and one short note says what happened while you skipped.','Online: the skip button comes back after you use it once.']],
  ['0.49','Dec 24',['The pinball opening is back: the ball bounces into the saucer as the reels land on LEAGUE NIGHT. Press and hold the logo to play it again.','After each machine you see its top 5 high scores, and the board has a Your scores tab with your history on every machine.','Share my night shares a picture of your results card.','League points now show as pts.','Bonus max on older machines: collect it to build again. City Tour machines are reworked (coming soon).','EM chimes calmed down: one per flip, a short run for objectives.','Fixed a loud first sound after coming back to the game, and hard-to-read text on the high score boards and daily screen.']],
  ['0.48','Dec 24',['The four original machines are reworked for free play: real rules with a lock path into multiball, jackpots and a super jackpot, three modes, a frenzy, a hurry-up and a wizard. They start fresh high score boards; the classic boards are still there. Online games and the daily challenge keep the classics for now','EM machines have real spinning score reels, with blank leading drums, a few worn ones and a chime per count. Try the reel scroll sound in Settings','Bonus collect: Corner Pocket Collect on Chalk It Up, Pit Lane, Corner Store and Tip Jar bank your ball bonus on the spot, safe from a tilt','New machine: Sable Stampede, wild horses for the Sable Island bonus stop','The newest machines unlock in the City Tour. Testers can play them now']],
  ['0.47','Dec 24',['A whole new look and new menus: Play sets up tonight\u2019s machines and opponents, then insert a coin and press start. The classic look is one switch away in Settings','The opening plays right on the home screen, and tapping the logo spins its reels like a slot machine','Cards show simple line icons in new, easier-to-read colours, with better contrast everywhere','Online lobbies: everyone coins in before the host can start, and whoever everyone\u2019s waiting on gets a nudge','The End ball pop-up stays open, so you can finish every objective you can before ending the ball','Every machine ends with a GAME OVER and a match draw: match your number for a credit (signed-in players)','Put your initials on the high score boards, entered with the flipper buttons like a real machine','Beat a board score as a guest and it\u2019s held while you sign in','City Tour is coming soon']],
@@ -882,7 +900,15 @@ function cClick(e,b){
 const C_MAP={play:'tonight',bots:'tonight',pass:'tonight',pickm:'tonight',online:'join',testbench:'main',tourbench:'machines'};
 
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){if(EM&&C_MAP[v])v=C_MAP[v];if(!TOUR_ON&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='play'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';$('home').innerHTML=homeHtml();$('home').hidden=false;showModal();initWalls()}
+function showHome(v){if(EM&&C_MAP[v])v=C_MAP[v];if(!TOUR_ON&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='play'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls()}
+// While the opening plays in the home banner, a re-render (account, friends, live tables arriving) must not
+// replace the banner: that dropped the playfield for a few frames and flashed the bare teal banner (Sam, Dec 24).
+// Keep the live banner, swap everything around it, and re-render once when the opening is done.
+function homeRender(){const H=$('home'),oh=H.querySelector('.c-home>.c-hero'),B=document.body;
+ if(oh&&oh.querySelector('.ck-box')&&(B.classList.contains('c-intro')||B.classList.contains('c-in'))){const t=document.createElement('div');t.innerHTML=homeHtml();const nh=t.querySelector('.c-home>.c-hero'),op=oh.parentNode;
+  if(nh){const np=nh.parentNode,kids=[...np.childNodes],i=kids.indexOf(nh);[...op.childNodes].forEach(n=>{if(n!==oh)n.remove()});kids.slice(0,i).forEach(n=>op.insertBefore(n,oh));kids.slice(i+1).forEach(n=>op.appendChild(n));op.className=np.className;ui.heroStale=true;return}}
+ H.innerHTML=homeHtml()}
+document.addEventListener('em-intro-done',()=>{if(ui.heroStale){ui.heroStale=false;if(S.phase==='setup'&&!$('home').hidden)showHome(ui.home)}});
 
 // ---- coach (guided first ball)
 const TUT={
@@ -984,7 +1010,7 @@ function emScore(t){const era=S&&S.cm&&S.cm.era;if(era!=='em'&&era!=='ss'&&era)r
 // ---- EM machines: real spinning score reels (Sam: no blank drums, a few worn reels; one chime per score event, quieter when the reel scroll sound is on)
 const REELS={};
 const pfNum=v=>+String(v).replace(/[^0-9]/g,'')||0;
-function reelSound(){const R=window.EMReels;if(!R)return;R.sound.muted=!SET.sound;R.sound.scroll=!!SET.reelScroll;if(SET.sound){const c=audioCtx();if(c)R.sound.enable(c,audioOut())}}
+function reelSound(){const R=window.EMReels;if(!R)return;R.sound.muted=!SET.sound||ffQuiet();R.sound.scroll=!!SET.reelScroll;if(SET.sound){const c=audioCtx();if(c)R.sound.enable(c,audioOut())}}
 function attachReels(m){
  if(!EM||!window.EMReels)return;
  if(m.era&&m.era!=='em'){for(const k in REELS){REELS[k].r.destroy();delete REELS[k]}return}
@@ -995,7 +1021,7 @@ function attachReels(m){
    let h=2166136261;for(const ch of m.name+'#'+pi){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}
    const r=EMReels.create(host,{digits:6,fixed:1,h:24,w:15,wear:h>>>0});r.setScore(pfNum(PF(p.ms)),1,{instant:true});R=REELS[pi]={host,r,key,ms:p.ms}}
   cell.textContent='';cell.classList.remove('lg','xl');cell.appendChild(R.host);
-  if(!(ui.bonusPi===pi&&Date.now()<(ui.bonusUntil||0))){const d=p.ms-(R.ms||0);if(d>0&&!(SET.speed==='instant'))EMReels.sound.ring(d>=10?5:d>=2?3:1);R.ms=p.ms;R.r.setScore(pfNum(PF(p.ms)),1)}})} // Sam: one chime for a flip, a short run for objectives (3) and big scores like multiballs and jackpots (5)
+  if(!(ui.bonusPi===pi&&Date.now()<(ui.bonusUntil||0))){const d=p.ms-(R.ms||0),q=ffQuiet()||SET.speed==='instant'&&S.players[S.cur]&&S.players[S.cur].bot;if(d>0&&!q)EMReels.sound.ring(d>=10?5:d>=2?3:1);R.ms=p.ms;R.r.setScore(pfNum(PF(p.ms)),1,q?{instant:true}:undefined)}})} // Sam: one chime for a flip, a short run for objectives (3) and big scores like multiballs and jackpots (5)
 function fitScores(){document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const er=el.querySelector('.emreel');if(er){er.style.transform='';const box=el.parentElement,cs=getComputedStyle(box),max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2,w=er.getBoundingClientRect().width/ZF;if(max>30&&w>max){er.style.transform=`scale(${(max/w).toFixed(3)})`;er.style.transformOrigin='left center'}return}const box=el.parentElement,cs=getComputedStyle(box);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
 function againNote(){if(!NET.srv||!NET.againReq)return '';const r=NET.againReq;if(NET.lobOwner===NET.myId&&r.id!==NET.myId)return `<div class="againreq">\u{1F3B1} <b>${esc(r.nm)}</b> wants a rematch. Tap <b>Play again</b> to start one.</div>`;if(r.id===NET.myId)return '<div class="againreq">Waiting for the host to start the rematch\u2026</div>';return ''}
 function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return '';
@@ -1007,6 +1033,8 @@ function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return ''
 function drawNetPill(){let el=$('netpill');const h=netPill();if(!h){if(el)el.remove();document.body.classList.remove('netdown');return}if(!el){el=document.createElement('div');el.id='netpill';document.body.appendChild(el);el.addEventListener('click',e=>{if(!e.target.closest('[data-a="netretry"]'))return;if(NET.dead){if(NET.dead==='signin'||NET.dead==='slow_signin')location.href='/api/auth/google/start?return='+encodeURIComponent(location.pathname);else location.reload();return}NET.downAt=Date.now();NET.room&&NET.room.reconnect&&NET.room.reconnect();drawNetPill()})}if(el.innerHTML!==h)el.innerHTML=h;document.body.classList.toggle('netdown',NET.connected===false||!!NET.dead)}
 setInterval(()=>{if(NET.mode&&NET.srv&&(NET.connected===false||NET.pending||$('netpill')))drawNetPill()},1000);
 function render(){requestAnimationFrame(fitScores);drawNetPill();
+ if(NET.skipping&&S.phase==='play'){const c=S.players[S.cur];if(c&&!c.bot)NET.skipping=false}
+ if(ui.ff){ffTrack();if(!ffOn()||S.phase!=='play')ffEnd()}
  if((S.colN||0)>(ui.colSeen??(S.colN||0))){toast(`Bonus collected! +${PK(S.colAmt||0)} banked, safe from a tilt`);snd('mult')}ui.colSeen=S.colN||0;
  if(S.rowShuf&&S.rowShuf!==ui.rowShufSeen){if(ui.rowShufSeen!=null)toast('Market restocked: 4 of a kind');ui.rowShufSeen=S.rowShuf}else if(ui.rowShufSeen==null)ui.rowShufSeen=S.rowShuf||0;
  if(NET.mode==='guest'&&!ui.inFrame){if(!ui.rq){ui.rq=requestAnimationFrame(()=>{ui.rq=0;ui.inFrame=true;try{render()}finally{ui.inFrame=false}})}return}
@@ -1519,7 +1547,7 @@ $('mainBtn').addEventListener('click',()=>{const p=mine();if(!p)return;
  if(myTurnNow()&&S.takes>0){if(!busy())act('takeDeck');return}
  const ending=S.drained||S.tiltWait||S.anyTime;if(ending&&!S.trim&&readyObjs(p).length){ui.ecAfter=0;ui.modal='endconfirm';showModal();return}
  act(ending?'end':'drain')});
-$('skipBtn').addEventListener('click',()=>{if(NET.srv&&NET.room){NET.room.cmd({t:'skip'});NET.skipping=true;S.skip=true;render();return}S.skip=true;render();schedule(botStep,40)});
+$('skipBtn').addEventListener('click',()=>{ffStart();if(NET.srv&&NET.room){NET.room.cmd({t:'skip'});NET.skipping=true;S.skip=true;render();return}S.skip=true;render();schedule(botStep,40)});
 $('selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');const p=mine();if(!b||!p)return;const a=b.dataset.s;
  if(a==='cancel'){S.sel=[];render()}else if(a==='use')act('rl',S.sel[0]);else act('disc',S.sel.slice())});
 $('lane').addEventListener('click',()=>{const p=mine();if(!p||!myTurnNow()||!canFlip())return;act('flip')});
@@ -2535,7 +2563,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();{const c=document.getElementById('em-cover');if(c)c.remove()}if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main');if(EM)emOpening(()=>{})}}

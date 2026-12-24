@@ -40,4 +40,5 @@ export const KIT_OPEN_CSS = `
 .ck-dim{position:absolute;inset:0;background:#140a12;opacity:.92;pointer-events:none;z-index:0}
 .c-hero .em-art{z-index:2}
 body.c-in .ck-dim{opacity:0!important}
+body.c-in .ck-host{opacity:0;transition:opacity .5s ease-out .3s} /* the playfield fades out as the banner rises (no hard cut, Sam) */
 `;

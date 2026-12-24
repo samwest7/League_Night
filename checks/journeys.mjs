@@ -642,6 +642,8 @@ const J_LIST = {
     await must(pg, '.ck-wrap', 'the opening playfield', 15000);
     const r0 = await pg.evaluate(() => { const r = document.querySelector('.c-logo').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     await J.shot(pg, 'Opening: insert coin');
+    const pre = await pg.evaluate(() => [...document.querySelectorAll('.c-logo .c-reels span')].map((s) => s.textContent).join(''));
+    if (pre !== 'INSERT1COIN') throw new Error('before the tap the reels read "' + pre + '", not INSERT 1COIN');
     await pg.mouse.click(20, 400); await pg.waitForTimeout(1900);
     if (!(await pg.evaluate(() => document.body.classList.contains('c-run')))) throw new Error('the ball run did not start');
     await J.shot(pg, 'Opening: the ball in play');
@@ -653,7 +655,39 @@ const J_LIST = {
     if (word !== 'LEAGUENIGHT') throw new Error('the reels landed on ' + word);
     const h = await pg.evaluate(() => document.querySelector('.c-home .c-hero').getBoundingClientRect().height);
     if (Math.abs(h - 226) > 1) throw new Error('the banner ended at ' + h + 'px, not 226');
+    const pf = await pg.evaluate(() => [...document.querySelectorAll('.ck-box,.ck-host,.ck-wrap')].filter((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && +cs.opacity > 0.01; }).length);
+    if (pf) throw new Error('playfield still visible after the menu settled');
     await J.shot(pg, 'Opening: home');
+  },
+  // ---- fast forward (Sam: reels kept spinning and clicking long after): skip the bots, and when control comes back
+  // every reel is settled within 300 ms, nothing rings afterwards, and one summary toast replaces the stream
+  'ff-em': async (J) => {
+    const pg = await J.player({ look: 'new', settings: { tutDone: true, speed: 'normal', sound: true } });
+    await must(pg, '.c-play', 'the new home screen');
+    let em = false;
+    for (let i = 0; i < 12 && !em; i++) em = await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 2); const S = L.S; if (S.tut) S.tut = null; return !S.cm.era || S.cm.era === 'em'; });
+    if (!em) throw new Error('no EM machine came up to test on');
+    await must(pg, '#players .emreel', 'score reels');
+    await playUntil(pg, async (st) => st === 'bot', { limit: 3000 });
+    await pg.evaluate(() => { const s = window.EMReels.sound; window.__ffRing = 0; for (const k of ['chime', 'step', 'ring']) { const f = s[k].bind(s); s[k] = (...a) => { if (!s.muted) window.__ffRing++; return f(...a); }; } });
+    await must(pg, '#skipBtn:not([hidden])', 'the fast forward button', 6000);
+    await pg.evaluate(() => { window.__ffRing = 0; });
+    await tap(pg, '#skipBtn');
+    await J.shot(pg, 'Fast forward pressed');
+    await pg.waitForFunction(() => { const S = window.__ln.S; return S.phase !== 'play' || !S.players[S.cur].bot; }, null, { timeout: 30000, polling: 10 });
+    const during = await pg.evaluate(() => window.__ffRing);
+    if (during) throw new Error(during + ' reel sounds played while fast forwarding');
+    await pg.waitForTimeout(300);
+    const st = await pg.evaluate(() => { const L = window.__ln, R = L.REELS; return { busy: Object.values(R).filter((x) => x.r.busy || x.r.queue.length).length, blur: document.querySelectorAll('#players .emr-blur').length, ff: !!L.ui.ff, muted: window.EMReels.sound.muted, snd: L.SET.sound, ring: window.__ffRing }; });
+    if (st.busy || st.blur) throw new Error(`reels still rolling 300 ms after control came back: ${JSON.stringify(st)}`);
+    if (st.ff) throw new Error('fast forward never finished');
+    if (st.muted !== !st.snd) throw new Error('reel sound left ' + (st.muted ? 'muted' : 'on') + ' after fast forward');
+    await pg.evaluate(() => { window.__ffRing = 0; }); await pg.waitForTimeout(700);
+    const late = await pg.evaluate(() => window.__ffRing);
+    if (late) throw new Error(late + ' reel sounds played after control came back');
+    const toasts = await pg.evaluate(() => { const bots = window.__ln.S.players.filter((p) => p.bot).map((p) => p.name); return [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent).filter((t) => /While you skipped/.test(t) || bots.some((n) => t.includes(n))); });
+    if (toasts.length !== 1 || !/^While you skipped/.test(toasts[0])) throw new Error('wanted one summary toast after fast forward, got: ' + (toasts.join(' | ') || 'none'));
+    await J.shot(pg, 'Fast forward: back to you');
   },
   'logo-em': async (J) => {
     const pg = await J.player({ beta: true });
@@ -873,7 +907,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'collect-em', 'testers-em'])
+for (const name of ['release-em', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'bar-wall', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

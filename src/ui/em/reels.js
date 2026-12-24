@@ -88,9 +88,16 @@
     for (const d of drums.slice().reverse()) host.appendChild(d.el);
     // fixed zeros: painted on, never move (most EMs scored in 10s)
     const fixedD = []; for (let i = 0; i < o.fixed; i++) { const z = makeDrum(o.h); z.el.classList.add('emr-fixed'); host.appendChild(z.el); fixedD.push(z); }
-    if (o.wear != null) { // deterministic per seed: about one drum in four gets one kind of wear
+    if (o.wear != null) { // deterministic per seed. Sam: wear is per printed digit, like a real reel: only the 3 on one drum is faded or scuffed, the rest of that drum is fine
       let h = (o.wear >>> 0) || 1; const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
-      drums.concat(fixedD).forEach((d) => { const r = rnd(), k = rnd(); if (r < 0.26) { d.el.classList.add('emr-w' + (1 + Math.floor(k * 3))); d.el.style.setProperty('--wy', ((rnd() - 0.5) * 3).toFixed(1) + 'px'); } });
+      drums.concat(fixedD).forEach((d) => {
+        const cells = d.s.children; // 0..9 then a second 0 for the roll-over
+        if (rnd() < 0.34) { // about one drum in three has one worn digit
+          const dg = Math.floor(rnd() * 10), kind = 1 + Math.floor(rnd() * 3);
+          [dg].concat(dg === 0 ? [10] : []).forEach((i) => { const c = cells[i]; if (!c) return; c.classList.add('emr-f' + kind); c.style.setProperty('--fx', ((rnd() - 0.5) * 2.4).toFixed(1) + 'px'); c.style.setProperty('--fa', (8 + rnd() * 50).toFixed(0) + '%'); });
+        }
+        if (rnd() < 0.07) { d.el.classList.add('emr-w1'); d.el.style.setProperty('--wy', ((rnd() - 0.5) * 2.4).toFixed(1) + 'px'); } // now and then a drum sits a hair off
+      });
     }
     const R = {
       shown: 0,       // number on the drums once every pulse lands (without fixed zeros)
@@ -178,9 +185,9 @@
 .emr-fixed .emr-s i{color:#1d2340}
 .emr-blank{display:none} /* Sam: no leading zeros and no blank drums: only as many drums as the score has digits */
 .emr-w1 .emr-s{top:var(--wy,1px)}
-.emr-w2 .emr-s i{color:#4a4d5e;opacity:.8}
-.emr-w3{background:linear-gradient(#c4b493,#f2e7cc 22%,#f7eedb 50%,#efe3c6 78%,#c4b493)}
-.emr-w3::before{content:'';position:absolute;left:18%;right:30%;top:38%;height:1px;background:rgba(90,70,40,.35);transform:rotate(-12deg);z-index:1;pointer-events:none}`;
+.emr-s i.emr-f1{color:#5d5f70;opacity:.62} /* faded ink */
+.emr-s i.emr-f2{-webkit-mask-image:linear-gradient(100deg,#000 var(--fa,30%),rgba(0,0,0,.35) calc(var(--fa,30%) + 12%),#000 calc(var(--fa,30%) + 26%));mask-image:linear-gradient(100deg,#000 var(--fa,30%),rgba(0,0,0,.35) calc(var(--fa,30%) + 12%),#000 calc(var(--fa,30%) + 26%))} /* a scuff across the digit */
+.emr-s i.emr-f3{transform:translateX(var(--fx,1px));color:#2a2f4d} /* printed a touch off */`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   const EMReels = window.EMReels = { create, sound, forceReduce: false };
