@@ -122,10 +122,11 @@ const out = (k, ok, msg) => console.log(`${ok ? 'BUG ' : 'ok  '} ${k}: ${msg}`);
   const inGame = r.d.S.players.some((p) => p.pid === 'pg');
   out('G lobby blip at start', !inGame, inGame ? 'Gus kept his seat' : 'Gus reconnects into a running game he is not in (watcher only)');
 }
+const CHG = 400; // short coin-return window for the checks
 // J-N. Ready-up lobbies (new menus only): start waits for every coin, coin return, a lineup change pops coins,
 // the last one gets a nudge, and lobbies from older phones behave exactly as before.
 async function rdyRoom(env = {}) {
-  const r = makeRoom({ NUDGE_MS: 300, ...env }); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Ann', own: 1, rdy: 1, q: [] } });
+  const r = makeRoom({ NUDGE_MS: 300, CHG_MS: CHG, ...env }); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Ann', own: 1, rdy: 1, q: [] } });
   const b = await r.connect('u2'); await r.say(b, { t: 'pr', p: { id: 'u2', nm: 'Bob', q: [] } });
   return { r, a, b };
 }
@@ -148,13 +149,14 @@ async function rdyRoom(env = {}) {
   await r.say(a, { t: 'lineup', nm: 3, ms: [0], bots: 0 }); await r.say(a, { t: 'ready', on: 1 }); await r.say(b, { t: 'ready', on: 1 });
   const before = r.d.popN || 0;
   await r.say(a, { t: 'lineup', nm: 3, ms: [0], bots: 0 }); const keptSame = r.d.lobby.every((x) => x.ready);
-  await r.say(a, { t: 'lineup', nm: 3, ms: [1], bots: 0 }); const popped = r.d.lobby.every((x) => !x.ready) && r.d.popN === before + 1;
-  await r.say(a, { t: 'ready', on: 1 }); await r.say(b, { t: 'ready', on: 1 }); await r.say(a, { t: 'bots', n: 1 }); const popBots = r.d.lobby.every((x) => !x.ready);
-  await tick(70); const pr = r.last(b).p;
-  await r.say(a, { t: 'ready', on: 1 }); await r.say(b, { t: 'ready', on: 1 }); await r.say(a, { t: 'start' });
+  await r.say(a, { t: 'lineup', nm: 3, ms: [1], bots: 0 }); const kept = r.d.lobby.every((x) => x.ready) && r.d.popN === before + 1;
+  await tick(70); const pr = r.last(b).p; const window = pr.chg > 0;
+  await r.say(a, { t: 'start' }); const waited = !r.d.S;
+  await r.say(a, { t: 'bots', n: 0 }); await tick(CHG + 80);
+  await r.say(a, { t: 'start' });
   const order = r.d.S && r.d.S.order;
-  out('L lineup change pops coins', !(keptSame && popped && popBots && pr.rdy && pr.lu && pr.lu.ms[0] === 1 && order && order.length === 3 && order[0] === 1),
-    `same lineup kept coins: ${keptSame}, new pick popped them: ${popped}, bots change popped: ${popBots}, guests see the lineup: ${!!(pr.lu && pr.lu.ms[0] === 1)}, started with the host's lineup: ${!!(order && order[0] === 1 && order.length === 3)}`);
+  out('L lineup change keeps coins, with a coin-return window', !(keptSame && kept && window && waited && pr.rdy && pr.lu && pr.lu.ms[0] === 1 && order && order.length === 3 && order[0] === 1),
+    `same lineup kept coins: ${keptSame}, new pick kept them: ${kept}, window shown: ${window}, start waited: ${waited}, guests see the lineup: ${!!(pr.lu && pr.lu.ms[0] === 1)}, started with the host's lineup: ${!!(order && order[0] === 1 && order.length === 3)}`);
 }
 {
   const sent = [];
