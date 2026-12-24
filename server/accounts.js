@@ -23,6 +23,7 @@ export class Accounts extends DurableObject {
     // stats, leaderboards, collectibles, analytics
     this.sql.exec(`CREATE TABLE IF NOT EXISTS results (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, dev TEXT, mode TEXT, machine TEXT, score INTEGER, place INTEGER, players INTEGER, lp REAL)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS results_ts ON results(ts)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS results_mu ON results(machine, uid)`); // boards and each player's history per machine
     this.sql.exec(`CREATE TABLE IF NOT EXISTS nights (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, dev TEXT, mode TEXT, lp REAL, place INTEGER, players INTEGER, multiballs INTEGER, wizards INTEGER)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS collect (uid INTEGER, k TEXT, ts INTEGER, PRIMARY KEY (uid, k))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, dev TEXT, v TEXT, t TEXT, d TEXT)`);
@@ -664,7 +665,14 @@ export class Accounts extends DurableObject {
                     WHERE r.machine = ? AND r.uid IS NOT NULL AND u.banned = 0 GROUP BY r.uid ORDER BY score DESC LIMIT 200`, machine);
     const top = rows.slice(0, 10).map((r) => ({ name: r.name, ini: r.initials || '', score: r.score, ts: r.ts, me: uid != null && r.uid === uid }));
     let rank = null; if (uid != null) { const i = rows.findIndex((r) => r.uid === uid); if (i >= 0) rank = i + 1; }
-    return { machine, top, rank, of: rows.length };
+    // a signed-in player's own history on this machine, from every device (Sam, Dec 24)
+    let mine = null;
+    if (uid != null) {
+      const h = q(`SELECT score, ts, place, players, mode FROM results WHERE machine = ? AND uid = ? ORDER BY ts DESC LIMIT 20`, machine, uid);
+      const agg = q(`SELECT COUNT(*) n, MAX(score) best, AVG(score) avg FROM results WHERE machine = ? AND uid = ?`, machine, uid)[0] || {};
+      mine = { n: agg.n || 0, best: agg.best || 0, avg: agg.avg || 0, last: h.map((r) => ({ s: r.score, t: r.ts, pl: r.place, n: r.players, m: r.mode })) };
+    }
+    return { machine, top, rank, of: rows.length, mine };
   }
 
   async leaderboard(since) {

@@ -342,10 +342,35 @@ body.lk-em #mbox .inibtn button{border:3px solid var(--ink);box-shadow:0 4px 0 v
 body.lk-em #mbox .inif{background:var(--red);color:var(--ivory)}body.lk-em #mbox .inie{background:var(--gold);color:var(--ink)}
 body.lk-em #mbox .hsinv small{color:var(--ink)}
 /* high score board: the machine's own orange dot display keeps its colours inside the new look's modal (Dec 24) */
-body.lk-em #mbox .hsd,body.lk-em #mbox .hsd *{color:#ff9a2e;font-family:'Courier New',monospace}
-body.lk-em #mbox .hsd .hsl{color:#ffb35c}
-body.lk-em #mbox .hsd .hsn,body.lk-em #mbox .hsd .hss{color:#e8a35a;font-family:Jost,sans-serif;opacity:1}
-body.lk-em #mbox .hsd .me,body.lk-em #mbox .hsd .me *{color:#fff2c4}
+body.lk-em #mbox.res .bb .hsd,body.lk-em #mbox.res .bb .hsd *{color:#ff9a2e!important;font-family:'Courier New',monospace}
+body.lk-em #mbox.res .bb .hsd .hsl{color:#ffb35c!important}
+body.lk-em #mbox.res .bb .hsd .hsn,body.lk-em #mbox.res .bb .hsd .hss{color:#e8a35a!important;font-family:Jost,sans-serif;opacity:1}
+body.lk-em #mbox.res .bb .hsd .me,body.lk-em #mbox.res .bb .hsd .me *{color:#fff2c4!important}
 body.lk-em #mbox .hsnames{color:var(--ink);opacity:.85}
 
 body.lk-em .linkb.mbc{display:block;margin:-6px auto 4px;font-size:13px}
+
+/* high scores: small proper buttons, the end-of-game top 5, the board's tabs (cream card, ink text) */
+body.lk-em .hsbtn,body.lk-em .linkb.hsbtn,body.lk-em #mbox .bb .linkb.hsbtn,body.lk-em #mbox.res .bb button.hsbtn{border:3px solid var(--ink);background:var(--gold);color:var(--ink)!important;font:700 15px Jost,sans-serif;box-shadow:0 3px 0 var(--ink);border-radius:999px;text-decoration:none}
+body.lk-em .hsbtn .tro,body.lk-em #mbox.res .bb .hsbtn .tro{color:var(--ink)!important}
+body.lk-em .hsbtn small,body.lk-em #mbox.res .bb .hsbtn small,body.lk-em #mbox.res .bb .hsbtn span{color:var(--ink)!important}
+body.lk-em .hsbtn.ghost,body.lk-em .linkb.hsbtn.ghost,body.lk-em #mbox .bb .linkb.hsbtn.ghost{background:transparent;box-shadow:none;border-width:2px;font-size:13px}
+body.lk-em .linkb.mbc.hsbtn{margin:8px auto 4px}
+body.lk-em #mbox.res .bb .t5{background:#0b0603;border:3px solid var(--ink)}
+body.lk-em #mbox.res .bb .t5 .t5h,body.lk-em #mbox.res .bb .t5 .t5h *,body.lk-em #mbox.res .bb .t5 em{color:#ffb35c!important}
+body.lk-em #mbox.res .bb .t5r,body.lk-em #mbox.res .bb .t5r b,body.lk-em #mbox.res .bb .t5r .t5s{color:#ff9a2e!important}
+body.lk-em #mbox.res .bb .t5r .t5n,body.lk-em #mbox.res .bb .t5 .t5m{color:#e8a35a!important}
+body.lk-em #mbox.res .bb .t5r.gc em{color:#ffd77a!important}
+body.lk-em #mbox.res .bb .t5r.me,body.lk-em #mbox.res .bb .t5r.me *{color:#fff2c4!important}
+body.lk-em #mbox.res .bb .mbstats div{background:var(--paper);border:2px solid var(--ink)}
+body.lk-em #mbox.res .bb .mbstats small{color:var(--ink)!important;opacity:1}
+body.lk-em #mbox.res .bb .mbstats b{font:400 20px 'Alfa Slab One',serif;color:var(--ink)!important}
+body.lk-em #mbox .mbspark{color:var(--red-ink)!important}
+/* the challenges screen: both tabs readable, the machine card's blurb light on its dark card */
+body.lk-em #mbox .chtabs button{background:var(--paper);color:var(--ink)!important;border:2px solid var(--ink)}
+body.lk-em #mbox .chtabs button.on{background:var(--ink);color:var(--ivory)!important;border-color:var(--ink)}
+body.lk-em #mbox.res .bb .dycard{background:var(--ink)}
+body.lk-em #mbox.res .bb .dycard span{color:#f1e3c8!important}
+body.lk-em #mbox.res .bb .dycard b{color:var(--gold)!important}
+body.lk-em .hsbtn span,body.lk-em .hsbtn small,body.lk-em .c-msel .linkb.hsbtn span{color:var(--ink)!important}
+body.lk-em #mbox .dycard .oneball{color:var(--ink)!important}

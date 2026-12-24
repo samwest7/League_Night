@@ -282,6 +282,14 @@ const J_LIST = {
     await J.shot(pg, 'Results');
     // a guest's score that would make the (nearly empty) test board gets the sign-in invitation
     await must(pg, '#modal .hsinv', 'the sign-in invitation for a high score', 8000);
+    // Share my night: the picture has every machine of the night, and the button hands it over (a download here)
+    const nd = await pg.evaluate(() => { const d = window.__ln.nightData(); return { n: d.mach.length, pts: d.mach.every((m) => m.g != null) }; });
+    if (nd.n !== 3 || !nd.pts) throw new Error(`the share picture has ${nd.n} machines${nd.pts ? '' : ' (some without points)'}, not all 3 with points`);
+    const png = await pg.evaluate(async () => (await window.__ln.drawShare()).toDataURL('image/png'));
+    fs.writeFileSync(`${SHOTS}/bot-night-${J.size}-share.png`, Buffer.from(png.split(',')[1], 'base64'));
+    const dl = pg.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+    if (!(await tap(pg, '#modal [data-a=shareres]'))) throw new Error('no Share my night button on the results');
+    if (!(await dl)) throw new Error('Share my night handed over no picture');
   },
   'high-scores': async (J) => {
     // two signed-in players post scores on one machine; the board shows the grand champion and your best
@@ -674,6 +682,33 @@ const J_LIST = {
     await home(); if (await tap(pg, '[data-h=friends]')) { await pg.waitForTimeout(1000); await scan('friends'); await J.shot(pg, 'Friends'); }
     await home(); if (await tap(pg, '[data-h=collection]')) { await pg.waitForTimeout(800); await scan('trophies'); await J.shot(pg, 'Trophies'); }
     await home(); if (await tap(pg, '[data-h=rules]')) { await pg.waitForTimeout(800); await scan('rules'); }
+    // high scores: both boards (the reworked machine's and its classic one), both tabs, on a board with scores
+    const other = await J.player({ signIn: 650 + userN });
+    const post = (p, machine, score) => p.evaluate(([m, sc]) => fetch('/api/results', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dev: 'chk', r: { kind: 'machine', mode: 'solo', machine: m, score: sc, place: 1, players: 2, lp: 3 } }) }), [machine, score]);
+    const boardOf = async () => { await pg.waitForFunction(() => document.querySelector('#mbox .hsd .hsg, #mbox .hsd .hsm:not(.blink)'), null, { timeout: 8000 }).catch(() => {}); };
+    await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(600);
+    let found = false;
+    for (let i = 0; i < 14 && !found; i++) {
+      const ok = await pg.evaluate((i) => { const b = document.querySelectorAll('[data-cmach]')[i]; if (!b) return false; b.click(); return true; }, i);
+      if (!ok) break; await pg.waitForTimeout(500);
+      found = await pg.evaluate(() => !!document.querySelector('[data-h=mboard].mbc'));
+      if (!found) { await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(500); }
+    }
+    const names = await pg.evaluate(() => [...document.querySelectorAll('[data-h=mboard]')].map((b) => b.dataset.k));
+    for (const [j, nm] of names.entries()) { await post(other, nm, 900 + j); await post(pg, nm, 400 + j); await post(pg, nm, 520 + j); }
+    await scan('machine detail high scores buttons'); await J.shot(pg, 'High scores buttons');
+    for (const [j, sel] of ['[data-h=mboard].mbl', '[data-h=mboard].mbc'].entries()) {
+      if (!(await tap(pg, sel))) { if (j === 0) throw new Error('no High scores button on the machine screen'); continue; }
+      await boardOf(); await scan(j ? 'classic board' : 'high score board'); await J.shot(pg, j ? 'Classic board' : 'High score board');
+      await tap(pg, '#mbox [data-a=mbtab][data-k=mine]'); await pg.waitForTimeout(400); await scan((j ? 'classic board' : 'high score board') + ': your scores'); await J.shot(pg, (j ? 'Classic board' : 'High score board') + ': your scores');
+      await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(300);
+    }
+    // the challenges screen: daily and weekly tabs
+    await home();
+    if (!(await tap(pg, '[data-h=daily]'))) await pg.evaluate(() => { window.__ln.ui.modal = 'daily'; window.__ln.render(); });
+    await pg.waitForSelector('#mbox .chtabs', { timeout: 8000 }); await pg.waitForTimeout(600); await scan('daily challenge'); await J.shot(pg, 'Daily challenge');
+    await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await pg.waitForTimeout(800); await scan('weekly challenge'); await J.shot(pg, 'Weekly challenge');
+    await pg.evaluate(() => { window.__ln.ui.modal = null; });
     // a night vs bots: the table, the market, the end-ball pop-up
     await home(); await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await tap(pg, '[data-cwho=bots]');
     await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
@@ -681,6 +716,32 @@ const J_LIST = {
     await scan('table'); await J.shot(pg, 'Table');
     await playUntil(pg, async () => pg.evaluate(() => document.getElementById('drawer').classList.contains('open')), { limit: 800 });
     if (await pg.evaluate(() => document.getElementById('drawer').classList.contains('open'))) { await scan('market'); await J.shot(pg, 'Market'); }
+    // the end of the first machine: the machine's top 5 under the results
+    await pg.evaluate(() => { const d = document.getElementById('drawer'); d && d.classList.remove('open'); });
+    await playUntil(pg, async (st) => st === 'between' || st === 'over', { limit: 6000 });
+    for (let i = 0; i < 20 && !(await pg.evaluate(() => !!document.querySelector('#mbox .t5'))); i++) { await tap(pg, '#mbox [data-a=inilater]'); await pg.waitForTimeout(500); }
+    await pg.waitForFunction(() => document.querySelector('#mbox .t5r, #mbox .t5 .t5m') && !/Loading/.test((document.querySelector('#mbox .t5') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    await pg.evaluate(() => { const t = document.querySelector('#mbox .t5'); t && t.scrollIntoView({ block: 'center' }); });
+    await scan('end of game top 5'); await J.shot(pg, 'End of game top 5');
+    if (!(await pg.evaluate(() => !!document.querySelector('#mbox .t5')))) throw new Error('no top 5 under the machine results');
+    // the Share my night picture, in both looks: every line of text on it against what it's drawn on
+    const shareShots = await pg.evaluate(async () => {
+      const C = (h) => { h = h.replace('#', ''); const v = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      const out = {}; const had = document.body.classList.contains('lk-em');
+      for (const em of [true, false]) {
+        document.body.classList.toggle('lk-em', em);
+        const c = await window.__ln.drawShare();
+        const bad = c._texts.map((x) => { const a = C(x.col), b = C(x.bg); return { t: x.t, ratio: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) }; }).filter((x) => x.ratio < 4.5);
+        out[em ? 'em' : 'classic'] = { png: c.toDataURL('image/png'), n: c._texts.length, bad };
+      }
+      document.body.classList.toggle('lk-em', had); return out;
+    });
+    const fs3 = await import('node:fs');
+    for (const [k, v] of Object.entries(shareShots)) {
+      fs3.writeFileSync(`${SHOTS}/contrast-em-${J.size}-share-${k}.png`, Buffer.from(v.png.split(',')[1], 'base64'));
+      if (v.n < 8) throw new Error(`the ${k} share picture has only ${v.n} lines of text`);
+      for (const b of v.bad) all.push({ where: 'share picture (' + k + ')', t: b.t, ratio: b.ratio, sel: 'canvas' });
+    }
     const fs2 = await import('node:fs'); fs2.writeFileSync(OUT + '/contrast-' + J.size + '.json', JSON.stringify(all, null, 1));
     if (all.length) throw new Error(`${all.length} pieces of text under WCAG AA, first: "${all[0].t}" on ${all[0].where} (${all[0].ratio}:1, ${all[0].sel})`);
   },

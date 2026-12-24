@@ -9,6 +9,7 @@ import {quipFor} from './quips.js';
 import {emOn,applyEm,setEm,emHomeHtml,emOpening,EM_CSS,BETA as BETA_C,TOUR_ON} from './em/em.js';
 const EM=emOn();if(EM){applyEm();const st=document.createElement('style');st.textContent=EM_CSS;document.head.appendChild(st)}
 import './em/reels.js';
+import {audioCtx,audioOut,withAudio,playKit} from './audio.js';
 import {MAP_W,MAP_H,MAP_LAND,MAP_TOWNS,MAP_GRID,MAP_KM100} from './mapdata.js';
 const I={
  orbit:'<path d="M27 31a12 12 0 1 1 5-14"/><path d="M33 8v9h-9"/>',
@@ -97,20 +98,24 @@ function myTurnNow(){if(NET.mode)return S.phase==='play'&&!cur().bot&&cur().pid=
 function allocFor(p,o){if(cur()===p)return alloc(p,o);const L=S.lane,V=S.laneV;S.lane=[];S.laneV=[];const r=alloc(p,o);S.lane=L;S.laneV=V;return r}
 
 // ---- sound + haptics
+// League points, shown everywhere as this one label (Sam, Dec 24: "LP" confuses people). One change here.
+const PTS='pts';
 let AC=null;
 // new look: the kit's real machine sounds (struck chimes, relay clicks, the knocker) stand in where they exist
 const EMSND={click:null,take:'draw',flip:'flip',warn:'warning',danger2:'warning',tilt:'tilt',obj:'objective',mb:'multiball',knock:'special',mult:'bonus',match:'match',tick:null,rl:'objective',saved:'bonus'};
-function snd(k){if(!SET.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
- if(EM&&window.LeagueNight&&EMSND[k]!==undefined){if(EMSND[k])LeagueNight.playSound(AC,EMSND[k]);return}
+function snd(k){if(!SET.sound)return;
+ if(EM&&window.LeagueNight&&EMSND[k]!==undefined){if(EMSND[k])playKit(EMSND[k]);return}
+ withAudio(c=>{AC=c;sndNow(k)})}
+function sndNow(k){try{
  const era=document.body.dataset.era||'dmd';
  // Electromechanical: chime unit (10s/100s/1000s bells) and a mechanical buzzer for tilt
  const EMN={flip:[[523,.12]],take:[[440,.08]],obj:[[523,.25],[659,.25],[784,.45]],tilt:[[90,.5,'square'],[0,.05],[90,.35,'square']],rl:[[784,.18],[1046,.3]],warn:[[392,.2]],danger2:[[392,.18],[392,.18]],mb:[[523,.2],[659,.2],[784,.2],[1046,.5]],saved:[[659,.2],[880,.35]],click:[[1200,.03,'square']],tick:[[1046,.09]],mult:[[784,.2],[1046,.35]],knock:[[70,.09,'square'],[0,.06],[1046,.6]],match:[[1046,.4],[1318,.4],[1568,.8]]};
  const BASE={flip:[[660,.05]],take:[[520,.04]],obj:[[523,.08],[659,.08],[784,.14]],tilt:[[150,.4,'sawtooth'],[110,.3,'sawtooth']],rl:[[880,.07],[1175,.1]],warn:[[330,.09],[0,.04],[330,.12]],danger2:[[392,.1],[294,.1],[392,.1],[294,.18]],mb:[[523,.09],[659,.09],[784,.09],[1046,.3]],saved:[[392,.1],[523,.18]],click:[[400,.03]],tick:[[1320,.018]],mult:[[784,.06],[1046,.06],[1568,.16]],horn:[[98,1.1,'sawtooth'],[0,.15],[82,1.4,'sawtooth']],knock:[[70,.09,'square'],[0,.05],[880,.2]],match:[[784,.12],[1046,.12],[1318,.3]]};
  const N=(era==='em'?EMN:BASE)[k]||[];
  const out=AC.createGain();out.gain.value=era==='ss'?.55:1;let dst=out;
- if(era==='modern'){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;f.Q.value=4;out.connect(f);f.connect(AC.destination)}else out.connect(AC.destination);
+ if(era==='modern'){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;f.Q.value=4;out.connect(f);f.connect(audioOut())}else out.connect(audioOut());
  let t=AC.currentTime;N.forEach(([f,d,ty])=>{if(!f){t+=d;return}
-  const voice=(freq,type,vol,len)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(g);g.connect(dst);o.start(t);o.stop(t+len+.03)};
+  const voice=(freq,type,vol,len)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(g);g.connect(dst);o.start(t);o.stop(t+len+.03)};
   if(era==='em'&&!ty){voice(f,'sine',.09,d*2.6);voice(f*2.76,'sine',.03,d*1.2);voice(f*5.4,'sine',.012,d*.6)}          // struck bell
   else if(era==='ss')voice(f,ty||'square',.05,d);                                                                  // early solid-state beeps
   else if(era==='modern'){voice(f,ty||'sawtooth',.045,d*1.3);voice(f*1.005,ty||'sawtooth',.035,d*1.3);voice(f/2,'triangle',.04,d*1.3)} // fat synth
@@ -474,16 +479,16 @@ function modalHtml(){
  if(S.phase==='over'&&S.tour&&S.tour.city){const rc=$('recapc');if(rc)rc.hidden=true;return tourOverModal()}
  if(S.phase==='between'||S.phase==='over'){
   const isMe=p=>p&&(NET.mode?p.pid===NET.myId:!p.bot);const pOf=r=>S.players.find(x=>x.name===r.name);
-  const rows=`<div class="rboard">${S.res.map(r=>`<div class="rrow${isMe(pOf(r))?' me':''}${r.place===1?' first':''}"><span class="rpl">${r.place}</span><i class="dot" style="background:${r.color}"></i><span class="rnm">${esc(r.name)}</span><span class="rsc">${PF(r.ms)}</span><span class="rlp">+${r.g}<span class="u">LP</span></span>${matchOf(pOf(r))?'<i class="rmt">MATCH</i>':''}</div>`).join('')}</div>${matchStrip()}`;
+  const rows=`<div class="rboard">${S.res.map(r=>`<div class="rrow${isMe(pOf(r))?' me':''}${r.place===1?' first':''}"><span class="rpl">${r.place}</span><i class="dot" style="background:${r.color}"></i><span class="rnm">${esc(r.name)}</span><span class="rsc">${PF(r.ms)}</span><span class="rlp">+${r.g}<span class="u">${PTS}</span></span>${matchOf(pOf(r))?'<i class="rmt">MATCH</i>':''}</div>`).join('')}</div>${matchStrip()}`;
   const stand=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins);
-  const st=`<div class="rsub">League standings</div><div class="rboard sm">${stand.map((p,i)=>`<div class="rrow${isMe(p)?' me':''}"><span class="rpl">${i+1}</span><i class="dot" style="background:${p.color}"></i><span class="rnm">${esc(p.name)}</span><span class="rwn">${p.wins} win${p.wins===1?'':'s'}</span><span class="rlp big">${p.lp}<span class="u">LP</span></span></div>`).join('')}</div>`;
+  const st=`<div class="rsub">League standings</div><div class="rboard sm">${stand.map((p,i)=>`<div class="rrow${isMe(p)?' me':''}"><span class="rpl">${i+1}</span><i class="dot" style="background:${p.color}"></i><span class="rnm">${esc(p.name)}</span><span class="rwn">${p.wins} win${p.wins===1?'':'s'}</span><span class="rlp big">${p.lp}<span class="u">${PTS}</span></span></div>`).join('')}</div>`;
   const nextName=S.phase==='between'?esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name)):'';
-  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(bName(mach()))}">\u{1F3C6} ${esc(mach().name)} high scores</button>${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
+  if(S.phase==='between')return{k:'between'+S.mi,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${hsInviteHtml()}${top5Html(mach())}${st}${addFriendsHtml()}<div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
   if(S.daily)return dailyOver();
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
   if(S.tutGame&&!ui.tutDoneTr){ui.tutDoneTr=1;track('tut',{s:'gameover'})}
   const fullNudge=S.tutGame&&!NET.mode?'<div class="tqual">Nice first game! Ready for a full league night? 3 machines, 3 bots.</div><div class="btns"><button data-a="fullnight">Play a full night</button></div>':'';
-  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(bName(mach()))}">\u{1F3C6} ${esc(mach().name)} high scores</button>${ratingHtml()}${addFriendsHtml()}${shareBtn()}${againNote()}<div class="btns"><button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):'Play again'}</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+  return{k:'over',h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${st.replace('League standings','Final standings')}<button class="linkb fbl" data-a="fbopen">\u{1F4AC} How was that? Send feedback</button><div class="rsub">Last machine \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml()}${top5Html(mach())}${ratingHtml()}${addFriendsHtml()}${shareBtn()}${againNote()}<div class="btns"><button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):'Play again'}</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
@@ -525,7 +530,7 @@ function modalHtml(){
   const tabs=lb&&lb.friends?`<div class="seg lbtabs"><button class="${ui.lbTab!=='f'?'on':''}" data-a="lbtab" data-v="e">Everyone</button><button class="${ui.lbTab==='f'?'on':''}" data-a="lbtab" data-v="f">Friends</button></div>`:'';
   if(lb&&lb.friends&&ui.lbTab==='f'){const by={};lb.friends.forEach(r=>{(by[r.machine]=by[r.machine]||[]).push(r)});
    return{k:m+'f',h:`<div class="bh">Leaderboard ${close}</div><div class="bb">${tabs}<p class="lbnote">You and your friends this week, solo games included.</p>${Object.keys(by).length?Object.keys(by).sort().map(mm=>`<h3 class="lbh">${esc(mm)}</h3><ol class="lb">${by[mm].map(r=>`<li${r.me?' class="me"':''}><span>${esc(r.name)}${r.ranked?'':' <small>solo</small>'}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`).join(''):'<p class="lbe">No scores from you or your friends yet this week.</p>'}</div>`}}
-  const body=!lb?'<p>Loading\u2026</p>':lb.err?'<p>Couldn\u2019t load the leaderboard. Check your connection.</p>':`${tabs}<p class="lbnote">Week of ${ws} \u00b7 resets Monday. High scores count games against bots too; league points are online games with 2+ people. Sign in to appear.</p>${M.map(mm=>{const rows=(lb.byMachine||{})[mm.name]||[];return `<h3 class="lbh">${esc(mm.name)}</h3>${rows.length?`<ol class="lb">${rows.map(r=>`<li><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet this week.</p>'}`}).join('')}<h3 class="lbh">League points this week</h3>${(lb.lp||[]).length?`<ol class="lb">${lb.lp.map(r=>`<li><span>${esc(r.name)} <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${+(+r.lp).toFixed(1)} LP</b></li>`).join('')}</ol>`:'<p class="lbe">No finished nights yet this week.</p>'}${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the board.</p>'}`;
+  const body=!lb?'<p>Loading\u2026</p>':lb.err?'<p>Couldn\u2019t load the leaderboard. Check your connection.</p>':`${tabs}<p class="lbnote">Week of ${ws} \u00b7 resets Monday. High scores count games against bots too; league points are online games with 2+ people. Sign in to appear.</p>${M.map(mm=>{const rows=(lb.byMachine||{})[mm.name]||[];return `<h3 class="lbh">${esc(mm.name)}</h3>${rows.length?`<ol class="lb">${rows.map(r=>`<li><span>${esc(r.name)}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>`:'<p class="lbe">No scores yet this week.</p>'}`}).join('')}<h3 class="lbh">League points this week</h3>${(lb.lp||[]).length?`<ol class="lb">${lb.lp.map(r=>`<li><span>${esc(r.name)} <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${+(+r.lp).toFixed(1)} ${PTS}</b></li>`).join('')}</ol>`:'<p class="lbe">No finished nights yet this week.</p>'}${ACCT.signedIn?'':'<p class="lbnote">Sign in with Google on the home screen to get on the board.</p>'}`;
   return{k:m,h:`<div class="bh">Leaderboard ${close}</div><div class="bb">${body}</div>`}}
  if(m==='collection'){const st=ui.ms;const card=c=>{const got=MYCOL[c.k];return `<div class="colc${got?' got':''}${c.m?' wz':''}" title="${esc(c.d)}"><i>${got?(c.m?'\u2726':'\u2605'):'?'}</i><b>${got?esc(c.n):'Locked'}</b><small>${esc(c.d)}</small></div>`};
   const stats=!ACCT.signedIn?'<p class="lbnote">Sign in with Google on the home screen to keep your collection and stats on every phone. Cards you earn now are saved on this phone.</p>':!st?'<p>Loading your stats\u2026</p>':`<div class="mystats"><div><b>${(st.nights&&st.nights.n)||0}</b><small>nights</small></div><div><b>${(st.nights&&st.nights.wins)||0}</b><small>wins</small></div><div><b>${+((st.nights&&st.nights.lp)||0).toFixed(1)}</b><small>league pts</small></div></div>${(st.machines||[]).length?`<table class="mst"><tr><th>Machine</th><th>Played</th><th>Best</th></tr>${st.machines.map(r=>`<tr><td>${esc(r.machine)}</td><td>${r.n}</td><td>${PF(r.best)}</td></tr>`).join('')}</table>`:''}`;
@@ -675,9 +680,9 @@ function cCoinbar(o){const cr=o.credits||0;
  return `<div class="c-coinbar"><span class="c-coin" id="ccoin"></span><div class="c-plate${cr?' lit':''}"></div><div class="c-credits"><small>CREDITS</small><b>${cr}</b>${o.sub?`<em>${o.sub}</em>`:''}</div><button class="c-coinbtn${o.start?' start':''}${o.pulse?' pulse':''}${o.quiet?' quiet':''}" data-h="${o.h||'ccoin'}" ${o.dis?'disabled':''}>${o.label||'INSERT COIN'}</button></div>`}
 // the coin: a clink and a drop, only on a real tap
 function cCoinFx(){try{const el=$('ccoin');if(el){el.classList.remove('drop');void el.offsetWidth;el.classList.add('drop')}}catch(e){}
- if(!SET.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime;
-  [[2637,0],[3520,.05],[1760,.16]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.09,t+d+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d+.25);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+.3)})}catch(e){}}
-function cStartFx(){if(!SET.sound)return;try{if(EM&&window.LeagueNight)LeagueNight.playSound(AC||(AC=new(window.AudioContext||window.webkitAudioContext)()),'special')}catch(e){}}
+ if(!SET.sound)return;withAudio(AC=>{const t=AC.currentTime;
+  [[2637,0],[3520,.05],[1760,.16]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.09,t+d+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d+.25);o.connect(g);g.connect(audioOut());o.start(t+d);o.stop(t+d+.3)})})}
+function cStartFx(){if(!SET.sound)return;if(EM&&window.LeagueNight)playKit('special')}
 // high score tops for the slots (one batch call per visit)
 function cLoadTops(){if(!SITE||ui.mbCt&&Date.now()-ui.mbCt<120000)return;ui.mbCt=Date.now();const names=[...new Set(ALL_DEFS().map(bName))];
  Promise.all(names.map(n=>fetch('/api/mboard?m='+encodeURIComponent(n),{credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null))).then(L=>{ui.mbC={};L.forEach((j,i)=>{const gc=j&&Array.isArray(j.top)&&j.top[0];if(gc)ui.mbC[names[i]]={gc:{ini:String(gc.name||'').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase(),s:gc.score||0}}});if(!$('home').hidden&&['tonight','lobby','machines'].includes(ui.home))showHome(ui.home)}).catch(()=>{})}
@@ -978,7 +983,7 @@ function emScore(t){const era=S&&S.cm&&S.cm.era;if(era!=='em'&&era!=='ss'&&era)r
 // ---- EM machines: real spinning score reels (Sam: no blank drums, a few worn reels; one chime per score event, quieter when the reel scroll sound is on)
 const REELS={};
 const pfNum=v=>+String(v).replace(/[^0-9]/g,'')||0;
-function reelSound(){const R=window.EMReels;if(!R)return;R.sound.muted=!SET.sound;R.sound.scroll=!!SET.reelScroll;if(SET.sound){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();R.sound.enable(AC)}catch(e){}}}
+function reelSound(){const R=window.EMReels;if(!R)return;R.sound.muted=!SET.sound;R.sound.scroll=!!SET.reelScroll;if(SET.sound){const c=audioCtx();if(c)R.sound.enable(c,audioOut())}}
 function attachReels(m){
  if(!EM||!window.EMReels)return;
  if(m.era&&m.era!=='em'){for(const k in REELS){REELS[k].r.destroy();delete REELS[k]}return}
@@ -1009,7 +1014,7 @@ function render(){requestAnimationFrame(fitScores);drawNetPill();
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/${S.nm||3} \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
-   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b><em>${p.lp} LP${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${EM?emScore(PF(p.ms)):PF(p.ms)}</span></button>`};
+   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points, ${p.lp} league points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b><em>${p.lp} ${PTS}${p.mbLeft>0?' \u00b7 MB':''}</em></span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${EM?emScore(PF(p.ms)):PF(p.ms)}</span></button>`};
   const ballNo=cp.taken+1;
   H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}<small> \u00b7 ${S.mi+1}/${S.nm||3}</small>`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>`}
  attachReels(m);
@@ -1583,6 +1588,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='lgtable'){joinTable(b.dataset.code,{orHost:true});return}
  if(a==='close'){ui.modal=null;showModal();if(S.phase!=='setup')render()}
  else if(a==='mboard'){openBoard(b.dataset.k)}
+ else if(a==='mbtab'){ui.mbTab=b.dataset.k;showModal()}
  else if(/^ini/.test(a)){iniAct(a)}
  else if(a==='recapok'){act('recapok')}
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
@@ -1677,6 +1683,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='install'){if(INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;showHome('main')})}}
  else if(a==='iostip'){SET.iosTipOff=true;saveSet();showHome('main')}
  else if(a==='mboard'){openBoard(b.dataset.k);return}
+ else if(a==='mbtab'){ui.mbTab=b.dataset.k;showModal();return}
  else if(a==='leaders'){ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard').then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};showModal()})}
  else if(a==='collection'){ui.ms=null;ui.modal='collection';showModal();if(ACCT.signedIn)fetch('/api/me/stats',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.ms=j;(j.collected||[]).forEach(r=>{if(!MYCOL[r.k])MYCOL[r.k]=r.ts});store.set('ln_col',MYCOL);if(ui.modal==='collection')showModal()}).catch(()=>{})}
  else if(a==='rules'||a==='settings'||a==='stats'||a==='changes'){ui.modal=a;showModal()}});
@@ -1764,7 +1771,22 @@ function hsInviteHtml(){const v=ui.hsInvite;if(!v||v.m!==bName(mach())||ACCT.use
 // a held guest score goes on the board once they sign in (the server finds this phone's game and moves it to the account)
 function claimHold(){const h=store.get('ln_hold',null);if(!h||!ACCT.signedIn)return;store.set('ln_hold',null);if(Date.now()-h.t>864e5)return;
  acctPost('/api/claim',{dev:devId(),machine:h.m,score:h.score}).then(j=>{if(j&&j.ok)notify('\u{1F3C6}','On the board',`${PF(h.score,h.m)} on ${h.m}`,()=>openBoard(h.m))}).catch(()=>{})}
-function openBoard(mn){ui.mbName=mn;ui.mb=null;ui.modal='mboard';showModal();if(!SITE)return;
+// End of a machine: that machine's top 5 right on the results (grand champion, then 2 to 5), and a button
+// to the full board (Sam, Dec 24). Fetched once per machine per game, a moment after the result is posted.
+const TROPHY='<svg class="tro" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v3a5 5 0 0 1-10 0V3Z" fill="currentColor"/><path d="M7 5H4v1a4 4 0 0 0 4 4M17 5h3v1a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 13h4v3h-4zM8 19h8v2H8z" fill="currentColor"/></svg>';
+function top5Key(mn){return mn+'|'+(S.mseed||'')+'|'+(S.mi||0)}
+function fetchTop5(mn){ui.t5=ui.t5||{};const k=top5Key(mn);if(k in ui.t5)return;ui.t5[k]=null;
+ setTimeout(()=>fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.t5[k]=j;if(S.phase==='between'||S.phase==='over')showModal()}).catch(()=>{ui.t5[k]={err:1}}),1400)}
+function top5Html(m){const mn=bName(m);const btn=`<button class="hsbtn" data-a="mboard" data-k="${esc(mn)}">${TROPHY}<span>All high scores</span></button>`;
+ if(!SITE)return btn;fetchTop5(mn);const T=ui.t5&&ui.t5[top5Key(mn)];
+ const ini=r=>esc(r.ini||String(r.name||'???').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase().padEnd(3,'.'));
+ let body;
+ if(!T)body='<div class="t5m">Loading the board\u2026</div>';
+ else if(T.err)body='<div class="t5m">Board unavailable right now</div>';
+ else if(!T.top||!T.top.length)body='<div class="t5m">No scores yet. Be the first on the board.</div>';
+ else{const top=T.top.slice(0,5);body=top.map((r,i)=>`<div class="t5r${i?'':' gc'}${r.me?' me':''}"><em>${i?i:'GC'}</em><b>${ini(r)}</b><span class="t5n">${esc(r.name)}</span><span class="t5s">${PF(r.score,mn)}</span></div>`).join('')+(T.rank&&T.rank>5?`<div class="t5m">You\u2019re #${T.rank} of ${T.of} on this machine</div>`:'')}
+ return `<div class="t5"><div class="t5h">${TROPHY} ${esc(m.name)} \u00b7 high scores</div>${body}${btn}</div>`}
+function openBoard(mn){ui.mbName=mn;ui.mb=null;ui.mbTab='board';ui.modal='mboard';showModal();if(!SITE)return;
  fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.mb=j;if(ui.modal==='mboard')showModal()}).catch(()=>{ui.mb={err:1};if(ui.modal==='mboard')showModal()})}
 function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=>!b||x.s>b.s?x:b,null);
  const day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});const ML={tour:'City Tour',solo:'vs bots',pass:'pass & play',online:'online',ranked:'ranked',daily:'daily'};
@@ -1781,11 +1803,15 @@ function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=
    ${T.length>5?`<div class="hsrest">${T.slice(5).map((r,i)=>`<div class="hsr sm${r.me?' me':''}"><em>${i+5}</em><b>${iniR(r)}</b><span>${PF(r.score,mn)}</span></div>`).join('')}</div>`:''}</div>
    <div class="hsnames">${T.map((r,i)=>`<span${r.me?' class="me"':''}>${i?i:'GC'} ${esc(r.name)}</span>`).join('')}</div>
    ${M2.rank&&M2.rank>T.length?`<p class="lbnote">You're #${M2.rank} of ${M2.of} on this machine.</p>`:''}${!ACCT.signedIn?'<p class="lbnote">Sign in to put your initials on the board. Guest scores stay on this device.</p>':''}`}
- const mine=l.length?`<div class="mbbest"><small>YOUR BEST</small><b>${PF(best.s,mn)}</b><span>${day(best.t)}${best.pl?' \u00b7 '+['','1st','2nd','3rd','4th'][best.pl]+' of '+best.n:''}</span></div>
+ const SV=M2&&M2.mine&&M2.mine.n?M2.mine:null;
+ const spark=pts=>{if(pts.length<2)return '';const mx=Math.max(...pts),mn0=Math.min(...pts),W=260,H=46;const xy=pts.map((v,i)=>[(i/(pts.length-1))*W,H-4-((v-mn0)/((mx-mn0)||1))*(H-8)]);return `<svg class="mbspark" viewBox="0 0 ${W} ${H}" aria-label="Your last ${pts.length} scores, oldest to newest"><polyline points="${xy.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${xy.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="currentColor"/>`).join('')}</svg>`};
+ const srvMine=SV?`<div class="mbstats"><div><small>BEST</small><b>${PF(SV.best,mn)}</b></div><div><small>AVERAGE</small><b>${PF(Math.round(SV.avg*4)/4,mn)}</b></div><div><small>GAMES</small><b>${SV.n}</b></div></div>${spark(SV.last.slice(0,10).map(x=>x.s).reverse())}<div class="rsub">Your last ${Math.min(SV.last.length,10)} game${SV.last.length>1?'s':''} \u00b7 every device</div><div class="rboard sm">${SV.last.slice(0,10).map(x=>`<div class="rrow${x.s===SV.best?' me':''}"><span class="rpl">${x.pl||''}</span><span class="rnm">${day(x.t)} <small>${esc(ML[x.m]||x.m||'')}</small></span><span class="rsc">${PF(x.s,mn)}</span></div>`).join('')}</div>`:'';
+ const mine=srvMine||(l.length?`${spark(l.slice(0,10).map(x=>x.s).reverse())}<div class="mbbest"><small>YOUR BEST</small><b>${PF(best.s,mn)}</b><span>${day(best.t)}${best.pl?' \u00b7 '+['','1st','2nd','3rd','4th'][best.pl]+' of '+best.n:''}</span></div>
   <div class="rsub">Your last ${Math.min(l.length,10)} game${l.length>1?'s':''}</div><div class="rboard sm">${l.slice(0,10).map(x=>`<div class="rrow${x===best?' me':''}"><span class="rpl">${x.pl||''}</span><span class="rnm">${day(x.t)} <small>${esc(ML[x.m]||x.m||'')}${x.who?' \u00b7 '+esc(x.who):''}</small></span><span class="rsc">${PF(x.s,mn)}</span></div>`).join('')}</div>`
-  :'<p class="lbnote">You haven\u2019t played this machine on this device yet. Your scores show up here after each game.</p>';
+  :'<p class="lbnote">'+(ACCT.signedIn?'No scores on this machine yet. Your games show up here after each one.':'You haven\u2019t played this machine on this device yet. Sign in to keep your scores from every device.')+'</p>');
  const ttl=ED2.find(d=>d.board===mn)?ED2.find(d=>d.board===mn).name:mn,cls=ED2_BY[mn]?' \u00b7 CLASSIC':'';
- return{k:'mboard'+(M2?1:0),h:`<div class="bh rhd"><small>HIGH SCORES${cls}</small>${esc(ttl)}<button data-a="close">Close</button></div><div class="bb">${disp}${mine}</div>`}}
+ const tab=ui.mbTab==='mine'?'mine':'board';const tabs=`<div class="seg mbtabs" role="tablist"><button role="tab" aria-selected="${tab==='board'}" class="${tab==='board'?'on':''}" data-a="mbtab" data-k="board">Board</button><button role="tab" aria-selected="${tab==='mine'}" class="${tab==='mine'?'on':''}" data-a="mbtab" data-k="mine">Your scores</button></div>`;
+ return{k:'mboard'+(M2?1:0)+tab,h:`<div class="bh rhd"><small>HIGH SCORES${cls}</small>${esc(ttl)}<button data-a="close">Close</button></div><div class="bb">${tabs}${tab==='board'?disp:mine}</div>`}}
 function postResult(r){if(!SITE)return;try{fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})})}catch(e){}}
 const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
 const PLAY_BOTS_ONLINE=false;
@@ -1814,6 +1840,7 @@ function statsWatch(){
  const r=S.lastRec;if(r&&r.n!==ui.seenRec){ui.seenRec=r.n;const p=S.players[r.pi];if(p&&localHumans().includes(p))track('ball',{machine:r.mname,ball:r.ball,score:r.obj.reduce((a,x)=>a+x.p,0)+(r.bonus||0),bonus:r.bonus||0,tilt:r.tilt?1:0,objs:r.obj.map(x=>x.id).filter(Boolean),mode:gameMode()})}
  // a machine just ended
  if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=bName(mach());
+  if(!S.mi)ui.nres=[];(ui.nres=ui.nres||[])[S.mi]={name:mach().name,res:S.res.map(r=>({name:r.name,ms:r.ms,place:r.place,g:r.g,m:matchOf(S.players.find(x=>x.name===r.name))?1:0}))};
   localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;histAdd(mname,{s:p.ms,pl:rr.place,n:S.players.length,m:S.tour?'tour':gameMode(),who:localHumans().length>1?p.name:''});if(!NET.mode&&!S.daily)postResult({kind:'machine',mode:S.tour?'tour':gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g,matched:matchOf(p)?1:0});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
   hsInviteCheck(mname);
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
@@ -1948,23 +1975,66 @@ function dailyOver(){if(S.dlog)dailySubmit();const p=S.players[0];const off=S.da
  return{k:'overd',h:`<div class="bh">Daily challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 ${off?'your official score today':'practice game (doesn\u2019t count)'}</p>${shareBtn()}<div class="btns"><button data-a="dailyopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
 // share a picture of your night
 function shareBtn(){return !IN_CLAUDE&&S.players&&viewer()&&!viewer().bot?'<button class="hb" data-a="shareres">Share my night<small>picture for your group chat</small></button>':''}
-function drawShare(){const me=viewer();const c=document.createElement('canvas');c.width=1080;c.height=1080;const g=c.getContext('2d');
- const gr=g.createLinearGradient(0,0,0,1080);gr.addColorStop(0,'#3a1e19');gr.addColorStop(1,'#1c0f0c');g.fillStyle=gr;g.fillRect(0,0,1080,1080);
- g.strokeStyle='#e7b84a';g.lineWidth=10;g.strokeRect(40,40,1000,1000);
- const T=(t,x,y,sz,col,al,wt)=>{g.font=`${wt||800} ${sz}px "Barlow Condensed",Barlow,system-ui,sans-serif`;g.fillStyle=col;g.textAlign=al||'center';g.fillText(t,x,y)};
- T('LEAGUE NIGHT',540,150,96,'#e7b84a');T('A pinball league in a deck of cards',540,205,38,'#cbb8a6','center',500);
- const ranked=[...S.players].sort((a,b)=>b.lp-a.lp);const place=ranked.indexOf(me)+1;const ord=['1st','2nd','3rd','4th'][place-1];
- T(place===1?'WON THE NIGHT':ord.toUpperCase()+' PLACE',540,335,110,place===1?'#ffd77a':'#fff3d6');
- T(me.name+' \u00b7 '+(+me.lp.toFixed?+me.lp.toFixed(1):me.lp)+' league points',540,400,48,'#cbb8a6','center',600);
- let y=520;
- (S.order||[]).forEach((mi,k)=>{const m=M[mi];if(!m)return;const sc=me.mss&&me.mss[k]!=null?me.mss[k]:null;
-  g.fillStyle='rgba(255,247,220,.08)';g.fillRect(110,y-62,860,96);T(m.name,140,y,50,'#fff3d6','left',700);if(sc!=null)T(PF(sc),940,y,54,'#ffd77a','right');y+=120});
- T(ranked.map((p,i)=>(i+1)+'. '+p.name).join('   '),540,y+20,40,'#cbb8a6','center',600);
- T('Play at flippergames.ca/league-night',540,990,44,'#e7b84a','center',700);
+// "Share my night": the result summary card as a picture (1080x1350, the shape group chats show whole).
+// Draws in the look the player is using: cream card and ink in the new look, the dark bar card in the classic one.
+function nightData(){const me=viewer();if(!me||!S.players)return null;
+ const ranked=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins),place=ranked.indexOf(me)+1;
+ const names=S.mnames||(S.order||[]).map(i=>M[i]&&M[i].name),n=Math.min(names.length,(S.mi||0)+1);
+ const mach=[];for(let k=0;k<n;k++){const rec=(ui.nres||[])[k],r=rec&&rec.res.find(x=>x.name===me.name);const ms=r?r.ms:(me.mss||[])[k];if(ms==null)continue;
+  mach.push({name:rec?rec.name:names[k],ms,pl:r?r.place:null,g:r?r.g:null,m:r?r.m:0})}
+ const city=S.tour&&S.tour.city&&CITIES.find(c=>c.key===S.tour.city);
+ const venue=city?city.venue:NET.mode?'Online with friends':gameMode()==='pass'?'Pass & play':'vs the house bots';
+ const date=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+ return{me,ranked,place,mach,venue,date,n:S.players.length}}
+async function drawShare(){const D=nightData();const em=document.body.classList.contains('lk-em');
+ try{await Promise.race([Promise.all((em?['400 60px "Alfa Slab One"','400 60px Yellowtail','700 40px Jost','600 30px Jost']:['400 60px Bungee','700 40px Barlow','800 40px "Barlow Condensed"']).map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+ const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const C=em?{bg:'#1d2340',card:'#f6ecd6',ink:'#1d2340',sub:'#4a4f6a',hi:'#b3261e',gold:'#e8b84a',row:'#fffaf0',brand:'Yellowtail',head:'"Alfa Slab One"',body:'Jost'}
+  :{bg:'#1c0f0c',card:'#2e1814',ink:'#fff3d6',sub:'#d9c7b2',hi:'#ffd77a',gold:'#e7b84a',row:'#3b221d',brand:'Bungee',head:'Bungee',body:'Barlow'};
+ const F=(wt,sz,fam)=>g.font=`${wt} ${sz}px ${fam},system-ui,sans-serif`;
+ let BG=C.card;const texts=[];c._texts=texts;
+ const T=(t,x,y,col,al)=>{texts.push({t:String(t),col,bg:BG});g.fillStyle=col;g.textAlign=al||'center';g.fillText(t,x,y)};
+ const fit=(t,max)=>{t=String(t);while(t.length>3&&g.measureText(t).width>max)t=t.slice(0,-2)+'\u2026';return t};
+ const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)};
+ g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+ // sunburst behind the card, like the menu's backglass
+ g.save();g.translate(W/2,250);for(let i=0;i<24;i++){g.rotate(Math.PI/12);g.fillStyle=i%2?(em?'#262d52':'#24130f'):C.bg;g.beginPath();g.moveTo(0,0);g.lineTo(-90,-1400);g.lineTo(90,-1400);g.fill()}g.restore();
+ rr(50,50,W-100,H-100,40);g.fillStyle=C.card;g.fill();g.lineWidth=em?10:6;g.strokeStyle=em?C.ink:C.gold;g.stroke();
+ if(em){g.save();rr(50,50,W-100,H-100,40);g.clip();g.fillStyle=C.hi;g.fillRect(50,50,W-100,190);g.restore();g.fillStyle=C.ink;g.fillRect(50,236,W-100,8);
+  BG=C.hi;F(400,124,C.brand);T('League Night',W/2,175,'#fff3e0');BG=C.card}
+ else{F(400,88,C.brand);T('LEAGUE NIGHT',W/2,165,C.gold);g.fillStyle=C.gold;g.fillRect(120,205,W-240,4)}
+ F(600,32,C.body);T(fit(D.venue+'  \u00b7  '+D.date,W-200),W/2,292,C.sub);
+ const rowH=D.mach.length>4?92:112,nst=Math.min(D.ranked.length,6),off=Math.max(0,Math.min(120,((H-190)-(562+D.mach.length*rowH+40+Math.ceil(nst/3)*70))/2));
+ const ord=['1st','2nd','3rd','4th','5th','6th'][D.place-1]||D.place+'th';
+ F(400,D.place===1?96:104,C.head);T(D.place===1?'WON THE NIGHT':ord.toUpperCase()+' PLACE',W/2,410+off,D.place===1?C.hi:C.ink);
+ F(700,44,C.body);T(fit(D.me.name,W-260)+'  \u00b7  '+D.me.lp+' '+PTS+'  \u00b7  '+D.me.wins+' win'+(D.me.wins===1?'':'s'),W/2,474+off,C.sub);
+ let y=540+off;F(700,26,C.body);T('MACHINE BY MACHINE',110,y,C.sub,'left');T('SCORE \u00b7 '+PTS.toUpperCase(),970,y,C.sub,'right');y+=22;
+ D.mach.forEach(m=>{BG=C.row;rr(100,y,880,rowH-14,18);g.fillStyle=C.row;g.fill();if(em){g.lineWidth=4;g.strokeStyle=C.ink;g.stroke()}
+  const cy=y+(rowH-14)/2;if(m.pl){rr(122,cy-30,60,60,30);const pb=m.pl===1?C.gold:(em?C.card:'#57392f');g.fillStyle=pb;g.fill();if(em){g.lineWidth=3;g.strokeStyle=C.ink;g.stroke()}F(400,30,C.head);BG=pb;T(String(m.pl),152,cy+11,m.pl===1&&!em?'#1a0b08':C.ink)}
+  BG=C.row;F(600,40,C.body);T(fit(m.name,m.m?340:420),204,cy+14,C.ink,'left');
+  if(m.m){const w=Math.min(g.measureText(fit(m.name,340)).width,340);rr(214+w,cy-16,104,34,17);g.fillStyle=C.hi;g.fill();F(800,20,C.body);BG=C.hi;T('MATCH',266+w,cy+8,em?'#fff3e0':'#1a0b08');BG=C.row}
+  F(400,40,C.head);T(PF(m.ms,m.name),m.g!=null?850:955,cy+14,C.ink,'right');
+  if(m.g!=null){F(700,30,C.body);T('+'+m.g,955,cy+12,C.hi,'right')}
+  y+=rowH});
+ BG=C.card;y+=24;F(700,26,C.body);T('FINAL STANDINGS',110,y,C.sub,'left');y+=16;
+ const st=D.ranked.slice(0,6),cw=880/Math.min(st.length,3),rows=Math.ceil(st.length/3);
+ st.forEach((p,i)=>{const col=i%3,row=Math.floor(i/3),x=100+col*cw,yy=y+row*70;const me=p===D.me;
+  rr(x+4,yy,cw-8,58,14);BG=me?C.gold:C.row;g.fillStyle=BG;g.fill();if(em){g.lineWidth=3;g.strokeStyle=C.ink;g.stroke()}
+  F(700,28,C.body);const tc=me?(em?C.ink:'#1a0b08'):C.ink;T(fit((i+1)+'. '+p.name,cw-120),x+22,yy+39,tc,'left');T(p.lp+' '+PTS,x+cw-22,yy+39,tc,'right')});
+ BG=C.card;// footer: the brand and where to play
+ F(400,em?40:34,C.head);T('flippergames.ca/league-night',W/2,H-110,em?C.hi:C.gold);
+ F(600,26,C.body);T('A pinball league in a deck of cards',W/2,H-72,C.sub);
  return c}
-function shareNight(){const c=drawShare();c.toBlob(b=>{const f=new File([b],'league-night.png',{type:'image/png'});
- if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],text:'My League Night! flippergames.ca/league-night'}).catch(()=>{});
- else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='league-night.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}},'image/png')}
+async function shareNight(){if(ui.sharing)return;ui.sharing=1;
+ try{const c=await drawShare();const b=await new Promise(r=>c.toBlob(r,'image/png'));const f=new File([b],'league-night.png',{type:'image/png'});const text='My League Night! flippergames.ca/league-night';
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text,title:'League Night'})}catch(e){}return}
+  // no file sharing here (most desktops): copy the picture if we can, and always save it
+  let copied=false;try{if(navigator.clipboard&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);copied=true}}catch(e){}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='league-night.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  shareToast(copied?'Picture copied and saved. Paste it into your group chat.':'Picture saved. Add it to your group chat.')}
+ catch(e){shareToast('Couldn\u2019t make the picture this time')}finally{ui.sharing=0}}
+// this player's own note (toast() would also show it on everyone's phone when hosting)
+function shareToast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');if(!box)return;box.appendChild(el);setTimeout(()=>el.remove(),3200)}
 function addFriendsHtml(){if(!SITE||!ACCT.signedIn||!NET.mode||!S.players)return '';
  const others=S.players.filter(p=>p.pid&&/^u\d+$/.test(p.pid)&&p.pid!==NET.myId&&!isFriend(+p.pid.slice(1))&&!SOC.sent.some(x=>x.id===+p.pid.slice(1)));
  return others.length?`<div class="addf">${others.map(p=>`<button data-a="fadd" data-id="${p.pid.slice(1)}">+ Add ${esc(p.name)}</button>`).join('')}</div>`:''}
@@ -2003,7 +2073,7 @@ function leagueModal(){const L=ui.lg;if(!L)return '<p>Loading\u2026</p>';if(L.er
  const lv=(SOC.live||[]).filter(x=>x.rel==='league'||x.rel==='friend');
  return `${head}${lv.length?`<div class="livebox inmod"><div class="lvh"><span class="lvdot"></span>Live now</div>${lv.map(liveRow).join('')}</div>`:''}<div class="lgnight"><b>League night: ${esc(i.night||'any night')}</b><button class="hb pri" data-a="lgtable" data-code="${esc(i.table)}">Join this week\u2019s league table<small>ranked \u00b7 members meet here</small></button></div>
  <h3 class="lbh">Monthly goal: ${g.n} multiballs</h3><div class="gbar"><i style="width:${gp}%"></i><span>${g.have} / ${g.n}</span></div>
- <h3 class="lbh">Season standings (this month)</h3>${L.standings.length?`<ol class="lb">${L.standings.map(r=>`<li${r.id===L.me?' class="me"':''}><span><button class="lname" data-a="prof" data-id="${r.id}">${esc(r.name)}</button> <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${r.lp} LP</b></li>`).join('')}</ol>`:'<p class="lbe">No ranked nights yet this month.</p>'}
+ <h3 class="lbh">Season standings (this month)</h3>${L.standings.length?`<ol class="lb">${L.standings.map(r=>`<li${r.id===L.me?' class="me"':''}><span><button class="lname" data-a="prof" data-id="${r.id}">${esc(r.name)}</button> <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${r.lp} ${PTS}</b></li>`).join('')}</ol>`:'<p class="lbe">No ranked nights yet this month.</p>'}
  <h3 class="lbh">This week</h3>${Object.keys(L.week).length?Object.keys(L.week).map(m=>`<p class="lbw"><b>${esc(m)}</b> ${L.week[m].map((r,k)=>`${k+1}. ${esc(r.name)} ${PF(r.score)}`).join(' \u00b7 ')}</p>`).join(''):'<p class="lbe">No ranked scores yet this week.</p>'}
  <h3 class="lbh">Local achievements</h3><div class="colg">${L.badges.map(b=>`<div class="colc${b.got?' got':''}"><i>${b.got?'\u2605':'?'}</i><b>${esc(b.n)}</b><small>${esc(b.d)}${!b.got&&b.prog?' ('+b.prog+')':''}</small></div>`).join('')}</div>
  <p class="lbnote">Only ranked online games count (no bots, 2+ people).</p><button class="linkb" data-a="lgleave">Leave league</button>`}
@@ -2261,7 +2331,7 @@ function tourCityHtml(){const k=ui.tourCity||tourGet().at,c=tCity(k),s=tourCityS
    <button class="hb pri tplay" data-h="tourgo">${cont?'Continue the match':s.tries?'Rematch':'Play the champion match'}</button></div>`;
  else if(ph==='missed'){const pl=tourTable(k).findIndex(r=>r.key==='you')+1;cta=`<div class="tcta"><div class="tctah"><small>SEASON OVER</small><b>You finished ${ord(pl)}</b></div><p class="lbnote">Only the top 2 qualify for the champion match. Run the season again: your rivals are waiting.</p><button class="hb pri tplay" data-h="tourreplay">Replay the season</button></div>`}
  else{const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];cta=`<div class="tcta won"><div class="tctah"><small>CITY CHAMPION</small><b>${esc(c.name)} is yours</b></div><div class="twon">${trophySvg(k,true,'big')}</div><p class="lbnote">Won ${new Date(s.won).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}${s.tries>1?` after ${s.tries} tries`:''}.</p>${nx?`<button class="hb pri tplay" data-h="tourcity" data-k="${nx}">Next stop: ${esc(tCity(nx).name)} \u203a</button>`:'<button class="hb pri tplay" data-h="tourcs">Maritime Championship \u203a</button>'}<button class="lnk" data-h="tourreplay">Replay this season for fun</button></div>`}
- const tb=tourTable(k);const rows=tb.map((r,i)=>`<tr class="${r.key==='you'?'me':''}${i===1?' qline':''}"><td class="trk">${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.name)}${i<2&&s.night>0?'<i class="tq">Q</i>':''}</td><td class="tpt">${r.pts}<small>LP</small></td><td class="tsc">${PK(r.sc)}</td></tr>`).join('');
+ const tb=tourTable(k);const rows=tb.map((r,i)=>`<tr class="${r.key==='you'?'me':''}${i===1?' qline':''}"><td class="trk">${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.name)}${i<2&&s.night>0?'<i class="tq">Q</i>':''}</td><td class="tpt">${r.pts}<small>${PTS}</small></td><td class="tsc">${PK(r.sc)}</td></tr>`).join('');
  const rv=c.rivals.map(r=>`<div class="trv">${faceSvg(r)}<span><b>${esc(RIVALS[r].name)}</b><em>${esc(RIVALS[r].style)}</em></span></div>`).join('');
  return `<div class="hw tourw tcityw" style="--pc:${TCOL[k]}"><button class="tback" data-h="tourmap">\u2039 Map</button>
   <div class="thero"><div class="tcityn">${esc(c.name.toUpperCase())}</div><div class="neon">${esc(c.venue)}</div><p>${esc(c.blurb)}</p><div class="tpips">${pips}</div></div>
@@ -2318,7 +2388,7 @@ function wallInfo(e,mode){if(!e)return '';const ERAS={em:'Electromechanical',ss:
  if(mode==='cplay')act=mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:`<button class="hb pri" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`;
  if(mode==='pick'){const inL=(ui.lineup||[]).includes(e.key);act=`<button class="hb pri" data-h="lineadd" data-k="${esc(e.key)}" ${inL||(ui.lineup||[]).length>=3?'disabled':''}>${inL?'In tonight\u2019s lineup':'Add to tonight\u2019s lineup'}</button>`}
  const hb=(histAll()[bName(e.def)]||[]).reduce((b,x)=>Math.max(b,x.s),0);
- return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}<button class="linkb mbl" data-h="mboard" data-k="${esc(bName(e.def))}">\u{1F3C6} High scores${hb?' \u00b7 your best '+PF(hb,e.name):''}</button>${e.ed?`<button class="linkb mbc" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:''}`}
+ return `<div class="bwt"><b>${esc(e.name)}</b><small>${e.year} \u00b7 ${ERAS[e.era]}${city?' \u00b7 from '+esc(city.venue):''}</small></div><p>${esc(e.blurb)}</p>${feats.length?`<div class="bwf">${feats.map(f=>`<span>${f}</span>`).join('')}</div>`:''}${act}<button class="linkb mbl hsbtn" data-h="mboard" data-k="${esc(bName(e.def))}">${TROPHY}<span>High scores${hb?`<small>your best ${PF(hb,e.name)}</small>`:''}</span></button>${e.ed?`<button class="linkb mbc hsbtn ghost" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:''}`}
 // Keep the machine nearest the middle lit, like walking along the wall
 function initWalls(){document.querySelectorAll('.barwall').forEach(w=>{if(w._init)return;w._init=1;const row=w.querySelector('.bwrow'),id=w.dataset.wall,mode=w.dataset.mode;const list=WALL_LISTS[id]?WALL_LISTS[id]():[];
   const pick=()=>{const r=row.getBoundingClientRect(),mid=r.left+r.width/2;let best=0,bd=1e9;row.querySelectorAll('.bwcab').forEach((b,i)=>{const br=b.getBoundingClientRect(),d=Math.abs(br.left+br.width/2-mid);if(d<bd){bd=d;best=i}});
@@ -2335,7 +2405,7 @@ function pickHtml(){const L=ui.lineup||(ui.lineup=[]);const list=freePlayList();
   ${list.length<=4?'<p class="lbnote">Win cities on the City Tour (Test bench) to put their machines on this wall.</p>':''}</div>`}
 function fbContext(){const me=S.players&&S.players.find(p=>!p.bot);const t=store.get('ln_tour',null);
  return{v:APP_V,where:ui.fbWhere||($('home').hidden?(S.phase==='over'?'game over':'in game'):'home'),mode:S.players?gameMode()+(S.tour?' \u00b7 tour':''):'',machine:S.cm?S.cm.name:'',machines:(S.mnames||[]).join(', '),
-  score:me?PF(me.tt||me.ms)+' \u00b7 '+me.lp+' LP':'',place:me&&S.phase==='over'?String(1+[...S.players].sort((a,b)=>b.lp-a.lp).indexOf(me)):'',
+  score:me?PF(me.tt||me.ms)+' \u00b7 '+me.lp+' '+PTS:'',place:me&&S.phase==='over'?String(1+[...S.players].sort((a,b)=>b.lp-a.lp).indexOf(me)):'',
   tour:t&&t.fmt===2?Object.keys(t.c||{}).filter(k=>t.c[k].won).length+'/4 cities'+(t.hard?' hard':''):'',tut:SET.tutDone?'tutorial done':'in tutorial',w:innerWidth+'x'+innerHeight}}
 function fbSend(){const f=ui.fb;if(!f)return;const txt=(($('fbtext')||{}).value||f.text||'').trim();
  const done=ok=>{if(ok){track('fb',{r:f.rating,cat:f.cat});ui.fb=null;ui.modal=null;render();if(!$('home').hidden)showModal();toast('Thanks! Sam reads every one.')}else toast('Couldn\u2019t send right now. Try again in a bit.')};
@@ -2405,7 +2475,7 @@ function csRecord(T){const cs=csGet(),t=tourGet();const key=p=>p.bot?rivalKey(p.
  else{cs.fin=r;const f=csRank(r);if(f[0]==='you'){cs.stage='won';cs.won=Date.now();t.titles=t.titles||{};if(t.hard){t.titles.hard=t.titles.hard||Date.now();gotCollectibles(['tour_hard'])}else{t.titles.mc=t.titles.mc||Date.now()}gotCollectibles(['tour_mc'])}else cs.stage='lost'}
  tourSave();track('tour',{cs:T.kind,stage:cs.stage})}
 function csBoard(r,keys,cut){const order=keys?keys.slice().sort((a,b)=>(r?r[b].pts-r[a].pts||r[b].sc-r[a].sc:0)):[];
- return `<div class="csg">${order.map((k,i)=>`<div class="csr${k==='you'?' me':''}${cut&&i===cut-1?' cut':''}">${faceSvg(k,'sm')}<span>${esc(csName(k))}</span><b>${r?r[k].pts+'<small>LP</small>':''}</b></div>`).join('')}</div>`}
+ return `<div class="csg">${order.map((k,i)=>`<div class="csr${k==='you'?' me':''}${cut&&i===cut-1?' cut':''}">${faceSvg(k,'sm')}<span>${esc(csName(k))}</span><b>${r?r[k].pts+'<small>${PTS}</small>':''}</b></div>`).join('')}</div>`}
 function tourCsHtml(){const cs=csGet(),t=tourGet();const st=cs.stage;
  const fin=cs.finalists||[];const finBox=fin.length?csBoard(cs.fin,fin):`<div class="csg tbd">${[0,1,2,3].map(()=>'<div class="csr"><span>?</span></div>').join('')}</div>`;
  const mlist=ks=>ks.map(k=>{const m=tourMachine(k);return `<span class="csm era-${m.era}" style="--mc:${m.col}">${esc(m.name)}</span>`}).join('');
@@ -2438,21 +2508,21 @@ function tourOverModal(){const T=S.tour;if(!T.rec)tourRecord();if(/^cs/.test(T.k
   const res=S.players.map(p=>({p,key:p.bot?rivalKey(p.name):'you'})).sort((a,b)=>b.p.lp-a.p.lp||(b.p.wins||0)-(a.p.wins||0));
   // Sam: never add scores from different machines. Each machine's score and the league points it earned, then the night's points.
   const nM=Math.max(ms.length,...res.map(r=>(r.p.mres||[]).length));
-  const rows=`<tr class="thd"><td></td><td></td><td></td>${Array.from({length:nM},(_,j)=>`<td class="tmc">${j+1}</td>`).join('')}<td class="tlp">Night</td></tr>`+res.map((r,i)=>`<tr class="${r.key==='you'?'me':''}"><td>#${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.p.name)}</td>${Array.from({length:nM},(_,j)=>{const x=(r.p.mres||[])[j];return `<td class="tmc">${x?`<b>+${x.lp}</b><small>${PK0(x.ms,x.u)}</small>`:'\u2013'}</td>`}).join('')}<td class="tlp"><b>${r.p.lp}</b> LP</td></tr>`).join('');
+  const rows=`<tr class="thd"><td></td><td></td><td></td>${Array.from({length:nM},(_,j)=>`<td class="tmc">${j+1}</td>`).join('')}<td class="tlp">Night</td></tr>`+res.map((r,i)=>`<tr class="${r.key==='you'?'me':''}"><td>#${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.p.name)}</td>${Array.from({length:nM},(_,j)=>{const x=(r.p.mres||[])[j];return `<td class="tmc">${x?`<b>+${x.lp}</b><small>${PK0(x.ms,x.u)}</small>`:'\u2013'}</td>`}).join('')}<td class="tlp"><b>${r.p.lp}</b> ${PTS}</td></tr>`).join('');
   const before=T.before||[];const tb=tourTable(k);
-  const st=tb.map((r,i)=>{const b=before.indexOf(r.key),mv=b<0||b===i?'':b>i?'<i class="mvu">\u25B2</i>':'<i class="mvd">\u25BC</i>';return `<tr class="${r.key==='you'?'me':''}${i===1?' qline':''}"><td>${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.name)} ${mv}</td><td>${r.pts} LP</td></tr>`}).join('');
+  const st=tb.map((r,i)=>{const b=before.indexOf(r.key),mv=b<0||b===i?'':b>i?'<i class="mvu">\u25B2</i>':'<i class="mvd">\u25BC</i>';return `<tr class="${r.key==='you'?'me':''}${i===1?' qline':''}"><td>${i+1}</td><td class="tfc">${faceSvg(r.key,'sm')}</td><td>${esc(r.name)} ${mv}</td><td>${r.pts} ${PTS}</td></tr>`}).join('');
   const over=s.night>=c.nights,myPl=tb.findIndex(r=>r.key==='you')+1;
   const nx=over?[]:nightMachines(c,s.night).map(tourMachine);
   const msg=!over?`<p class="tnext">Next: League Night ${s.night+1} on <b>${nx.map(m=>esc(m.name)).join(', ')}</b>.</p>`:s.qual?`<div class="tqual">Season over: you finished ${ord(myPl)} and qualified! Next: the champion match against <b>${esc(RIVALS[c.champ].name)}</b>.</div>`:`<div class="tmiss">Season over: you finished ${ord(myPl)}. Only the top 2 qualify for the champion match. Replay the season to try again.</div>`;
   return{k:'tourover'+n,h:`<div class="bh rhd"><small>${esc(c.venue.toUpperCase())} \u00b7 LEAGUE NIGHT ${n} OF ${c.nights}</small>Night ${n} results</div><div class="bb"><p class="lbnote">${ms.map((m,j)=>`${j+1}. ${esc(m.name)}`).join(' \u00b7 ')}</p><table class="tres tnight">${rows}</table><div class="rsub">${esc(c.name)} season standings \u00b7 ${s.night}/${c.nights} nights \u00b7 top 2 qualify</div><table class="tres">${st}</table>${msg}
-   ${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(bName(mach()))}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+   ${hsInviteHtml()}${top5Html(mach())}<div class="btns">${!over||s.qual?`<button data-a="tourgo">${over?'Play the champion match':'Play night '+(s.night+1)}</button>`:''}<button class="${!over||s.qual?'alt':''}" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
  const ch=RIVALS[c.champ],sc=T.score||[0,0];
  if(T.win){const nx=TOUR_ROUTE[TOUR_ROUTE.indexOf(k)+1];
   return{k:'tourwin',h:`<div class="bh twinh">${nx?esc(c.name)+' champion!':'Maritime champion!'}</div><div class="bb twinb">${confettiHtml()}<div class="twon">${trophySvg(k,true,'big')}</div>
    <p class="tbig">You beat <b>${esc(ch.name)}</b> ${sc[0]}\u2013${sc[1]}.</p><p class="lbnote">${nx?`The ${esc(c.name)} trophy is on your shelf. ${esc(tCity(nx).name)} is open: ${esc(tCity(nx).venue)} awaits.`:'You won every city on the tour. The Maritime Championship is open at Flippins: every champion is back for one last night.'}</p>
-   ${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(bName(mach()))}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
- return{k:'tourlose',h:`<div class="bh">${esc(ch.name)} keeps the title</div><div class="bb"><div class="tversus sm"><div>${faceSvg('you','big')}<b>${sc[0]} LP</b></div><i>VS</i><div class="tcrown">${faceSvg(c.champ,'big')}<b>${sc[1]} LP</b></div></div>
-  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p>${hsInviteHtml()}<button class="linkb mbl" data-a="mboard" data-k="${esc(bName(mach()))}">\u{1F3C6} ${esc(mach().name)} high scores</button><div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
+   ${hsInviteHtml()}${top5Html(mach())}<div class="btns"><button data-a="${nx?'tourmapgo':'csback'}">${nx?'Next stop: '+esc(tCity(nx).name)+' \u203a':'Enter the Maritime Championship \u203a'}</button></div></div>`}}
+ return{k:'tourlose',h:`<div class="bh">${esc(ch.name)} keeps the title</div><div class="bb"><div class="tversus sm"><div>${faceSvg('you','big')}<b>${sc[0]} ${PTS}</b></div><i>VS</i><div class="tcrown">${faceSvg(c.champ,'big')}<b>${sc[1]} ${PTS}</b></div></div>
+  <p class="lbnote">You still qualified, so you can challenge again whenever you\u2019re ready.</p>${hsInviteHtml()}${top5Html(mach())}<div class="btns"><button data-a="tourgo">Rematch</button><button class="alt" data-a="tourback">Back to ${esc(c.venue)}</button></div></div>`}}
 
 // ---- installable app (PWA)
 let INSTALL=null;
@@ -2464,7 +2534,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
+try{window.__ln={tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();{const c=document.getElementById('em-cover');if(c)c.remove()}if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main');if(EM)emOpening(()=>{})}}

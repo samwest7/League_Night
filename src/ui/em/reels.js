@@ -19,13 +19,13 @@
   // ---------- sound ----------
   const sound = {
     ctx: null, muted: true, chimes: true, scroll: false, out: null, nb: null,
-    enable(ctx) {
+    enable(ctx, dest) {
       try {
         this.ctx = ctx || this.ctx || new (window.AudioContext || window.webkitAudioContext)();
-        if (this.ctx.state === 'suspended') this.ctx.resume();
+        if (dest) this.dest = dest; // the game's shared master (src/ui/audio.js)
         if (!this.out) {
           const c = this.ctx, g = c.createGain(), cp = c.createDynamicsCompressor();
-          g.gain.value = 0.7; cp.threshold.value = -14; cp.ratio.value = 5; g.connect(cp); cp.connect(c.destination); this.out = g;
+          g.gain.value = 0.7; cp.threshold.value = -14; cp.ratio.value = 5; g.connect(cp); cp.connect(this.dest || c.destination); this.out = g;
           const sr = c.sampleRate, b = c.createBuffer(1, sr * 0.5, sr), d = b.getChannelData(0);
           for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = b;
         }

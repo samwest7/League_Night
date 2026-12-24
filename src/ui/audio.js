@@ -1,0 +1,59 @@
+// One shared AudioContext for the whole game (Sam, Dec 24: "the very first click after a couple of minutes
+// away is much louder, and it can get past my phone's volume").
+//
+// What caused it: the game had up to five separate AudioContexts (game sounds, kit sounds, chimes, the
+// opening, the EM reels), and the kit made a brand new mixer (gain, compressor, reverb) for every single
+// sound. After a few minutes away the browser suspends the contexts; the next tap resumed one and played
+// straight into ctx.destination at full level, with the new mixer's compressor not yet engaged and the
+// sound scheduled against a clock that was frozen while suspended. On iOS, Web Audio also plays as
+// "playback" by default, which ignores the silent switch.
+//
+// Now: one context, one master gain (and one gentle limiter) that everything goes through. The master
+// fades in over 120 ms every time the context starts or comes back, sounds asked for while it is waking
+// are played once it is running (timed from the fresh clock), the page suspends audio itself when it is
+// hidden, and the audio session is "ambient" where the browser supports it, so iOS respects the silent
+// switch and the ringer volume.
+
+let ctx = null, master = null, kit = null, waking = null;
+const AC = () => window.AudioContext || window.webkitAudioContext;
+
+export function audioCtx() {
+  if (ctx) return ctx;
+  const A = AC(); if (!A) return null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+  try {
+    ctx = new A();
+    master = ctx.createGain(); master.gain.value = 0;
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 6; lim.attack.value = 0.001; lim.release.value = 0.15;
+    master.connect(lim); lim.connect(ctx.destination);
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx || !document.hidden || ctx.state !== 'running') return;
+      const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t);
+      ctx.suspend().catch(() => {});
+    });
+    if (ctx.state === 'running') fadeIn();
+  } catch (e) { ctx = null; }
+  return ctx;
+}
+export function audioOut() { audioCtx(); return master; }
+function fadeIn() { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.linearRampToValueAtTime(1, t + 0.12); }
+
+// Run fn(ctx) now if audio is running; if it is suspended (first tap, or back after a while) wake it with
+// the master faded down and run fn once it is running, so nothing plays against a stale clock.
+export function withAudio(fn) {
+  const c = audioCtx(); if (!c) return;
+  if (c.state === 'running') { try { fn(c); } catch (e) {} return; }
+  if (!waking) waking = c.resume().then(() => { waking = null; fadeIn(); }).catch(() => { waking = null; });
+  waking && waking.then(() => { if (c.state === 'running') { try { fn(c); } catch (e) {} } });
+}
+
+// The kit's machine sounds, through the shared master, with one mixer reused for every sound.
+export function kitMixer() { const c = audioCtx(); if (!c || !window.LeagueNightOpening) return null; return kit || (kit = window.LeagueNightOpening.sound(c, master)); }
+export function playKit(name, delay) {
+  withAudio((c) => { const k = kitMixer(), ev = window.LeagueNightOpening && window.LeagueNightOpening.game[name]; if (k && ev) k.run(ev, c.currentTime + (delay || 0.03)); });
+}
+export function playKitCues(cues, delay) { withAudio((c) => { const k = kitMixer(); if (k) k.run(cues, c.currentTime + (delay || 0.03)); }); }
+
+// Anything that still calls the kit's playSound(ctx, name) goes through the shared mixer too.
+function patchKit() { try { if (window.LeagueNight && !window.LeagueNight.__shared) { window.LeagueNight.playSound = (_c, name) => { playKit(name); return kit; }; window.LeagueNight.__shared = true; } } catch (e) {} }
+patchKit(); if (typeof window !== 'undefined') window.addEventListener('DOMContentLoaded', patchKit);
