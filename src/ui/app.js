@@ -768,13 +768,15 @@ function cLobbyHtml(){const lob=NET.lobby||[],me=lob.find(p=>p.id===NET.myId),ho
  const humans=lob.length,maxB=4-humans;if(ui.netBots>maxB)ui.netBots=Math.max(0,maxB);
  const iReady=!!(me&&me.rd),out=lob.filter(p=>!p.rd),allIn=humans>0&&!out.length,enough=humans+(host?ui.netBots:NET.lobBots)>=2;
  const waitName=out.length?out.map(p=>p.id===NET.myId?'you':esc(p.nm)).join(', '):'';
- const nudged=NET.nudge===NET.myId&&!iReady;
+ const nudged=NET.nudge===NET.myId&&!iReady,chgS=NET.chgUntil?Math.ceil((NET.chgUntil-Date.now())/1000):0,chg=chgS>0&&iReady;
  let ribbon='';
  if(!iReady)ribbon=`<div class="c-ribbon${nudged?' shake':''}">${nudged?'THEY\u2019RE WAITING ON YOU':out.length===1?'WAITING FOR YOU':'INSERT A COIN'}<small>${nudged||out.length===1?'Everyone else is in. ':''}Insert a coin when you\u2019re ready to play.</small></div>`;
+ else if(chg)ribbon=`<div class="c-ribbon shake">LINEUP CHANGED \u00b7 ${chgS}<small>${host?'Giving everyone a moment to take their coin back.':'Check the machines. Press coin return now if you\u2019d rather not play.'}</small></div>`;
  else if(host)ribbon=allIn&&enough?'<div class="c-ribbon ok">EVERYONE\u2019S IN<small>Press start when you\u2019re ready.</small></div>':`<div class="c-ribbon calm">YOU\u2019RE IN<small>${!enough?'Waiting for friends to join, or add a bot.':'Waiting on '+waitName+'.'}</small></div>`;
  else ribbon=`<div class="c-ribbon ok">YOU\u2019RE IN<small>${allIn?'Waiting for '+esc(NET.hostName||'the host')+' to press start.':'Waiting on '+waitName+'.'}</small></div>`;
  let cb;
  if(!iReady)cb=cCoinbar({label:'INSERT COIN',h:'crdy',pulse:true,sub:host?'you coin in too':'one tap and you\u2019re in'});
+ else if(chg)cb=host?cCoinbar({credits:1,label:'WAITING\u2026',h:'cnoop',quiet:true,dis:true,sub:'start in '+chgS+' s'}):cCoinbar({credits:1,label:'COIN RETURN',h:'cunrdy',pulse:true,sub:'not for you? back out'});
  else if(host)cb=allIn&&enough?cCoinbar({credits:1,label:'PRESS START',h:'netstart',start:true,pulse:true,sub:`${humans+ui.netBots} players`}):cCoinbar({credits:1,label:'WAITING\u2026',h:'cnoop',quiet:true,dis:true,sub:!enough?'need 2 players':'Waiting on '+waitName});
  else cb=cCoinbar({credits:1,label:'COIN RETURN',h:'cunrdy',quiet:true,sub:'tap to take your coin back'});
  return `<div class="c-scr rays"><div class="c-top"><button class="c-back" data-h="netback">\u2039 ${host?(NET.slow?'Menu':'Close table'):'Leave'}</button><span class="c-kick">${NET.slow?'TAKE YOUR TIME \u00b7 '+NET.slow.hrs+'H':'LIVE'}${(host?ui.netBots:NET.lobBots)?' \u00b7 CASUAL':humans>=2?' \u00b7 RANKED':''}</span></div>
@@ -789,6 +791,7 @@ function cLobbyHtml(){const lob=NET.lobby||[],me=lob.find(p=>p.id===NET.myId),ho
    ${host?`<div class="c-row"><span class="c-lbl">bots</span>${cSeg([0,1,2,3].map(n=>[n,String(n),n>maxB]),ui.netBots,'data-nb')}</div><p class="c-note">${ui.netBots?'Bots make this game casual (not ranked).':'Ranked with 2+ people and no bots.'} Changing machines or bots takes everyone\u2019s coin back out.</p>`:''}</div>
   ${cb}${NET.status?`<p class="c-onteal">${esc(NET.status)}</p>`:''}</div>`}
 // the nudge: a buzz and a flashing tab title when the table has been waiting on you a while
+function cChgTick(){clearTimeout(ui.chgT);if(!NET.chgUntil)return;const left=NET.chgUntil-Date.now();if(S.phase==='setup'&&ui.home==='lobby')showHome('lobby');if(left>0)ui.chgT=setTimeout(cChgTick,(left%1000||1000)+20);else{NET.chgUntil=0;if(S.phase==='setup'&&ui.home==='lobby')showHome('lobby')}}
 function cNudgeWatch(){const me=(NET.lobby||[]).find(p=>p.id===NET.myId);const on=NET.rdy&&NET.nudge===NET.myId&&me&&!me.rd&&S.phase==='setup';
  if(on&&ui.cNudged!==NET.nudge+'|'+NET.popN){ui.cNudged=NET.nudge+'|'+NET.popN;buzz([200,100,200]);snd('warn');
   clearInterval(ui.cTitleT);const t0=document.title;let k=0;ui.cTitle0=t0;ui.cTitleT=setInterval(()=>{document.title=(k++%2)?t0:'\u{1FA99} Your coin!';if(k>40){clearInterval(ui.cTitleT);document.title=t0}},900)}
@@ -1248,7 +1251,7 @@ function netOnPeers(ch){
   if(pr.ts&&pr.ts.n!==NET.tsSeen){if(NET.tsSeen!=null)toast(pr.ts.t);NET.tsSeen=pr.ts.n}
   $('home').hidden=true;ui.modal=ui.modal==='lobby'?null:ui.modal;render();return}
  if(!pr.st){NET.lobby=(Array.isArray(pr.lob)?pr.lob:[]).map(x=>({id:String(x.id),nm:cleanName(x.nm),rd:x.rd?1:0,off:!!x.off}));NET.rdy=!!pr.rdy;NET.lu=pr.lu||null;NET.wait=pr.wait||null;NET.nudge=pr.nudge||null;
-  if(NET.rdy){if(NET.lobOwner===NET.myId&&!ui.netMs&&NET.lu){ui.netMs=NET.lu.ms.slice();ui.netNm=NET.lu.nm}if(NET.popN!=null&&pr.pop>NET.popN&&ui.cWasReady)toast('The host changed the lineup, so everyone\u2019s coin came back out.');NET.popN=pr.pop||0;const meL=NET.lobby.find(x=>x.id===NET.myId);ui.cWasReady=meL&&meL.rd?1:0;setTimeout(cNudgeWatch,0)}NET.hostName=cleanName(pr.nm);NET.lobBots=+pr.bots||0;
+  if(NET.rdy){if(NET.lobOwner===NET.myId&&!ui.netMs&&NET.lu){ui.netMs=NET.lu.ms.slice();ui.netNm=NET.lu.nm}if(pr.chg>0){const nu=Date.now()+pr.chg;if(!(NET.chgUntil>nu-400)){NET.chgUntil=nu;cChgTick()}}else NET.chgUntil=0;NET.popN=pr.pop||0;const meL=NET.lobby.find(x=>x.id===NET.myId);ui.cWasReady=meL&&meL.rd?1:0;setTimeout(cNudgeWatch,0)}NET.hostName=cleanName(pr.nm);NET.lobBots=+pr.bots||0;
   if(S.phase!=='setup'){setS({phase:'setup'});NET.v=null}netStatus('');}
  if(S.phase!=='setup'&&NET.lastConnDraw!==NET.connected){NET.lastConnDraw=NET.connected;render()}}
 // actions: what a player can do. Host/local applies; a guest sends.

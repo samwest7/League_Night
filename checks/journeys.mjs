@@ -355,11 +355,13 @@ const J_LIST = {
     await a.waitForFunction(() => /PRESS START/.test(document.querySelector('.c-coinbtn')?.textContent || ''), null, { timeout: 6000 });
     await J.shot(a, 'Everyone in: press start');
     await J.shot(b, 'Guest: you\u2019re in');
-    // changing the lineup takes the coins back out
+    // changing the lineup keeps the coins in, with a few seconds to press coin return
     await tap(a, '[data-clnm="1"]');
-    await b.waitForFunction(() => window.__ln.NET.lobby.every((p) => !p.rd) && window.__ln.NET.lu && window.__ln.NET.lu.nm === 1, null, { timeout: 6000 });
-    if (await a.evaluate(() => !!document.querySelector('[data-h=netstart]'))) throw new Error('press start still showing after the coins popped out');
-    await tap(a, '[data-h=crdy]'); await tap(b, '[data-h=crdy]');
+    await b.waitForFunction(() => window.__ln.NET.lu && window.__ln.NET.lu.nm === 1 && /LINEUP CHANGED/.test(document.querySelector('.c-ribbon')?.textContent || ''), null, { timeout: 6000 });
+    if (!(await b.evaluate(() => window.__ln.NET.lobby.every((p) => p.rd)))) throw new Error('the coins came out on a lineup change');
+    if (await a.evaluate(() => !!document.querySelector('[data-h=netstart]'))) throw new Error('press start showed during the coin-return window');
+    await J.shot(b, 'Guest: lineup changed, coin return window');
+    await J.shot(a, 'Host: giving everyone a moment');
     await a.waitForFunction(() => !!document.querySelector('[data-h=netstart]'), null, { timeout: 6000 });
     await tap(a, '[data-h=netstart]');
     for (const p of [a, b]) await p.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 15000 });
