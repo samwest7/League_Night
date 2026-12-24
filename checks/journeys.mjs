@@ -639,14 +639,14 @@ const J_LIST = {
   // ---- the opening (Sam: bring back the ball plunge and bounce): plays on the home page, ends with the logo where it was
   'intro-em': async (J) => {
     const pg = await J.player({ beta: true, intro: true });
-    await must(pg, '.ci-wrap', 'the opening playfield', 15000);
+    await must(pg, '.ck-wrap', 'the opening playfield', 15000);
     const r0 = await pg.evaluate(() => { const r = document.querySelector('.c-logo').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     await J.shot(pg, 'Opening: insert coin');
     await pg.mouse.click(20, 400); await pg.waitForTimeout(1900);
     if (!(await pg.evaluate(() => document.body.classList.contains('c-run')))) throw new Error('the ball run did not start');
     await J.shot(pg, 'Opening: the ball in play');
     await pg.waitForFunction(() => !document.body.classList.contains('c-intro'), null, { timeout: 8000 });
-    await pg.waitForFunction(() => !document.querySelector('.ci-wrap') && !document.body.classList.contains('c-in'), null, { timeout: 4000 });
+    await pg.waitForFunction(() => !document.querySelector('.ck-wrap') && !document.body.classList.contains('c-in'), null, { timeout: 4000 });
     const r1 = await pg.evaluate(() => { const r = document.querySelector('.c-logo').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     if (r0.some((v, i) => Math.abs(v - r1[i]) > 0.5)) throw new Error(`the logo moved: ${r0} -> ${r1}`);
     const word = await pg.evaluate(() => [...document.querySelectorAll('.c-logo .c-reels span')].map((s) => s.textContent).join(''));
@@ -695,7 +695,8 @@ const J_LIST = {
       if (!found) { await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(500); }
     }
     const names = await pg.evaluate(() => [...document.querySelectorAll('[data-h=mboard]')].map((b) => b.dataset.k));
-    for (const [j, nm] of names.entries()) { await post(other, nm, 900 + j); await post(pg, nm, 400 + j); await post(pg, nm, 520 + j); }
+    // small scores, so a later guest's real score still makes these boards (bot-night's sign-in invitation)
+    for (const nm of names) { await post(other, nm, 3); await post(pg, nm, 1); await post(pg, nm, 2); }
     await scan('machine detail high scores buttons'); await J.shot(pg, 'High scores buttons');
     for (const [j, sel] of ['[data-h=mboard].mbl', '[data-h=mboard].mbc'].entries()) {
       if (!(await tap(pg, sel))) { if (j === 0) throw new Error('no High scores button on the machine screen'); continue; }

@@ -374,3 +374,7 @@ body.lk-em #mbox.res .bb .dycard span{color:#f1e3c8!important}
 body.lk-em #mbox.res .bb .dycard b{color:var(--gold)!important}
 body.lk-em .hsbtn span,body.lk-em .hsbtn small,body.lk-em .c-msel .linkb.hsbtn span{color:var(--ink)!important}
 body.lk-em #mbox .dycard .oneball{color:var(--ink)!important}
+body.lk-em #mbox .wstrip span{background:var(--paper);border:2px solid var(--ink)}
+body.lk-em #mbox .wstrip i,body.lk-em #mbox .wstrip b{color:var(--ink)!important;opacity:1}
+body.lk-em #mbox .wstrip .best{background:var(--gold);border-color:var(--ink)}
+body.lk-em #mbox .wstrip .today{border-color:var(--red-ink);box-shadow:0 0 0 1px var(--red-ink)}
