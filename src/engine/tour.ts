@@ -121,7 +121,7 @@ export const TOUR_MACHINES: any[] = [
       { id: 'm2', n: 'Burnout', bx: 1, r: ['SP', 'SP', 'PB'], p: 6, skill: 1 },
       { id: 'x3', n: 'Nitro', bx: 3, after: 'm2', r: ['SP', 'SP', 'PB', 'TY'], p: 4 },
       { id: 'rc', n: 'Photo Finish', race: 1, r: ['LO', 'LR', 'RR', 'RO'], p: 14 },
-      { id: 'r1', n: 'Pit Lane', rep: 1, r: ['SP', 'PB', 'DT'], p: 2 },
+      { id: 'r1', n: 'Pit Lane', rep: 1, r: ['SP', 'PB', 'DT'], p: 2, collect: 1 },
       { id: 'r2', n: 'Draft Pass', rep: 1, r: ['TY', 'UF', 'LO'], p: 2 },
       { id: 'wz', n: 'Checkered Flag', r: ['LO', 'LR', 'RR', 'RO'], p: 55, needs: ['mb', 'm1', 'm2'] }] },
   // ------------------------------------------------------------------ Saint John
@@ -137,7 +137,7 @@ export const TOUR_MACHINES: any[] = [
       { id: 'm2', n: 'Brick Row', r: ['PB', 'PB', 'SP'], p: 6, skill: 1 },
       { id: 'el', n: 'Light extra ball', r: ['DT', 'DT', 'SC'], p: 2, el: 1 },
       { id: 'eb', n: 'Collect extra ball', r: ['TL', 'ST'], p: 3, eb: 1, after: 'el' },
-      { id: 'r1', n: 'Corner Store', rep: 1, r: ['PB', 'SP', 'TL'], p: 2 },
+      { id: 'r1', n: 'Corner Store', rep: 1, r: ['PB', 'SP', 'TL'], p: 2, collect: 1 },
       { id: 'r2', n: 'Brick Sidewalk', rep: 1, r: ['DT', 'ST', 'SC'], p: 2 },
       { id: 'wz', n: 'Hilltop Special', r: ['SC', 'TL', 'ST', 'PB'], p: 28, needs: ['s4', 'm1', 'm2'] }] },
   { key: 'fog', name: 'Fog City', era: 'dmd', year: 1997, city: 'sj', col: '#9fb4c7',
@@ -237,7 +237,7 @@ export const TOUR_MACHINES: any[] = [
       { id: 'el', n: 'Light extra ball', r: ['DT', 'DT'], p: 2, el: 1 },
       { id: 'eb', n: 'Collect extra ball', r: ['CB', 'LR', 'DT'], p: 3, eb: 1, after: 'el' },
       { id: 'r1', n: 'Encore', rep: 1, r: ['SP', 'PB', 'DT'], p: 2 },
-      { id: 'r2', n: 'Tip Jar', rep: 1, r: ['CB', 'SC', 'RO'], p: 2 },
+      { id: 'r2', n: 'Tip Jar', rep: 1, r: ['CB', 'SC', 'RO'], p: 2, collect: 1 },
       { id: 'wz', n: 'Headliner Set', r: ['LO', 'LR', 'RR', 'RO'], p: 55, needs: ['mb', 'm1', 'm2'] }] },
   // Built from the real-machine study (parody names, original wording). Playable from Machines on the beta; no city yet.
   {
@@ -265,7 +265,7 @@ export const TOUR_MACHINES: any[] = [
     { id: 'ab', n: 'A-B-C-D Lanes', rep: 1, r: ['TL', 'TL', 'PB'], p: 1 },
     { id: 'fz', n: 'Flashing Thumpers', fz: 1, rep: 1, r: ['PB', 'PB'], p: 1 },          // grows each hit this ball
     { id: 'bk', n: 'Bank Shot', r: ['BT', 'IL', 'IL'], p: 5 },                           // 50k (or special): a hard backhand
-    { id: 'cp', n: 'Corner Pocket Collect', rep: 1, r: ['SC', 'TL'], p: 3 },             // ball returns to the A-B lanes
+    { id: 'cp', n: 'Corner Pocket Collect', rep: 1, r: ['SC', 'TL'], p: 3, collect: 1 },             // ball returns to the A-B lanes
     // The Special. Completing it resets the modes for another round (tour rule) = racking up again.
     { id: 'wz', n: 'Run the Table', r: ['DT', 'DT', 'SC'], p: 16, needs: ['k4'] }] },
   {

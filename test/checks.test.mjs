@@ -114,3 +114,17 @@ test('match: about 1 in 10 for every seat, every number equally likely, bots nev
   G.createGame([{ name: 'A', bot: false }, { name: 'B', bot: false }], { seed: 42, nm: 1 }); G.S.mi = 0; G.endMachine();
   assert.equal(JSON.stringify(G.S.match), a, 'the same game drew a different match');
 });
+
+test('bonus collect banks the ball bonus (with its multiplier) now, safe from a tilt, and empties the pot', () => {
+  const mi = TOUR_MACHINES.findIndex((m) => m.key === 'chalkitup');
+  const { p, o } = readyFor(TOUR_MACHINES, mi, 'cp');
+  assert.ok(o.collect, 'Corner Pocket Collect is a bonus collect');
+  G.S.lane = ['LO', 'RO']; G.S.laneV = [2, 3]; G.S.kept = 1; G.S.mult = 2;
+  const before = p.ms;
+  assert.equal(G.E.complete(p, o), true);
+  assert.equal(p.ms - before, G.S.lastGain + 12, 'objective points plus (2+3+1) x2 bonus');
+  assert.equal(G.S.pot, 0, 'the pot is empty after the collect');
+  assert.equal(G.S.lane.length, 2, 'the inlane cards stay');
+  G.E.tilt(p);
+  assert.ok(p.ms >= before + 12, 'a tilt after the collect keeps the collected bonus');
+});

@@ -190,9 +190,11 @@ function complete(p,o){
  // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
  if(o.needs&&!o.mini&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs&&!special)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
+ // Bonus collect (o.collect): bank this ball's bonus now, multiplier and all, safe from a tilt. The inlane cards stay; their bonus is spent.
+ let colN=0;if(o.collect){syncPot();colN=S.pot*(S.mult||1);if(colN){p.ms+=colN;S.laneV=(S.laneV||[]).map(()=>0);S.kept=0;syncPot();S.colN=(S.colN||0)+1;S.colAmt=colN}}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
- log(`${p.name} completed ${o.n} for ${PK(pgain)}${mbn?` + ${PK(mbn)} bonus`:''}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}`);return true}
+ log(`${p.name} completed ${o.n} for ${PK(pgain)}${mbn?` + ${PK(mbn)} bonus`:''}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}${colN?` \u2014 collected a ${PK(colN)} bonus`:o.collect?' (no bonus to collect yet)':''}`);return true}
 function powerUp(p,o){
  if(o.pw==='kb'){const w=S.warn;S.warn=Math.max(0,S.warn-2);S.pwTxt=w?`Warnings ${w} \u2192 ${S.warn}`:'No warnings to clear';log(`Kickback! ${p.name}: ${S.pwTxt}`)}
  else if(o.pw==='pf'){S.pfx=2;S.pwTxt='Objectives score double this ball';log(`2\u00d7 Playfield for the rest of ${p.name}'s ball`)}
@@ -332,7 +334,7 @@ function botStep(){
  const again=(ms?)=>{E.render();E.schedule(botStep,ms||700)};
  if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
  if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}
- if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;const a=alloc(p,o);const val=o.p+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
+ if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;const a=alloc(p,o);const val=o.p+(o.collect?S.pot*(S.mult||1)*(0.25+0.2*(S.warn||0)):0)+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
  if(best)best=best.o;
  if(best){E.complete(p,best);return again()}}
  if(!S.drained){
