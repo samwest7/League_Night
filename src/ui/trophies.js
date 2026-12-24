@@ -12,6 +12,8 @@ export function initTrophies(ctx) {
 const TIER = { gold: ['#f3c84b', '#a8771a'], silver: ['#e6e9ef', '#8d95a5'], bronze: ['#e3a46b', '#8f5426'], rare: ['#c9a7ff', '#6b3fb5'], plain: ['#bfe3e4', '#3f7f82'] };
 const day = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 const medal = (k, cls = '') => { const t = trophyOf(k); if (!t) return ''; return `<span class="tro-m t-${t.tier} ${cls}" aria-hidden="true"><i${t.g.length > 2 ? ' class="tro-3"' : ''}>${X.esc(t.g)}</i></span>`; };
+// an Open Doors prize ticket's date (the night's own date, never shifted by the phone's time zone)
+const tkDay = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 const pctTxt = (p, got) => p == null || (got && !p) ? '' : !p ? 'nobody yet' : p < 1 ? 'under 1% of players' : Math.round(p) + '% of players';
 
 // ---- opening
@@ -75,7 +77,7 @@ function rowHtml(t, o, me, pins = []) {
   else st = `Since ${day(o.first)}${o.n > 1 ? ' \u00b7 ' + o.n + '\u00d7' : ''}`;
   const pinned = pins.some((p) => p.k === t.k);
   const pin = me && o.got && !o.local ? `<button class="tro-pin${pinned ? ' on' : ''}" data-a="tropick" data-k="${t.k}" aria-pressed="${pinned}">${pinned ? 'Unpin' : 'Pin'}</button>` : '';
-  return `<div class="tro-row${o.got ? ' got' : ''}${t.held && o.got && !o.held ? ' once' : ''}">${o.got ? medal(t.k) : '<span class="tro-m none"><i>?</i></span>'}<span class="tro-tx"><b>${X.esc(t.n)}${t.tier === 'rare' ? ' <em class="tro-rare">RARE</em>' : ''}</b><small>${st}</small>${o.got && t.held ? '' : ''}${pctTxt(o.pct, o.got) ? `<small class="tro-pct">${pctTxt(o.pct, o.got)}</small>` : ''}</span>${pin}</div>`;
+  return `<div class="tro-row${o.got ? ' got' : ''}${t.held && o.got && !o.held ? ' once' : ''}">${o.got ? medal(t.k) : '<span class="tro-m none"><i>?</i></span>'}<span class="tro-tx"><b>${X.esc(t.n)}${t.tier === 'rare' ? ' <em class="tro-rare">RARE</em>' : ''}</b><small>${st}</small>${o.got && t.held ? '' : ''}${pctTxt(o.pct, o.got) ? `<small class="tro-pct">${pctTxt(o.pct, o.got)}</small>` : ''}${o.tickets && o.tickets.length ? `<span class="tro-tix">${o.tickets.map((k) => `<i class="tro-tk">\u{1F39F} ${X.esc(tkDay(k.date))}${k.solo ? ' \u00b7 solo night' : ''}</i>`).join('')}</span>` : ''}</span>${pin}</div>`;
 }
 function compareHtml(V) {
   if (!V) return '<p>Loading\u2026</p>';
@@ -182,6 +184,7 @@ async function shareTrophies() {
 
 // Classic look first (dark box), then the new look (cream paper, ink outlines)
 const CSS = `
+.tro-tix{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tro-tk{font-style:normal;font:700 12px/1 Jost,system-ui,sans-serif;background:var(--gold,#f3b530);color:var(--ink,#1d2340);border:2px dashed var(--ink,#1d2340);border-radius:6px;padding:4px 7px}
 .tro-m{--hi:#e6e9ef;--lo:#8d95a5;flex:none;position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff 0 8%,var(--hi) 30%,var(--lo) 100%);border:2.5px solid #e7b84a;box-shadow:0 2px 0 rgba(0,0,0,.35)}
 .tro-m i{font:400 19px/1 Bungee,'Alfa Slab One',serif;font-style:normal;color:#1d2340}.tro-m i.tro-3{font-size:12px;letter-spacing:-.02em}
 .tro-m.tro-lg{width:64px;height:64px}.tro-m.tro-lg i{font-size:28px}.tro-m.tro-lg i.tro-3{font-size:17px}.tro-m.tro-sm{width:30px;height:30px;border-width:2px;margin:2px}.tro-m.tro-sm i{font-size:13px}.tro-m.tro-sm i.tro-3{font-size:8.5px}

@@ -4,6 +4,7 @@
 //   g: the short mark on the medal · tier: gold | silver | bronze | rare | plain
 //   held: 1 = held now or once held (a high score board spot); the rest are kept for good once earned
 //   local: 1 = a guest can see it from this phone's collectibles (never shared until signed in)
+//   ticket: 1 = each win is also a dated prize ticket in the trophy case (Open Doors)
 // Free play machines everyone can play today (the reworked editions keep their own boards, named "... II").
 export const ALL_MACHINES = ['Haunted Lighthouse', 'Kraken Cruise', 'Disco Inferno', 'Space Cowboy'];
 export const TROPHY_CATS: any = { boards: 'High score boards', chal: 'Challenges', league: 'Leagues', play: 'Milestones' };
@@ -17,6 +18,8 @@ export const TROPHIES: any[] = [
   { k: 'lg_founder', n: 'Founding Member', d: 'Join a league in its first month', cat: 'league', g: '\u2691', tier: 'plain' },
   { k: 'lg_regular', n: 'League Regular', d: 'Play 5 ranked nights as a league member', cat: 'league', g: 'R5', tier: 'bronze' },
   { k: 'lg_champ', n: 'House Champion', d: 'Top your league\u2019s standings for a month', cat: 'league', g: '\u265C', tier: 'gold' },
+  { k: 'od_win', n: 'Open Doors Winner', d: 'Win an Open Doors league night (a dated prize ticket for each win)', cat: 'league', g: 'OD', tier: 'gold', ticket: 1 },
+  { k: 'od_podium', n: 'Open Doors Podium', d: 'Finish in the top 3 at an Open Doors league night', cat: 'league', g: 'T3', tier: 'silver' },
   { k: 'lg_goal', n: 'Team Player', d: 'Be a member when your league hits its monthly goal', cat: 'league', g: '\u271A', tier: 'plain' },
   { k: 'wizard', n: 'Wizard', d: 'Reach a wizard mode', cat: 'play', g: '\u2726', tier: 'silver', local: 1 },
   { k: 'million', n: 'Millionaire', d: 'Score 1,000,000 on one machine', cat: 'play', g: '1M', tier: 'bronze', local: 1 },

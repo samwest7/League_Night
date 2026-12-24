@@ -9,9 +9,11 @@ import fs from 'node:fs';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('--base', 'http://127.0.0.1:8787');
 const ONLY = arg('--only', '');
+const SIZE = arg('--size', ''); // e.g. --size iphone: run each chosen journey once, at that size
+const RAN = new Set();
 const OUT = 'checks-report', SHOTS = OUT + '/shots';
 fs.mkdirSync(SHOTS, { recursive: true });
-const SIZES = { small: { width: 375, height: 667 }, large: { width: 430, height: 932 }, desktop: { width: 1280, height: 800 }, wide: { width: 1920, height: 1080 } };
+const SIZES = { iphone: { width: 390, height: 844 }, small: { width: 375, height: 667 }, large: { width: 430, height: 932 }, desktop: { width: 1280, height: 800 }, wide: { width: 1920, height: 1080 } };
 // Requests the checks can't reach in a sandbox (fonts, CDNs) are not the game's fault.
 const IGNORE = /net::ERR|Failed to load resource|ERR_CONNECTION|ERR_NAME|jsdelivr|googleapis|gstatic|favicon/i;
 
@@ -145,6 +147,7 @@ async function buttonsClear(pg) {
 
 async function run(name, size, fn) {
   if (ONLY && !name.includes(ONLY)) return;
+  if (SIZE) { if (RAN.has(name)) return; RAN.add(name); size = SIZE; }
   const t0 = Date.now(), steps = [], pages = [];
   const J = {
     size,
@@ -1189,6 +1192,149 @@ const J_LIST = {
     await g.waitForTimeout(1200); await g.evaluate(() => document.querySelector('.c-msel .wt5').scrollIntoView({ block: 'center' })); await g.waitForTimeout(300);
     await J.shot(g, 'Machine panel for a guest');
   },
+  // ---- Open Doors (v0.55): before, during and after a Thursday night, with the test server's clock set by an ln_now
+  // cookie (only read when CHECKS=1). Two players post tries, the board updates, the try limit holds, the board locks
+  // at 10, the winner's prize ticket is in their trophy case; a guest watches with a Sign in button; the admin overrides a pick.
+  'open-doors': async (J) => {
+    const k = 2 + (Math.floor(Date.now() / 60000) % 300) * 2 + (J.size === 'large' ? 1 : 0); // each size gets its own Thursday
+    const D = new Date(Date.UTC(2027, 0, 7 + 7 * k)).toISOString().slice(0, 10);
+    const n = 6000 + (Math.floor(Date.now() / 1000) % 300) * 10 + ++userN * 4;
+    const setNow = async (pg, ms) => { await pg._ctx.addCookies([{ name: 'ln_now', value: String(Math.round(ms)), domain: 'flippergames.ca', path: '/' }]); };
+    const reload = async (pg) => { await pg.reload(); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(1500); };
+    const api = (pg, path, body) => pg.evaluate(([p, b]) => fetch(p, b ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : { credentials: 'same-origin' }).then((r) => r.json()), [path, body || null]);
+    const ad = await J.player({ signIn: 1 }); // the admin (account 1) first
+    const a = await J.player({ signIn: n }), b = await J.player({ signIn: n + 1 }), g = await J.player();
+    // the night's times, from the server (Thursday 8 am Atlantic is before the doors open)
+    await setNow(a, Date.parse(D + 'T12:00:00Z'));
+    const N = (await api(a, '/api/od?slug=flippins')).night;
+    if (!N || N.date !== D || N.state !== 'before') throw new Error('Open Doors on ' + D + ' is not coming up: ' + JSON.stringify(N));
+    // ---- before: the home card, the countdown and this week's 3 machines with Practise
+    await reload(a);
+    await must(a, '.od-home[data-h=odopen]', 'the Open Doors tonight card on the home screen');
+    await J.shot(a, 'Home: Open Doors tonight');
+    await tap(a, '.od-home'); await must(a, '#mbox .od-card .od-cd', 'the countdown');
+    if ((await a.$$('#mbox [data-a=odprac]')).length !== 3) throw new Error('this week\u2019s 3 machines with Practise are missing');
+    await must(a, '#mbox [data-a=odjoin]', 'Join the league for a signed-in player who isn\u2019t a member');
+    await a.waitForTimeout(400); await J.shot(a, 'Open Doors before the night');
+    await tap(a, '#mbox [data-a=odprac]'); await a.waitForTimeout(500);
+    if ((await a.evaluate(() => window.__ln.ui.home)) !== 'tonight') throw new Error('Practise does not open the machine on Tonight');
+    // b joins the league (with the league's join key, as the poster QR does) to get the member star
+    const lg = (await api(ad, '/api/admin/leagues')).leagues.find((l) => l.slug === 'flippins');
+    const jn = await api(b, '/api/league/join', { slug: 'flippins', k: lg.jkey });
+    if (!jn.ok) throw new Error('joining the league failed: ' + JSON.stringify(jn));
+    // ---- during: a plays try 1 on the first machine from the Leagues screen
+    const live = N.start + 10 * 60e3;
+    for (const p of [a, b, g, ad]) await setNow(p, live);
+    await reload(a);
+    await tap(a, '[data-h=leagues]'); await must(a, '#mbox [data-a=odopen]', 'Open Doors on the Leagues screen');
+    await tap(a, '#mbox [data-a=odopen]'); await must(a, '#mbox .od-card.live', 'Open Doors live');
+    await must(a, '#mbox [data-a=odplay][data-slot="0"]', 'Play try 1');
+    await a.waitForTimeout(300); await J.shot(a, 'Open Doors live: your tries');
+    const fin = [];
+    a.on('response', async (r) => { if (/\/api\/od\/finish/.test(r.url())) { try { fin.push(await r.json()); } catch {} } });
+    await tap(a, '#mbox [data-a=odplay][data-slot="0"]'); await must(a, '#mbox [data-a=odgo]', 'Start try 1 now');
+    await tap(a, '#mbox [data-a=odgo]');
+    await a.waitForFunction(() => window.__ln.S.daily && window.__ln.S.daily.kind === 'od' && window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('the try did not start'); });
+    await playUntil(a, async (st) => { await a.evaluate(() => { document.querySelector('#skipBtn:not([hidden])')?.click(); document.getElementById('recapc')?.click(); }); return st === 'over'; }, { limit: 6000 });
+    await must(a, '#mbox .dres.ok', 'Posted to tonight\u2019s board', 20000);
+    const aScore = await a.evaluate(() => window.__ln.S.players[0].ms);
+    const okA = fin.find((j) => j.official);
+    if (!okA || okA.score !== aScore) throw new Error(`the server's replay doesn't match the phone's score: ${JSON.stringify(fin).slice(0, 200)} vs ${aScore}`);
+    await a.waitForTimeout(500); await J.shot(a, 'A try posted');
+    await tap(a, '#mbox [data-a=odback]'); await must(a, '#mbox .od-m .od-tries', 'back on the board');
+    await a.waitForFunction(() => /1\/2 left/.test(document.querySelector('#mbox .od-m .od-tries')?.textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the first machine does not show 1/2 tries left'); });
+    // b: try 1 started and left part way (it still counts as used), try 2 played for real, then a third is refused
+    const t1 = await api(b, '/api/od/start', { slug: 'flippins', slot: 0 });
+    const t1a = await api(a, '/api/od?slug=flippins');
+    if (!t1.ok || t1.try !== 1) throw new Error('b could not start try 1: ' + JSON.stringify(t1));
+    await reload(b);
+    await tap(b, '[data-h=leagues]'); await tap(b, '#mbox [data-a=odopen]'); await must(b, '#mbox [data-a=odplay][data-slot="0"]', 'b: Play try 2');
+    await tap(b, '#mbox [data-a=odplay][data-slot="0"]'); await tap(b, '#mbox [data-a=odgo]');
+    await b.waitForFunction(() => window.__ln.S.daily && window.__ln.S.daily.kind === 'od' && window.__ln.S.daily.t === 2, null, { timeout: 8000 }).catch(() => { throw new Error('b\u2019s try 2 did not start'); });
+    await playUntil(b, async (st) => { await b.evaluate(() => { document.querySelector('#skipBtn:not([hidden])')?.click(); document.getElementById('recapc')?.click(); }); return st === 'over'; }, { limit: 6000 });
+    await must(b, '#mbox .dres.ok', 'b: posted', 20000);
+    const bScore = await b.evaluate(() => window.__ln.S.players[0].ms);
+    const t3 = await api(b, '/api/od/start', { slug: 'flippins', slot: 0 });
+    if (t3.ok || !/both tries/.test(t3.error || '')) throw new Error('a third try was not refused: ' + JSON.stringify(t3));
+    await tap(b, '#mbox [data-a=odback]'); await must(b, '#mbox .od-done', 'Both tries used');
+    // the board updates for everyone: a and b on the first machine, b with the member star
+    await must(b, '#mbox .od-m ol.od-top li:nth-child(2)', 'two players on the first machine\u2019s board');
+    await must(b, '#mbox .od-mb', 'the member star on the board');
+    await b.waitForTimeout(400); await J.shot(b, 'Live board');
+    if (!t1a.board) throw new Error('no board while live');
+    // a guest watches and gets a Sign in button
+    await reload(g);
+    await tap(g, '[data-h=leagues]'); await tap(g, '#mbox [data-a=odopen]');
+    await must(g, '#mbox .od-who [data-a=signin]', 'Sign in to play for a guest');
+    await must(g, '#mbox ol.od-tot li', 'the standings for a guest');
+    if (await g.$('#mbox [data-a=odplay]')) throw new Error('a guest sees Play buttons');
+    await g.waitForTimeout(400); await J.shot(g, 'Guest watching the board');
+    // ---- admin: this week's machines with override selects; pick another machine for machine 3 (nobody has played it)
+    await ad.goto('http://flippergames.ca/admin'); await must(ad, '#od select[data-odpick][data-date="' + D + '"][data-slot="2"]', 'Open Doors on the admin page', 10000);
+    const was = (await api(ad, '/api/od?slug=flippins')).machines[2].key;
+    const pick = await ad.evaluate(([d, w]) => { const s = document.querySelector(`#od select[data-odpick][data-date="${d}"][data-slot="2"]`); const o = [...s.options].find((x) => x.value && x.value !== w); s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return o.value; }, [D, was]);
+    await ad.waitForTimeout(1200);
+    const now2 = (await api(ad, '/api/od?slug=flippins')).machines[2];
+    if (now2.key !== pick || now2.auto) throw new Error('the admin\u2019s pick did not stick: ' + JSON.stringify(now2));
+    await ad.evaluate(() => { const h = document.getElementById('od').previousElementSibling; (h.previousElementSibling || h).scrollIntoView(); }); await ad.waitForTimeout(300);
+    await J.shot(ad, 'Admin: Open Doors');
+    // ---- 10 pm: closed to new tries; the board is final once no tries are still going (b's try 1 was left part way, so 10:30)
+    for (const p of [a, b]) await setNow(p, N.end + 60e3);
+    const late = await api(a, '/api/od/start', { slug: 'flippins', slot: 1 });
+    if (late.ok || !/closed/.test(late.error || '')) throw new Error('a try started after 10 pm: ' + JSON.stringify(late));
+    if ((await api(a, '/api/od?slug=flippins')).final) throw new Error('the board went final while a try could still post');
+    for (const p of [a, b]) await setNow(p, N.last + 60e3);
+    await reload(a);
+    await tap(a, '[data-h=leagues]'); await tap(a, '#mbox [data-a=odopen]'); await must(a, '#mbox .od-ticket', 'the winner\u2019s prize ticket');
+    const fs2 = await api(a, '/api/od?slug=flippins');
+    const winner = aScore >= bScore ? a : b, wName = 'Tester' + (aScore >= bScore ? n : n + 1);
+    if (!fs2.final || fs2.final.winner.name !== wName) throw new Error('the winner is wrong: ' + JSON.stringify(fs2.final && fs2.final.winner) + ' (a ' + aScore + ', b ' + bScore + ')');
+    if (fs2.final.totals.length !== 2 || fs2.final.winner.pts !== 7 || fs2.final.totals[1].pts !== 5) throw new Error('points are wrong: ' + JSON.stringify(fs2.final.totals));
+    await a.waitForTimeout(400); await J.shot(a, 'Final results and prize ticket');
+    // the winner's ticket is in their trophy case
+    await reload(winner);
+    const tro = await api(winner, '/api/trophies');
+    const w = tro.trophies.find((t) => t.k === 'od_win');
+    if (!w || !w.got || !(w.tickets || []).some((t) => t.date === D)) throw new Error('no dated prize ticket in the winner\u2019s trophy case: ' + JSON.stringify(w));
+    await tap(winner, '[data-h=trophycase]'); await must(winner, '#mbox .tro-tk', 'the prize ticket in the trophy case');
+    await winner.evaluate(() => document.querySelector('#mbox .tro-tk').scrollIntoView({ block: 'center' })); await winner.waitForTimeout(400);
+    await J.shot(winner, 'Prize ticket in the trophy case');
+  },
+  // ---- v0.55 (Sam): never prompt for sign-in on page load. A first visit, a friend link, and an old ?signin=ok link show
+  // no pop-up over the opening; the opening plays; home has a small Sign in button for guests. A real sign-in attempt
+  // that comes back signed out still explains why, after the opening.
+  'no-signin-on-load': async (J) => {
+    const modalOpen = (pg) => pg.evaluate(() => document.getElementById('modal').classList.contains('open'));
+    const playOpening = async (pg, what) => {
+      await must(pg, '.ck-wrap', what + ': the opening', 15000);
+      await pg.waitForTimeout(1200);
+      if (await modalOpen(pg)) throw new Error(what + ': a pop-up is open over the opening');
+      await pg.mouse.click(20, 400); await pg.waitForTimeout(600);
+      if (!(await pg.evaluate(() => document.body.classList.contains('c-run')))) throw new Error(what + ': the opening did not start on a tap');
+      await pg.mouse.click(20, 400); // a second tap skips
+      await pg.waitForFunction(() => !document.body.classList.contains('c-intro') && !document.body.classList.contains('c-in'), null, { timeout: 10000 });
+      await pg.waitForTimeout(900);
+    };
+    // a first visit, arriving from a friend's link
+    const a = await J.player({ intro: true, before: { ln_fpend: 'ABCD1234' } });
+    await playOpening(a, 'first visit');
+    if (await modalOpen(a)) throw new Error('first visit: a pop-up opened after the opening: ' + (await a.evaluate(() => window.__ln.ui.modal)));
+    await must(a, '.c-home .c-sgnrow [data-a=signin]', 'the Sign in button on home for a guest');
+    await J.shot(a, 'First visit: home with a Sign in button');
+    // an old link that still says ?signin=ok, with no sign-in started from this phone
+    const b = await J.player({ intro: true });
+    await b.goto('http://flippergames.ca' + b._path + '?signin=ok'); await b.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await playOpening(b, 'old ?signin=ok link');
+    if (await modalOpen(b)) throw new Error('old ?signin=ok link: a pop-up opened: ' + (await b.evaluate(() => window.__ln.ui.modal)));
+    if (/signin=/.test(await b.evaluate(() => location.search))) throw new Error('?signin= was left in the address');
+    // a real sign-in attempt that came back signed out: the help shows, but only once the opening is done
+    const c = await J.player({ intro: true });
+    await c.evaluate(() => localStorage.setItem('ln_sback', JSON.stringify({ m: '', t: Date.now() })));
+    await c.goto('http://flippergames.ca' + c._path + '?signin=ok'); await c.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await playOpening(c, 'real attempt');
+    await c.waitForFunction(() => document.getElementById('modal').classList.contains('open') && window.__ln.ui.modal === 'signinhelp', null, { timeout: 5000 }).catch(() => { throw new Error('a real sign-in attempt that came back signed out shows no help'); });
+    await J.shot(c, 'Real attempt, still signed out: help after the opening');
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -1202,7 +1348,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);

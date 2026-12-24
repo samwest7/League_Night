@@ -11,7 +11,8 @@ function fakeAccounts() {
   for (const t of ['users (id INTEGER PRIMARY KEY, name TEXT, banned INTEGER DEFAULT 0)', 'results (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, mode TEXT, machine TEXT, score INTEGER, place INTEGER, ranked INTEGER DEFAULT 0)',
     'nights (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, lp REAL, place INTEGER, multiballs INTEGER, wizards INTEGER, ranked INTEGER DEFAULT 0)',
     'dailies (day TEXT, who TEXT, uid INTEGER, score INTEGER, done INTEGER, ts INTEGER)', 'weeklies (week TEXT, who TEXT, uid INTEGER, best INTEGER, done INTEGER, ts INTEGER)',
-    'leagues (id INTEGER PRIMARY KEY, goal_n INTEGER, created INTEGER)', 'lmembers (lid INTEGER, uid INTEGER, ts INTEGER)', 'collect (uid INTEGER, k TEXT, ts INTEGER)', 'kv (k TEXT PRIMARY KEY, v TEXT)'])
+    'leagues (id INTEGER PRIMARY KEY, goal_n INTEGER, created INTEGER)', 'lmembers (lid INTEGER, uid INTEGER, ts INTEGER)', 'collect (uid INTEGER, k TEXT, ts INTEGER)', 'kv (k TEXT PRIMARY KEY, v TEXT)',
+    'od_places (night TEXT, uid INTEGER, lid INTEGER, date TEXT, place INTEGER, pts INTEGER, solo INTEGER DEFAULT 0, ts INTEGER)'])
     db.exec('CREATE TABLE ' + t);
   trophySchema(sql);
   return { A, db };

@@ -51,6 +51,9 @@ const EARN = [
     }
     return out;
   },
+  // Open Doors league nights: winners (each win is a dated prize ticket) and the top 3 (server/opendoors.js)
+  (A, uid) => A.q(`SELECT uid, MIN(ts) ts, SUM(place = 1) n1, MIN(CASE WHEN place = 1 THEN ts END) t1, COUNT(*) n3 FROM od_places WHERE place <= 3 AND (?1 IS NULL OR uid = ?1) GROUP BY uid`, uid)
+    .flatMap((r) => [r.n1 ? { uid: r.uid, k: 'od_win', ts: r.t1, n: r.n1 } : null, { uid: r.uid, k: 'od_podium', ts: r.ts, n: r.n3 }].filter(Boolean)),
   // milestones
   (A, uid) => A.q(`SELECT uid, MIN(ts) ts FROM (SELECT uid, ts FROM collect WHERE k LIKE 'wz:%' UNION ALL SELECT uid, ts FROM nights WHERE wizards > 0) WHERE uid IS NOT NULL AND (?1 IS NULL OR uid = ?1) GROUP BY uid`, uid).map((r) => ({ uid: r.uid, k: 'wizard', ts: r.ts })),
   (A, uid) => A.q(`SELECT uid, MIN(ts) ts FROM (SELECT uid, ts FROM collect WHERE k = 'million' UNION ALL SELECT uid, ts FROM results WHERE score >= 100 AND machine IN (${inList(ORIG)})) WHERE uid IS NOT NULL AND (?1 IS NULL OR uid = ?1) GROUP BY uid`, uid).map((r) => ({ uid: r.uid, k: 'million', ts: r.ts })),
@@ -94,6 +97,7 @@ export function trophyCase(A, uid, c) {
   const list = TROPHIES.map((t) => {
     const mine = rows.filter((r) => r.k === t.k || r.k.startsWith(t.k + ':'));
     const o = { k: t.k, got: mine.length > 0, first: mine.length ? Math.min(...mine.map((r) => r.first)) : null, n: mine.reduce((a, r) => Math.max(a, r.n || 1), 0), pct: (rare.holders || 0) >= RARITY_MIN ? rare.pct[t.k] ?? null : null };
+    if (t.ticket && o.got) o.tickets = A.q('SELECT date, solo, pts FROM od_places WHERE uid = ? AND place = 1 ORDER BY date DESC LIMIT 20', uid).map((r) => ({ date: r.date, solo: !!r.solo, pts: r.pts }));
     if (t.held) { o.on = mine.filter((r) => now.has(r.k)).map((r) => r.k.slice(t.k.length + 1)); o.once = mine.filter((r) => !now.has(r.k)).map((r) => r.k.slice(t.k.length + 1)); o.held = o.on.length > 0; o.n = mine.length; }
     return o;
   });

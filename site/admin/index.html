@@ -72,6 +72,8 @@ a.watch{font:700 13px system-ui;padding:5px 12px;border-radius:999px;background:
 <div class="grid" id="rep"></div>
 <h1 style="margin-top:22px">Leagues</h1><p class="sub">Only you can create or edit leagues. Players join from the QR code or link, or by being within the radius.</p>
 <div class="grid" id="lg"></div>
+<h1 style="margin-top:22px">Open Doors</h1><p class="sub">The weekly league night at the venue (league night day and start time above, 3 hours long). Three machines rotate on their own each week; pick a different one to override it. Skip dates have no night. Scores lock at the end, with 30 minutes for tries already started.</p>
+<div class="grid" id="od"></div>
 <h1 style="margin-top:22px">Testers</h1><p class="sub">Testers can play the newest machines (Chalk It Up, Fundy Fin, Sable Stampede) before they unlock in the City Tour. Add a friend by their friend code, or send a tester link: whoever signs in with it becomes a tester. You are always one.</p>
 <div class="grid" id="tst"></div>
 <script>
@@ -249,9 +251,9 @@ const post=(b)=>fetch('/api/admin/league',{method:'POST',credentials:'same-origi
 const DOW=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const hhmm=m=>m==null?'':String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 function form(l,isNew){return `<div class="lf" data-slug="${esc(l.slug||'')}">${isNew?'<label class="w">Slug (short id used in links, e.g. flippins)<input name="slug"></label>':''}${F.map(f=>`<label class="${f[2]?'w':''}">${f[1]}<input name="${f[0]}" value="${esc(l[f[0]]??'')}"></label>`).join('')}
- <label>Reminder day<select name="night_dow" style="font:14px system-ui;padding:6px 8px;border:1px solid var(--line);border-radius:8px"><option value="">No reminder</option>${DOW.map((d,i)=>`<option value="${i}"${l.night_dow===i?' selected':''}>${d}</option>`).join('')}</select></label>
+ <label>League night (Open Doors) day<select name="night_dow" style="font:14px system-ui;padding:6px 8px;border:1px solid var(--line);border-radius:8px"><option value="">No league night</option>${DOW.map((d,i)=>`<option value="${i}"${l.night_dow===i?' selected':''}>${d}</option>`).join('')}</select></label>
  <label>Start time (Atlantic, 24 h)<input name="night_time" placeholder="19:00" value="${hhmm(l.night_min)}"></label>
- <p class="empty" style="grid-column:1/-1;margin:0">Members with notifications on get a reminder up to an hour before the start.</p></div>`}
+ <p class="empty" style="grid-column:1/-1;margin:0">Open Doors runs 3 hours from the start time. Members with notifications on get this week\u2019s machines on Monday and a reminder up to an hour before the start.</p></div>`}
 function loadLeagues(){fetch('/api/admin/leagues',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
  $('#lg').innerHTML=j.leagues.map(l=>{const link=`${j.origin}/league-night/?league=${l.slug}&k=${l.jkey}`;
   return card(esc(l.name)+` <small style="text-transform:none">(${l.members.length} member${l.members.length===1?'':'s'})</small>`,form(l)+`<button class="btn" data-save="${esc(l.slug)}">Save</button><button class="btn sec" data-key="${esc(l.slug)}">New QR code</button>
@@ -264,6 +266,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.dataset.key){if(confirm('Make a new QR code? The old poster will stop working (location joins still work).'))post(Object.assign(val(b.parentElement.querySelector('.lf')),{slug:b.dataset.key,newKey:1})).then(loadLeagues)}
  if(b.dataset.kick){if(confirm('Remove this member?'))post({op:'kick',slug:b.dataset.slug,uid:+b.dataset.kick}).then(loadLeagues)}});
 loadLeagues();
+// ---- Open Doors: this week's machines (override), first night, skip dates, the board
+const odpost=b=>fetch('/api/admin/od',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+const ODST={off:'No night this week',before:'Not started',live:'Live now',closing:'Closed, last scores coming in',done:'Final'};
+function odWeek(l,w,title){if(!w)return '';
+ const ms=w.machines.map(m=>`<label>Machine ${m.slot+1}${m.auto?' (auto)':' (your pick)'}<select data-odpick="${esc(l.slug)}" data-date="${w.date}" data-slot="${m.slot}" style="font:14px system-ui;padding:6px 8px;border:1px solid var(--line);border-radius:8px;width:100%;max-width:100%">${m.auto?'':'<option value="">Back to auto</option>'}${l.pool.map(p=>`<option value="${p.key}"${p.key===m.key?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`).join('');
+ const b=w.board,tot=b.totals.length?`<table><tr><th>#</th><th>Player</th>${w.machines.map(m=>`<th>${esc(m.name)}</th>`).join('')}<th class="n">Pts</th></tr>${b.totals.map(r=>`<tr><td>${r.place}</td><td>${esc(r.name)}${r.member?' \u2605':''}</td>${r.places.map((p,i)=>{const row=b.machines[i].rows.find(x=>x.uid===r.uid);return `<td>${row?esc(row.shown||row.score)+' ('+p+')':'\u2013'}</td>`}).join('')}<td class="n"><b>${r.pts}</b></td></tr>`).join('')}</table>`:'<p class="empty">No scores yet.</p>';
+ return `<h2 style="margin-top:8px">${title}: ${new Date(w.date+'T12:00:00Z').toLocaleDateString(undefined,{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'})}${w.on?'':' (no night)'}</h2><div class="lf">${ms}</div><h2 style="margin-top:10px">Board</h2>${tot}`}
+function loadOD(){fetch('/api/admin/od',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;
+ $('#od').innerHTML=j.leagues.length?j.leagues.map(l=>card(esc(l.name)+` <small style="text-transform:none">${esc(ODST[l.state]||'')}</small>`,
+  `<div class="lf" data-odcfg="${esc(l.slug)}"><label>First night (YYYY-MM-DD)<input name="start" value="${esc(l.start||'')}" placeholder="any"></label><label class="w">Skip dates (comma separated)<input name="skips" value="${esc((l.skips||[]).join(', '))}"></label></div><button class="btn" data-odsave="${esc(l.slug)}">Save dates</button>`
+  +odWeek(l,l.now,'This week')+odWeek(l,l.next,'Next week'),1)).join(''):card('Open Doors','<p class="empty">Set a league night day and start time on a league to run Open Doors.</p>')})}
+document.addEventListener('change',e=>{const s=e.target.closest('[data-odpick]');if(!s)return;odpost({op:'pick',slug:s.dataset.odpick,date:s.dataset.date,slot:+s.dataset.slot,key:s.value}).then(r=>{if(r.error)alert(r.error);loadOD()})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-odsave]');if(!b)return;const box=document.querySelector(`[data-odcfg="${b.dataset.odsave}"]`);const v=val(box);odpost({op:'cfg',slug:b.dataset.odsave,start:v.start,skips:v.skips}).then(r=>{if(r.error)alert(r.error);loadOD()})});
+loadOD();
 // ---- testers
 const tpost=b=>fetch('/api/admin/tester',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
 function loadTesters(){fetch('/api/admin/testers',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;

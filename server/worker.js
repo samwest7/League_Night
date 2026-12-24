@@ -10,11 +10,12 @@ export { Room, Accounts };
 
 const API = new Set(['/api/mboard', '/api/claim', '/api/ev', '/api/feedback', '/api/admin/feedback', '/api/admin/journeys', '/api/admin/feed', '/api/admin/usage', '/api/admin/journey', '/api/results', '/api/collect', '/api/me/stats', '/api/leaderboard', '/api/admin/summary', '/api/tables', '/api/leagues/near', '/api/league', '/api/social', '/api/profile',
   '/api/admin/leagues', '/api/admin/live', '/api/admin/testers', '/api/admin/tester', '/api/daily', '/api/daily/start', '/api/daily/finish', '/api/daily/days', '/api/weekly', '/api/slow', '/api/slow/hide', '/api/weekly/start', '/api/weekly/finish', '/api/tour', '/api/push/key', '/api/push/sub', '/api/push/unsub', '/api/admin/pushtest', '/api/admin/reports', '/api/admin/mod', '/api/report', '/api/admin/history', '/api/hb', '/api/admin/qr', '/api/admin/league', '/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave',
-  '/api/trophies', '/api/trophies/vs', '/api/trophies/pin']); // trophies (server/trophies.js)
+  '/api/trophies', '/api/trophies/vs', '/api/trophies/pin', // trophies (server/trophies.js)
+  '/api/od', '/api/od/tonight', '/api/od/start', '/api/od/finish', '/api/admin/od']); // Open Doors league nights (server/opendoors.js)
 const CODE_RE = /^[A-Z0-9]{3,14}$/;
 
 export default {
-  // every 15 minutes: league night reminders and daily-streak nudges
+  // every 15 minutes: Open Doors reminders and results, and daily-streak nudges
   async scheduled(event, env, ctx) {
     ctx.waitUntil(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site')).cronTick(Date.now()));
   },

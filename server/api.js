@@ -4,6 +4,7 @@ import * as G from '../src/engine/game.ts';
 import { safeName } from './names.js';
 import { TOUR_MACHINES } from '../src/engine/tour.ts';
 import { replayDaily, replayRun } from './replay.js';
+import { odDef } from '../src/engine/opendoors.ts';
 export { replayDaily, replayRun };
 const { COLLECTIBLES, seedOf, M } = G;
 import qrcode from 'qrcode-generator';
@@ -50,6 +51,13 @@ export async function friendSig(env, code) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('fg-friend:' + (env.GOOGLE_CLIENT_SECRET || 'local')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(String(code).toUpperCase())));
   return [...sig.slice(0, 5)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+// Test server only (checks/run.sh sets CHECKS=1): the walkthroughs set the clock with an ln_now cookie, so they can play
+// an Open Doors night at 7 pm and see it lock at 10. Never read in production.
+export function nowOf(req, env) {
+  if (env.CHECKS !== '1') return Date.now();
+  const m = /(?:^|;\s*)ln_now=(\d{12,14})/.exec(req.headers.get('Cookie') || '');
+  return m ? +m[1] : Date.now();
 }
 const isAdmin = (env, user) => !!user && String(env.ADMIN_USER_IDS || '1').split(',').map((x) => +x.trim()).includes(user.id);
 
@@ -132,6 +140,12 @@ export async function handleApi(req, env, url) {
     const c = { now: Date.now(), today: dailyDay(), week: weekKey(), t: times() }, id = +url.searchParams.get('id') || user.id;
     return json(p === '/api/trophies' ? await acct(env).trophies(user.id, id, c) : await acct(env).trophyVs(user.id, id, c));
   }
+  if (p === '/api/od' && req.method === 'GET') { // Open Doors: this week's night, machines, your tries and the live board (anyone can watch)
+    const past = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('night') || '') ? url.searchParams.get('night') : null;
+    const st = await acct(env).odState(str(url.searchParams.get('slug') || 'flippins', 30).toLowerCase(), user ? user.id : null, nowOf(req, env), past);
+    return st ? json(st) : json({ error: 'not found' }, 404);
+  }
+  if (p === '/api/od/tonight' && req.method === 'GET') return json({ now: nowOf(req, env), nights: await acct(env).odTonight(nowOf(req, env)) });
   if (p.startsWith('/api/admin/') && !isAdmin(env, user)) return json({ error: 'not allowed', signedIn: !!user }, 403);
   if (p === '/api/admin/live' && req.method === 'GET') return json(Object.assign(await acct(env).adminLive(Date.now()), { myNet: await netTag(req, env) }));
   if (p === '/api/admin/history' && req.method === 'GET') return json(await acct(env).adminHistory(Date.now(), url.searchParams.get('range')));
@@ -147,6 +161,7 @@ export async function handleApi(req, env, url) {
   if (p === '/api/admin/feedback' && req.method === 'POST') { if (req.headers.get('Origin') !== url.origin) return json({ error: 'bad origin' }, 403); const b = await req.json().catch(() => ({})); return json({ ok: await acct(env).feedbackDone(num(b.id, 0, 1e9), !!b.done) }); }
   if (p === '/api/admin/testers' && req.method === 'GET') return json(Object.assign(await acct(env).adminTesters(), { origin: url.origin }));
   if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });
+  if (p === '/api/admin/od' && req.method === 'GET') return json({ now: nowOf(req, env), leagues: await acct(env).odAdmin(nowOf(req, env)) });
   if (p === '/api/admin/qr' && req.method === 'GET') {
     const qr = qrcode(0, 'M'); qr.addData(String(url.searchParams.get('u') || '').slice(0, 300)); qr.make();
     return new Response(qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true }), { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
@@ -244,6 +259,22 @@ export async function handleApi(req, env, url) {
   if (p === '/api/admin/tester') return json(await acct(env).adminTester(str(body.op, 8), body.val));
   if (p === '/api/admin/mod') return json(await acct(env).adminMod(str(body.op, 8), +body.uid, +body.id));
   if (p === '/api/report') return json(user ? await acct(env).report(user.id, +body.id, str(body.reason, 300)) : { error: 'Sign in first.' }, user ? 200 : 401);
+  if (p === '/api/admin/od') return json(await acct(env).odAdminSet(body));
+  if (p === '/api/od/start') { // an Open Doors try: signed-in players only; the try counts as used from here
+    if (!user) return json({ error: 'Sign in to play Open Doors.' }, 401);
+    const tok = 'O' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    return json(await acct(env).odStart(str(body.slug, 30).toLowerCase(), num(body.slot, 0, 9) | 0, user.id, safeName(String(user.name || 'Player').slice(0, 20)) || 'Player', nowOf(req, env), tok));
+  }
+  if (p === '/api/od/finish') { // replay the taps with the try's shared shuffle, so only the real score counts
+    if (!user) return json({ error: 'Sign in first.' }, 401);
+    const tok = str(body.tok, 14), run = tok ? await acct(env).odRun(tok, user.id) : null;
+    if (!run) return json({ ok: true, official: false, why: 'none' });
+    if (run.done) return json({ ok: true, official: false, why: 'played' });
+    const def = odDef(run.mkey);
+    const score = def ? replayRun({ seed: run.seed, mi: 0, mdefs: [def], daily: { day: run.date, kind: 'od', official: true } }, body.log) : null;
+    if (score == null) return json({ ok: false, official: false, why: 'check', error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
+    return json(await acct(env).odFinish(tok, user.id, score, nowOf(req, env)));
+  }
   if (p === '/api/admin/league') {
     if (body.op === 'kick') return json(await acct(env).adminLeagueKick(str(body.slug), +body.uid));
     return json(await acct(env).adminLeagueSave(body));

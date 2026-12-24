@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { safeName } from './names.js';
 import { makeVapid, sendPush } from './push.js';
 import { trophySchema, trophyTouch, trophyCase, pinsOf, trophyPin, trophyCompare } from './trophies.js';
+import { odSchema, odState, odTonight, odStart, odRun, odFinish, odCron, odAdmin, odAdminSet } from './opendoors.js';
 
 const SESSION_DAYS = 365;
 const rnd = (n) => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => A[b % A.length]).join(''); };
@@ -68,6 +69,7 @@ export class Accounts extends DurableObject {
     }
     trophySchema(this.sql); // trophies: server/trophies.js
     this.ensureSchedule();
+    odSchema(this.sql); // Open Doors league nights: server/opendoors.js
   }
   q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
   ensureSchedule() { this.sql.exec("UPDATE leagues SET night_dow = 4, night_min = 1140 WHERE slug = 'flippins' AND night_dow IS NULL"); }
@@ -212,20 +214,14 @@ export class Accounts extends DurableObject {
     return { day, top, me: me ? { score: me.score, done: !!me.done, started: true, rank } : null, players, streak: who ? this.streakOf(who, day) : 0 };
   }
 
-  // ---- timed jobs (every 15 minutes): league night reminders and daily-streak nudges
+  // ---- timed jobs (every 15 minutes): Open Doors reminders and results, and daily-streak nudges
   async cronTick(now) {
     this.ensureSchedule();
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }).formatToParts(now).map((x) => [x.type, x.value]));
-    const today = `${parts.year}-${parts.month}-${parts.day}`, mins = +parts.hour * 60 + +parts.minute, dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
+    const today = `${parts.year}-${parts.month}-${parts.day}`, mins = +parts.hour * 60 + +parts.minute;
     const once = (k) => { if (this.q('SELECT 1 FROM kv WHERE k = ?', k)[0]) return false; this.sql.exec('INSERT INTO kv (k, v) VALUES (?, ?)', k, String(now)); return true; };
-    let sent = 0;
-    for (const l of this.q('SELECT id, slug, name, night, night_dow, night_min FROM leagues WHERE night_dow IS NOT NULL')) {
-      const lead = l.night_min - mins;
-      if (l.night_dow === dow && lead > 0 && lead <= 60 && once(`lgrem:${l.id}:${today}`)) {
-        const t = `${((l.night_min / 60 | 0) + 11) % 12 + 1}${l.night_min % 60 ? ':' + String(l.night_min % 60).padStart(2, '0') : ''} ${l.night_min >= 720 ? 'pm' : 'am'}`;
-        for (const m of this.q('SELECT uid FROM lmembers WHERE lid = ?', l.id)) sent += await this.notify(m.uid, { title: l.name + ' tonight', body: `League night starts at ${t}. Tap to open the league table.`, url: `/league-night/?open=league&slug=${l.slug}`, tag: 'lg-' + l.id });
-      }
-    }
+    // league nights are Open Doors now: the hour-before reminder, Monday's machines and the results (server/opendoors.js)
+    let sent = await odCron(this, now, once);
     if (mins >= 19 * 60 && mins < 19 * 60 + 15 && once('dsrem:' + today)) {
       const yest = new Date(new Date(today + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10);
       for (const r of this.q(`SELECT DISTINCT x.uid FROM dailies x WHERE x.day = ? AND x.done = 1 AND x.uid IS NOT NULL AND x.uid NOT IN (SELECT uid FROM dailies WHERE day = ? AND uid IS NOT NULL)`, yest, today)) {
@@ -235,6 +231,15 @@ export class Accounts extends DurableObject {
     }
     return { sent };
   }
+
+  // ---- Open Doors (server/opendoors.js)
+  async odState(slug, uid, now, past) { return odState(this, slug, uid, now, past); }
+  async odTonight(now) { return odTonight(this, now); }
+  async odStart(slug, slot, uid, name, now, tok) { return odStart(this, slug, slot, uid, name, now, tok); }
+  async odRun(tok, uid) { return odRun(this, tok, uid); }
+  async odFinish(tok, uid, score, now) { return odFinish(this, tok, uid, score, now); }
+  async odAdmin(now) { return odAdmin(this, now); }
+  async odAdminSet(b) { return odAdminSet(this, b); }
 
   // ---- friends
   myCode(uid) {
@@ -455,7 +460,7 @@ export class Accounts extends DurableObject {
     if (!l) return null;
     const me = uid ? this.q('SELECT ts FROM lmembers WHERE lid = ? AND uid = ?', l.id, uid)[0] : null;
     const members = this.q('SELECT COUNT(*) n FROM lmembers WHERE lid = ?', l.id)[0].n;
-    const info = { slug: l.slug, name: l.name, venue: l.venue, night: l.night, members, joined: !!me, radius: l.radius, table: 'L' + l.id + 'W' + t.week };
+    const info = { slug: l.slug, name: l.name, venue: l.venue, night: l.night, members, joined: !!me, radius: l.radius };
     if (!me) return { info };
     const M = `JOIN lmembers m ON m.uid = x.uid AND m.lid = ${l.id | 0} JOIN users u ON u.id = x.uid`;
     const standings = this.q(`SELECT u.id, u.name, ROUND(SUM(x.lp), 1) lp, COUNT(*) nights, SUM(x.place = 1) wins FROM nights x ${M} WHERE x.ranked = 1 AND u.banned = 0 AND x.ts >= ? GROUP BY x.uid ORDER BY lp DESC LIMIT 25`, t.month);

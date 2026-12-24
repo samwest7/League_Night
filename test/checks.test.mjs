@@ -49,6 +49,17 @@ test('one-ball weekly challenges replay to the same score on every machine', () 
   }
 });
 
+test('Open Doors tries replay to the same score on every machine in the pool', async () => {
+  const { odPool, odSeed } = await import('../src/engine/opendoors.ts');
+  const pool = odPool();
+  for (let g = 0; g < pool.length * 2; g++) {
+    const cfg = { seed: odSeed('salt' + g, pool[g % pool.length].key, 1 + (g % 2)), mdefs: [pool[g % pool.length]], mi: 0, daily: { day: '2027-01-07', kind: 'od', official: true } };
+    const run = randomRun(cfg, g * 7307 + 3);
+    assert.notEqual(run.score, null, pool[g % pool.length].name);
+    assert.equal(replayRun(cfg, run.log), run.score, pool[g % pool.length].name);
+  }
+});
+
 function readyFor(mdefs, mi, id) {
   G.E.schedule = () => {};
   G.createGame([{ name: 'You', bot: false, color: '#fff' }, { name: 'B', bot: true }], { seed: 5, mdefs, machines: [mi], nm: 1 });

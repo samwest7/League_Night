@@ -9,6 +9,8 @@ import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
 import {initWallTop5,wallTop5Html} from './walltop5.js'; // top 5 and your best on the machine panels
 import {initTrophies,trophyModal,trophyClick,trophyProfileHtml,trophyEntryHtml,openCase} from './trophies.js'; // trophy case, pins, friend compare
+import {initOpenDoors,openOD,loadOD,odModal,odClick,odHomeHtml,odEntryHtml} from './opendoors.js'; // Open Doors league nights
+import {OD,LOCKED,odDef} from '../engine/opendoors.ts';
 import {applyEm,emOpening,EM_CSS,TOUR_ON} from './em/em.js';
 applyEm();{const st=document.createElement('style');st.textContent=EM_CSS;document.head.appendChild(st)}
 import './em/reels.js';
@@ -182,7 +184,8 @@ function warnFx(level,bot){if(ui.fxOther)return;const fx=$('fx'),mid=document.qu
  const app=$('app');app.classList.remove('nudgeshk');void app.offsetWidth;app.classList.add('nudgeshk');
  snd(level>=2?'danger2':'warn');if(!bot)buzz(level>=2?[70,50,70,50,70]:[50,40,50])}
 // Multiball / wizard: the 3 free cards fly into your hand one at a time, and cleared warnings get the green clear-out.
-function freeCardsFx(f){const mineView=!f.bot&&(!NET.mode||(cur()&&cur().pid===NET.myId));
+function freeCardsFx(f){if(!S.players||S.phase==='setup')return; // fired late, after leaving the game (e.g. Open Doors board right after a try)
+ const mineView=!f.bot&&(!NET.mode||(cur()&&cur().pid===NET.myId));
  if(f.mb&&f.had>0){const wm=$('wm');if(wm){wm.classList.remove('calm');void wm.offsetWidth;wm.classList.add('calm');const r=wm.zRect(),t=document.createElement('div');t.className='wreset';t.textContent=f.had>1?`\u2212${f.had} WARNINGS`:'\u22121 WARNING';t.style.left=(r.left+r.width/2)+'px';t.style.top=(r.top-6)+'px';$('fx').appendChild(t);setTimeout(()=>t.remove(),1500)}snd('saved')}
  if(!mineView||!f.cards||!f.cards.length)return;const hEl=$('hand');if(!hEl)return;
  const p=cur();const used=new Set();const targets=f.cards.map(c=>{const els=[...hEl.querySelectorAll('.cardx')].filter(e=>!used.has(e)&&p&&p.hand[+e.dataset.i]===c);const e=els[els.length-1]||null;if(e)used.add(e);return e});
@@ -576,6 +579,7 @@ function modalHtml(){
  if(m==='daily')return{k:m,h:`<div class="bh">Challenges ${close}</div><div class="bb"><div class="chtabs"><button class="${ui.chTab!=='week'?'on':''}" data-a="chtab" data-v="day">Daily</button><button class="${ui.chTab==='week'?'on':''}" data-a="chtab" data-v="week">Weekly</button></div>${ui.chTab==='week'?weeklyModal():ui.dayView?pastDayModal():dailyModal()}</div>`};
  if(m==='friends')return{k:m,h:`<div class="bh">Friends ${close}</div><div class="bb">${friendsModal()}</div>`};
  {const tm=trophyModal(m);if(tm)return tm} // trophies
+ {const om=odModal(m);if(om)return om} // Open Doors
  if(m==='profile')return{k:m+(ui.prof&&ui.prof.id),h:`<div class="bh">${esc(ui.prof&&ui.prof.name||'Player')} ${close}</div><div class="bb">${profileModal()}</div>`};
  if(m==='leagues')return{k:m,h:`<div class="bh">Leagues ${close}</div><div class="bb">${leaguesModal()}</div>`};
  if(m==='league')return{k:m+ui.lgSlug,h:`<div class="bh">${esc(ui.lg&&ui.lg.info?ui.lg.info.name:'League')} ${close}</div><div class="bb">${leagueModal()}</div>`};
@@ -593,7 +597,12 @@ function modalHtml(){
  if(m&&m.startsWith('board:')){const q=S.players[+m.slice(6)];const st=id=>{const o=objById(id);return q.done[id]?'\u2713':avail(q,o)?'open':'locked'};
   return{k:m,h:`<div class="bh">${esc(q.name)} ${close}</div><div class="bb"><table><tr><td>Machine points</td><td>${PF(q.ms)}</td></tr><tr><td>League points</td><td>${q.lp}</td></tr><tr><td>Cards in hand</td><td>${q.hand.length}</td></tr><tr><td>Balls left</td><td>${q.ballsLeft}</td></tr><tr><td>Multiball</td><td>${q.mbLeft>0?'Live!':q.done.mb?'Done':st('l1')==='\u2713'?(q.done.l2?'Ready to start':'1 lock'):'Not started'}</td></tr>${['m1','m2',...(objById('x3')?['x3']:[]),'el','eb','wz'].map(id=>`<tr><td>${esc(objById(id).n)}</td><td>${st(id)}</td></tr>`).join('')}</table></div>`}}
  return null}
+// Nothing opens over the opening animation (Sam, Dec 24: a sign-in pop-up sat on top of it, and taps on it started the
+// opening underneath). A modal asked for while it plays waits until the menu is in.
+function openingOn(){const B=document.body;return !!B&&(B.classList.contains('c-intro')||B.classList.contains('c-in'))&&!$('home').hidden}
+function afterOpening(fn){if(!openingOn())return fn();document.addEventListener('em-intro-done',()=>fn(),{once:true})}
 function showModal(){
+ if(ui.modal&&openingOn()){if(!ui.modalWait){ui.modalWait=1;afterOpening(()=>{ui.modalWait=0;showModal()})}return}
  const mm=$('modal'),b=$('mbox');const r=modalHtml();
  if(!r){mm.classList.remove('open');lastKey='';return}
  const isRes=/^(between|over|tour)/.test(r.k);
@@ -602,8 +611,9 @@ function showModal(){
  if(b._h!==r.h){b._h=r.h;b.innerHTML=r.h}b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.54';
+const APP_V='0.55';
 const CHANGES=[
+ ['0.55','Dec 24',['Open Doors: the new Flippins league night, every Thursday 7\u201310 pm at the bar, starting Jan 7. Three machines each week, announced Monday so you can practise them in free play. You get 2 tries on each and your best counts, with everyone on the same shuffle.','Each machine pays 7, 5 and 3 pts for 1st, 2nd and 3rd, and 1 pt to everyone else who posts. Most pts wins the night and a dated prize ticket in their trophy case.','Watch the live board all evening from Leagues, or from the Open Doors card on the menu on Thursdays. Anyone signed in can play; league members get a \u2605 on the board.','Open Doors replaces the weekly league table.']],
  ['0.54','Dec 24',['The classic look has retired: everyone plays the new look now, and the Look switch is gone from Settings. Miss something about it? Tell Sam with Send feedback.','Join a game: the public tables list keeps itself up to date again, without wiping a code you\u2019re typing.','Take-your-time lobbies have a Close this lobby button again (Menu still leaves it open for friends to join later).','Behind the scenes: when something breaks, the game now tells Sam about it instead of failing quietly.']],
  ['0.53','Dec 24',['Every \u201csign in\u201d note is now a real Sign in with Google button: on the daily and weekly challenges and their results, high score invitations, friends, leagues, the collection and City Tour. After signing in from a challenge you land back on it, with your guest try on the board under your name.','Challenge results now say plainly whether your score was posted, was practice, or didn\u2019t count (and why), with a Try again if it couldn\u2019t be sent.','Left today\u2019s official daily part way? The daily screen now offers Finish your official try instead of starting a practice game over it.','Easier to read: the small lines under Death Save and Tilt on the tilt incoming screen.']],
  ['0.52','Dec 24',['Trophy case: tap Trophies on the menu. Earn trophies for topping a machine\u2019s high score board, daily and weekly challenge places, league badges and milestones. Pin 3 to your profile card for everyone to see.','Compare with a friend: open their profile to see who\u2019s ahead on each machine, your trophies side by side and your head-to-head record.','Share my trophies: a picture of your 3 pinned trophies for the group chat.','Each machine screen now shows its top 5 high scores and your best right there, with a small History button for your own scores.','Daily and weekly results show the challenge leaderboard right away, and a guest try moves to your account when you sign in.','Friends partway through the City Tour can keep playing it while the new tour is built.','Cards drawn from multiballs and objectives fly into your hand without the yellow box.']],
@@ -712,7 +722,7 @@ function cLoadTops(){if(!SITE||ui.mbCt&&Date.now()-ui.mbCt<120000)return;ui.mbCt
 function cHomeHtml(){
  const saved=store.get('ln_save',null),hasSave=!!(saved&&saved.players),so=savedOnline(),t=tnGet();
  let resume='';
- if(hasSave)resume=`<button class="c-card ink" data-h="resume"><span><b>Resume your night</b><small>${esc(M[saved.order[saved.mi]]?.name||'')}, machine ${saved.mi+1} of ${saved.nm||3}</small></span><span class="go">\u203a</span></button><button class="em-link" data-h="discard">Discard it</button>`;
+ if(hasSave)resume=`<button class="c-card ink" data-h="resume"><span><b>Resume your night</b><small>${esc((saved.mdefs||M)[saved.order[saved.mi]]?.name||'')}${saved.daily&&saved.daily.kind==='od'?' · Open Doors try':`, machine ${saved.mi+1} of ${saved.nm||3}`}</small></span><span class="go">\u203a</span></button><button class="em-link" data-h="discard">Discard it</button>`;
  else if(so.host)resume=`<button class="c-card ink" data-h="netresume"><span><b>Re-open online game</b><small>Code ${esc(so.host.code)}, friends reconnect</small></span><span class="go">\u203a</span></button>`;
  else if(so.guest)resume=`<button class="c-card ink" data-h="netrejoin"><span><b>${so.guest.solo?'Resume your game':'Rejoin online game'}</b><small>${so.guest.solo?'Your table on the game server':'Code '+esc(so.guest.code)}</small></span><span class="go">\u203a</span></button><button class="em-link" data-h="discardnet">Discard it</button>`;
  const rnd=t.slots.slice(0,t.n).filter(Boolean).length;
@@ -729,6 +739,7 @@ function cHomeHtml(){
  <h1 class="em-sr">League Night</h1>
  <div class="em-paper"><div class="em-stack c-stack">
   ${resume}
+  ${SITE?odHomeHtml():''}
   <button class="c-play" data-h="play">Play<small>${playSub}</small></button>
   ${tourOk()?`<button class="c-card gold" data-h="tour">${cFogMap()}<span><b>City Tour</b><small>${tsub}</small></span><span class="go">\u203a</span></button>`:`<div class="c-card gold c-soon" aria-disabled="true">${cFogMap()}<span><b>City Tour</b><small>A pinball road trip across the Maritimes</small></span><span class="c-soonb">Coming soon</span></div>`}
   <div class="c-half">
@@ -739,6 +750,7 @@ function cHomeHtml(){
    <button class="c-tile" data-h="cmachines">${C_I.machines}Machines</button>
    ${SITE?`<button class="c-tile" data-h="friends">${C_I.friends}Friends${fb?`<span class="c-badge">${fb}</span>`:''}</button><button class="c-tile" data-h="leagues">${C_I.leagues}Leagues</button><button class="c-tile" data-h="trophycase">${C_I.trophy}Trophies</button>`:`<button class="c-tile" data-h="cprofile">${C_I.trophy}Stats</button>`}
   </div>
+  ${SITE&&ACCT.checked&&!ACCT.signedIn?`<div class="c-sgnrow">${signInBtn()}<small>Optional: keeps your scores, trophies and friends on every phone</small></div>`:''}
   ${L?`<div class="c-live"><i></i><span>${esc(L.name||L.n||'A friend')} is playing${L.machine?' '+esc(L.machine):''}</span>${L.code?`<button class="c-mini" data-h="watch" data-code="${esc(L.code)}">Watch</button>`:''}</div>`:(ui.pubN|0)?`<button class="c-live" data-h="cjoin"><i></i><span>${ui.pubN} public table${ui.pubN>1?'s':''} open</span><b class="c-mini">Join</b></button>`:''}
   ${installHtml()}
   <p class="c-foot"><button class="em-lnk" data-h="rules">How to play</button><button class="em-lnk" data-h="fbhome">Send feedback</button><button class="em-lnk" data-h="changes">What\u2019s new</button></p>
@@ -794,7 +806,7 @@ function cJoinHtml(){const inv=SITE?SOC.invites:[];
 const NEW_MACH=new Set(['chalkitup','fundyfin','sable']); // shown first with a NEW tag on the Machines screen
 // Newer machines stay locked until they're unlocked in the City Tour (Sam). Testers can play them: the admin, players the admin
 // switches on, anyone who signed in with a private tester link, and the City Tour test build.
-const LOCKED_M=new Set(['chalkitup','fundyfin','sable']);
+const LOCKED_M=new Set(LOCKED); // src/engine/opendoors.ts (Open Doors never picks these)
 // City Tour on the live build (Sam, Dec 24): friends partway through the current tour keep playing it while the redesign
 // is under way. Open for the beta (TOUR_ON), testers and admins, and anyone who already has tour progress on this
 // device or their account; new players still see Coming soon.
@@ -1571,6 +1583,7 @@ $('mbox').addEventListener('click',e=>{
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();if(NET.srv&&NET.room)NET.room.cmd({t:'speed',v:SET.speed});showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
  if(trophyClick(a,b))return; // trophies
+ if(odClick(a,b))return; // Open Doors
  if(a==='acctdelete'){if(confirm('Delete your League Night account? Your name and sign-in are removed. This can\u2019t be undone.'))acctPost('/api/me/delete').then(()=>{ACCT.signedIn=false;ACCT.user=null;toast('Account deleted');setTimeout(()=>location.reload(),800)});return}
  if(a==='ecshoot'){ui.modal=null;showModal();ui.ecKey=ecBall();shootObj(b.dataset.id);ecReopen();return} // Sam: shoot as many as you like from the pop-up, then end the ball
  if(a==='ecclose'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();return}
@@ -1590,6 +1603,7 @@ $('mbox').addEventListener('click',e=>{
   if(NET.mode){const r=NET.room;if(r)r.cmd({t:'leave'});setTimeout(()=>{netLeave();setS({phase:'setup'});showHome('main')},200)}else{store.set('ln_save',null);setS({phase:'setup'});showHome('main')}
   track('quit',{why:'left',machine:S.cm?S.cm.name:'',mode:gameMode()});return}
  if(a==='dailyopen'){openDaily();return}
+ if(a==='odback'){const sl=S.daily&&S.daily.slug;clearTimeout(timer);ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});showHome('main');openOD(sl);return} // from a try's result to the live board
  if(a==='dsend'){dailySubmit();return}
  if(a==='dailyresume'){const sv=dailySaved(ui.daily&&ui.daily.day);if(!sv)return;if(NET.mode)netLeave();ui.modal=null;showModal();setS(sv);$('home').hidden=true;render();return}
  if(a==='weekopen'){ui.chTab='week';openDaily();return}
@@ -1622,7 +1636,6 @@ $('mbox').addEventListener('click',e=>{
  if(a==='lgopen'){openLeague(b.dataset.slug);return}
  if(a==='lgjoin'){joinLeague();return}
  if(a==='lgleave'){if(!confirm('Leave this league?'))return;acctPost('/api/league/leave',{slug:ui.lgSlug}).then(()=>{socialLoad();openLeague(ui.lgSlug)});return}
- if(a==='lgtable'){joinTable(b.dataset.code,{orHost:true});return}
  if(a==='close'){ui.modal=null;showModal();if(S.phase!=='setup')render()}
  else if(a==='mboard'){openBoard(b.dataset.k)}
  else if(a==='mbtab'){ui.mbTab=b.dataset.k;showModal()}
@@ -1680,6 +1693,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='netback'){netLeave();NET.fail=false;showHome('online')}
  else if(a==='tuttoggle'){SET.tutDone=!SET.tutDone;saveSet();showHome('main')}
  else if(a==='daily')openDaily();
+ else if(a==='odopen')openOD(b.dataset.slug); // the Open Doors card on the home screen
  else if(a==='tour'||a==='tourmap')tourOpen();
  else if(a==='tourcity'){if(!b.dataset.k)return;ui.tourCity=b.dataset.k;showHome('tourcity');$('home').scrollTop=0}
  else if(a==='tourgo')tourPlay(ui.tourCity||tourGet().at);
@@ -1720,11 +1734,13 @@ const SITE=/(^|\.)flippergames\.ca$/.test(location.hostname);
 const ACCT={signedIn:false,user:null,google:false,checked:false};
 function acctApply(){if(ACCT.signedIn&&ACCT.user){NET.myId='u'+ACCT.user.id;if(!NET.myName||NET.myName===store.get('ln_name',''))NET.myName=ACCT.user.name}}
 function acctLoad(){if(!SITE)return;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{Object.assign(ACCT,{signedIn:!!j.signedIn,user:j.user||null,google:!!j.google,checked:true});acctApply();if(!j.signedIn&&store.get('ln_fpend',''))setTimeout(friendPending,800);syncCollectibles();claimHold();testerClaim();if(ACCT.signedIn&&!TOUR_ON&&!tourProg())tourPull().then(ch=>{if(ch&&tourProg()&&!$('home').hidden&&(ui.home||'main')==='main')showHome('main')});socialLoad().then(friendPending);pushCheck();if(ACCT.signedIn)leaguePending();
-  try{const q=new URLSearchParams(location.search);const r=q.get('signin');if(r){q.delete('signin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);signInDone(r)}}catch(e){}
+  if(SIGNIN_R&&!ui.signinDoneR){ui.signinDoneR=1;signInDone(SIGNIN_R)}
   if(!$('home').hidden)showHome(ui.home||'main');if(ACCT.signedIn)loadSlow()}).catch(e=>softErr(e,'acctLoad'))}
+// back from Google: take ?signin= off the address at once, so a saved or home screen link never carries it (signInDone reads it)
+const SIGNIN_R=(()=>{try{const q=new URLSearchParams(location.search),r=q.get('signin');if(r){q.delete('signin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}return r||''}catch(e){return ''}})();
 // a private tester link (/league-night/?tester=CODE): whoever signs in with it can play the locked machines
 try{const q=new URLSearchParams(location.search),c=q.get('tester');if(c){store.set('ln_tester',c.slice(0,16));q.delete('tester');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}catch(e){}
-function testerClaim(){const c=store.get('ln_tester','');if(!c)return;if(!ACCT.signedIn){setTimeout(()=>toast('Sign in to turn on your tester access'),1200);return}
+function testerClaim(){const c=store.get('ln_tester','');if(!c)return;if(!ACCT.signedIn){afterOpening(()=>setTimeout(()=>toast('Sign in from the menu to turn on your tester access'),600));return}
  acctPost('/api/me/tester',{code:c}).then(j=>{store.set('ln_tester','');if(j&&j.user&&j.user.tester){ACCT.user.tester=true;toast('Tester access on: the newest machines are unlocked');if(!$('home').hidden)showHome(ui.home||'main')}else toast((j&&j.error)||'That tester link didn\u2019t work')}).catch(e=>softErr(e,'tester'))}
 function acctHtml(){if(!SITE||!ACCT.checked||!ACCT.google&&!ACCT.signedIn)return '';
  if(ACCT.signedIn)return `<div class="acct">Signed in as <b>${esc(ACCT.user.name)}</b> \u00b7 Initials <button class="lnk" data-h="acctini">${esc(ACCT.user.initials||'set them')}</button> \u00b7 ${ACCT.user.credits||0} credit${ACCT.user.credits===1?'':'s'} \u00b7 <button class="lnk" data-h="acctname">Change name</button> \u00b7 <button class="lnk" data-h="signout">Sign out</button></div>`;
@@ -1733,17 +1749,19 @@ function acctHtml(){if(!SITE||!ACCT.checked||!ACCT.google&&!ACCT.signedIn)return
 // Every data-a/data-h="signin" button in the app goes through one capture-phase listener, so it works on any screen or overlay.
 function signInBtn(t){return SITE&&!ACCT.signedIn?`<button class="sgnb" data-a="signin"><span class="gg">G</span>${esc(t||'Sign in with Google')}</button>`:''}
 function signIn(){const wk=(S.daily&&S.daily.kind==='week'&&S.phase==='over')||(ui.modal==='daily'&&ui.chTab==='week');
- const back=ui.modal==='daily'||(S.daily&&S.phase==='over')?(wk?'week':'daily'):'';store.set('ln_sback',{m:back,t:Date.now()});
+ const back=ui.modal==='od'?'od:'+(ui.odSlug||'flippins'):ui.modal==='daily'||(S.daily&&S.phase==='over')?(wk?'week':'daily'):'';store.set('ln_sback',{m:back,t:Date.now()});
  track('signin',{from:back||ui.modal||ui.home||'',pwa:isStandalone()?1:0});flushEv(true);
  location.href='/api/auth/google/start?return='+encodeURIComponent(location.pathname)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a="signin"],[data-h="signin"],[data-a="trosignin"]');if(!b)return;e.preventDefault();e.stopPropagation();signIn()},true);
 // back from Google: say so, refresh today's board (the server moves a guest's daily try to the account on this fetch)
 // and reopen the challenge screen the player signed in from. Signed in at Google but still signed out here: explain why.
 function signInDone(r){const sb=store.get('ln_sback',null);store.set('ln_sback',null);const fresh=sb&&Date.now()-sb.t<20*60e3;
+ const tried=sb&&Date.now()-sb.t<10*60e3; // a sign-in started from this phone in the last 10 minutes (an old ?signin=ok in a saved link is not one)
  if(ACCT.signedIn){toast(`Signed in as ${ACCT.user.name}`);track('signin',{ok:1,pwa:isStandalone()?1:0});ui.claimSeen=0;
-  loadDaily();loadWeekly();if(fresh&&sb.m&&S.phase!=='play'){ui.chTab=sb.m==='week'?'week':'day';if(S.daily&&S.phase==='over')setS({phase:'setup'});openDaily()}return}
+  loadDaily();loadWeekly();if(fresh&&sb.m&&/^od:/.test(sb.m)&&S.phase!=='play'){openOD(sb.m.slice(3));return}if(fresh&&sb.m&&S.phase!=='play'){ui.chTab=sb.m==='week'?'week':'day';if(S.daily&&S.phase==='over')setS({phase:'setup'});openDaily()}return}
  track('signin',{ok:0,r:String(r).slice(0,8),pwa:isStandalone()?1:0});
- if(r==='ok'){ui.modal='signinhelp';showModal()}else toast('Sign-in didn\u2019t work. Try again?')}
+ if(!tried)return; // never prompt about sign-in on page load (Sam): only right after a real attempt
+ if(r==='ok'){ui.modal='signinhelp';showModal()}else afterOpening(()=>toast('Sign-in didn\u2019t work. Try again?'))}
 // a home screen app (Android) can finish Google sign-in in a browser tab on top: check again when the player comes back
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!SITE||ACCT.signedIn)return;const sb=store.get('ln_sback',null);
  if(sb&&Date.now()-sb.t<20*60e3)fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{if(j&&j.signedIn&&!ACCT.signedIn){Object.assign(ACCT,{signedIn:true,user:j.user,google:!!j.google,checked:true});acctApply();signInDone('ok');if(!$('home').hidden)showHome(ui.home||'main')}}).catch(e=>softErr(e,'signinBack'))});
@@ -1873,6 +1891,7 @@ function openCollection(){ui.ms=null;ui.modal='collection';showModal();if(ACCT.s
 // trophies (src/ui/trophies.js)
 initWallTop5({esc,PF,site:SITE,signedIn:()=>ACCT.signedIn,devId,hist:histAll,trophy:TROPHY});
 initTrophies({esc,PF,ACCT,ui,showModal,toast,acctPost,col:()=>MYCOL,site:SITE,openProfile,openCollection,shareToast,inClaude:IN_CLAUDE});
+initOpenDoors({esc,PF,ACCT,ui,showModal,toast,signInBtn,openLeague,startTry:startOd,practise:odPractise,site:SITE&&!!SRV_URL,home:()=>{if(!$('home').hidden&&ui.home==='main'&&S.phase==='setup')homeKeep(()=>showHome('main'))}});
 const colVis=()=>COLLECTIBLES.filter(c=>!c.tour||tourOn()||store.get('ln_tb',false)||MYCOL[c.k]);
 function gotCollectibles(keys){const fresh=keys.filter(k=>colInfo(k)&&!MYCOL[k]);if(!fresh.length)return;fresh.forEach(k=>MYCOL[k]=Date.now());store.set('ln_col',MYCOL);
  fresh.forEach((k,i)=>setTimeout(()=>colToast(colInfo(k)),900+i*3200));
@@ -1933,7 +1952,7 @@ function pubCount(){if(!SITE||!SRV_URL)return;getJSON('/api/tables').then(j=>{if
 setInterval(()=>{if(document.visibilityState==='visible'&&!$('home').hidden&&ui.home==='main'){socialLoad();pubCount()}},20000);setTimeout(pubCount,1200);
 // friend links: flippergames.ca/league-night/?friend=CODE
 (()=>{try{const q=new URLSearchParams(location.search);const f=q.get('friend');if(f){store.set('ln_fpend',f.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8));store.set('ln_fpendk',String(q.get('k')||'').replace(/[^a-f0-9]/g,'').slice(0,12));history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}})();
-function friendPending(){const c=store.get('ln_fpend','');if(!c||!SITE)return;if(!ACCT.signedIn){ui.modal='friends';showModal();toast('Sign in to add your friend');return}
+function friendPending(){const c=store.get('ln_fpend','');if(!c||!SITE)return;if(!ACCT.signedIn){if(!ui.fpendSaid){ui.fpendSaid=1;afterOpening(()=>toast('Friend link saved. Sign in from the menu to add them.'))}return}
  const k=store.get('ln_fpendk','');store.set('ln_fpend','');store.set('ln_fpendk','');if(c===SOC.code)return;friendPost('add',{code:c,k}).then(()=>{ui.modal='friends';showModal()})}
 // push notifications (Android, desktop, and iPhone once the game is on the home screen)
 const PUSH={ok:false,on:false,key:''};
@@ -1951,7 +1970,7 @@ function pushHtml(){if(!SITE||!ACCT.signedIn)return '';
  return PUSH.on?`<p class="lbnote pushn">\u{1F514} Notifications are on. <button class="linkb inl" data-a="pushoff">Turn off</button></p>`:`<div class="pushc"><span>\u{1F514} Get a notification when a friend invites you or sends a request</span><button class="fbtn pri" data-a="pushon">Turn on</button></div>`}
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.t==='open'){const u=new URL(e.data.url);openFromUrl(u.searchParams)}})}catch(e){}
 async function acctReady(ms=4000){const t=Date.now();while(SITE&&!ACCT.checked&&Date.now()-t<ms)await new Promise(r=>setTimeout(r,100))}
-function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
+function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='od'){openOD(q.get('slug')||'flippins');return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
 function startServerSolo(bots){if(!PLAY_BOTS_ONLINE||!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // games against bots run on the phone (no network hiccups); flip PLAY_BOTS_ONLINE to send them to the server again
@@ -1997,6 +2016,18 @@ function startWeekly(){if(NET.mode&&!confirm('Leave the game you\u2019re in?'))r
   S.dlog=[];S.dtok=tok||null;S.tut=false;S.tips=false;S.tutSeen={};S.tutGame=0;ui.recSeen=0;$('home').hidden=true;render();track('weekly',{official:official?1:0});setTimeout(()=>hero('ONE BALL',official?'Make it count!':'Practice: this one doesn\u2019t count'),400)};
  fetch('/api/weekly/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),nm})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;go(j.week,j.mi,j.official,j.tok)})
   .catch(()=>toast('The weekly challenge needs a connection to start.'))}
+// ---- Open Doors: a try on one of this week's machines. The server hands out the try (it counts as used from here) and
+// its shared shuffle, the phone plays it, and the server replays the taps to check the score (like the daily).
+function startOd(slug,slot){if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;
+ acctPost('/api/od/start',{slug,slot}).then(j=>{if(!j||!j.ok){toast((j&&j.error)||'Couldn\u2019t start the try. Check your connection.');loadOD(slug);return}
+  const def=odDef(j.key);if(!def){toast('This machine isn\u2019t in this version of the game. Reload to update.');return}
+  if(NET.mode)netLeave();ui.modal=null;showModal();clearTimeout(timer);const nm=(ACCT.user&&ACCT.user.name)||'You';
+  createGame([{name:nm,bot:false,color:PCOL[0]}],{seed:j.seed,machines:[0],nm:1,mdefs:[def],daily:{day:j.date,kind:'od',official:true,slug:j.slug,slot:j.slot,t:j.try}});
+  S.dlog=[];S.dtok=j.tok;S.tut=false;S.tips=false;S.tutSeen={};S.tutGame=0;ui.recSeen=0;$('home').hidden=true;render();track('od',{s:'start',t:j.try,m:j.key});
+  setTimeout(()=>hero('OPEN DOORS',`Try ${j.try} of ${OD.tries} \u00b7 make it count`),400)})
+  .catch(e=>{softErr(e,'odstart');toast('Couldn\u2019t start the try. Check your connection.')})}
+// Practise: the machine on Tonight, as free play (the Machines screen's Play)
+function odPractise(k){if(mLocked(k))return;const t=tnGet();t.n=1;t.slots=[k];if(t.who!=='bots'&&t.who!=='pass')t.who='bots';t.coin=0;tnSave();ui.modal=null;showModal();showHome('tonight')}
 // Today's board with your own score in it: a guest's score is ranked against the signed-in players but isn't on
 // the server's list, so it is added in its place, marked, with a nudge to sign in (Sam: "my score shows above but not in the top 5").
 function dayTopRows(D,n){const rows=(D.top||[]).map(r=>({name:r.name,score:r.score,me:!!(ACCT.user&&r.uid===ACCT.user.id)}));
@@ -2004,7 +2035,7 @@ function dayTopRows(D,n){const rows=(D.top||[]).map(r=>({name:r.name,score:r.sco
  return rows.slice(0,n||rows.length).concat(n&&rows.length>n&&!rows.slice(0,n).some(r=>r.me)?rows.filter(r=>r.me):[])}
 function dayTopHtml(D,n,empty){const rows=dayTopRows(D,n);return rows.length?`<ol class="lb">${rows.map(r=>`<li${r.me?' class="me"':''}><span>${esc(r.name)}${r.guest?' <small>(not signed in)</small>':''}</span><b>${PF(r.score)}</b></li>`).join('')}</ol>${rows.some(r=>r.guest)?'<p class="lbnote">Sign in to put your score on the board for everyone.</p>'+signInBtn('Sign in to post my score'):''}`:`<p class="lbe">${empty}</p>`}
 // an official daily left part way (closed the app, went to the menu) is still saved on this phone: offer to finish it
-function dailySaved(day){const sv=store.get('ln_save',null);return sv&&sv.players&&sv.daily&&sv.daily.day===day&&sv.daily.official&&sv.daily.kind!=='week'&&sv.dtok&&!sv.dsent&&sv.phase==='play'?sv:null}
+function dailySaved(day){const sv=store.get('ln_save',null);return sv&&sv.players&&sv.daily&&sv.daily.day===day&&sv.daily.official&&sv.daily.kind!=='week'&&sv.daily.kind!=='od'&&sv.dtok&&!sv.dsent&&sv.phase==='play'?sv:null}
 function dailyModal(){const D=ui.daily;if(!D)return '<p>Loading\u2026</p>';const played=D.me&&D.me.started;const done=D.me&&D.me.done;const sv=!done&&dailySaved(D.day);
  const day=new Date(D.day+'T12:00:00').toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
  return `<p class="lbnote">${esc(day)} \u00b7 ${D.players} played so far</p><div class="dycard"><b>${esc(D.machine)}</b><span>One machine, three balls, no bots. Everyone gets the same machine and the same shuffle today.</span></div>
@@ -2025,18 +2056,19 @@ function startDailyLocal(){if(NET.mode&&!confirm('Leave the game you\u2019re in?
   go(day,(seedOf('m'+day)>>>0)%M.length,false,null);toast('No signal, so this is a practice round. It won\u2019t count.')})}
 function dailySubmit(){if(!S.daily||!S.dtok||S.dsent)return;S.dsent=1;S.dres={st:'send'};const tok=S.dtok,log=S.dlog||[];
  const wk=S.daily.kind==='week';const redraw=()=>{if(S.daily&&S.phase==='over')showModal()};
- const send=n=>fetch(wk?'/api/weekly/finish':'/api/daily/finish',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),tok,log})}).then(r=>r.json()).then(j=>{
+ const od=S.daily.kind==='od';const send=n=>fetch(od?'/api/od/finish':wk?'/api/weekly/finish':'/api/daily/finish',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),tok,log})}).then(r=>r.json()).then(j=>{
   if(j&&j.earned&&j.earned.length)gotCollectibles(j.earned);
   // say what really happened to the score: posted, practice, or turned down (Sam, Dec 24: a run that looked posted wasn't on the board)
-  S.dres=j&&j.official?{st:'ok',score:j.score}:j&&j.ok===false?{st:'bad',msg:j.error||'That score couldn\u2019t be checked, so it wasn\u2019t counted.'}:{st:'no',why:j&&j.why};
-  track(wk?'weekly':'daily',{s:'sent',r:S.dres.st,why:S.dres.why||''});
-  if(wk&&j&&j.newBest)toast('New best this week!');if(wk)loadWeekly();else loadDaily();redraw()})
+  S.dres=j&&j.official?{st:'ok',score:j.score,od:od?j:null}:j&&j.ok===false?{st:'bad',msg:j.error||'That score couldn\u2019t be checked, so it wasn\u2019t counted.'}:{st:'no',why:j&&j.why};
+  track(od?'od':wk?'weekly':'daily',{s:'sent',r:S.dres.st,why:S.dres.why||''});
+  if(wk&&j&&j.newBest)toast('New best this week!');if(od)loadOD(S.daily.slug,true);else if(wk)loadWeekly();else loadDaily();redraw()})
   .catch(()=>{if(n<3)setTimeout(()=>send(n+1),4000*(n+1));else{S.dres={st:'net'};S.dsent=0;redraw()}});send(0);redraw()}
 // an error after a fetch (drawing the result) is a bug, not a lost connection: report it instead of swallowing it
 function softErr(e,w){if(e&&(e.name==='AbortError'||e instanceof TypeError&&/fetch|network|load failed/i.test(e.message||'')||e instanceof SyntaxError))return;
  reportErr(w,e)}
 // the line under a challenge score that says whether it counted
-function dresHtml(wk){if(!S.daily||!S.daily.official)return '';const d=S.dres||{st:'send'},p=S.players[0],brd=wk?'this week\u2019s board':'today\u2019s board';
+function dresHtml(wk){if(!S.daily||!S.daily.official)return '';const d=S.dres||{st:'send'},p=S.players[0],od=S.daily.kind==='od',brd=od?'tonight\u2019s Open Doors board':wk?'this week\u2019s board':'today\u2019s board';
+ if(od&&d.st==='no')return `<p class="dres no" role="status">${d.why==='late'?'This try finished after the last call for scores, so it wasn\u2019t counted.':d.why==='played'?'This try was already posted.':'This try wasn\u2019t counted: the server couldn\u2019t find it.'}</p>`;
  const h=d.st==='send'?'Sending your score\u2026':d.st==='ok'?(ACCT.signedIn?`\u2713 Posted to ${brd}`:'\u2713 Counted as your try on this phone')+(d.score!=null&&Math.abs(d.score-p.ms)>=.25?` (counted as ${PF(d.score)})`:'')
   :d.st==='bad'?esc(d.msg):d.st==='net'?'Couldn\u2019t send your score yet. Check your signal.'
   :d.why==='played'?`This try wasn\u2019t counted: ${wk?'today\u2019s':'today\u2019s official'} try is already on the board.`:d.why==='other'?'This try wasn\u2019t counted: today\u2019s official try was a different game.':'This try wasn\u2019t counted: the server couldn\u2019t find its official start.';
@@ -2052,6 +2084,7 @@ function chResBoard(wk){if(!SITE)return '';{const key=(S.daily&&S.daily.day)+':'
  const D=ui.daily;if(!D||!S.daily||D.day!==S.daily.day)return '<div class="chres"><h3 class="lbh">Today\u2019s top 5</h3><p class="lbnote">Loading\u2026</p></div>';
  return `<div class="chres"><h3 class="lbh">Today\u2019s top 5</h3>${D.me&&D.me.done&&D.me.rank?`<p class="chrank">You\u2019re <b>#${D.me.rank}</b> today of ${D.players}</p>`:''}${dayTopHtml(D,5,'No scores yet today.')}</div>`}
 function dailyOver(){if(S.dlog)dailySubmit();const p=S.players[0];const off=S.daily&&S.daily.official;const ds=(S.dres&&S.dres.st)||'';
+ if(S.daily&&S.daily.kind==='od'){const r=S.dres&&S.dres.od;return{k:'overd'+ds,h:`<div class="bh">Open Doors</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 try ${S.daily.t||1} of ${OD.tries}</p>${dresHtml(false)}${r?`<p class="chrank">Your best on ${esc(mach().name)}: <b>${PF(r.best)}</b>${r.place?` \u00b7 <b>${r.place===1?'1st':r.place===2?'2nd':r.place===3?'3rd':'#'+r.place}</b> of ${r.of}`:''} \u00b7 <b>${r.total} pts</b> tonight</p>`:''}<div class="btns"><button data-a="odback">Open Doors board</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
  if(S.daily&&S.daily.kind==='week')return{k:'overd'+ds,h:`<div class="bh">Weekly challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 one ball \u00b7 ${off?'official try':'practice (doesn\u2019t count)'}</p>${dresHtml(true)}${chResBoard(true)}${shareBtn()}<div class="btns"><button data-a="weekopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`};
  return{k:'overd'+ds,h:`<div class="bh">Daily challenge</div><div class="bb"><p class="dyscore">${PF(p.ms)}</p><p class="lbnote" style="text-align:center">${esc(mach().name)} \u00b7 ${off?'your official try today':'practice game (doesn\u2019t count)'}</p>${dresHtml(false)}${chResBoard(false)}${shareBtn()}<div class="btns"><button data-a="dailyopen">Leaderboard</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
 // share a picture of your night
@@ -2142,15 +2175,15 @@ function profileModal(){const pr=ui.prof;if(!pr)return '<p>Loading\u2026</p>';if
 // leagues
 function leaguesModal(){
  const mine=SOC.leagues||[];const near=ui.near;
- return `${mine.length?`<h3 class="lbh">Your leagues</h3>${mine.map(l=>`<button class="hb" data-a="lgopen" data-slug="${esc(l.slug)}">${esc(l.name)}</button>`).join('')}`:'<p>Leagues are local groups based at a bar or arcade. Members get their own season standings, weekly leaderboard, league night table and local achievements.</p>'}
+ return `${odEntryHtml((mine[0]&&mine[0].slug)||'flippins','Thursdays 7–10 pm')}${mine.length?`<h3 class="lbh">Your leagues</h3>${mine.map(l=>`<button class="hb" data-a="lgopen" data-slug="${esc(l.slug)}">${esc(l.name)}</button>`).join('')}`:'<p>Leagues are local groups based at a bar or arcade. Members get their own season standings, weekly leaderboard, a ★ on the Open Doors board and local achievements.</p>'}
  <button class="hb${mine.length?'':' pri'}" data-a="lgnear">Find leagues near me<small>uses your location once, never saved</small></button>
  ${near==='busy'?'<p>Checking\u2026</p>':near&&near.err?`<p class="lbnote">${esc(near.err)}</p>`:near?near.length?near.map(l=>`<div class="frow"><span class="fname">${esc(l.name)}<small> ${esc(l.venue)} \u00b7 ${l.km} km \u00b7 ${l.members} member${l.members===1?'':'s'}</small></span><button class="fbtn pri" data-a="lgopen" data-slug="${esc(l.slug)}">Open</button></div>`).join(''):'<p class="lbe">No leagues near you yet.</p>':''}`}
 function leagueModal(){const L=ui.lg;if(!L)return '<p>Loading\u2026</p>';if(L.err)return '<p>Couldn\u2019t load this league.</p>';const i=L.info;
  const head=`<p class="lbnote">${esc(i.venue)} \u00b7 ${i.members} member${i.members===1?'':'s'}</p>`;
- if(!i.joined)return head+(ACCT.signedIn?`<p>Anyone within ${i.radius} km can join. Members get season standings, a weekly leaderboard, a league night table and local achievements.</p><button class="hb pri" data-a="lgjoin">Join ${esc(i.name)}</button>`:'<p>Sign in to join this league.</p>'+signInBtn());
+ if(!i.joined)return head+odEntryHtml(i.slug,i.night)+(ACCT.signedIn?`<p>Anyone within ${i.radius} km can join. Members get season standings, a weekly leaderboard, a ★ on the Open Doors board and local achievements.</p><button class="hb pri" data-a="lgjoin">Join ${esc(i.name)}</button>`:'<p>Sign in to join this league.</p>'+signInBtn());
  const g=L.goal,gp=Math.min(100,Math.round(100*g.have/g.n));
  const lv=(SOC.live||[]).filter(x=>x.rel==='league'||x.rel==='friend');
- return `${head}${lv.length?`<div class="livebox inmod"><div class="lvh"><span class="lvdot"></span>Live now</div>${lv.map(liveRow).join('')}</div>`:''}<div class="lgnight"><b>League night: ${esc(i.night||'any night')}</b><button class="hb pri" data-a="lgtable" data-code="${esc(i.table)}">Join this week\u2019s league table<small>ranked \u00b7 members meet here</small></button></div>
+ return `${head}${lv.length?`<div class="livebox inmod"><div class="lvh"><span class="lvdot"></span>Live now</div>${lv.map(liveRow).join('')}</div>`:''}<div class="lgnight">${odEntryHtml(i.slug,i.night)}</div>
  <h3 class="lbh">Monthly goal: ${g.n} multiballs</h3><div class="gbar"><i style="width:${gp}%"></i><span>${g.have} / ${g.n}</span></div>
  <h3 class="lbh">Season standings (this month)</h3>${L.standings.length?`<ol class="lb">${L.standings.map(r=>`<li${r.id===L.me?' class="me"':''}><span><button class="lname" data-a="prof" data-id="${r.id}">${esc(r.name)}</button> <small>${r.nights} night${r.nights===1?'':'s'}, ${r.wins} win${r.wins===1?'':'s'}</small></span><b>${r.lp} ${PTS}</b></li>`).join('')}</ol>`:'<p class="lbe">No ranked nights yet this month.</p>'}
  <h3 class="lbh">This week</h3>${Object.keys(L.week).length?Object.keys(L.week).map(m=>`<p class="lbw"><b>${esc(m)}</b> ${L.week[m].map((r,k)=>`${k+1}. ${esc(r.name)} ${PF(r.score)}`).join(' \u00b7 ')}</p>`).join(''):'<p class="lbe">No ranked scores yet this week.</p>'}
