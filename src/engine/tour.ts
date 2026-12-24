@@ -241,7 +241,7 @@ export const TOUR_MACHINES: any[] = [
       { id: 'wz', n: 'Headliner Set', r: ['LO', 'LR', 'RR', 'RO'], p: 55, needs: ['mb', 'm1', 'm2'] }] },
   // Built from the real-machine study (parody names, original wording). Playable from Machines on the beta; no city yet.
   {
-  key: 'chalkitup', name: 'Chalk It Up', era: 'ss', year: 1981, home: 'truro' /* not on the route yet: Truro or Flippins, Sam to decide */, col: '#2f8f5b',
+  key: 'chalkitup', name: 'Chalk It Up', era: 'ss', year: 1981, home: 'flippins' /* Sam, Dec 23: lives at Flippins in Fredericton (World 3) */, col: '#2f8f5b',
   blurb: 'Early solid-state pool hall. Clear the rack, sink the eight, spell POCKET. The rack carries over between balls.',
   // 52 cards: drops lead like the real 7-bank; no ramps, no orbits except the left loop; no multiball.
   deck: deck(
@@ -269,7 +269,7 @@ export const TOUR_MACHINES: any[] = [
     // The Special. Completing it resets the modes for another round (tour rule) = racking up again.
     { id: 'wz', n: 'Run the Table', r: ['DT', 'DT', 'SC'], p: 16, needs: ['k4'] }] },
   {
-  key: 'fundyfin', name: 'Fundy Fin', era: 'modern', year: 2024, home: 'yarmouth' /* not on the route yet: Yarmouth/Digby or St. John's, Sam to decide */, col: '#1f6f9e',
+  key: 'fundyfin', name: 'Fundy Fin', era: 'modern', year: 2024, home: 'charlottetown' /* Sam, Dec 23: lives in Charlottetown (World 2) */, col: '#1f6f9e',
   blurb: 'Something big came in with the tide. Chum the water, harpoon barrels to the fin, close the beaches and win three multiballs before the showdown.',
   deck: deck(
     { LO: 5, LR: 5, CR: 5, SP: 4, RR: 5, CB: 5, TY: 5, BT: 4, ST: 5, UF: 4, PB: 1, NU: 2, RL: 1, LZ: 1 },
