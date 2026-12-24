@@ -306,7 +306,50 @@ export const TOUR_MACHINES: any[] = [
     // Powers row
     { id: 'pf', n: 'Gaff Hook 2\u00d7', pw: 'pf', r: ['TY', 'CB'], p: 1 },
     // Final wizard
-    { id: 'wz', n: 'Showdown at Sea', once: 1, r: ['LO', 'LR', 'CR', 'SP', 'RR'], p: 80, needs: ['mb3', 'fw', 'h4'] }] }
+    { id: 'wz', n: 'Showdown at Sea', once: 1, r: ['LO', 'LR', 'CR', 'SP', 'RR'], p: 80, needs: ['mb3', 'fw', 'h4'] }] },
+  // Sable Stampede (Dec 24): the Sable Island bonus stop machine, dot matrix, wizard under 5% (Sam)
+  {
+  key: 'sable', name: 'Sable Stampede', era: 'dmd', year: 1993, home: 'sable' /* the Sable Island bonus stop */, col: '#d9a441',
+  blurb: 'Wild horses, shifting dunes and a lone weather station far out at sea. Follow the herd to start the Stampede, chart the old wrecks the sand gives back, and run Wild and Free.',
+  // 52 cards. Standups (S-A-B-L-E) and the sandbar drop bank lead; the galloping horse toy is the star shot.
+  deck: deck(
+    { ST: 6, DT: 6, TY: 4, SC: 4, SP: 4, PB: 3, TL: 3, LO: 3, RO: 3, LR: 3, RR: 3, BT: 2, CB: 1, NU: 3, RL: 3, LZ: 1 },
+    { PB: 1, LO: 1, RO: 1, SP: 1 }), // seal pops are wild; the beach loops and the wind gauge spinner kick toward the outlanes
+  obj: [
+    // Stampede Multiball: spot a band, follow it, then both ramps start the stampede
+    { id: 'l1', n: 'Spot a Band', r: ['LO', 'TY'], p: 2 },
+    { id: 'l2', n: 'Follow the Band', after: 'l1', r: ['RO', 'TY'], p: 3 },
+    { id: 'mb', n: 'Stampede Multiball', after: 'l2', r: ['LR', 'RR'], p: 5, mb: 1 },
+    { id: 'jp', n: 'Stampede Jackpot', r: ['TY', 'SC'], p: 10, jp: 1 },
+    { id: 'sj', n: 'Super Stampede', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 25 },
+    // Storm Multiball: one chain tile
+    { id: 's1', n: "Nor'easter Rolls In", r: ['SP', 'SP', 'TL'], p: 3 },
+    { id: 's2', n: 'Storm Multiball', after: 's1', r: ['RR', 'SC', 'SP'], p: 6, mb: 1 },
+    // The four island modes (all needed for the wizard, with a multiball)
+    { id: 'm1', n: 'Count the Herd', r: ['BT', 'LR', 'BT'], p: 7 },                 // horse census at the station
+    { id: 'm2', n: 'Shifting Dunes', r: ['DT', 'DT', 'DT', 'ST'], p: 8 },            // the wind knocks the dune (drop bank) down; a standup marks what it uncovered
+    { id: 'm3', n: 'Seal Pup Patrol', r: ['PB', 'PB', 'RO'], p: 6 },                 // tiptoe past the grey seal nursery
+    { id: 'm4', n: 'Fog Bank', fog: 2, r: ['LO', 'SP', 'RO'], p: 8 },                // the last two shots stay hidden until you flip them
+    // Graveyard of the Atlantic: chart the wrecks the sand gives back (a chain of three)
+    { id: 'w1', n: 'Chart a Wreck', r: ['SC', 'ST'], p: 3 },
+    { id: 'w2', n: 'Chart a Second Wreck', after: 'w1', r: ['DT', 'DT', 'DT'], p: 6 },
+    { id: 'w3', n: 'Old Ship\u2019s Bell', after: 'w2', r: ['SC', 'CB', 'TL'], p: 10 },
+    // S-A-B-L-E standups light the extra ball
+    { id: 'sa', n: 'S-A-B', r: ['ST', 'ST', 'ST'], p: 4 },
+    { id: 'el', n: 'L-E lights extra ball', after: 'sa', r: ['ST', 'ST'], p: 3, el: 1 },
+    { id: 'eb', n: 'Collect extra ball', after: 'el', r: ['SC'], p: 3, eb: 1 },
+    // W-I-N-D top lanes: bonus multiplier ladder
+    { id: 'b2', n: 'W-I-N-D 2\u00d7', bx: 1, r: ['TL', 'TL', 'PB'], p: 1 },
+    { id: 'b3', n: 'W-I-N-D 3\u00d7', bx: 3, after: 'b2', r: ['TL', 'SP'], p: 2 },
+    // Wind gauge -> hurry-up
+    { id: 'wg', n: 'Spin the Wind Gauge', rep: 1, lightHu: 'hu', r: ['SP', 'PB'], p: 2 },
+    { id: 'hu', n: 'Gale Warning', rep: 1, hup: { from: 20, drop: 2, flips: 8 }, r: ['LR'], p: 20 },
+    // Repeatables and powers
+    { id: 'fz', n: 'Seal Bumper Frenzy', fz: 1, rep: 1, r: ['PB', 'PB'], p: 1 },
+    { id: 'fw', n: 'Foal Watch', lap: 2, r: ['CB', 'TL'], p: 1 },                    // captive ball: worth more each time
+    { id: 'kb', n: 'Light kickback', pw: 'kb', r: ['LO', 'ST'], p: 1 },
+    // Wizard
+    { id: 'wz', n: 'Wild and Free', r: ['TY', 'LO', 'SC', 'ST'], p: 50, needs: ['mb', 'm4'] }] },
 ];
 
 // Bot personalities: bold = how often they push on at 2 warnings, cap = max flips per ball
