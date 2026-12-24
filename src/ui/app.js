@@ -1422,14 +1422,14 @@ function beatEnd(){const el=$('gobeat');if(el)el.remove();clearInterval(ui.beatS
 function beatStart(){const old=$('gobeat');if(old)old.remove();(ui.beatT||[]).forEach(clearTimeout);ui.beatT=[];
  const quick=SET.speed==='instant',showMatch=S.match&&S.match.mi===S.mi&&!S.daily;
  const el=document.createElement('div');el.id='gobeat';el.className='gob';el.setAttribute('role','status');
- el.innerHTML=`<div class="gobin"><div class="gobs go"><div class="gobt">GAME OVER</div><div class="gobm">${esc(mach().name)}</div></div>${showMatch?`<div class="gobs mt" hidden><div class="gobt sm">MATCH</div><div class="gobn"><b id="gobnum">00</b></div>
+ el.innerHTML=`<div class="gobin"><div class="gobs gobgo"><div class="gobt">GAME OVER</div><div class="gobm">${esc(mach().name)}</div></div>${showMatch?`<div class="gobs gobmt" hidden><div class="gobt sm">MATCH</div><div class="gobn"><b id="gobnum">00</b></div>
   <div class="gobp">${S.players.map((p,i)=>`<div class="gobr" data-i="${i}"><i class="dot" style="background:${p.color}"></i><span>${esc(p.name)}</span><b>${p.bot?'\u2013':S.match.p[i].d+'0'}</b><em></em></div>`).join('')}</div><div class="gobc" id="gobc"></div></div>`:''}<small class="gobskip">tap to skip</small></div>`;
  el.addEventListener('click',()=>beatEnd());document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('in'));
  if(quick){ui.beatT.push(setTimeout(beatEnd,250));return}
  snd('click');
  const t1=1500;
  if(!showMatch){ui.beatT.push(setTimeout(beatEnd,t1));return}
- ui.beatT.push(setTimeout(()=>{const g=el.querySelector('.go'),m=el.querySelector('.mt');if(g)g.hidden=true;if(m)m.hidden=false;let n=0;const num=$('gobnum');
+ ui.beatT.push(setTimeout(()=>{const g=el.querySelector('.gobgo'),m=el.querySelector('.gobmt');if(g)g.hidden=true;if(m)m.hidden=false;let n=0;const num=$('gobnum');
   ui.beatSpin=setInterval(()=>{n=(n+1)%10;if(num)num.textContent=n+'0';},70)},t1));
  ui.beatT.push(setTimeout(()=>{clearInterval(ui.beatSpin);const num=$('gobnum');if(num){num.textContent=S.match.n+'0';num.classList.add('land')}
   const hit=S.players.filter(matchOf);el.querySelectorAll('.gobr').forEach(r=>{const p=S.players[+r.dataset.i];if(matchOf(p)){r.classList.add('hit');r.querySelector('em').textContent='MATCH!'}});

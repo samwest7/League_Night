@@ -307,9 +307,11 @@ function endMachine(){
 // Match (Sam, Dec 23): at the end of every machine one number is drawn (00-90) and each player gets theirs; 1 in 10 per player.
 // Bots never match. Drawn from the game's own match seed plus the machine number, so every phone agrees and the server's copy is the record.
 // It uses a hash, not rnd(), so shuffles and the daily replay stay exactly as they were.
+// FNV alone leaves the low bits tied to the last characters, so the draw is mixed (murmur3's finaliser) before taking a digit
+function mix32(h:number){h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return h|0}
 function drawMatch(){
  const base=S.mseed!=null?S.mseed:seedOf(S.players.map(p=>p.name).join('|')+':'+(S.order||[]).join(','));
- const h=(k:string)=>(seedOf(base+':'+S.mi+':'+k)>>>0)%10;
+ const h=(k:string)=>(mix32(seedOf(base+':'+S.mi+':'+k))>>>0)%10;
  const n=h('m');
  S.match={mi:S.mi,n,p:S.players.map((p,i)=>{const d=h('p'+i);const hit=!p.bot&&!p.left&&d===n;if(hit)p.matches=(p.matches||0)+1;return{d,hit}})}}
 
