@@ -73,7 +73,7 @@ body.lk-em .tile{background:var(--cream);color:var(--ink);border:2px solid var(-
 body.lk-em .tile .t,body.lk-em .tile b.t,body.lk-em .tile .nm{font:600 14px/16px Jost,sans-serif;letter-spacing:-.2px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 body.lk-em .tile .k{min-height:14px;font:600 11px/14px Jost,sans-serif}
 body.lk-em .tile.ready{background:var(--gold)}
-body.lk-em .tile.next{box-shadow:0 0 0 3px var(--gold)}
+body.lk-em .tile.next{box-shadow:none;background:#e3d8c2;border-color:rgba(29,35,64,.45)}body.lk-em .tile.next .sl.emcube{opacity:.8} /* v0.57: locked objectives: no gold ring (it read as collectable), a darker paper, shots still readable */
 /* a locked wizard can't be collected yet: no gold ring (v0.57, Sam). Only ready tiles glow. */
 body.lk-em .tile.next.wzt{box-shadow:none}
 body.lk-em .tile.locked,body.lk-em .tile.lk{background:var(--locked)}
