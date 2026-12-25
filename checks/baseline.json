@@ -36,135 +36,135 @@
  },
  "Citadel Noon Gun": {
   "era": "dmd",
-  "avg": 893250,
-  "wizardPct": 1.5,
-  "multiballsPerGame": 0.54,
+  "avg": 923246,
+  "wizardPct": 1.7,
+  "multiballsPerGame": 0.57,
   "stuck": 0
  },
  "Schooner Race": {
   "era": "modern",
-  "avg": 794171,
+  "avg": 797604,
   "wizardPct": 0,
-  "multiballsPerGame": 0.33,
+  "multiballsPerGame": 0.31,
   "stuck": 0
  },
  "Hub City Rail": {
   "era": "em",
-  "avg": 777896,
-  "wizardPct": 7.8,
+  "avg": 779108,
+  "wizardPct": 7.5,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Magnetic Hill": {
   "era": "dmd",
-  "avg": 826829,
+  "avg": 832788,
   "wizardPct": 1.2,
-  "multiballsPerGame": 0.41,
+  "multiballsPerGame": 0.39,
   "stuck": 0
  },
  "Rocket Speedway": {
   "era": "modern",
-  "avg": 832338,
+  "avg": 823421,
   "wizardPct": 0,
-  "multiballsPerGame": 0.54,
+  "multiballsPerGame": 0.53,
   "stuck": 0
  },
  "Uptown Steps": {
   "era": "em",
-  "avg": 762608,
-  "wizardPct": 10.5,
+  "avg": 767417,
+  "wizardPct": 8.8,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Fog City": {
   "era": "dmd",
-  "avg": 810800,
-  "wizardPct": 1.8,
-  "multiballsPerGame": 0.34,
+  "avg": 824858,
+  "wizardPct": 2.5,
+  "multiballsPerGame": 0.39,
   "stuck": 0
  },
  "Container Port": {
   "era": "modern",
-  "avg": 932896,
+  "avg": 910929,
   "wizardPct": 0,
-  "multiballsPerGame": 0.6,
+  "multiballsPerGame": 0.69,
   "stuck": 0
  },
  "Covered Bridge": {
   "era": "em",
-  "avg": 772146,
-  "wizardPct": 10,
+  "avg": 768979,
+  "wizardPct": 10.5,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Garrison Guard": {
   "era": "ss",
-  "avg": 695767,
+  "avg": 695900,
   "wizardPct": 0,
-  "multiballsPerGame": 0.14,
+  "multiballsPerGame": 0.12,
   "stuck": 0
  },
  "Fiddlehead Frenzy": {
   "era": "modern",
-  "avg": 949358,
+  "avg": 969817,
   "wizardPct": 0.2,
-  "multiballsPerGame": 0.43,
+  "multiballsPerGame": 0.41,
   "stuck": 0
  },
  "Blues on the River": {
   "era": "dmd",
-  "avg": 770275,
-  "wizardPct": 2,
-  "multiballsPerGame": 0.37,
+  "avg": 774733,
+  "wizardPct": 2.2,
+  "multiballsPerGame": 0.36,
   "stuck": 0
  },
  "Chalk It Up": {
   "era": "ss",
-  "avg": 646713,
-  "wizardPct": 2.2,
+  "avg": 642388,
+  "wizardPct": 2,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Fundy Fin": {
   "era": "modern",
-  "avg": 909258,
+  "avg": 931888,
   "wizardPct": 0,
-  "multiballsPerGame": 0.66,
+  "multiballsPerGame": 0.72,
   "stuck": 0
  },
  "Sable Stampede": {
   "era": "dmd",
-  "avg": 742092,
-  "wizardPct": 1.2,
-  "multiballsPerGame": 0.37,
+  "avg": 725804,
+  "wizardPct": 1.8,
+  "multiballsPerGame": 0.35,
   "stuck": 0
  },
  "Haunted Lighthouse II": {
   "era": "classic",
-  "avg": 625967,
-  "wizardPct": 0.5,
-  "multiballsPerGame": 0.4,
+  "avg": 632025,
+  "wizardPct": 1.7,
+  "multiballsPerGame": 0.37,
   "stuck": 0
  },
  "Kraken Cruise II": {
   "era": "classic",
-  "avg": 802933,
-  "wizardPct": 1.8,
-  "multiballsPerGame": 0.59,
+  "avg": 807008,
+  "wizardPct": 1.3,
+  "multiballsPerGame": 0.61,
   "stuck": 0
  },
  "Disco Inferno II": {
   "era": "classic",
-  "avg": 744775,
-  "wizardPct": 1.7,
-  "multiballsPerGame": 0.41,
+  "avg": 728300,
+  "wizardPct": 1.3,
+  "multiballsPerGame": 0.4,
   "stuck": 0
  },
  "Space Cowboy II": {
   "era": "classic",
-  "avg": 672333,
+  "avg": 675567,
   "wizardPct": 2.3,
-  "multiballsPerGame": 0.42,
+  "multiballsPerGame": 0.4,
   "stuck": 0
  }
 }

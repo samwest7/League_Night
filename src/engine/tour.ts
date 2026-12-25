@@ -49,7 +49,9 @@ export const TOUR_MACHINES: any[] = [
       { id: 'el', n: 'Light extra ball', r: ['ST', 'BT'], p: 2, el: 1 },
       { id: 'eb', n: 'Collect extra ball', r: ['SC', 'RO', 'ST'], p: 3, eb: 1, after: 'el' },
       { id: 'r1', n: 'Sentry Rounds', rep: 1, r: ['TL', 'PB', 'RO'], p: 2 },
-      { id: 'wz', n: "Twelve O'Clock", r: ['BT', 'LO', 'RO', 'SC'], p: 50, needs: ['fz', 'm2', 'm3', 'mb'] }] },
+      { id: 'wz', n: "Twelve O'Clock", r: ['BT', 'LO', 'RO', 'SC'], p: 13, needs: ['fz', 'm2', 'm3', 'mb'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 13 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['BT', 'SC', 'LR'], p: 104 }] },
   { key: 'schooner', name: 'Schooner Race', era: 'modern', year: 2019, city: 'hfx', col: '#3fa7ff',
     blurb: 'Modern racing-schooner game. Two multiballs, five races to win, and a wizard mode almost nobody sees.',
     deck: deck({ LO: 4, RO: 4, LR: 5, RR: 5, SC: 6, SP: 5, MG: 5, UF: 5, PB: 4, DT: 2, NU: 4, RL: 2, LZ: 1 }, { PB: 2, SP: 1, LO: 1, RO: 1, MG: 1 }),
@@ -79,7 +81,9 @@ export const TOUR_MACHINES: any[] = [
       { id: 'k2', n: 'Full Spinnaker', after: 'k1', r: ['MG', 'RR'], p: 8 },
       { id: 'hu', n: 'Rogue Wave', rep: 1, hup: { from: 25, drop: 3, flips: 6 }, r: ['SC'], p: 25 },
       { id: 'r1', n: 'Harbour Traffic', rep: 1, r: ['LO', 'SP', 'PB'], p: 2, lightHu: 'hu' },
-      { id: 'wz', n: 'Fastest Fleet', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'SC'], p: 80, needs: ['sj', 'sj2', 't2', 'v2', 's2', 'h2', 'k2'] }] },
+      { id: 'wz', n: 'Fastest Fleet', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'SC'], p: 20, needs: ['sj', 'sj2', 't2', 'v2', 's2', 'h2', 'k2'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 20 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['SC', 'LR', 'RR'], p: 160 }] },
   // ------------------------------------------------------------------ Moncton
   { key: 'rail', name: 'Hub City Rail', era: 'em', year: 1972, city: 'mct', bmax: 12, col: '#e0a64a',
     blurb: 'Railway-yard EM from 1972. Run the old line from Moncton to Halifax station by station, couple the cars for an extra ball, and the Express Line Special.',
@@ -121,10 +125,12 @@ export const TOUR_MACHINES: any[] = [
       { id: 'fz', n: 'Gift Shop Frenzy', fz: 1, rep: 1, r: ['PB', 'PB'], p: 1 },
       { id: 'el', n: 'Light extra ball', el: 1, r: ['CB', 'CB'], p: 2 },
       { id: 'eb', n: 'Collect extra ball', after: 'el', eb: 1, r: ['SC', 'MG'], p: 3 },
-      { id: 'wz', n: 'Anti-Gravity', r: ['MG', 'LR', 'RR'], p: 55, needs: ['mb', 'm1', 'm2', 'm3'] }
+      { id: 'wz', n: 'Anti-Gravity', r: ['MG', 'LR', 'RR'], p: 14, needs: ['mb', 'm1', 'm2', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 14 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['MG', 'LR', 'RR'], p: 112 }
     ] },
   { key: 'speedway', name: 'Rocket Speedway', era: 'modern', year: 2021, city: 'mct', col: '#ff7a1a',
-    blurb: 'Modern stock-car game. Qualify for Green Flag Multiball, restart under caution, beat the pit clock, and win the photo finish.',
+    blurb: 'Modern stock-car game. Qualify for Green Flag Multiball, bring out the pace car under caution, beat the pit clock, and win the photo finish.',
     deck: deck({ LO: 5, RO: 6, LR: 5, RR: 5, UF: 5, SP: 4, TY: 6, DT: 4, PB: 4, NU: 5, RL: 2, LZ: 1 }, { PB: 2, LO: 1, RO: 1, SP: 1, TY: 1 }),
     obj: [
       { id: 'lp', n: 'Lap', lap: 2, r: ['LO', 'RO'], p: 4 },                            // orbits = laps, worth more each time
@@ -134,8 +140,8 @@ export const TOUR_MACHINES: any[] = [
       { id: 'jp', n: 'Draft Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['UF', 'TY', 'LO'], p: 60 },
       { id: 'c1', n: 'Caution Flag', r: ['DT', 'DT', 'TY'], p: 4 },
-      { id: 'mb2', n: 'Restart Multiball', after: 'c1', mb: 1, r: ['UF', 'TY', 'RR'], p: 6 },
-      { id: 'jp2', n: 'Restart Jackpot', jpOf: 'mb2', jp: 1, r: ['UF', 'LR'], p: 14 },
+      { id: 'mb2', n: 'Pace Car Multiball', sn: 'Pace', after: 'c1', mb: 1, r: ['UF', 'TY', 'RR'], p: 6 },
+      { id: 'jp2', n: 'Pace Car Jackpot', jpOf: 'mb2', jp: 1, r: ['UF', 'LR'], p: 14 },
       { id: 'ps', n: 'Pit Stop', video: 'pitstop', r: ['TY', 'UF'], p: 6 },
       { id: 'b2', n: 'Burnout 2\u00d7', bx: 1, skill: 1, r: ['SP', 'SP', 'PB'], p: 5 },
       { id: 'b3', n: 'Nitro 3\u00d7', bx: 3, after: 'b2', r: ['SP', 'PB', 'TY'], p: 4 },
@@ -147,7 +153,9 @@ export const TOUR_MACHINES: any[] = [
       { id: 'pf', n: '2\u00d7 Playfield', pw: 'pf', r: ['TY', 'DT'], p: 1 },
       { id: 'el', n: 'Lead a Lap', el: 1, r: ['LO', 'RO', 'LO'], p: 3 },
       { id: 'eb', n: 'Collect extra ball', after: 'el', eb: 1, r: ['TY'], p: 3 },
-      { id: 'wz', n: 'Checkered Flag', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'TY'], p: 80, needs: ['mb2', 'ps', 'rc', 'b3'] }
+      { id: 'wz', n: 'Checkered Flag', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'TY'], p: 20, needs: ['mb2', 'ps', 'rc', 'b3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 20 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 160 }
     ] },
   // ------------------------------------------------------------------ Saint John
   { key: 'steps', name: 'Uptown Steps', era: 'em', year: 1966, city: 'sj', bmax: 12, col: '#d9534f',
@@ -188,7 +196,9 @@ export const TOUR_MACHINES: any[] = [
       { id: 'r1', n: 'Buoy Bell', rep: 1, r: ['PB', 'SP', 'DT'], p: 2 },
       { id: 'el', n: 'Light extra ball', el: 1, r: ['CB', 'DT'], p: 2 },
       { id: 'eb', n: 'Collect extra ball', after: 'el', eb: 1, r: ['SC', 'LO'], p: 3 },
-      { id: 'wz', n: 'Clear Skies', r: ['LO', 'RR', 'RO'], p: 55, needs: ['mb', 'm1', 'm2', 'm3'] }
+      { id: 'wz', n: 'Clear Skies', r: ['LO', 'RR', 'RO'], p: 14, needs: ['mb', 'm1', 'm2', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 14 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['CB', 'LR', 'RR'], p: 112 }
     ] },
   { key: 'port', name: 'Container Port', era: 'modern', year: 2018, city: 'sj', col: '#2ec4b6',
     blurb: 'Modern cargo game. Stack three containers for multiball, signal the pilot to berth the ship, and run the crane in the video mode. Payday collects your bonus and keeps it.',
@@ -209,7 +219,9 @@ export const TOUR_MACHINES: any[] = [
       { id: 'eb', n: 'Collect extra ball', after: 'el', eb: 1, r: ['SC', 'RO', 'TY'], p: 3 },
       { id: 'pd', n: 'Payday', rep: 1, collect: 2, r: ['RO', 'TY', 'SC'], p: 2 },          // the dock crew's payday collects the bonus and keeps it
       { id: 'r1', n: 'Forklift', rep: 1, r: ['PB', 'DT', 'LO'], p: 2 },
-      { id: 'wz', n: 'Full Manifest', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'TY'], p: 60, needs: ['mb', 'sj', 'b3'] }
+      { id: 'wz', n: 'Full Manifest', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'TY'], p: 15, needs: ['mb', 'sj', 'b3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 15 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 120 }
     ] },
   // ------------------------------------------------------------------ Fredericton (Flippins)
   { key: 'bridge', name: 'Covered Bridge', era: 'em', year: 1964, city: 'fct', bmax: 15, col: '#c98a4b',
@@ -264,7 +276,9 @@ export const TOUR_MACHINES: any[] = [
       { id: 'my', n: 'Mystery', pw: 'my', r: ['SC', 'PB'], p: 1 },
       { id: 'r1', n: 'Riverside Trail', rep: 1, r: ['SP', 'DT', 'PB'], p: 2 },
       { id: 'r2', n: 'Canoe Launch', rep: 1, r: ['UF', 'TY', 'SC'], p: 2 },
-      { id: 'wz', n: 'Fiddlehead Feast', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'UF'], p: 60, needs: ['m1', 'b3', 'mb', 'm3'] }
+      { id: 'wz', n: 'Fiddlehead Feast', once: 1, r: ['LO', 'LR', 'RR', 'RO', 'UF'], p: 15, needs: ['m1', 'b3', 'mb', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 15 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['UF', 'LR', 'RR'], p: 120 }
     ] },
   { key: 'blues', name: 'Blues on the River', era: 'dmd', year: 1994, city: 'fct', col: '#4f7dff',
     blurb: '90s dot-matrix music game. Tune up for the Jam Session, soundcheck to light the last-call encore, and play three sets to headline.',
@@ -289,7 +303,9 @@ export const TOUR_MACHINES: any[] = [
       { id: 'eb', n: 'Collect extra ball', after: 'el', eb: 1, r: ['CB', 'LR', 'DT'], p: 3 },
       { id: 'r1', n: 'Encore', rep: 1, r: ['SP', 'PB', 'DT'], p: 2 },
       { id: 'r2', n: 'Tip Jar', rep: 1, collect: 1, r: ['CB', 'SC', 'RO'], p: 2 },         // the band collects the bonus (it empties)
-      { id: 'wz', n: 'Headliner Set', r: ['LO', 'LR', 'RR', 'RO', 'SC'], p: 55, needs: ['mb', 'm1', 'm2', 'm3'] }
+      { id: 'wz', n: 'Headliner Set', r: ['LO', 'LR', 'RR', 'RO', 'SC'], p: 14, needs: ['mb', 'm1', 'm2', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 14 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['SC', 'LR', 'RR'], p: 112 }
     ] },
   // Built from the real-machine study (parody names, original wording). Playable from Machines on the beta; no city yet.
   {
@@ -358,7 +374,9 @@ export const TOUR_MACHINES: any[] = [
     // Powers row
     { id: 'pf', n: 'Gaff Hook 2\u00d7', pw: 'pf', r: ['TY', 'CB'], p: 1 },
     // Final wizard
-    { id: 'wz', n: 'Showdown at Sea', once: 1, r: ['LO', 'LR', 'CR', 'SP', 'RR'], p: 80, needs: ['mb3', 'fw', 'h4'] }] },
+    { id: 'wz', n: 'Showdown at Sea', once: 1, r: ['LO', 'LR', 'CR', 'SP', 'RR'], p: 20, needs: ['mb3', 'fw', 'h4'] },
+    { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'CR'], p: 20 },
+    { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 160 }] },
   // Sable Stampede (Dec 24): the Sable Island bonus stop machine, dot matrix, wizard under 5% (Sam)
   {
   key: 'sable', name: 'Sable Stampede', era: 'dmd', year: 1993, home: 'sable' /* the Sable Island bonus stop */, col: '#d9a441',
@@ -401,7 +419,9 @@ export const TOUR_MACHINES: any[] = [
     { id: 'fw', n: 'Foal Watch', lap: 2, r: ['CB', 'TL'], p: 1 },                    // captive ball: worth more each time
     { id: 'kb', n: 'Light kickback', pw: 'kb', r: ['LO', 'ST'], p: 1 },
     // Wizard
-    { id: 'wz', n: 'Wild and Free', r: ['TY', 'LO', 'SC', 'ST'], p: 50, needs: ['mb', 'm4'] }] },
+    { id: 'wz', n: 'Wild and Free', r: ['TY', 'LO', 'SC', 'ST'], p: 13, needs: ['mb', 'm4'] },
+    { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 13 },
+    { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 104 }] },
 ];
 
 // Bot personalities: bold = how often they push on at 2 warnings, cap = max flips per ball

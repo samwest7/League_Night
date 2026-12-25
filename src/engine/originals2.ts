@@ -34,7 +34,9 @@ export const ED2: any[] = [
       { id: 'my', n: 'Mystery', pw: 'my', r: ['SC', 'PB'], p: 1 },
       { id: 'kb', n: 'Light kickback', pw: 'kb', r: ['LO', 'DT'], p: 1 },
       // Wizard: every mode, a super jackpot and a keeper rescue
-      { id: 'wz', n: 'Beacon of Doom', r: ['LO', 'LR', 'RR'], p: 50, needs: ['mb', 'm1', 'm2', 'm3'] }],
+      { id: 'wz', n: 'Beacon of Doom', r: ['LO', 'LR', 'RR'], p: 13, needs: ['mb', 'm1', 'm2', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 13 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['SC', 'LR', 'RR'], p: 104 }],
   },
   {
     key: 'kraken2', name: 'Kraken Cruise', board: 'Kraken Cruise II', ed: 2, deck,
@@ -62,7 +64,9 @@ export const ED2: any[] = [
       { id: 'eb', n: 'Collect extra ball', eb: 1, after: 'el', r: ['SC', 'RR'], p: 3 },
       { id: 'my', n: 'Mystery', pw: 'my', r: ['SC', 'CB'], p: 1 },
       { id: 'pf', n: '2\u00d7 Playfield', pw: 'pf', r: ['RR', 'LO', 'SP'], p: 2 },
-      { id: 'wz', n: "Davy Jones' Locker", r: ['CB', 'SC', 'LR'], p: 50, needs: ['mb', 'm1', 'm2', 'm3'] }],
+      { id: 'wz', n: "Davy Jones' Locker", r: ['CB', 'SC', 'LR'], p: 13, needs: ['mb', 'm1', 'm2', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 13 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['SC', 'LR', 'RR'], p: 104 }],
   },
   {
     key: 'disco2', name: 'Disco Inferno', board: 'Disco Inferno II', ed: 2, deck,
@@ -90,7 +94,9 @@ export const ED2: any[] = [
       { id: 'eb', n: 'Collect extra ball', eb: 1, after: 'el', r: ['SC', 'LR'], p: 3 },
       { id: 'my', n: 'Mystery', pw: 'my', r: ['SC', 'SP'], p: 1 },
       { id: 'pf', n: '2\u00d7 Playfield', pw: 'pf', r: ['LR', 'PB', 'RO'], p: 2 },
-      { id: 'wz', n: 'Saturday Night', r: ['SP', 'LO', 'SC'], p: 50, needs: ['mb', 'm1', 'm2', 'm3'] }],
+      { id: 'wz', n: 'Saturday Night', r: ['SP', 'LO', 'SC'], p: 13, needs: ['mb', 'm1', 'm2', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 13 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['SC', 'LR', 'RR'], p: 104 }],
   },
   {
     key: 'cowboy2', name: 'Space Cowboy', board: 'Space Cowboy II', ed: 2, deck,
@@ -118,6 +124,8 @@ export const ED2: any[] = [
       { id: 'eb', n: 'Collect extra ball', eb: 1, after: 'el', r: ['SC', 'RO'], p: 3 },
       { id: 'my', n: 'Mystery', pw: 'my', r: ['SC', 'DT'], p: 1 },
       { id: 'kb', n: 'Light kickback', pw: 'kb', r: ['RO', 'DT'], p: 1 },
-      { id: 'wz', n: 'Final Frontier', r: ['LO', 'RR', 'SC'], p: 50, needs: ['mb', 'm1', 'm2', 'm3'] }],
+      { id: 'wz', n: 'Final Frontier', r: ['LO', 'RR', 'SC'], p: 13, needs: ['mb', 'm1', 'm2', 'm3'] },
+      { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'RO'], p: 13 },
+      { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['SC', 'LR', 'RR'], p: 104 }],
   },
 ];

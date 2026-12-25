@@ -1714,7 +1714,7 @@ const J_LIST = {
     const pg = await J.player();
     const COUNT = () => { const d = document.createElement('div'); d.innerHTML = window.__ln.objHtml(); const c = {};
       d.querySelectorAll('[data-sid]').forEach((e) => { c[e.dataset.sid] = (c[e.dataset.sid] || 0) + 1; });
-      d.querySelectorAll('.tile:not(.chain)[data-id], .tile[data-pid]').forEach((e) => { const k = e.dataset.id || e.dataset.pid; c[k] = (c[k] || 0) + 1; });
+      d.querySelectorAll('.tile:not(.chain)[data-id], .tile[data-pid]').forEach((e) => { const k = e.dataset.id || e.dataset.pid; c[k] = (c[k] || 0) + 1; for (const x of (e.dataset.inc || '').split(',').filter(Boolean)) c[x] = (c[x] || 0) + 1; });
       return window.__ln.S.cm.obj.filter((o) => c[o.id] !== 1).map((o) => `${o.id}\u00d7${c[o.id] || 0}`); };
     const bad = [];
     for (const w of ['classic', 'ed2', 'tour']) {
@@ -1729,7 +1729,11 @@ const J_LIST = {
           let o = mb; const chain = []; while (o) { chain.unshift(o); o = o.after && m.obj.find((x) => x.id === o.after); } chain.forEach((x) => { p.done[x.id] = 1; });
           p.mbLeft = 1; S.mbOn = { [mb.id]: 1 }; S.mbId = mb.id; S.jpN = { [mb.id]: 2 }; S.sjN = { [mb.id]: 0 }; L.render(); return new Function('return (' + C + ')()')(); }, COUNT.toString());
         const post = await pg.evaluate((C) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot); if (!p.mbLeft) return null; L.resetMbRows(); p.mbLeft = 0; S.mbOn = {}; L.render(); return new Function('return (' + C + ')()')(); }, COUNT.toString());
-        for (const [st, r] of [['fresh', fresh], ['mid-multiball', mid], ['after multiball', post]]) if (r && r.length) bad.push(`${name} (${st}): ${r.join(', ')}`);
+        // the wizard multiball running (machines whose wizard has jackpots)
+        const wzr = await pg.evaluate((C) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot); const w = S.cm.obj.find((o) => o.needs && !o.mini && S.cm.obj.some((x) => x.jp && x.jpOf === o.id)); if (!w) return null;
+          p.done[w.id] = 1; p.mbLeft = 1; S.mbOn = { [w.id]: 1 }; S.jpN = { [w.id]: 1 }; S.sjN = { [w.id]: 0 }; L.render(); const r = new Function('return (' + C + ')()')(); const top = document.querySelector('#objs > .tile'); if (!top || !top.classList.contains('wzrow')) r.push('wizard row not at the top'); return r; }, COUNT.toString());
+        if (wzr) { await pg.evaluate(() => { document.getElementById('machine').scrollTop = 0; }); await pg.waitForTimeout(100); if (i === 0 || name === 'Rocket Speedway') await J.shot(pg, `Wizard running: ${name}`); }
+        for (const [st, r] of [['fresh', fresh], ['mid-multiball', mid], ['after multiball', post], ['wizard running', wzr]]) if (r && r.length) bad.push(`${name} (${st}): ${r.join(', ')}`);
       }
     }
     if (bad.length) throw new Error('objectives not shown exactly once: ' + bad.join(' | '));
@@ -1743,21 +1747,24 @@ const J_LIST = {
     await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cur = S.players.findIndex((p) => !p.bot); S.takes = 0; S.flips = 1; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; });
     await pg.waitForTimeout(300);
     const rows = await pg.evaluate(() => [...document.querySelectorAll('#objs .tile.chain')].filter((t) => /MULTIBALL/.test(t.querySelector('.chl').textContent)).map((t) => [t.querySelector('.chl small') ? t.querySelector('.chl small').textContent : '', [...t.querySelectorAll('.chm')].map((m) => m.querySelector('.chn').textContent.replace('\u2713 ', ''))]));
-    if (JSON.stringify(rows) !== JSON.stringify([['Green', ['Qualify', 'Pole Position', 'Green Flag Multiball', 'Draft Jackpot', 'Super Jackpot']], ['Restart', ['Caution Flag', 'Restart Multiball', 'Restart Jackpot']]])) throw new Error('Rocket Speedway multiball rows are wrong: ' + JSON.stringify(rows));
-    await J.shot(pg, 'Speedway: one Green row, one Restart row');
-    const green = () => pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain'); return { cls: t.className, steps: [...t.querySelectorAll('.chm')].map((m) => [m.dataset.sid, m.classList.contains('done') ? 'done' : m.classList.contains('cur') ? 'cur' : 'next', m.classList.contains('rdy') ? 1 : 0, (m.querySelector('.cht') || {}).textContent || '']), n: document.querySelectorAll('#objs .tile.chain').length }; });
+    if (JSON.stringify(rows) !== JSON.stringify([['Green', ['Qualify', 'Pole Position', 'Green Flag', 'Draft Jackpot', 'Super Jackpot']], ['Pace', ['Caution Flag', 'Pace Car', 'Pace Car Jackpot']]])) throw new Error('Rocket Speedway multiball rows are wrong: ' + JSON.stringify(rows));
+    await J.shot(pg, 'Speedway: one Green row, one Pace Car row');
+    const green = () => pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain'); return { cls: t.className, steps: [...t.querySelectorAll('.chm')].map((m) => [m.dataset.sid, m.classList.contains('done') ? 'done' : m.classList.contains('cur') ? 'cur' : 'next', m.classList.contains('rdy') ? 1 : 0, ((m.querySelector('.cht') || {}).textContent || '') + '|' + ((m.querySelector('.jpc') || {}).textContent || ''), m.querySelector('.jpc.ok') ? 1 : 0]), n: document.querySelectorAll('#objs .tile.chain').length }; });
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.done.q1 = 1; p.done.q2 = 1; p.hand = ['LR', 'RR']; L.act('obj', 'mb'); });
     await pg.waitForTimeout(1800);
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LR', 'RR', 'SP']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; });
     await pg.waitForTimeout(300);
     let g = await green();
-    if (g.steps.slice(0, 3).some((x) => x[1] !== 'done') || g.steps[3][1] !== 'cur' || !/\u00d71/.test(g.steps[3][3]) || g.steps[4][1] !== 'next') throw new Error('during the multiball the Green row should keep its steps done with the jackpot current (x1): ' + JSON.stringify(g));
-    await J.shot(pg, 'Speedway: multiball live, Draft Jackpot x1 in the same row');
-    for (let k = 0; k < 2; k++) { await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LR', 'RR']; L.render(); }); await pg.waitForTimeout(150); await tap(pg, '#objs .tile.chain.ready'); await pg.waitForTimeout(1700); }
+    if (g.steps.slice(0, 3).some((x) => x[1] !== 'done') || g.steps[3][1] !== 'cur' || g.steps[3][3] !== '|' || g.steps[4][1] !== 'next' || g.steps[4][3] !== '|') throw new Error('during the multiball the Green row should keep its steps done with the jackpot current and no tags: ' + JSON.stringify(g));
+    await J.shot(pg, 'Speedway: multiball live, Draft Jackpot in the same row');
+    for (let k = 0; k < 2; k++) { await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LR', 'RR']; L.render(); }); await pg.waitForTimeout(150); await tap(pg, '#objs .tile.chain.ready'); await pg.waitForTimeout(1700);
+      if (!k) { await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LR', 'RR', 'SP']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; const c = document.querySelector('#objs .chs'), m = c.querySelector('.chm[data-sid=jp]'); c.scrollLeft = m.offsetLeft - c.offsetLeft - 22; }); await pg.waitForTimeout(300);
+        g = await green(); if (g.steps[3][3] !== '|\u00d72' || g.steps[4][3] !== '|1/2 JPs' || g.steps[4][4]) throw new Error('after one jackpot: x2 on the jackpot, 1/2 JPs on the super: ' + JSON.stringify(g));
+        await J.shot(pg, 'Speedway: Draft Jackpot x2, Super 1/2 JPs'); } }
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LR', 'RR', 'UF', 'TY', 'LO']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; });
     await pg.waitForTimeout(400);
     g = await green();
-    if (!/pick/.test(g.cls) || g.steps[3][2] !== 1 || g.steps[4][2] !== 1 || !/\u00d73/.test(g.steps[3][3]) || !/SUPER LIT/.test(g.steps[4][3])) throw new Error('jackpot x3 and the super should both be lit in the row: ' + JSON.stringify(g));
+    if (!/pick/.test(g.cls) || g.steps[3][2] !== 1 || g.steps[4][2] !== 1 || g.steps[3][3] !== '|\u00d73' || g.steps[4][3] !== '|2/2 JPs' || !g.steps[4][4]) throw new Error('jackpot x3 and the super should both be lit in the row: ' + JSON.stringify(g));
     await J.shot(pg, 'Speedway: jackpot x3 and super both lit, tap a step card');
     const ms0 = await pg.evaluate(() => window.__ln.S.players[window.__ln.S.cur].ms);
     await pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain.pick'); t.querySelector('.chlw').click(); });
@@ -1781,8 +1788,20 @@ const J_LIST = {
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['UF', 'LR']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; });
     await pg.waitForTimeout(300);
     const rs = await pg.evaluate(() => { const t = [...document.querySelectorAll('#objs .tile.chain')][1]; return { ready: t.classList.contains('ready'), id: t.dataset.id, txt: t.textContent }; });
-    if (!rs.ready || rs.id !== 'jp2') throw new Error('the Restart row should light its own jackpot: ' + JSON.stringify(rs));
-    await J.shot(pg, 'Speedway: Restart multiball with its own jackpot');
+    if (!rs.ready || rs.id !== 'jp2') throw new Error('the Pace Car row should light its own jackpot: ' + JSON.stringify(rs));
+    await J.shot(pg, 'Speedway: Pace Car multiball with its own jackpot');
+    // the wizard is a multiball: once started it's a full-width row at the top with its jackpot and super
+    await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.ever = Object.assign(p.ever || {}, { mb2: 1, b3: 1 }); p.done.ps = 1; p.done.rc = 1; p.hand = ['LO', 'LR', 'RR', 'RO', 'TY']; L.render(); });
+    await pg.waitForTimeout(200);
+    const wt = await pg.evaluate(() => { const t = document.querySelector('#objs [data-id=wz]'); return t ? { inc: t.dataset.inc, txt: t.textContent } : null; });
+    if (!wt || wt.inc !== 'wj,ws' || !/Wizard multiball/i.test(wt.txt)) throw new Error('the ready wizard tile should say Wizard multiball and stand for its jackpots: ' + JSON.stringify(wt));
+    await pg.evaluate(() => { window.__ln.act('obj', 'wz'); }); await pg.waitForTimeout(1900);
+    await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LO', 'RO']; L.ui.modal = null; L.showModal(); L.render(); }); await pg.waitForTimeout(150);
+    await tap(pg, '#objs .tile.chain.wzrow.ready'); await pg.waitForTimeout(1800);
+    await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LO', 'RO', 'TY']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; const c = document.querySelector('#objs .wzrow .chs'), m = c.querySelector('.chm[data-sid=wj]'); c.scrollLeft = m.offsetLeft - c.offsetLeft - 22; }); await pg.waitForTimeout(300);
+    const wr = await pg.evaluate(() => { const t = document.querySelector('#objs > .tile'); return { wz: t.classList.contains('wzrow'), head: t.querySelector('.chl').textContent, steps: [...t.querySelectorAll('.chm')].map((m) => m.dataset.sid + ':' + (m.classList.contains('done') ? 'done' : m.classList.contains('cur') ? 'cur' : 'next') + ':' + ((m.querySelector('.jpc') || {}).textContent || '')) }; });
+    if (!wr.wz || !/WIZARD/i.test(wr.head) || JSON.stringify(wr.steps) !== JSON.stringify(['wz:done:', 'wj:cur:\u00d72', 'ws:next:1/2 JPs'])) throw new Error('the running wizard should be the top row: start done, Wizard Jackpot x2, Wizard Super 1/2 JPs: ' + JSON.stringify(wr));
+    await J.shot(pg, 'Speedway: wizard multiball running at the top');
     // bank chooser: two different sets of 3 could pay for Qualify (one Toy)
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['PB', 'PB', 'PB', 'DT', 'DT', 'DT']; S.lane = []; S.laneV = []; L.render(); });
     await pg.waitForTimeout(200);

@@ -537,3 +537,21 @@ body.lk-em #players .bslim{background:var(--ink);border:3px solid var(--chrome)}
 #players .eba.earned{background:#ffb03b;border-color:#ffd27a;color:#1a0b08;box-shadow:0 0 7px rgba(255,170,60,.9)}
 #players .eba.used{color:#8a776b;border-color:#4a3a32;text-decoration:line-through;text-decoration-thickness:1.5px}
 #players .bslim .sp .eba{margin-left:2px}
+
+/* v0.58 (Sam, mock 1b): tags sit on the shots line at the bottom-right of a tile; they wrap under the shots, right-aligned, when they don't fit */
+body.lk-em .tile.ftl>.t{min-height:22px;line-height:22px;padding-right:64px}
+body.lk-em .tile.ftl .ft{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:3px 4px;margin-top:auto}
+body.lk-em .tile.ftl .ft>.k{flex:1 0 0;min-width:min-content;padding:0;min-height:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:2px 3px;line-height:1;white-space:nowrap;max-width:100%;overflow:visible}
+body.lk-em .tile.ftl .ft>.k .tb{margin:0}
+body.lk-em .tile.ftl .ft>.k:empty{display:none}
+/* v0.58 (mocks 2b/3): step cards put the points top-right beside the name, so the cards are narrower; small chips on jackpot steps */
+body.lk-em .chm{min-width:0}
+body.lk-em .chm .chh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+body.lk-em .chm .chh .chn{max-width:118px}
+body.lk-em .chm .chh .chp{margin-left:auto;font-size:12.5px}
+body.lk-em .chm .chf{justify-content:flex-start;gap:4px}
+body.lk-em .chm .cht{margin-left:auto}
+body.lk-em .chm .jpc{margin-left:auto;align-self:flex-end;margin-bottom:2px;font:700 9px/1 Jost,sans-serif;letter-spacing:.2px;color:#fff6e0;background:#6b5244;border-radius:4px;padding:2px 4px 1px;white-space:nowrap}
+body.lk-em .chm .cht+.jpc{margin-left:0}
+body.lk-em .chm .jpc.ok{background:#2b7444}
+body.lk-em .chm .jpc.mx{background:#a33a2c}

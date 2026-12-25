@@ -163,10 +163,11 @@ export function rowsOf(m:any){
  const ob=m.obj,by:any={};ob.forEach(o=>{by[o.id]=o});const steps=ob.filter(o=>!o.jp),placed=new Set(),rows:any[]=[];
  const kids=id=>steps.filter(o=>o.after===id&&!placed.has(o.id));
  const isHead=o=>!o.after||!by[o.after]||by[o.after].jp;
+ const jpT=o=>ob.some(x=>x.jp&&x.jpOf===o.id); // a wizard multiball (v0.58): jackpots that point at the wizard
  const build=h=>{const st=[h];placed.add(h.id);let c=h,k;while((k=kids(c.id)).length&&st.length<12){c=k[0];placed.add(c.id);st.push(c)}
-  const mbs=st.filter(o=>o.mb).map(o=>o.id);const jps=mbs.length?ob.filter(o=>o.jp&&mbs.includes(jpOfIn(m,o))).sort((a,b)=>(a.sj?1:0)-(b.sj?1:0)):[];jps.forEach(o=>placed.add(o.id));
-  rows.push({key:h.id,steps:st,jps,all:st.concat(jps),mb:mbs.length>0,mbs})};
- for(const h of steps)if(!placed.has(h.id)&&isHead(h)&&(h.mb||kids(h.id).length))build(h);
+  const mbs=st.filter(o=>o.mb||jpT(o)).map(o=>o.id);const wz=st.find(o=>o.needs&&!o.mini&&jpT(o))||null;const jps=mbs.length?ob.filter(o=>o.jp&&mbs.includes(jpOfIn(m,o))).sort((a,b)=>(a.sj?1:0)-(b.sj?1:0)):[];jps.forEach(o=>placed.add(o.id));
+  rows.push({key:h.id,steps:st,jps,all:st.concat(jps),mb:mbs.length>0&&!wz,mbs,wz})};
+ for(const h of steps)if(!placed.has(h.id)&&isHead(h)&&(h.mb||jpT(h)||kids(h.id).length))build(h);
  // a second child of one parent (branching breaks rule 4; the checks flag it) still shows, as its own row
  for(let g=0;g<20;g++){const h=steps.find(o=>!placed.has(o.id)&&o.after&&placed.has(o.after));if(!h)break;build(h)}
  ROWS.set(m,rows);return rows}
@@ -178,7 +179,7 @@ export function checkMachine(m:any){const err:string[]=[],warn:string[]=[],ob=m.
  ob.forEach(o=>{if(by[o.id])err.push(`${m.name}: two objectives with id ${o.id}`);by[o.id]=o});
  for(const o of ob){if(o.after&&!by[o.after])err.push(`${m.name}: ${o.id} after ${o.after}, which doesn't exist`);
   if(o.after&&by[o.after]&&by[o.after].jp)err.push(`${m.name}: ${o.id} comes after a jackpot`);
-  if(o.jpOf&&!(by[o.jpOf]&&by[o.jpOf].mb))err.push(`${m.name}: jackpot ${o.id} jpOf ${o.jpOf}, which is not a multiball`);
+  if(o.jpOf&&!(by[o.jpOf]&&(by[o.jpOf].mb||by[o.jpOf].needs)))err.push(`${m.name}: jackpot ${o.id} jpOf ${o.jpOf}, which is not a multiball or a wizard`);
   if(o.jp&&!jpOfIn(m,o))err.push(`${m.name}: jackpot ${o.id} has no multiball`);
   if(o.jp&&o.after)err.push(`${m.name}: jackpot ${o.id} uses after (jackpots link with jpOf)`);
   for(const x of o.needs||[])if(x!=='mb'&&!by[x])err.push(`${m.name}: ${o.id} needs ${x}, which doesn't exist`);
@@ -233,10 +234,12 @@ function complete(p,o){
  const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
  if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;S.mbId=o.id;S.jpBy=S.jpBy||{};S.jpBy[o.id]=0;S.mbOn=S.mbOn||{};S.mbOn[o.id]=1;S.jpN=S.jpN||{};S.jpN[o.id]=0;S.sjN=S.sjN||{};S.sjN[o.id]=0;p.ever=p.ever||{};p.ever[o.id]=1;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
  const special=isSpecial(o); // an electromechanical machine's Special (or one marked spc, e.g. on solid state) is just a big score, not a wizard mode
+ const wzMb=!!o.needs&&!special&&mach().obj.some(x=>x.jp&&x.jpOf===o.id); // v0.58 (Sam): the wizard is a multiball with its own jackpots and super
+ if(wzMb){p.mbLeft=Math.max(1,p.mbLeft||0);S.mbOn=S.mbOn||{};S.mbOn[o.id]=1;S.jpN=S.jpN||{};S.jpN[o.id]=0;S.sjN=S.sjN||{};S.sjN[o.id]=0;p.ever=p.ever||{};p.ever[o.id]=1}
  if(o.needs&&!special){if(S.warn)log(`Wizard Mode resets ${p.name}'s warnings`);S.warn=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
  if(special)log(`SPECIAL! ${p.name} lit the Special`);
  // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
- if(o.needs&&!o.mini&&S.cm.deck){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
+ if(o.needs&&!o.mini&&S.cm.deck&&!wzMb){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs&&!special)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  // Bonus collect (o.collect): bank this ball's bonus now, multiplier and all, safe from a tilt. collect:1 spends the bonus (it drops to 0); collect:2 keeps it building, like machines that collect without resetting (Sam, Dec 24: some of both).
  let colN=0;if(o.collect){syncPot();colN=S.pot*(S.mult||1);if(colN){p.ms+=colN;if(o.collect!==2){S.laneV=(S.laneV||[]).map(()=>0);S.kept=0;syncPot()}S.colN=(S.colN||0)+1;S.colAmt=colN}}
@@ -314,7 +317,12 @@ function endBall(p){
 // v0.58 (Sam): when a multiball ends (the ball it started on is over) its row starts again: every step of a row whose last multiball
 // was started goes back to not done. The ever flag remembers them for wizard needs, stats and trophies. A row with two multiballs
 // in a ladder (Fundy Fin's Pursuit then Shark Cage) keeps the first until the last one has been played.
-function resetMbRows(p){let n=0;for(const r of rowsOf(mach())){if(!r.mb)continue;const last=r.steps.filter(o=>o.mb).pop();if(!last||!p.done[last.id])continue;
+// A wizard multiball ends: a wizard that can repeat un-ticks only the modes it needs (and itself) for another run; other modes in
+// progress are never touched. A once-only wizard stays done (Completed). The ever flag keeps it for trophies and stats.
+function endWizard(p,r){const w=r.wz;if(!(S.mbOn&&S.mbOn[w.id])||!p.done[w.id])return 0;if(w.once)return 0;
+ p.ever=p.ever||{};p.ever[w.id]=1;delete p.done[w.id];for(const x of w.needs){if(x==='mb')p.mbCount=0;delete p.done[x];if(p.ever)delete p.ever[x]}
+ p.round=(p.round||0)+1;log(`${p.name}'s wizard multiball is over: its modes start again for another run`);return 1}
+function resetMbRows(p){let n=0;for(const r of rowsOf(mach())){if(r.wz){n+=endWizard(p,r);continue}if(!r.mb)continue;const last=r.steps.filter(o=>o.mb).pop();if(!last||!p.done[last.id])continue;
   for(const o of r.all)if(p.done[o.id]){p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id];n++}}return n}
 function finishBall(p){
  S.trim=0;
@@ -377,7 +385,8 @@ function need(p,c){
  if(c==='LZ')return 7;if(c==='RL')return 5;if(c==='NU')return 6;
  const all=p.hand.concat(S.players[S.cur]===p?S.lane:[]);let s=0;
  for(const o of mach().obj){
-  if(!o.jp&&p.done[o.id])continue;const req=o.r.filter(t=>t===c).length;if(!req)continue;
+  if(!o.jp&&p.done[o.id])continue;if(o.jp&&o.jpOf&&mach().obj.some(x=>x.id===o.jpOf&&x.needs)&&!avail(p,o))continue; // wizard jackpots only matter once the wizard runs
+  const req=o.r.filter(t=>t===c).length;if(!req)continue;
   const have=all.filter(x=>x===c).length;let w=avail(p,o)?1:.35;
   if(p.skill&&(o.mb||o.slock||o.needs||feeds(o)))w*=2.2;
   if(have<req)s+=w*(o.p/o.r.length)*1.2;else s+=w*.4}
@@ -393,7 +402,7 @@ function botStep(){
  if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
  if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}
  if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;if(o.collect&&!S.atMax&&S.pot*(S.mult||1)<(bmaxOf()?bmaxOf()*0.6:6))continue; // collect when the bonus is worth banking (near its max, or big)
-const a=alloc(p,o);const val=(o.jp?curVal(p,o):o.p)+(o.collect?S.pot*(S.mult||1)*((S.atMax&&o.collect!==2?0.9:0.25)+0.2*(S.warn||0)):0)+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
+const a=alloc(p,o);const val=(o.jp?curVal(p,o):o.p)+(o.needs?mach().obj.filter(x=>x.jp&&x.jpOf===o.id&&!x.sj).reduce((t,x)=>t+x.p*2,0):0)+(o.collect?S.pot*(S.mult||1)*((S.atMax&&o.collect!==2?0.9:0.25)+0.2*(S.warn||0)):0)+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
  if(best)best=best.o;
  if(best&&best.sj){const j=mach().obj.find(q=>q.jp&&!q.sj&&jpOfO(q)===jpOfO(best)&&avail(p,q));if(j&&fitsBoth(p,j,best))best=j} // collect the jackpot first while the super stays lit: the super resets jackpots to 1x
  if(best){E.complete(p,best);return again()}}

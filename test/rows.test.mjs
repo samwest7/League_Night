@@ -162,3 +162,32 @@ test('a daily from a v0.57 phone that used a Return Lane after a tilt still repl
   }
   assert.ok(found > 0, 'no test game used a Return Lane after a tilt');
 });
+
+test('wizard multiball (once): the wizard starts a multiball with its own jackpot and super, and shows Completed after', () => {
+  const p = game('speedway'); const wz = G.objById('wz');
+  assert.deepEqual(G.rowsOf(def('speedway')).find((r) => r.wz).all.map((o) => o.id), ['wz', 'wj', 'ws']);
+  p.ever = { mb2: 1, b3: 1 }; p.done.ps = 1; p.done.rc = 1; p.done.lp = 1;
+  assert.ok(G.avail(p, wz));
+  shoot(p, 'wz');
+  assert.ok(G.S.mbOn.wz && p.mbLeft > 0, 'wizard multiball running');
+  const wj = G.objById('wj'), ws = G.objById('ws');
+  assert.ok(ws.p >= 7.5 * wj.p);
+  assert.equal(shoot(p, 'wj'), wj.p); assert.equal(shoot(p, 'wj'), wj.p * 2);
+  assert.ok(G.avail(p, ws)); assert.equal(shoot(p, 'ws'), ws.p);
+  G.S.drained = true; G.endBall(p);
+  assert.ok(p.done.wz && p.done.ps && p.done.rc && p.done.lp, 'once-only wizard stays done; nothing else reset');
+  assert.ok(!G.avail(p, wj), 'wizard jackpots are off once the ball ends');
+});
+
+test('wizard multiball (repeatable): only its required modes un-tick, and only when the wizard multiball ends', () => {
+  G.E.schedule = () => {};
+  G.createGame([{ name: 'A', bot: false }], { mdefs: ED2, machines: [0], nm: 1, seed: 21 }); // Haunted Lighthouse II
+  const p = G.S.players[0]; G.S.takes = 0;
+  p.mbCount = 1; p.done.m1 = 1; p.done.m2 = 1; p.done.m3 = 1; p.done.l1 = 1; p.ever = { m1: 1 };
+  shoot(p, 'wz');
+  assert.ok(p.done.m1 && p.done.m2 && p.done.m3 && p.done.wz, 'modes stay ticked while the wizard runs');
+  G.S.drained = true; G.endBall(p);
+  assert.ok(!p.done.wz && !p.done.m1 && !p.done.m2 && !p.done.m3 && !G.needDone(p, 'm1') && !G.needDone(p, 'mb'), 'required modes start again');
+  assert.ok(p.done.l1, 'a mode in progress that the wizard does not need is kept');
+  assert.ok(p.ever.wz && p.wzTot === 1, 'the wizard is still remembered for stats and trophies');
+});
