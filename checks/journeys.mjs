@@ -171,13 +171,22 @@ async function run(name, size, fn) {
 }
 
 
-// home -> Tonight -> who and how many -> insert coin -> press start (a local night; bots: opponents, n: machines)
+// home -> Tonight -> insert coin -> press start (a local night; bots: opponents, n: machines).
+// Since v0.56 Quick Play is one machine vs 1-3 bots (bots picked on Pick machine · bots); 3 or 5 machines are Play with
+// people: Pass & play (one player plus bots is a solo night), Friends online, Quick match.
 async function startNight(pg, { who = 'bots', bots = 2, n = 3, play = true } = {}) {
   await must(pg, '.c-play', 'the home screen');
   await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
-  await tap(pg, `[data-cwho=${who}]`); await pg.waitForTimeout(100);
-  await tap(pg, `[data-cn="${n}"]`); await pg.waitForTimeout(100);
-  if (who === 'bots') { await tap(pg, `[data-cbots="${bots}"]`); await pg.waitForTimeout(100); }
+  if (who === 'bots' && n === 1) {
+    if (bots !== 1) { await tap(pg, '[data-h=cqpick]'); await must(pg, '[data-cbots]', 'the bot count on Pick machine · bots'); await tap(pg, `[data-cbots="${bots}"]`); await pg.waitForTimeout(100); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight'); }
+  } else {
+    await tap(pg, `[data-cwho=${who === 'bots' ? 'pass' : who}]`); await must(pg, '.c-coinbar', 'the setup screen');
+    if (who === 'bots') { // one player plus bots on Pass & play
+      for (let i = 0; i < 3 && (await pg.evaluate(() => window.__ln.ui.passNames.length)) > 1; i++) { await tap(pg, '[data-h=remp]'); await pg.waitForTimeout(80); }
+      await tap(pg, `[data-pb="${bots}"]`); await pg.waitForTimeout(100);
+    }
+    if (who !== 'quick') { await tap(pg, `[data-cn="${n}"]`); await pg.waitForTimeout(100); }
+  }
   if (!play) return;
   await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
   await tap(pg, '[data-h=cgo]');
@@ -423,8 +432,6 @@ const J_LIST = {
     await pg.evaluate(() => { window.__keepIni = 1; });
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
-    await tap(pg, '[data-cn="1"]'); await pg.waitForTimeout(150);
-    await tap(pg, '[data-cbots="1"]'); await pg.waitForTimeout(150);
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const hi = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot));
@@ -500,14 +507,12 @@ const J_LIST = {
     const pg = await J.player({ beta: true });
     await must(pg, '.c-play', 'the new home screen');
     await J.shot(pg, 'Home (new menus)');
-    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
+    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'the Tonight card with Quick Play');
     await J.shot(pg, 'Tonight');
-    await tap(pg, '[data-cn="1"]'); await pg.waitForTimeout(150);
     await tap(pg, '[data-cslot="0"]'); await must(pg, '[data-h=cpickput]', 'the machine picker');
     await J.shot(pg, 'Picker');
     const want = await pg.evaluate(() => document.querySelector('[data-h=cpickput]').dataset.k);
-    await tap(pg, '[data-h=cpickput]'); await must(pg, '.c-coinbar', 'back on Tonight');
-    await tap(pg, '[data-cbots="1"]'); await pg.waitForTimeout(150);
+    await tap(pg, '[data-h=cpickput]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight');
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
     await J.shot(pg, 'Coin in: press start');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
@@ -630,7 +635,7 @@ const J_LIST = {
   // ---- the end-ball pop-up stays open: shoot several objectives from it, then end the ball (Sam's playtest note)
   'endball-em': async (J) => {
     const pg = await J.player({ beta: true });
-    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await tap(pg, '[data-cwho=bots]');
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight');
     await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
     await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
     // give our player the cards for two plain objectives, with "score any time" on, so End ball asks first
@@ -725,7 +730,7 @@ const J_LIST = {
     const home = async () => { await pg.evaluate(() => { window.__ln.ui.modal = null; }); await pg.goto('http://flippergames.ca' + pg._path); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-home'), null, { timeout: 15000 }); await pg.waitForTimeout(500); };
     await scan('home'); await J.shot(pg, 'Home');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await scan('tonight'); await J.shot(pg, 'Tonight');
-    for (const w of ['bots', 'pass', 'online', 'quick']) { if (await tap(pg, `[data-cwho=${w}]`)) await scan('tonight ' + w); }
+    for (const w of ['pass', 'online', 'quick']) { if (await tap(pg, `[data-cwho=${w}]`)) { await scan('setup ' + w); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight'); } }
     await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(600); await scan('machines'); await J.shot(pg, 'Machines');
     if (await tap(pg, '[data-cmach]')) { await pg.waitForTimeout(600); await scan('machine detail'); await J.shot(pg, 'Machine detail'); }
     await home(); await tap(pg, '[data-h=cjoin]'); await pg.waitForTimeout(600); await scan('join'); await J.shot(pg, 'Join');
@@ -764,8 +769,9 @@ const J_LIST = {
     await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await pg.waitForTimeout(800); await scan('weekly challenge'); await J.shot(pg, 'Weekly challenge');
     await pg.evaluate(() => { window.__ln.ui.modal = null; });
     // a night vs bots: the table, the market, the end-ball pop-up
-    await home(); await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await tap(pg, '[data-cwho=bots]');
-    await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
+    await home(); await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight');
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('the night vs bots did not start from Tonight'); });
     await playUntil(pg, async () => pg.evaluate(() => { const L = window.__ln, S = L.S; return S.phase === 'play' && !S.players[S.cur].bot; }), { limit: 600 });
     await scan('table'); await J.shot(pg, 'Table');
     // tilt incoming (Death Save or Tilt): the small lines under both choices
@@ -1335,6 +1341,92 @@ const J_LIST = {
     await c.waitForFunction(() => document.getElementById('modal').classList.contains('open') && window.__ln.ui.modal === 'signinhelp', null, { timeout: 5000 }).catch(() => { throw new Error('a real sign-in attempt that came back signed out shows no help'); });
     await J.shot(c, 'Real attempt, still signed out: help after the opening');
   },
+  // ---- v0.56 (Sam's approved mocks): Quick Play in one tap path, the inlane lamps on the lane's top edge, the Market without
+  // dimming plus the slim scoreboard, a step chain as one tile that lights and scores, links copied on a computer, friend code copy
+  'uxbatch-em': async (J) => {
+    const pg = await J.player({ signIn: 7000 + (Date.now() % 900) * 2 + ++userN });
+    // home: the CODE label fits its box on Join a game
+    const code = await pg.evaluate(() => { const sv = document.querySelector('[data-h=cjoin] svg'); const t = sv && sv.querySelector('text'), r = sv && sv.querySelector('rect'); if (!t || !r) return 'no icon'; const a = t.getBBox(), b = r.getBBox(); return a.x >= b.x && a.x + a.width <= b.x + b.width && a.y >= b.y && a.y + a.height <= b.y + b.height + 0.5 ? '' : `text ${JSON.stringify([a.x, a.width])} outside ${JSON.stringify([b.x, b.width])}`; });
+    if (code) throw new Error('the CODE label spills out of its box: ' + code);
+    // Tonight: Quick Play (one random machine vs 1 bot, the coin inside the card) and Play with people
+    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Quick Play with the coin inside it');
+    const tn = await pg.evaluate(() => ({ cn: !!document.querySelector('.c-scr [data-cn]'), txt: document.querySelector('.c-quick').textContent, ppl: [...document.querySelectorAll('[data-cwho]')].map((b) => b.dataset.cwho), sub: document.querySelector('.c-play') ? '' : '' }));
+    if (tn.cn) throw new Error('Quick Play still has the 1 / 3 / 5 machines choice');
+    if (!/QUICK PLAY/.test(tn.txt) || !/One random machine, you vs 1 bot/.test(tn.txt) || !/Pick machine · bots/.test(tn.txt)) throw new Error('Quick Play text is off: ' + tn.txt.slice(0, 120));
+    if (tn.ppl.join() !== 'pass,online,quick') throw new Error('Play with people should offer pass, online, quick: ' + tn.ppl.join());
+    await J.shot(pg, 'Tonight: Quick Play and Play with people');
+    await tap(pg, '[data-cwho=pass]'); await must(pg, '[data-cn="3"]', 'Pass & play setup with 1, 3 or 5 machines');
+    await J.shot(pg, 'Pass & play setup');
+    await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight');
+    // one tap path: insert coin, press start
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    const g = await pg.evaluate(() => ({ n: window.__ln.S.nm, p: window.__ln.S.players.length, bots: window.__ln.S.players.filter((x) => x.bot).length }));
+    if (g.n !== 1 || g.p !== 2 || g.bots !== 1) throw new Error('Quick Play did not start one machine vs 1 bot: ' + JSON.stringify(g));
+    await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
+    await pg.evaluate(() => { const m = document.getElementById('modal'); if (m.classList.contains('open')) document.querySelector('#mbox [data-a=close], #mbox .btns button')?.click(); });
+    // the inlane: no header row; Death Save, the lamps and the bonus on the lane's top edge; a warning lights a lamp
+    await pg.evaluate(() => { const L = window.__ln; L.S.warn = 1; L.render(); });
+    await pg.waitForTimeout(300);
+    const ln = await pg.evaluate(() => { const q = (s) => document.querySelector(s), r = (s) => q(s) && q(s).getBoundingClientRect(); const lane = r('#lane'), wm = r('#wm');
+      return { head: !!q('.lanehead'), lab: !!q('#lanelab') && getComputedStyle(q('#lanelab')).position === 'absolute', inTop: ['#wm', '#dsave', '#bn'].every((s) => q('.lanetop ' + s)), lit: document.querySelectorAll('#wm i.on').length, edge: wm && lane && wm.top < lane.top && wm.bottom > lane.top, mid: wm && lane && Math.abs(wm.left + wm.width / 2 - (lane.left + lane.width / 2)) < lane.width * 0.2, lamp: q('#wm i') && q('#wm i').getBoundingClientRect().width }; });
+    if (ln.head || !ln.lab) throw new Error('the inlane header row is still there');
+    if (!ln.inTop || !ln.edge || !ln.mid) throw new Error('the lamps, Death Save and bonus are not on the lane top edge: ' + JSON.stringify(ln));
+    if (ln.lit !== 1 || ln.lamp < 20) throw new Error('a warning did not light one big lamp: ' + JSON.stringify(ln));
+    await J.shot(pg, 'Inlane: a warning lit on the lane edge');
+    await pg.evaluate(() => { const L = window.__ln, p = L.S.players.find((x) => !x.bot); p.dsUsed = 1; L.render(); });
+    if (!(await pg.evaluate(() => document.getElementById('dsave').classList.contains('used') && /USED/.test(document.getElementById('dsave').textContent)))) throw new Error('Death Save does not show used');
+    await J.shot(pg, 'Inlane: Death Save used');
+    await pg.evaluate(() => { const L = window.__ln, p = L.S.players.find((x) => !x.bot); p.dsUsed = 0; L.S.warn = 0; L.render(); });
+    // a step chain is one tile: title, Step x/N, a sideways row of mini steps; lit when the current step is ready, a tap scores it
+    const ch = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain'); if (!t) return null; return { id: t.dataset.id, minis: t.querySelectorAll('.chs .chm').length, cur: !!t.querySelector('.chm.cur .os .sl'), full: !!t.closest('.full'), next: document.querySelectorAll('#objs .tile.next[data-pid]').length }; });
+    if (!ch || ch.minis < 2 || !ch.cur || ch.full) throw new Error('no step chain tile with mini steps: ' + JSON.stringify(ch));
+    await pg.evaluate((id) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot), o = S.cm.obj.find((x) => x.id === id); p.hand = o.r.slice(); S.flips = 0; S.sel = []; L.render(); }, ch.id);
+    await must(pg, '#objs .tile.chain.ready', 'the step tile lit when its step is ready', 4000);
+    const lit = await pg.evaluate(() => document.querySelector('#objs .tile.chain.ready').textContent);
+    if (/claim|tap to/i.test(lit)) throw new Error('the lit step tile has an extra line: ' + lit.slice(0, 100));
+    await J.shot(pg, 'Step tile lit');
+    const sw = await pg.evaluate(async () => { const S = window.__ln.S, p = S.players.find((x) => !x.bot), ms = p.ms, c = document.querySelector('#objs .tile.chain.ready .chs'); if (c.scrollWidth <= c.clientWidth + 4) return 'fits'; c.scrollLeft = 60; await new Promise((r) => setTimeout(r, 60)); c.querySelector('.chm').click(); await new Promise((r) => setTimeout(r, 300)); return p.ms === ms ? 'ok' : 'scored'; });
+    if (sw === 'scored') throw new Error('swiping the step row scored the objective');
+    const ms0 = await pg.evaluate(() => window.__ln.S.players.find((x) => !x.bot).ms);
+    await pg.waitForTimeout(400); await tap(pg, '#objs .tile.chain.ready');
+    await pg.waitForFunction((m) => window.__ln.S.players.find((x) => !x.bot).ms > m, ms0, { timeout: 5000 }).catch(() => { throw new Error('tapping the lit step tile did not score the step'); });
+    await pg.waitForTimeout(1200); await J.shot(pg, 'Step scored');
+    // the Market: objectives at full brightness, no inlane row, and scrolling up slims the scoreboard to your score
+    await pg.evaluate(() => { const L = window.__ln; L.S.takes = 5; L.render(); });
+    await pg.waitForTimeout(2800);
+    const mk = await pg.evaluate(() => ({ drawing: document.getElementById('app').classList.contains('drawing'), op: getComputedStyle(document.getElementById('machine')).opacity, lane: document.getElementById('lanewrap').hidden, room: document.getElementById('machine').scrollHeight - document.getElementById('machine').clientHeight }));
+    if (!mk.drawing || mk.op !== '1' || !mk.lane) throw new Error('the Market dims the objectives or keeps the inlane row: ' + JSON.stringify(mk));
+    if (mk.room > 60) {
+      await pg.evaluate(() => { document.getElementById('machine').scrollTop = 200; });
+      await pg.waitForFunction(() => { const m = document.getElementById('machine'); m.dispatchEvent(new Event('scroll')); return document.getElementById('players').classList.contains('slim'); }, null, { timeout: 5000, polling: 300 }).catch(() => { throw new Error('scrolling the objectives up did not slim the scoreboard'); });
+      await pg.waitForTimeout(400);
+      const vis = await pg.evaluate(() => [...document.querySelectorAll('#players .bsc')].filter((b) => b.offsetParent).map((b) => b.className));
+      if (vis.length !== 1 || !/keep/.test(vis[0]) || !(await pg.evaluate(() => !!document.querySelector('#players [data-bb=map]').offsetParent))) throw new Error('the slim scoreboard should show only your score and Map / menu: ' + vis.join(' | '));
+      await J.shot(pg, 'Market: objectives scrolled, slim scoreboard');
+      await pg.evaluate(() => { document.getElementById('machine').scrollTop = 0; });
+      await pg.waitForFunction(() => !document.getElementById('players').classList.contains('slim'), null, { timeout: 4000 }).catch(() => { throw new Error('the scoreboard did not open again at the top'); });
+    }
+    // friends: the code is selectable and has Copy; Share link copies on a computer and opens the share sheet on a phone
+    const fr = await J.player({ signIn: 7000 + (Date.now() % 900) * 2 + ++userN });
+    await fr.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => { window.__shared = (window.__shared || 0) + 1; return Promise.resolve(); } }); });
+    await tap(fr, '[data-h=friends]'); await must(fr, '#mbox .fcode [data-a=fcode]', 'the friend code Copy button');
+    await fr.waitForFunction(() => /^[A-Z0-9-]{3,}$/.test((document.querySelector('#mbox .fcode b') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the friend code did not load'); });
+    const fc = await fr.evaluate(() => { const b = document.querySelector('#mbox .fcode b'); return { code: b.textContent, sel: getComputedStyle(b).userSelect || getComputedStyle(b).webkitUserSelect }; });
+    if (fc.sel !== 'text') throw new Error('the friend code cannot be selected: user-select ' + fc.sel);
+    const ov = await fr.evaluate(() => { const a = document.querySelector('#mbox .fcode b').getBoundingClientRect(); return [...document.querySelectorAll('#mbox .fcode .fbtn')].some((x) => { const b = x.getBoundingClientRect(); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2; }); });
+    if (ov) throw new Error('the friend code is covered by its buttons');
+    const copied = (want) => fr.waitForFunction((w) => [...document.querySelectorAll('#toasts .toast')].some((t) => /copied/i.test(t.textContent)) || ((document.querySelector('.copyfld input') || {}).value || '').includes(w), want, { timeout: 4000 }).then(() => true, () => false);
+    await tap(fr, '#mbox [data-a=fcode]');
+    if (!(await copied(fc.code))) throw new Error('Copy did not copy the friend code (no note, no field)');
+    await fr.waitForTimeout(500); await J.shot(fr, 'Friend code copied');
+    await fr.evaluate(() => { document.querySelectorAll('#toasts .toast, .copyfld').forEach((e) => e.remove()); });
+    await tap(fr, '#mbox [data-a=fcopy]'); await fr.waitForTimeout(400);
+    const desk = await fr.evaluate(() => window.matchMedia('(pointer: fine)').matches && !/Mobile|Android|iPhone/.test(navigator.userAgent));
+    const shared = await fr.evaluate(() => window.__shared || 0);
+    if (desk) { if (shared) throw new Error('Share link opened the share sheet on a computer'); if (!(await copied('?friend='))) throw new Error('Share link did not copy the link on a computer'); await J.shot(fr, 'Share link on a computer: copied'); }
+    else if (shared !== 1) throw new Error('Share link did not open the share sheet on a phone');
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -1348,9 +1440,10 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
+await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);
 await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)

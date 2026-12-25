@@ -106,9 +106,6 @@ body.lk-em .cardx.emc.wild{background:var(--paper)}
 
 /* inlane and bonus */
 body.lk-em #lane{background:var(--cream);border:3px solid var(--ink);border-radius:14px}
-body.lk-em .lanehead{color:var(--ink)}
-body.lk-em .lanehead b,body.lk-em #lanelab{font:400 16px 'Alfa Slab One',serif;color:var(--ivory);text-shadow:0 2px 0 var(--ink)}
-body.lk-em[data-era="em"] .lanehead b,body.lk-em[data-era="ss"] .lanehead b{color:var(--ink);text-shadow:none}
 body.lk-em #bonusPill,body.lk-em .bonus{background:var(--ink);color:var(--ivory);border:2px solid var(--chrome)}body.lk-em .bonus.atmax{border-color:#e8a33d;box-shadow:0 0 0 2px rgba(232,163,61,.35)}body.lk-em .bonus.atmax small{color:#ffcf6e}
 
 /* Flip and End ball */
@@ -146,6 +143,7 @@ body.lk-em #coach .bub button.lnk{background:none;color:var(--ink)}
 body.lk-em #mbox,body.lk-em #mbox.res{background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink)}
 body.lk-em #mbox .bh,body.lk-em #mbox.res .bh{background:none;color:var(--red);border-bottom:2px solid var(--rule);font:400 30px/1.1 Yellowtail,cursive;text-shadow:none}
 body.lk-em #mbox.res .bh.win{background:var(--gold);color:var(--ink);border-radius:17px 17px 0 0}
+body.lk-em #mbox.res .bh.win small{color:var(--ink)}
 body.lk-em #mbox .bh small,body.lk-em #mbox.res .bh small{font:700 11px Jost,sans-serif;letter-spacing:1.5px;color:var(--muted)}
 body.lk-em #mbox .bh button,body.lk-em #mbox.res .bh button{background:var(--paper);color:var(--ink);border:2.5px solid var(--ink);border-radius:20px;font:700 14px Jost,sans-serif;min-height:36px}
 body.lk-em #mbox .bb,body.lk-em #mbox.res .bb,body.lk-em #mbox.res .bb p,body.lk-em #mbox .bb p,body.lk-em #mbox.res table,body.lk-em #mbox.res .csr,body.lk-em #mbox.res .tbig,body.lk-em #mbox.res .tversus b{color:var(--ink)}
@@ -231,7 +229,7 @@ body.lk-em #mbox.res .bb .rsc{color:var(--dmd-dot)}
 body.lk-em #hand{height:88px}
 body.lk-em #hand .cardx{width:54px;height:76px}
 body.lk-em .cardx.emc .emh{font-size:11px;line-height:15px}
-body.lk-em #lane{min-height:70px}
+body.lk-em #lane{min-height:0}
 body.lk-em #mbox .mbbest{background:var(--gold);border:3px solid var(--ink);border-radius:14px;color:var(--ink)}
 body.lk-em #mbox .mbbest b{font:400 28px 'Alfa Slab One',serif;color:var(--ink)}
 body.lk-em #mbox .mbbest small,body.lk-em #mbox .mbbest span{color:var(--ink);opacity:1}
@@ -394,3 +392,19 @@ body.lk-em #mbox .lzopt.tilt small,body.lk-em #mbox.res .lzopt.tilt small{color:
 body.lk-em .coltoast.lookgone{width:min(380px,calc(100vw - 16px));border-radius:18px;padding:8px}
 body.lk-em .coltoast.lookgone span{flex:1;min-width:0}
 body.lk-em .coltoast .lg-fb{margin-left:4px;border:0;border-radius:999px;padding:8px 12px;background:#e8b84a;color:#1d2340;font:700 13px Jost,sans-serif;white-space:nowrap;cursor:pointer;flex:none}
+
+/* v0.56: a step chain as one tile, with a sideways row of mini steps (swipe it; a tap on the lit tile scores the current step) */
+body.lk-em .tile.chain{overflow:hidden}
+body.lk-em .tile.chain .chs{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;margin:3px -6px 0 0;padding:2px 6px 2px 0;-webkit-overflow-scrolling:touch}
+body.lk-em .tile.chain .chs::-webkit-scrollbar{display:none}
+body.lk-em .chm{flex:1 0 74px;min-width:74px;max-width:150px;border:2px solid rgba(29,35,64,.35);border-radius:9px;padding:4px 6px 5px;background:rgba(255,250,240,.6);display:flex;flex-direction:column;gap:4px}
+body.lk-em .chm.cur{border-color:var(--ink);background:var(--paper)}
+body.lk-em .tile.ready .chm.cur{background:#fff3c4}
+body.lk-em .chm.next{opacity:.6}
+body.lk-em .chm.done{opacity:.75;border-style:dashed}
+body.lk-em .chn{font:700 11px/1.15 Jost,sans-serif;color:var(--ink);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.3em;word-break:break-word}
+body.lk-em .chm.done .chn{color:#2f7d4a}
+body.lk-em .chf{display:flex;align-items:flex-end;justify-content:space-between;gap:4px;margin-top:auto}
+body.lk-em .chp{flex:none;font:400 10.5px/1 'Alfa Slab One',serif;color:var(--ink);white-space:nowrap}
+body.lk-em .cht{display:flex;flex-wrap:wrap;gap:2px}body.lk-em .tile .cht .tb{font-size:8.5px;padding:2px 4px 1px;margin:0}
+body.lk-em .chm .os,body.lk-em .chm .mos{display:flex;gap:3px;flex-wrap:nowrap;zoom:.82}

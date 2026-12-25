@@ -175,7 +175,7 @@ async function shareTrophies() {
     const T = ui.tro; if (!T || !T.me) return;
     const c = await drawTrophyShare(T, await shareStats()); const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
     const f = new File([blob], 'league-night-trophies.png', { type: 'image/png' }), text = 'My League Night trophies! flippergames.ca/league-night';
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text, title: 'League Night' }); } catch (e) {} return; }
+    if (!(X.isDesktop && X.isDesktop()) && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text, title: 'League Night' }); } catch (e) {} return; }
     let copied = false; try { if (navigator.clipboard && window.ClipboardItem) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } } catch (e) {}
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'league-night-trophies.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     X.shareToast(copied ? 'Picture copied and saved. Paste it into your group chat.' : 'Picture saved. Add it to your group chat.');

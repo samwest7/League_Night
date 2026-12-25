@@ -265,6 +265,8 @@ body.lk-em #home:has(.c-scr){background:repeating-conic-gradient(from 0deg at 50
 .c-slot .nm{font:400 11.5px/13px 'Alfa Slab One',serif;padding:4px 3px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-slot .gc{font:600 10px/12px Jost,sans-serif;color:var(--muted);padding:0 3px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-slot .no{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:9px;background:var(--gold);border:2px solid var(--ink);font:700 10px/14px Jost,sans-serif;z-index:1}
+.c-qslot.rnd .gl{height:70px;align-items:center}.c-qslot.rnd .gl svg{height:54px;width:54px;margin:0}
+.c-quick .c-coinbar{margin-top:4px}.c-qbots{margin:0 0 2px}
 .c-dice{display:inline-block;flex:none;border:3px solid var(--ink);border-radius:9px;background:var(--paper);position:relative;box-shadow:0 3px 0 var(--ink);box-sizing:border-box}
 .c-dice i{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--ink)}
 .c-btn .c-dice{box-shadow:none;border-width:2px;border-radius:6px}.c-btn .c-dice i{width:4px;height:4px;margin:1.5px}
