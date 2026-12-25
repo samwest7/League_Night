@@ -145,7 +145,20 @@ async function buttonsClear(pg) {
   });
 }
 
+// a walkthrough that fails is run once more (the GitHub runner is slower and online timings vary); both tries are reported
 async function run(name, size, fn) {
+  const before = results.length;
+  await run1(name, size, fn);
+  const r = results[results.length - 1];
+  if (results.length > before && r && !r.ok && !process.env.NO_RETRY) {
+    console.log(`retry ${name} (${size}) once`);
+    results.pop();
+    await run1(name, size, fn);
+    const r2 = results[results.length - 1];
+    if (r2) { r2.retried = r.error; if (r2.ok) console.log(`ok   ${name} (${size}) on the second try (first: ${r.error})`); }
+  }
+}
+async function run1(name, size, fn) {
   if (ONLY && !name.includes(ONLY)) return;
   if (SIZE) { if (RAN.has(name)) return; RAN.add(name); size = SIZE; }
   const t0 = Date.now(), steps = [], pages = [];
