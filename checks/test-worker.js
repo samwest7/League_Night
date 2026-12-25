@@ -12,6 +12,8 @@ export default {
       const { token } = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site')).signIn('checks-' + u, 'Tester' + u);
       return new Response('{"ok":1}', { headers: { 'content-type': 'application/json', 'set-cookie': `fg_sess=${token}; Path=/; HttpOnly; SameSite=Lax` } });
     }
+    // the test server signs in on its own address (production uses https://flippergames.ca, see server/auth.js)
+    if (env.CHECKS === '1' && !env.AUTH_ORIGIN) env = Object.create(env, { AUTH_ORIGIN: { value: url.origin, enumerable: true } });
     return worker.fetch(req, env, ctx);
   },
 };

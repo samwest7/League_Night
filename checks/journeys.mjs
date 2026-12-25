@@ -5,6 +5,7 @@
 import { chromium } from 'playwright';
 import WebSocket from 'ws';
 import fs from 'node:fs';
+import http from 'node:http';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('--base', 'http://127.0.0.1:8787');
@@ -1457,13 +1458,14 @@ const J_LIST = {
     if (!mk.drawing || mk.op !== '1' || !mk.lane) throw new Error('the Market dims the objectives or keeps the inlane row: ' + JSON.stringify(mk));
     if (mk.room > 60) {
       await pg.evaluate(() => { document.getElementById('machine').scrollTop = 200; });
-      await pg.waitForFunction(() => { const m = document.getElementById('machine'); m.dispatchEvent(new Event('scroll')); return document.getElementById('players').classList.contains('slim'); }, null, { timeout: 5000, polling: 300 }).catch(() => { throw new Error('scrolling the objectives up did not slim the scoreboard'); });
+      // since v0.57 the full board crossfades to a slim bar with every player's score (no layout change)
+      await pg.waitForFunction(() => { const m = document.getElementById('machine'); m.dispatchEvent(new Event('scroll')); return document.getElementById('players').classList.contains('fade'); }, null, { timeout: 5000, polling: 300 }).catch(() => { throw new Error('scrolling the objectives up did not fade the scoreboard'); });
       await pg.waitForTimeout(400);
-      const vis = await pg.evaluate(() => [...document.querySelectorAll('#players .bsc')].filter((b) => b.offsetParent).map((b) => b.className));
-      if (vis.length !== 1 || !/keep/.test(vis[0]) || !(await pg.evaluate(() => !!document.querySelector('#players [data-bb=map]').offsetParent))) throw new Error('the slim scoreboard should show only your score and Map / menu: ' + vis.join(' | '));
+      const sl = await pg.evaluate(() => ({ chips: document.querySelectorAll('#players .bslim .sp').length, n: window.__ln.S.players.length, op: getComputedStyle(document.querySelector('#players .bslim')).opacity, menu: !!document.querySelector('#players .bslim [data-bb=menu]') }));
+      if (sl.chips !== sl.n || sl.op !== '1' || !sl.menu) throw new Error('the slim bar should show every player and the menu: ' + JSON.stringify(sl));
       await J.shot(pg, 'Market: objectives scrolled, slim scoreboard');
       await pg.evaluate(() => { document.getElementById('machine').scrollTop = 0; });
-      await pg.waitForFunction(() => !document.getElementById('players').classList.contains('slim'), null, { timeout: 4000 }).catch(() => { throw new Error('the scoreboard did not open again at the top'); });
+      await pg.waitForFunction(() => { document.getElementById('machine').dispatchEvent(new Event('scroll')); return !document.getElementById('players').classList.contains('fade'); }, null, { timeout: 4000, polling: 300 }).catch(() => { throw new Error('the scoreboard did not open again at the top'); });
     }
     // friends: the code is selectable and has Copy; Share link copies on a computer and opens the share sheet on a phone
     const fr = await J.player({ signIn: 7000 + (Date.now() % 900) * 2 + ++userN });
@@ -1634,6 +1636,17 @@ const J_LIST = {
     if (r.status !== 400 || !/Try again/.test(body) || !/\/api\/auth\/google\/start\?return=%2Fleague-night%2F/.test(body)) throw new Error('a second failed callback should show a Try again page: ' + r.status);
     r = await g(`/api/auth/google/callback?state=0123.${ret}&error=access_denied`);
     if (r.status !== 302 || r.headers.get('location') !== '/league-night/?signin=cancelled') throw new Error('cancelling at Google should go back to the game: ' + r.headers.get('location'));
+    // www.flippergames.ca: every request goes to flippergames.ca with the same path (GET 301, POST 308)
+    const viaWww = (path, method = 'GET') => new Promise((res, rej) => { const u = new URL(BASE); const q = http.request({ host: u.hostname, port: u.port, path, method, headers: { Host: 'www.flippergames.ca' } }, (x) => { x.resume(); res({ status: x.statusCode, loc: x.headers.location || '' }); }); q.on('error', rej); q.end(); });
+    // the Worker answers /api on www with a redirect; pages are static files served before the Worker, so they move themselves
+    let w = await viaWww('/api/me');
+    if (w.status !== 301 || w.loc !== 'https://flippergames.ca/api/me') throw new Error('www.flippergames.ca/api did not redirect to flippergames.ca: ' + JSON.stringify(w));
+    const pageJs = await (await fetch(BASE + '/league-night/')).text();
+    if (!/location\.hostname==="www\.flippergames\.ca"\)location\.replace\("https:\/\/flippergames\.ca"/.test(pageJs)) throw new Error('the game page does not move itself off www');
+    w = await viaWww('/api/feedback', 'POST');
+    if (w.status !== 308 || w.loc !== 'https://flippergames.ca/api/feedback') throw new Error('a POST on www did not get a 308 to flippergames.ca: ' + JSON.stringify(w));
+    w = await viaWww('/api/auth/google/start?return=%2Fleague-night%2F');
+    if (/accounts\.google|www\./.test(w.loc.replace('https://flippergames.ca', ''))) throw new Error('sign-in started on www went to Google: ' + w.loc);
     const pg2 = await J.player({});
     await pg2.route('**/api/auth/google/callback*', async (rt) => { const x = await g(`/api/auth/google/callback?state=0123.${ret}&code=x`, { Cookie: 'fg_retry=1' }); rt.fulfill({ status: x.status, headers: { 'content-type': 'text/html' }, body: await x.text() }); });
     await pg2.goto('http://flippergames.ca/api/auth/google/callback?state=x&code=y'); await J.shot(pg2, 'Sign-in did not finish: Try again page');
@@ -1655,6 +1668,46 @@ const J_LIST = {
     await me.evaluate(() => window.__ln.NET.room.cmd({ t: 'back' }));
     await me.waitForFunction(() => { const L = window.__ln, p = L.S.players.find((x) => x.pid === L.NET.myId); return p && !p.idle; }, null, { timeout: 8000 }).catch(() => { throw new Error('I\u2019m back did not take the turn back'); });
   },
+  // ---- v0.57 (Sam's fade "B", the EB lamp, no machine counter): the board crossfades to a slim bar (opacity only, no
+  // layout change); one row for 2 players, the board's corners as a 2x2 grid for 4; the EB lamp is hidden until lit
+  'board-fade-em': async (J) => {
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
+    for (const bots of [1, 3]) {
+      if (bots === 3) { await pg.evaluate(() => { window.__ln.ui.modal = null; }); await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again'); }
+      await startNight(pg, { n: 1, bots });
+      await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
+      await pg.evaluate(() => { const m = document.getElementById('modal'); if (m.classList.contains('open')) document.querySelector('#mbox [data-a=close], #mbox .btns button')?.click(); });
+      await pg.waitForTimeout(600);
+      const ball = await pg.evaluate(() => document.querySelector('#players .bball').textContent);
+      if (/\d+\s*\/\s*\d+/.test(ball)) throw new Error('the scoreboard still shows the machine counter: ' + ball);
+      // EB lamps: player 0 earned, 1 used, 2 nothing (hidden), 3 lit
+      const eb = await pg.evaluate(() => { const L = window.__ln, P = L.S.players; P.forEach((p) => { p.done.el = 0; p.done.eb = 0; p.ebUsed = 0; }); P[0].done.el = 1; P[0].done.eb = 1; P[1].done.el = 1; P[1].done.eb = 1; P[1].ebUsed = 1; if (P[3]) P[3].done.el = 1; L.render();
+        return P.map((p, i) => { const c = document.querySelector(`#players .bsc[data-pl="${i}"] .eba`); return c ? c.className.replace('eba', '').trim() : ''; }); });
+      const want = ['earned', 'used', '', 'lit'].slice(0, bots + 1);
+      if (JSON.stringify(eb) !== JSON.stringify(want)) throw new Error('EB lamps should be ' + JSON.stringify(want) + ': ' + JSON.stringify(eb));
+      const sk = await pg.evaluate(() => Math.min(...[...document.querySelectorAll('#players .bsc .dsb')].map((d) => d.getBoundingClientRect().width)));
+      if (sk < 6) throw new Error('a Death Save skull is squeezed to ' + sk + ' px');
+      await J.shot(pg, `${bots + 1} players: EB lamps`);
+      // scroll: the board fades to the slim bar; nothing changes size and nothing animates height
+      const before = await pg.evaluate(() => ({ h: document.querySelector('#players .bbx').getBoundingClientRect().height, pad: getComputedStyle(document.getElementById('machine')).paddingTop }));
+      const room = await pg.evaluate(() => { const m = document.getElementById('machine'); return m.scrollHeight - m.clientHeight; });
+      if (room < 60) { await pg.evaluate(() => { document.getElementById('objs').style.paddingBottom = '600px'; }); }
+      await pg.evaluate(() => { window.__ln.ui.slimHold = 0; window.__anims = []; const m = document.getElementById('machine'); m.scrollTop = 200; m.dispatchEvent(new Event('scroll')); window.__anims = document.getAnimations().map((a) => { try { return Object.keys((a.effect.getKeyframes() || [])[0] || {}).join(','); } catch (e) { return ''; } }); });
+      await pg.waitForTimeout(450);
+      const after = await pg.evaluate(() => ({ fade: document.getElementById('players').classList.contains('fade'), h: document.querySelector('#players .bbx').getBoundingClientRect().height, pad: getComputedStyle(document.getElementById('machine')).paddingTop, full: getComputedStyle(document.querySelector('#players .bbx')).opacity, slim: getComputedStyle(document.querySelector('#players .bslim')).opacity, grid: document.querySelector('#players .bslim').classList.contains('g2'), order: [...document.querySelectorAll('#players .bslim .sp')].map((e) => +e.dataset.pl), anims: window.__anims, lamps: document.querySelectorAll('#players .bslim .eba').length, hit: (() => { const r = document.querySelector('#players .bslim').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.bottom + 30); return e ? !e.closest('#players') : false; })() }));
+      await J.shot(pg, `${bots + 1} players: scrolled, slim bar`);
+      if (!after.fade || after.full !== '0' || after.slim !== '1') throw new Error('scrolling did not crossfade the board to the slim bar: ' + JSON.stringify(after));
+      if (Math.abs(after.h - before.h) > 0.5 || after.pad !== before.pad) throw new Error('the board or the objectives changed size on scroll: ' + JSON.stringify({ before, after }));
+      if (after.anims.some((k) => /height/.test(k))) throw new Error('something animates height on scroll: ' + after.anims.join(' | '));
+      if (bots === 1 && (after.grid || after.order.length !== 2)) throw new Error('2 players should share one row: ' + JSON.stringify(after));
+      if (bots === 3) { const first = await pg.evaluate(() => { const S = window.__ln.S, n = S.players.length; return ((S.mi % n) + n) % n; }); const want4 = [0, 2, 1, 3].map((i) => (first + i) % 4); if (!after.grid || JSON.stringify(after.order) !== JSON.stringify(want4)) throw new Error('4 players should be a 2x2 grid in the board\u2019s corner order: ' + JSON.stringify(after)); }
+      if (after.lamps !== (bots === 1 ? 2 : 3)) throw new Error('the slim bar should carry the EB lamps too: ' + after.lamps);
+      if (!after.hit) throw new Error('taps under the slim bar do not reach the objectives');
+      await pg.evaluate(() => { const m = document.getElementById('machine'); m.scrollTop = 0; m.dispatchEvent(new Event('scroll')); });
+      await pg.waitForFunction(() => !document.getElementById('players').classList.contains('fade'), null, { timeout: 4000 }).catch(() => { throw new Error('the board did not fade back at the top'); });
+      await pg.evaluate(() => { document.getElementById('objs').style.paddingBottom = ''; });
+    }
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -1668,7 +1721,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

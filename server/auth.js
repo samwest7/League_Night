@@ -46,16 +46,24 @@ function inAppPage(origin, ret, ios) {
 <script>document.getElementById('cp').onclick=function(){var t=${JSON.stringify(link)},b=this;function ok(){b.textContent='Copied! Now open your browser'}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,function(){sel()});else sel();function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById('u'));var s=getSelection();s.removeAllRanges();s.addRange(r);try{document.execCommand('copy');ok()}catch(e){b.textContent='Press and hold the link to copy it'}}}</script>`);
 }
 
+// The one address Google knows for the callback (Google Cloud lists only https://flippergames.ca/api/auth/google/callback).
+// AUTH_ORIGIN can change it; the private test server uses its own address.
+export const CANON = 'https://flippergames.ca';
+export const authOrigin = (env) => String(env.AUTH_ORIGIN || CANON).replace(/\/+$/, '');
+
 export async function handleAuth(req, env, url) {
   const p = url.pathname;
-  const redirectUri = `${url.origin}/api/auth/google/callback`;
+  const origin = authOrigin(env);
+  const redirectUri = `${origin}/api/auth/google/callback`; // never built from the request's host (www.flippergames.ca broke sign-in)
   const ua = req.headers.get('User-Agent') || '';
 
   if (p === '/api/auth/google/start') {
     if (!env.GOOGLE_CLIENT_ID) return new Response('Google sign-in is not set up yet', { status: 503 });
+    // started on another address (www., an old link): start again on the real one, so the state cookie lives where Google returns
+    if (url.origin !== origin) return new Response(null, { status: 302, headers: { Location: origin + url.pathname + url.search, 'Cache-Control': 'no-store' } });
     const ret = safeReturn(url.searchParams.get('return'));
     // inside Messenger / Instagram / Facebook: Google would refuse, so say how to open the game in a real browser instead
-    if (IN_APP.test(ua)) return inAppPage(url.origin, ret, /iPhone|iPad|iPod/.test(ua));
+    if (IN_APP.test(ua)) return inAppPage(origin, ret, /iPhone|iPad|iPod/.test(ua));
     // a fresh state every time (it also overwrites any stale one). The return path rides in the state Google hands back,
     // so even a callback that arrives without our cookie (sign-in finished in another browser) can send the player home.
     const nonce = hex(16), state = nonce + '.' + b64u(ret);

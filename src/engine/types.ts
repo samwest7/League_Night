@@ -41,6 +41,7 @@ export interface Player {
   ballsLeft: number;
   taken: number;
   dsUsed?: boolean;
+  ebUsed?: number; // v0.57: the extra ball has started (the EB lamp shows used)
   [k: string]: any;
 }
 

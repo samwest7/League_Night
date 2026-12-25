@@ -21,6 +21,12 @@ export default {
   },
   async fetch(req, env) {
     const url = new URL(req.url);
+    // one address: www.flippergames.ca goes to flippergames.ca, same path and query (v0.57: Google sign-in only knows
+    // (the pages themselves are static files served before the Worker runs; they move themselves, see index.html)
+    // https://flippergames.ca, so a page opened on www got "Error 400: redirect_uri_mismatch"). 308 keeps a POST a POST.
+    if (url.hostname.toLowerCase() === 'www.flippergames.ca') {
+      return new Response(null, { status: req.method === 'GET' || req.method === 'HEAD' ? 301 : 308, headers: { Location: 'https://flippergames.ca' + url.pathname + url.search, 'Cache-Control': 'max-age=3600' } });
+    }
     if (url.pathname === '/health' || url.pathname === '/api/league-night/health') {
       return Response.json({ ok: true, game: 'league-night', proto: 1 }, { headers: cors(req) });
     }

@@ -286,12 +286,13 @@ function startGame(nb){
  startMachine()}
 function startMachine(){
  const src=S.mdefs||M;S.mi++;S.phase='play';S.cm=JSON.parse(JSON.stringify(src[S.order[S.mi]]));syncRules();if(!S.mnames)S.mnames=S.order.map(i=>src[i].name);S.deck=newDeck();S.raceBy={};S.disc=[];S.log=[];S.res=null;
- for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ballsLeft=S.ballsN||BALLS;p.taken=0}
+ for(const p of S.players){p.hand=[];p.ms=0;p.done={};p.ever={};p.mbLeft=0;p.mbCount=0;p.dsUsed=false;p.ebUsed=0;p.ballsLeft=S.ballsN||BALLS;p.taken=0}
  S.slocks=0;S.lockBy=[];S.row=[];for(let i=0;i<5;i++)S.row.push(deal1());fixRow();
  S.disc.push(deal1());
  S.cur=S.mi%S.players.length;log(`Now playing ${mach().name}. ${S.cur?S.players[S.cur].name+' shoots':'You shoot'} first.`);E.startBall()}
 function startBall(){
- const p=cur();S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.pfx=1;S.warn=0;S.pot=0;S.flips=0;S.flipPts=0;S.atMax=0;S.wasted=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
+ const p=cur();if(p.done&&p.done.eb&&!p.ebUsed&&p.taken>=(S.ballsN||BALLS))p.ebUsed=1; // the extra ball is being played (v0.57: shown as a used EB lamp)
+S.lane=[];S.laneV=[];S.kept=0;S.mult=1;S.pfx=1;S.warn=0;S.pot=0;S.flips=0;S.flipPts=0;S.atMax=0;S.wasted=0;S.drained=false;S.tilted=false;S.banked=0;S.sel=[];S.lastFlip=null;S.tiltWait=false;S.lzAsk=null;S.trim=0;
  S.lit=null;
  S.takes=Math.max(0,HAND-p.hand.length);S.takeTot=S.takes;
  if(p.taken===0&&p.hand.length===0){for(let i=0;i<HAND;i++){const c=deal1();if(c)p.hand.push(c)}sortHand(p);S.takes=0;S.dealt=S.cur;log(`${p.name} was dealt ${HAND} random cards for their first ball`)}else S.dealt=null;

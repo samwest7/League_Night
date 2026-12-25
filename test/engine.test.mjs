@@ -34,3 +34,15 @@ test('engine never touches the DOM', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../src/engine/game.ts', import.meta.url), 'utf8');
   for (const bad of ['document.', 'window.', 'localStorage', 'setTimeout(']) assert.ok(!src.includes(bad), 'engine uses ' + bad);
 });
+
+test('the extra ball is marked used when it starts, and only then (v0.57 EB lamp)', () => {
+  G.E.schedule = () => {};
+  G.createGame([{ name: 'A', bot: false }, { name: 'B', bot: true }]);
+  const p = G.S.players[G.S.cur];
+  p.done.el = 1; p.done.eb = 1; p.ballsLeft = 2; p.taken = 2; G.startBall();
+  assert.ok(!p.ebUsed, 'a regular ball is not the extra ball');
+  p.taken = 3; G.startBall();
+  assert.equal(p.ebUsed, 1);
+  G.startMachine();
+  assert.ok(G.S.players.every((q) => !q.ebUsed), 'a new machine starts with no extra ball used');
+});

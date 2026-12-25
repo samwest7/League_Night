@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="boot"><head><meta charset="utf-8">
+<html lang="en" class="boot"><head><script>/* one address (v0.57): www.flippergames.ca pages are served before the Worker runs, so move them here */if(location.hostname==="www.flippergames.ca")location.replace("https://flippergames.ca"+location.pathname+location.search+location.hash)</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>League Night</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -318,15 +318,7 @@ body.netdown #app{filter:brightness(.72) saturate(.8);transition:filter .3s}
 .bart{width:22px;height:22px}.bmn{font-size:10px}.bball{font-size:13px}.bball small{font:700 9px Barlow,sans-serif;color:#8a6a4a;letter-spacing:1px}
 .bctl{display:flex;gap:4px;margin-top:3px}.bbtn[data-bb=menu]{font-size:19px;min-width:44px;min-height:34px;padding:0 10px;line-height:1}.bbtn[data-bb=map]{min-height:34px;padding:0 12px;font-size:12px}
 .bbtn{min-height:24px;padding:0 8px;border-radius:7px;background:#2a1712;border:1px solid #4a2e22;color:#e7b84a;font:700 10.5px Barlow,sans-serif;letter-spacing:1px}
-/* v0.56: objectives scrolled up = the scoreboard slims to your own score plus Map and menu (scroll back up to see everyone) */
-#players.slim .bbx{display:flex;align-items:center;gap:8px;padding:6px 10px;box-sizing:border-box}
-#players.slim .bsc:not(.keep){display:none}
-#players.slim .bsc.keep{flex:1;min-width:0;padding:4px 10px;align-items:center;text-align:center;animation:slimin .25s ease-out}
-#players.slim .bsc.keep .bn{flex-direction:row}
-#players.slim .bmid{flex:none;border:0;padding:0;display:flex;flex-direction:row;align-items:center}
-#players.slim .bmid>:not(.bctl){display:none}#players.slim .bctl{margin-top:0}
-@keyframes slimin{from{opacity:.4}}
-@media (prefers-reduced-motion:reduce){#players.slim .bsc.keep{animation:none}}
+/* v0.57: the slim scoreboard is a crossfade (see .bslim in src/ui/em/theme.css) */
 .steps:not(:has(.watchban)){display:none}.drawban{display:none}
 #coach2{font-size:13.5px;line-height:1.25;min-height:0;margin-top:4px}
 #hand{height:96px}
