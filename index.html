@@ -189,7 +189,9 @@ body.netdown #app{filter:brightness(.72) saturate(.8);transition:filter .3s}
 #wm i.on{background:#ff3b30;border-color:#ffd2c8;box-shadow:0 0 10px #ff3b30,0 0 2px #fff inset}
 .lanetop #lanewarn{position:absolute;left:50%;bottom:calc(100% + 3px);margin:0;translate:-50% 0;pointer-events:none}
 #lane{padding:15px 6px 4px;min-height:0}
-#lane .cardx{zoom:.78}#lane .flipghost{zoom:.8}#lane .flipghost.wide{zoom:1;min-height:0;height:50px}
+/* lane cards at their normal size (about 95% of a hand card); with cards out, the tap slot is one slim card-sized slot */
+#lane .flipghost:not(.wide){flex:none;width:52px;min-width:52px;height:72px;min-height:0;align-self:center;font-size:9.5px;line-height:1.15;padding:0 2px}#lane .flipghost:not(.wide) b{font-size:12px}
+#lane .flipghost.wide{min-height:0;height:54px}
 #lane>.hint{min-height:44px;display:flex;align-items:center}
 #lane.live{border-color:rgba(231,184,74,.7)}
 #lane .hint{color:var(--mute);font-size:13px;padding:0 4px;line-height:1.3}

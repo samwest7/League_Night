@@ -457,20 +457,39 @@ function tileHtml(o,p,opt){
  else if(o.sj)sub=p.mbLeft>0?((S.jpBall||0)>=o.sj?tb('SUPER LIT','go'):tb(`AFTER ${o.sj} JACKPOTS`,'st')):tb('SUPER \u00b7 MULTIBALL','st');
  else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
- if(opt.chain){const c=opt.chain;// one tile for a whole step chain: the current step's shots sit in its mini (the play animation flies cards to .os)
-  const lab=opt.label?tb(esc(opt.label),'st'):'',own=keys.replace(lab,'');sub=lab+(ready?(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):''):'');
+ if(opt.chain){const c=opt.chain;// one full-width tile for a whole step chain (Sam's design "E"): a sideways header, then the steps.
+  // The current step's shots sit in its card (the play animation flies cards to .os); ready lights the whole tile, a tap scores it.
+  const lab=opt.label?tb(esc(opt.label),'st'):'',own=keys.replace(lab,'')+(ready?(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):''):'');
   const tags=x=>x===o?own:[x.bx?tb(BXM(x)+'\u00d7 BONUS','bx'):'',x.eb?tb('+1 BALL','eb'):'',x.skill?tb('SKILL','sk'):'',x.collect?tb('COLLECT','cl'):''].join('');
-  const strip=`<div class="chs n${c.minis.length}" data-ch="${esc(c.key)}" data-cur="${o.id}">${c.minis.map(({o:x,st})=>`<div class="chm ${st}"><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(chainLab(x))}</b>${tags(x)?`<div class="cht">${tags(x)}</div>`:''}<div class="chf">${st==='cur'?`<div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}<span class="chp">${PK(x.p)}</span></div></div>`).join('')}</div>`;
-  return `<div class="tile chain${ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`role="button" tabindex="0" aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(c.title)}</span><span class="k">${sub}</span>${strip}${ptsHtml(o)}</div>`}
+  const strip=`<div class="chs n${c.minis.length}" data-ch="${esc(c.key)}" data-cur="${o.id}">${c.minis.map(({o:x,st})=>`<div class="chm ${st}"><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(x.n)}</b><div class="chf">${st==='cur'?`<div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}${tags(x)?`<div class="cht">${tags(x)}</div>`:''}<span class="chp">${PK(x.p)}</span></div></div>`).join('')}</div>`;
+  const h=c.head,fs=Math.min(10.5,Math.max(8,56/(Math.max(...h.t.split(' ').map(w=>w.length))*.68))).toFixed(1);
+  return `<div class="tile chain${ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`role="button" tabindex="0" aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points, ${esc(opt.label||'')}"`:`aria-label="${esc(h.t)}${h.w?' '+esc(h.w):''}, ${esc(opt.label||'')}"`}><span class="chlw"><span class="chl" style="font-size:${fs}px"><b>${esc(h.t)}</b>${h.w?`<small>${esc(h.w)}</small>`:''}</span></span>${strip}</div>`}
  const tag=ready?'button':'div';
  return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>${ptsHtml(o)}</${tag}>`}
 // v0.56 (Sam's "half width" multiball tile): a step chain (locks to multiball, bonus ladders, timetables) is one normal tile.
 // Title, Step x/N, the current step's points, and a sideways row of mini steps (done, current, later). The current step lights
 // the whole tile when it's ready and a tap scores it, as before. Rendering only: the rules still see separate objectives.
-function chainLab(o){return o.n}
-// title: the multiball's name when the chain has one, otherwise the chain's first step
-function chainTile(p,steps,si,label,extra,title){const minis=steps.map((o,i)=>({o,st:i<si?'done':i===si?'cur':'next'}));if(extra)minis.push({o:extra,st:'next'});
- return tileHtml(steps[si],p,{label,chain:{title:title||steps[0].n,minis,key:steps[0].id}})}
+// the sideways header (Sam): the chain's type, MULTIBALL / MODE / EXTRA BALL / BONUS. A machine with two or more chains of one
+// type adds one word naming each (MULTIBALL / Disco, MODE / Lamp). Machine data can set ct (type) and sn (short name) on a step.
+const CH_SKIP=new Set(['the','a','an','of','to','and','in','on','at','for','multiball','mode','lock','light','start','collect','extra','ball','bonus','2\u00d7','3\u00d7','4\u00d7','5\u00d7']);
+function chainType(st){const x=st.find(o=>o.ct);return x?String(x.ct).toUpperCase():st.some(o=>o.mb||o.slock)?'MULTIBALL':st.some(o=>o.el||o.eb)?'EXTRA BALL':st.every(o=>o.bx)?'BONUS':'MODE'}
+function chainWord(st,type,last){const x=st.find(o=>o.sn);if(x)return String(x.sn);const src=type==='MULTIBALL'?(st.find(o=>o.mb||o.slock)||st[0]).n:st[0].n;
+ const w=String(src).replace(/[^A-Za-z0-9'\- ]/g,' ').split(/\s+/).filter(t=>t&&!CH_SKIP.has(t.toLowerCase())&&!/^\d+$/.test(t));const pick=w.length?(last?w[w.length-1]:w[0]):String(src).split(' ')[0];return pick.charAt(0).toUpperCase()+pick.slice(1)}
+// every chain on this machine, in the order the board shows them (for the one-or-several rule)
+function machChains(){const m=mach();if(ui.chM===m)return ui.chL;const ob=m.obj,by=id=>ob.find(o=>o.id===id),L=[],locks=ob.filter(o=>/^l\d/.test(o.id));
+ if(by('mb'))L.push([...locks,by('mb')]);
+ const skip=new Set(['wz','x3','el','eb','mb','jp','sj',...locks.map(o=>o.id)]);
+ if(m.deck)for(const h of ob.filter(o=>!o.after&&!skip.has(o.id)&&ob.some(q=>q.after===o.id&&q.id!=='x3'&&q.id!=='eb'))){const ch=[h];let c=h;while((c=ob.find(q=>q.after===c.id&&q.id!=='x3'&&q.id!=='eb')))ch.push(c);L.push(ch)}
+ const x3=by('x3');if(x3&&x3.after&&by(x3.after))L.push([by(x3.after),x3]);
+ if(by('el')&&by('eb'))L.push([by('el'),by('eb')]);
+ ui.chM=m;ui.chL=L;return L}
+function chainHead(steps){const t=chainType(steps);let same=[];try{same=machChains().filter(c=>chainType(c)===t)}catch(e){}
+ if(same.length<2&&!steps.some(o=>o.sn))return {t};
+ // one word each; if two chains would get the same word, use the other end of their names
+ const L=true; // the last telling word: Storm, Sail, Disco, Lamp, Deck (the first if two would match)
+ let w=chainWord(steps,t,L);if(same.some(c=>c[0].id!==steps[0].id&&chainWord(c,t,L)===w))w=chainWord(steps,t,!L);return {t,w}}
+function chainTile(p,steps,si,label,extra){const minis=steps.map((o,i)=>({o,st:i<si?'done':i===si?'cur':'next'}));if(extra)minis.push({o:extra,st:'next'});
+ return tileHtml(steps[si],p,{label,chain:{head:chainHead(steps),minis,key:steps[0].id}})}
 // two-step objectives (a mode then its bonus, light then collect extra ball) are chains too; all done shows the last step done
 function pairTile(p,steps){const si=steps.findIndex(o=>!p.done[o.id]);return si<0?tileHtml(steps[steps.length-1],p):chainTile(p,steps,si,`Step ${si+1}/${steps.length}`)}
 // objectives re-render often: a step row keeps where it was swiped to, or shows the current step when it changes
@@ -480,7 +499,7 @@ function objectivesHtml(p){
  if(mach().deck)return tourObjHtml(p);
  const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
  let chain;
- if(si>=0){const so=objById(ids[si]);chain=chainTile(p,ids.map(objById),si,so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball',objById('jp'),objById('mb').n)}
+ if(si>=0){const so=objById(ids[si]);chain=chainTile(p,ids.map(objById),si,so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball',objById('jp'))}
  else{const wz=objById('wz');chain=tileHtml(objById('jp'),p)+(p.done.wz?`<div class="tile done" style="--band:${KIND.wz}"><span class="t">${esc(wz.n)}</span><span class="k">Complete</span></div>`:avail(p,wz)?tileHtml(wz,p,{label:'Finale'}):tileHtml(wz,p,{preview:true}))}
  const wz=objById('wz');
  const wzTile=si<0?'':(avail(p,wz)||p.done.wz?tileHtml(wz,p,{label:'Finale'}):tileHtml(wz,p,{preview:true}));
@@ -490,7 +509,7 @@ function tourObjHtml(p){
  const out=[];const used=new Set(['wz','x3','el','eb']);
  // multiball chain and jackpots
  if(by('mb')){const ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'];ids.forEach(i=>used.add(i));used.add('jp');used.add('sj');const si=ids.findIndex(id=>!p.done[id]);
-  if(si>=0){const so=by(ids[si]);out.push(chainTile(p,ids.map(by),si,so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball',by('jp'),by('mb').n))}
+  if(si>=0){const so=by(ids[si]);out.push(chainTile(p,ids.map(by),si,so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball',by('jp')))}
   else out.push(`<div class="full">${by('jp')?tileHtml(by('jp'),p):''}${by('sj')?tileHtml(by('sj'),p):`<div class="tile next" style="--band:${KIND.mbs}"><span class="t">Multiball</span><span class="k">${p.mbLeft>0?'Live! Jackpots open':'Completed'}</span></div>`}</div>`)}
  // step chains (timetables and ladders): show the next step
  const heads=ob.filter(o=>!o.after&&!used.has(o.id)&&ob.some(q=>q.after===o.id&&q.id!=='x3'&&q.id!=='eb'));
@@ -642,7 +661,7 @@ function showModal(){queueMicrotask(histSync);
 // ---- home screen
 const APP_V='0.56';
 const CHANGES=[
- ['0.56','Dec 25',['Tonight: Quick Play is one machine against a bot. Insert coin and go. Pick the machine and 1 to 3 bots with Pick machine \u00b7 bots.','Play with people: Pass & play, Friends online and Quick match, each on 1, 3 or 5 machines. One player on Pass & play with bots is a longer night on your own.','Your inlane: the warning lamps, Death Save and bonus sit on the lane\u2019s top edge, and the lane is shorter.','Scroll your objectives and the scoreboard shrinks to just your score. Scroll back up to see everyone.','The Market no longer dims your objectives.','Multiball and other step-by-step objectives are one tile with a row of steps you can swipe.','Share link on a computer copies the link instead of opening a share menu. Phones still get the share sheet.','Your friend code can be selected, and has a Copy button.','Fixed: the CODE label on Join a game no longer spills out of its box.','Fixed: big scores on the score reels finish rolling in about a second and a half.','Your phone\u2019s Back button now steps back inside the game: it closes a pop-up, goes back a screen, and at the table opens the pause menu.']],
+ ['0.56','Dec 25',['Tonight: Quick Play is one machine against a bot. Insert coin and go. Pick the machine and 1 to 3 bots with Pick machine \u00b7 bots.','Play with people: Pass & play, Friends online and Quick match, each on 1, 3 or 5 machines. One player on Pass & play with bots is a longer night on your own.','Your inlane: the warning lamps, Death Save and bonus sit on the lane\u2019s top edge, and the lane is shorter.','Scroll your objectives and the scoreboard shrinks to just your score. Scroll back up to see everyone.','The Market no longer dims your objectives.','Multiball and other step-by-step objectives are one row each: a sideways label (Multiball, Mode, Extra ball, Bonus) and the steps, which you can swipe.','Share link on a computer copies the link instead of opening a share menu. Phones still get the share sheet.','Your friend code can be selected, and has a Copy button.','Fixed: the CODE label on Join a game no longer spills out of its box.','Fixed: big scores on the score reels finish rolling in about a second and a half.','Your phone\u2019s Back button now steps back inside the game: it closes a pop-up, goes back a screen, and at the table opens the pause menu.']],
  ['0.55','Dec 24',['Open Doors: the new Flippins league night, every Thursday 7\u201310 pm at the bar, starting Jan 7. Three machines each week, announced Monday so you can practise them in free play. You get 2 tries on each and your best counts, with everyone on the same shuffle.','Each machine pays 7, 5 and 3 pts for 1st, 2nd and 3rd, and 1 pt to everyone else who posts. Most pts wins the night and a dated prize ticket in their trophy case.','Watch the live board all evening from Leagues, or from the Open Doors card on the menu on Thursdays. Anyone signed in can play; league members get a \u2605 on the board.','Open Doors replaces the weekly league table.']],
  ['0.54.1','Dec 24',['Fixed on iPhone: the first card flipped into your inlane could stay face down instead of turning over.']],
  ['0.54','Dec 24',['The classic look has retired: everyone plays the new look now, and the Look switch is gone from Settings. Miss something about it? Tell Sam with Send feedback.','Join a game: the public tables list keeps itself up to date again, without wiping a code you\u2019re typing.','Take-your-time lobbies have a Close this lobby button again (Menu still leaves it open for friends to join later).','Behind the scenes: when something breaks, the game now tells Sam about it instead of failing quietly.']],

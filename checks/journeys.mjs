@@ -1384,7 +1384,8 @@ const J_LIST = {
     await tap(pg, '[data-cwho=pass]'); await must(pg, '[data-cn="3"]', 'Pass & play setup with 1, 3 or 5 machines');
     await J.shot(pg, 'Pass & play setup');
     await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight');
-    // one tap path: insert coin, press start
+    // one tap path: insert coin, press start (on Haunted Lighthouse: one multiball, a bonus ladder, an extra ball)
+    await pg.evaluate(() => { window.__ln.ui.tn.q = 'lighthouse2'; });
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const g = await pg.evaluate(() => ({ n: window.__ln.S.nm, p: window.__ln.S.players.length, bots: window.__ln.S.players.filter((x) => x.bot).length }));
@@ -1409,9 +1410,17 @@ const J_LIST = {
     if (!(await pg.evaluate(() => document.getElementById('dsave').classList.contains('used') && /USED/.test(document.getElementById('dsave').textContent)))) throw new Error('Death Save does not show used');
     await J.shot(pg, 'Inlane: Death Save used');
     await pg.evaluate(() => { const L = window.__ln, p = L.S.players.find((x) => !x.bot); p.dsUsed = 0; L.S.warn = 0; L.render(); });
+    // lane cards nearly hand size; with cards out, the tap slot is one card-sized slot
+    const lc = await pg.evaluate(() => { const L = window.__ln, S = L.S, keep = [S.lane, S.laneV, S.flips]; S.lane = ['LO', 'SC']; S.laneV = [1, 1]; S.flips = 2; L.render(); const c = document.querySelector('#lane .cardx'), h = document.querySelector('#hand .cardx'), g = document.querySelector('#lane .flipghost'); const out = { lane: c && c.offsetWidth, hand: h && h.offsetWidth, slot: g && g.offsetWidth }; [S.lane, S.laneV, S.flips] = keep; L.render(); return out; });
+    if (!lc.lane || !lc.hand || lc.lane < lc.hand * 0.9 || (lc.slot && lc.slot > lc.lane * 1.2)) throw new Error('lane cards too small or the tap slot is not card sized: ' + JSON.stringify(lc));
     // a step chain is one tile: title, Step x/N, a sideways row of mini steps; lit when the current step is ready, a tap scores it
-    const ch = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain'); if (!t) return null; return { id: t.dataset.id, minis: t.querySelectorAll('.chs .chm').length, cur: !!t.querySelector('.chm.cur .os .sl'), full: !!t.closest('.full'), next: document.querySelectorAll('#objs .tile.next[data-pid]').length }; });
-    if (!ch || ch.minis < 2 || !ch.cur || ch.full) throw new Error('no step chain tile with mini steps: ' + JSON.stringify(ch));
+    // design "E": full width, about a normal tile's height, a sideways header with the chain's type, no title / step badge / points box
+    const ch = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain'); if (!t) return null; const n = document.querySelector('#objs .tile:not(.chain):not(.mini)'), ob = document.getElementById('objs').getBoundingClientRect();
+      return { id: t.dataset.id, minis: t.querySelectorAll('.chs .chm').length, cur: !!t.querySelector('.chm.cur .os .sl'), full: t.getBoundingClientRect().width > ob.width - 4, h: t.getBoundingClientRect().height, nh: n ? n.getBoundingClientRect().height : 0, old: !!t.querySelector(':scope > .t, :scope > .pts, :scope > .k'),
+        heads: [...document.querySelectorAll('#objs .tile.chain .chl')].map((e) => [e.querySelector('b').textContent, (e.querySelector('small') || {}).textContent || '']), cube: t.querySelector('.chm.cur .os .sl').getBoundingClientRect().width }; });
+    if (!ch || ch.minis < 2 || !ch.cur || !ch.full || ch.old) throw new Error('no full-width step tile with step cards: ' + JSON.stringify(ch));
+    if (ch.h > ch.nh + 12 || ch.cube < 20) throw new Error('the step tile is too tall or its cubes are crushed: ' + JSON.stringify(ch));
+    if (JSON.stringify(ch.heads) !== JSON.stringify([['MULTIBALL', ''], ['BONUS', ''], ['EXTRA BALL', '']])) throw new Error('Haunted Lighthouse step headers should be MULTIBALL, BONUS, EXTRA BALL with no names: ' + JSON.stringify(ch.heads));
     await pg.evaluate((id) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot), o = S.cm.obj.find((x) => x.id === id); p.hand = o.r.slice(); S.flips = 0; S.sel = []; L.render(); }, ch.id);
     await must(pg, '#objs .tile.chain.ready', 'the step tile lit when its step is ready', 4000);
     const lit = await pg.evaluate(() => document.querySelector('#objs .tile.chain.ready').textContent);
@@ -1423,6 +1432,23 @@ const J_LIST = {
     await pg.waitForTimeout(400); await tap(pg, '#objs .tile.chain.ready');
     await pg.waitForFunction((m) => window.__ln.S.players.find((x) => !x.bot).ms > m, ms0, { timeout: 5000 }).catch(() => { throw new Error('tapping the lit step tile did not score the step'); });
     await pg.waitForTimeout(1200); await J.shot(pg, 'Step scored');
+    // the step headers on a machine with two multiballs and several mode chains: the type plus one word each, never clipped;
+    // tags never run under a points box; glows are kept inside the objectives
+    const tp = await J.player();
+    await tp.evaluate(() => window.__ln.tourTest('schooner')); await tp.waitForFunction(() => window.__ln.S.phase === 'play' && document.querySelector('#objs .tile.chain'), null, { timeout: 10000 });
+    await tp.waitForTimeout(800);
+    const sh = await tp.evaluate(() => ({ heads: [...document.querySelectorAll('#objs .tile.chain .chl')].map((e) => [e.querySelector('b').textContent, (e.querySelector('small') || {}).textContent || '']),
+      clipped: [...document.querySelectorAll('#objs .tile.chain .chl')].filter((e) => { const r = e.getBoundingClientRect(), w = e.parentElement.getBoundingClientRect(); return r.height > w.height + 0.5 || r.width > w.width + 0.5 || r.left < w.left - 0.5; }).length,
+      under: [...document.querySelectorAll('#objs .tile')].filter((t) => { const p = t.querySelector(':scope > .pts'); if (!p) return false; const pr = p.getBoundingClientRect(); return [...t.querySelectorAll(':scope > .k .tb')].some((b) => { const r = b.getBoundingClientRect(); return r.right > pr.left + 1 && r.bottom > pr.top + 1 && r.top < pr.bottom - 1; }); }).map((t) => t.dataset.id),
+      clip: getComputedStyle(document.getElementById('objs')).clipPath }));
+    const mbs = sh.heads.filter((h) => h[0] === 'MULTIBALL'), modes = sh.heads.filter((h) => h[0] === 'MODE');
+    if (mbs.length !== 2 || !mbs.every((h) => /^[A-Z][a-z]+$/.test(h[1])) || mbs[0][1] === mbs[1][1]) throw new Error('two multiballs should each be named in one word: ' + JSON.stringify(sh.heads));
+    if (modes.length < 2 || !modes.every((h) => h[1] && !/\s/.test(h[1])) || new Set(modes.map((h) => h[1])).size !== modes.length) throw new Error('several mode chains should each have one different word: ' + JSON.stringify(sh.heads));
+    if (sh.heads.some((h) => h[0] === 'BONUS' && h[1])) throw new Error('the only bonus ladder should just say BONUS: ' + JSON.stringify(sh.heads));
+    if (sh.clipped) throw new Error(sh.clipped + ' step headers are clipped');
+    if (sh.under.length) throw new Error('tags run under the points box on: ' + sh.under.join(', '));
+    if (!sh.clip || sh.clip === 'none') throw new Error('glows are not kept inside the objectives');
+    await J.shot(tp, 'Step headers: two multiballs and several modes');
     // the Market: objectives at full brightness, no inlane row, and scrolling up slims the scoreboard to your score
     await pg.evaluate(() => { const L = window.__ln; L.S.takes = 5; L.render(); });
     await pg.waitForTimeout(2800);
