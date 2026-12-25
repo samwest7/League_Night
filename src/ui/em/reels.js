@@ -129,7 +129,9 @@
       _pump() {
         if (this.busy || !this.queue.length) { if (!this.queue.length && !this.busy) { const r = this.resolves; this.resolves = []; r.forEach((f) => f()); } return; }
         const place = this.queue.shift();
-        const n = this.queue.length, dt = n > 14 ? o.fast : n > 5 ? Math.round((o.step + o.fast) / 2) : o.step;
+        // v0.56 (Sam): every update lands within its time budget: the pulses spread over what's left of it
+        const n = this.queue.length + 1, left = Math.max(0, (this.due || 0) - performance.now());
+        const dt = Math.max(o.fast, Math.min(o.step, Math.floor(left / n)));
         this._step(place, Math.min(dt * 0.9, 120));
         sound.step(place);
         this.busy = setTimeout(() => { this.busy = null; this._pump(); }, dt);
@@ -150,10 +152,18 @@
           if (v !== base && !(opt && opt.instant) && reduce()) sound.step(0);
           this._snap(((v % cap) + cap) % cap); return this.idle();
         }
-        let diff = v - base;
         // one pulse per count on each drum, low places first; the drums carry on their own
-        const pulses = []; let p = 0; while (diff > 0) { const dg = diff % 10; for (let i = 0; i < dg; i++) pulses.push(p); diff = Math.floor(diff / 10); p++; }
-        this.queue.push(...pulses); this.shown = v; if (!pend && !this.busy) this._pump();
+        const pulsesOf = (diff) => { const out = []; let p = 0; while (diff > 0) { const dg = diff % 10; for (let i = 0; i < dg; i++) out.push(p); diff = Math.floor(diff / 10); p++; } return out; };
+        // v0.56 (Sam): a score update finishes in about 1.5 s at most, and one arriving mid-roll merges into it (new deadline,
+        // same queue). Too many pulses to fit: the drums jump close to the target and only the last few steps roll.
+        this.due = performance.now() + (o.budget || 1400);
+        const pulses = pulsesOf(v - base), fit = Math.floor((o.budget || 1400) / o.fast) - 2;
+        if (pend + pulses.length > fit) {
+          const disp = drums.reduce((a, d, i) => a + d.n * Math.pow(10, i), 0), k = Math.max(0, Math.min(v - disp, 45));
+          const resolves = this.resolves; this.resolves = []; this._snap(v - k); this.resolves = resolves; sound.step(1);
+          this.queue = pulsesOf(k);
+        } else this.queue.push(...pulses);
+        this.shown = v; if (!this.busy) this._pump();
         return this.idle();
       },
       add(units, unitScale) { return this.setScore(this.target * Math.pow(10, o.fixed) / (unitScale || 1) + units, unitScale); },

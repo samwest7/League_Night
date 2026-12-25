@@ -410,6 +410,18 @@ function newGame(humans,bots){
  document.addEventListener('pointerup',e=>{const d=down;if(!d)return;setTimeout(()=>{if(d.clicked||d.el.isConnected||Date.now()-d.t>1500)return;if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>12)return;
   const now=document.elementFromPoint(e.clientX,e.clientY);const el=now&&now.closest&&now.closest(TAP);if(el&&!el.disabled)el.click()},30)},true)}
 
+// ---- the phone's Back button (v0.56, Sam): anywhere but the home screen there is one extra history entry, so Back
+// steps back inside the game instead of leaving the site: it closes a pop-up, goes to the screen's parent (its own ‹ button),
+// and at the table opens the pause menu. On the home screen the entry is gone again and Back leaves as usual.
+const atRoot=()=>!$('home').hidden&&(ui.home||'main')==='main'&&!$('modal').classList.contains('open');
+function histSync(){try{if(IN_CLAUDE||ui.histBusy)return;const root=atRoot();
+ if(!root&&!ui.histG){history.pushState({lnb:1},'');ui.histG=1}else if(root&&ui.histG){ui.histG=0;ui.histSkip=1;history.back()}}catch(e){}}
+function backStep(){const mm=$('modal');
+ if(mm.classList.contains('open')){const c=$('mbox').querySelector('[data-a=close]');if(c){c.click();return}if($('home').hidden)return;ui.modal=null;showModal();return} // pop-ups you must answer stay
+ if($('home').hidden){if(S.phase==='play'||S.phase==='between')$('menuBtn').click();return}
+ if((ui.home||'main')!=='main'){const b=$('home').querySelector('.c-back');if(b){b.click();return}showHome('main')}}
+window.addEventListener('popstate',()=>{if(ui.histSkip){ui.histSkip=0;return}if(!ui.histG)return;ui.histG=0;ui.histBusy=1;try{backStep()}catch(e){reportErr('back',e)}finally{ui.histBusy=0}setTimeout(histSync,30)});
+
 // ---- small helpers
 function toast(t){if(NET.mode==='host'&&S.phase!=='setup')NET.toast={n:++NET.tsn,t:String(t).slice(0,200)};if(ffQuiet())return; // fast-forward: one summary later instead
  const el=document.createElement('div');el.className='toast';el.textContent=t;const box=$('toasts');noteTop(true);box.appendChild(el);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>el.remove(),2600)}
@@ -618,7 +630,7 @@ function modalHtml(){
 // opening underneath). A modal asked for while it plays waits until the menu is in.
 function openingOn(){const B=document.body;return !!B&&(B.classList.contains('c-intro')||B.classList.contains('c-in'))&&!$('home').hidden}
 function afterOpening(fn){if(!openingOn())return fn();document.addEventListener('em-intro-done',()=>fn(),{once:true})}
-function showModal(){
+function showModal(){queueMicrotask(histSync);
  if(ui.modal&&openingOn()){if(!ui.modalWait){ui.modalWait=1;afterOpening(()=>{ui.modalWait=0;showModal()})}return}
  const mm=$('modal'),b=$('mbox');const r=modalHtml();
  if(!r){mm.classList.remove('open');lastKey='';return}
@@ -630,7 +642,7 @@ function showModal(){
 // ---- home screen
 const APP_V='0.56';
 const CHANGES=[
- ['0.56','Dec 25',['Tonight: Quick Play is one machine against a bot. Insert coin and go. Pick the machine and 1 to 3 bots with Pick machine \u00b7 bots.','Play with people: Pass & play, Friends online and Quick match, each on 1, 3 or 5 machines. One player on Pass & play with bots is a longer night on your own.','Your inlane: the warning lamps, Death Save and bonus sit on the lane\u2019s top edge, and the lane is shorter.','Scroll your objectives and the scoreboard shrinks to just your score. Scroll back up to see everyone.','The Market no longer dims your objectives.','Multiball and other step-by-step objectives are one tile with a row of steps you can swipe.','Share link on a computer copies the link instead of opening a share menu. Phones still get the share sheet.','Your friend code can be selected, and has a Copy button.','Fixed: the CODE label on Join a game no longer spills out of its box.']],
+ ['0.56','Dec 25',['Tonight: Quick Play is one machine against a bot. Insert coin and go. Pick the machine and 1 to 3 bots with Pick machine \u00b7 bots.','Play with people: Pass & play, Friends online and Quick match, each on 1, 3 or 5 machines. One player on Pass & play with bots is a longer night on your own.','Your inlane: the warning lamps, Death Save and bonus sit on the lane\u2019s top edge, and the lane is shorter.','Scroll your objectives and the scoreboard shrinks to just your score. Scroll back up to see everyone.','The Market no longer dims your objectives.','Multiball and other step-by-step objectives are one tile with a row of steps you can swipe.','Share link on a computer copies the link instead of opening a share menu. Phones still get the share sheet.','Your friend code can be selected, and has a Copy button.','Fixed: the CODE label on Join a game no longer spills out of its box.','Fixed: big scores on the score reels finish rolling in about a second and a half.','Your phone\u2019s Back button now steps back inside the game: it closes a pop-up, goes back a screen, and at the table opens the pause menu.']],
  ['0.55','Dec 24',['Open Doors: the new Flippins league night, every Thursday 7\u201310 pm at the bar, starting Jan 7. Three machines each week, announced Monday so you can practise them in free play. You get 2 tries on each and your best counts, with everyone on the same shuffle.','Each machine pays 7, 5 and 3 pts for 1st, 2nd and 3rd, and 1 pt to everyone else who posts. Most pts wins the night and a dated prize ticket in their trophy case.','Watch the live board all evening from Leagues, or from the Open Doors card on the menu on Thursdays. Anyone signed in can play; league members get a \u2605 on the board.','Open Doors replaces the weekly league table.']],
  ['0.54.1','Dec 24',['Fixed on iPhone: the first card flipped into your inlane could stay face down instead of turning over.']],
  ['0.54','Dec 24',['The classic look has retired: everyone plays the new look now, and the Look switch is gone from Settings. Miss something about it? Tell Sam with Send feedback.','Join a game: the public tables list keeps itself up to date again, without wiping a code you\u2019re typing.','Take-your-time lobbies have a Close this lobby button again (Menu still leaves it open for friends to join later).','Behind the scenes: when something breaks, the game now tells Sam about it instead of failing quietly.']],
@@ -964,7 +976,7 @@ function cClick(e,b){
 const C_MAP={play:'tonight',bots:'tonight',pass:'tonight',pickm:'tonight',online:'join',testbench:'main',tourbench:'machines'};
 
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls()}
+function showHome(v){queueMicrotask(histSync);if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls()}
 // While the opening plays in the home banner, a re-render (account, friends, live tables arriving) must not
 // replace the banner: that dropped the playfield for a few frames and flashed the bare teal banner (Sam, Dec 24).
 // Keep the live banner, swap everything around it, and re-render once when the opening is done.
@@ -1105,7 +1117,7 @@ function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return ''
  return ''}
 function drawNetPill(){let el=$('netpill');const h=netPill();if(!h){if(el)el.remove();document.body.classList.remove('netdown');return}if(!el){el=document.createElement('div');el.id='netpill';document.body.appendChild(el);el.addEventListener('click',e=>{if(!e.target.closest('[data-a="netretry"]'))return;if(NET.dead){if(NET.dead==='signin'||NET.dead==='slow_signin')location.href='/api/auth/google/start?return='+encodeURIComponent(location.pathname);else location.reload();return}NET.downAt=Date.now();NET.room&&NET.room.reconnect&&NET.room.reconnect();drawNetPill()})}if(el.innerHTML!==h)el.innerHTML=h;document.body.classList.toggle('netdown',NET.connected===false||!!NET.dead)}
 setInterval(()=>{if(NET.mode&&NET.srv&&(NET.connected===false||NET.pending||$('netpill')))drawNetPill()},1000);
-function render(){requestAnimationFrame(fitScores);drawNetPill();
+function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);drawNetPill();
  if(NET.skipping&&S.phase==='play'){const c=S.players[S.cur];if(c&&!c.bot)NET.skipping=false}
  if(ui.ff){ffTrack();if(!ffOn()||S.phase!=='play')ffEnd()}
  if((S.colN||0)>(ui.colSeen??(S.colN||0))){toast(`Bonus collected! +${PK(S.colAmt||0)} banked, safe from a tilt`);snd('mult')}ui.colSeen=S.colN||0;

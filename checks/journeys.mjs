@@ -1348,6 +1348,19 @@ const J_LIST = {
     // home: the CODE label fits its box on Join a game
     const code = await pg.evaluate(() => { const sv = document.querySelector('[data-h=cjoin] svg'); const t = sv && sv.querySelector('text'), r = sv && sv.querySelector('rect'); if (!t || !r) return 'no icon'; const a = t.getBBox(), b = r.getBBox(); return a.x >= b.x && a.x + a.width <= b.x + b.width && a.y >= b.y && a.y + a.height <= b.y + b.height + 0.5 ? '' : `text ${JSON.stringify([a.x, a.width])} outside ${JSON.stringify([b.x, b.width])}`; });
     if (code) throw new Error('the CODE label spills out of its box: ' + code);
+    // EM score reels: a big score (0 to 1,500,000) settles within about 2 s, and a second update mid-roll merges into it
+    const reel = await pg.evaluate(async () => { const R = window.EMReels; if (!R) return { err: 'no EMReels' }; const el = document.createElement('span'); document.body.appendChild(el); const r = R.create(el, { digits: 7, fixed: 1 });
+      const t0 = performance.now(); r.setScore(1500000, 1); await new Promise((res) => setTimeout(res, 300)); const p = r.setScore(1502500, 1); await p; const ms = performance.now() - t0; const v = r.value; r.destroy(); el.remove(); return { ms, v }; });
+    if (reel.err || reel.v !== 1502500 || reel.ms > 2300) throw new Error('the score reels took too long or landed wrong: ' + JSON.stringify(reel));
+    // the phone's Back button steps back inside the game: screens, a pop-up, and the table's pause menu
+    const back = async () => { await pg.goBack({ waitUntil: 'commit', timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(400); };
+    const where = () => pg.evaluate(() => ({ home: window.__ln.ui.home, hid: document.getElementById('home').hidden, modal: document.getElementById('modal').classList.contains('open') ? window.__ln.ui.modal : null, url: location.pathname }));
+    await tap(pg, '.c-play'); await must(pg, '.c-quick', 'Tonight'); await pg.waitForTimeout(150);
+    await tap(pg, '[data-cwho=pass]'); await must(pg, '[data-cn]', 'Pass & play setup'); await pg.waitForTimeout(150);
+    await back(); let w = await where(); if (w.home !== 'tonight' || w.url !== pg._path) throw new Error('Back from Pass & play did not return to Tonight: ' + JSON.stringify(w));
+    await back(); w = await where(); if (w.home !== 'main' || w.url !== pg._path) throw new Error('Back from Tonight did not return home: ' + JSON.stringify(w));
+    await tap(pg, '.c-foot [data-h=rules]'); await must(pg, '#modal.open', 'How to play'); await pg.waitForTimeout(200);
+    await back(); w = await where(); if (w.modal || w.home !== 'main' || w.url !== pg._path) throw new Error('Back did not close the pop-up: ' + JSON.stringify(w));
     // Tonight: Quick Play (one random machine vs 1 bot, the coin inside the card) and Play with people
     await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Quick Play with the coin inside it');
     const tn = await pg.evaluate(() => ({ cn: !!document.querySelector('.c-scr [data-cn]'), txt: document.querySelector('.c-quick').textContent, ppl: [...document.querySelectorAll('[data-cwho]')].map((b) => b.dataset.cwho), sub: document.querySelector('.c-play') ? '' : '' }));
@@ -1365,6 +1378,11 @@ const J_LIST = {
     if (g.n !== 1 || g.p !== 2 || g.bots !== 1) throw new Error('Quick Play did not start one machine vs 1 bot: ' + JSON.stringify(g));
     await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
     await pg.evaluate(() => { const m = document.getElementById('modal'); if (m.classList.contains('open')) document.querySelector('#mbox [data-a=close], #mbox .btns button')?.click(); });
+    // Back at the table opens the pause menu, and Back again resumes (the night keeps going)
+    await pg.waitForTimeout(300); await back(); w = await where();
+    if (w.modal !== 'menu' || !w.hid) throw new Error('Back at the table did not open the pause menu: ' + JSON.stringify(w));
+    await back(); w = await where();
+    if (w.modal || !w.hid || (await pg.evaluate(() => window.__ln.S.phase)) !== 'play') throw new Error('Back from the pause menu did not resume the night: ' + JSON.stringify(w));
     // the inlane: no header row; Death Save, the lamps and the bonus on the lane's top edge; a warning lights a lamp
     await pg.evaluate(() => { const L = window.__ln; L.S.warn = 1; L.render(); });
     await pg.waitForTimeout(300);
