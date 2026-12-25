@@ -1,170 +1,170 @@
 {
  "Haunted Lighthouse": {
   "era": "classic",
-  "avg": 511746,
+  "avg": 519746,
   "wizardPct": 0.3,
   "multiballsPerGame": 0.36,
   "stuck": 0
  },
  "Kraken Cruise": {
   "era": "classic",
-  "avg": 705800,
-  "wizardPct": 3.2,
+  "avg": 711017,
+  "wizardPct": 3,
   "multiballsPerGame": 0.28,
   "stuck": 0
  },
  "Disco Inferno": {
   "era": "classic",
-  "avg": 557504,
-  "wizardPct": 0.7,
-  "multiballsPerGame": 0.41,
+  "avg": 574842,
+  "wizardPct": 0.5,
+  "multiballsPerGame": 0.44,
   "stuck": 0
  },
  "Space Cowboy": {
   "era": "classic",
-  "avg": 526571,
+  "avg": 527396,
   "wizardPct": 0,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Harbour Ferry": {
   "era": "em",
-  "avg": 614408,
-  "wizardPct": 9,
+  "avg": 611138,
+  "wizardPct": 9.8,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Citadel Noon Gun": {
   "era": "dmd",
-  "avg": 895646,
-  "wizardPct": 0.8,
-  "multiballsPerGame": 0.51,
+  "avg": 893250,
+  "wizardPct": 1.5,
+  "multiballsPerGame": 0.54,
   "stuck": 0
  },
  "Schooner Race": {
   "era": "modern",
-  "avg": 795858,
+  "avg": 794171,
   "wizardPct": 0,
-  "multiballsPerGame": 0.31,
+  "multiballsPerGame": 0.33,
   "stuck": 0
  },
  "Hub City Rail": {
   "era": "em",
-  "avg": 774258,
-  "wizardPct": 9.3,
+  "avg": 777896,
+  "wizardPct": 7.8,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Magnetic Hill": {
   "era": "dmd",
-  "avg": 824079,
-  "wizardPct": 1,
-  "multiballsPerGame": 0.38,
+  "avg": 826829,
+  "wizardPct": 1.2,
+  "multiballsPerGame": 0.41,
   "stuck": 0
  },
  "Rocket Speedway": {
   "era": "modern",
-  "avg": 855446,
+  "avg": 832338,
   "wizardPct": 0,
-  "multiballsPerGame": 0.66,
+  "multiballsPerGame": 0.54,
   "stuck": 0
  },
  "Uptown Steps": {
   "era": "em",
-  "avg": 771925,
+  "avg": 762608,
   "wizardPct": 10.5,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Fog City": {
   "era": "dmd",
-  "avg": 800208,
-  "wizardPct": 1.2,
-  "multiballsPerGame": 0.37,
+  "avg": 810800,
+  "wizardPct": 1.8,
+  "multiballsPerGame": 0.34,
   "stuck": 0
  },
  "Container Port": {
   "era": "modern",
-  "avg": 920775,
-  "wizardPct": 0.2,
+  "avg": 932896,
+  "wizardPct": 0,
   "multiballsPerGame": 0.6,
   "stuck": 0
  },
  "Covered Bridge": {
   "era": "em",
-  "avg": 774275,
-  "wizardPct": 10.7,
+  "avg": 772146,
+  "wizardPct": 10,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Garrison Guard": {
   "era": "ss",
-  "avg": 686975,
+  "avg": 695767,
   "wizardPct": 0,
-  "multiballsPerGame": 0.11,
+  "multiballsPerGame": 0.14,
   "stuck": 0
  },
  "Fiddlehead Frenzy": {
   "era": "modern",
-  "avg": 966429,
-  "wizardPct": 0.3,
-  "multiballsPerGame": 0.41,
+  "avg": 949358,
+  "wizardPct": 0.2,
+  "multiballsPerGame": 0.43,
   "stuck": 0
  },
  "Blues on the River": {
   "era": "dmd",
-  "avg": 798696,
+  "avg": 770275,
   "wizardPct": 2,
   "multiballsPerGame": 0.37,
   "stuck": 0
  },
  "Chalk It Up": {
   "era": "ss",
-  "avg": 634046,
+  "avg": 646713,
   "wizardPct": 2.2,
   "multiballsPerGame": 0,
   "stuck": 0
  },
  "Fundy Fin": {
   "era": "modern",
-  "avg": 954679,
+  "avg": 909258,
   "wizardPct": 0,
-  "multiballsPerGame": 0.72,
+  "multiballsPerGame": 0.66,
   "stuck": 0
  },
  "Sable Stampede": {
   "era": "dmd",
-  "avg": 730988,
-  "wizardPct": 1.5,
-  "multiballsPerGame": 0.33,
+  "avg": 742092,
+  "wizardPct": 1.2,
+  "multiballsPerGame": 0.37,
   "stuck": 0
  },
  "Haunted Lighthouse II": {
   "era": "classic",
-  "avg": 656383,
-  "wizardPct": 1.5,
+  "avg": 625967,
+  "wizardPct": 0.5,
   "multiballsPerGame": 0.4,
   "stuck": 0
  },
  "Kraken Cruise II": {
   "era": "classic",
-  "avg": 805788,
-  "wizardPct": 2.7,
-  "multiballsPerGame": 0.6,
+  "avg": 802933,
+  "wizardPct": 1.8,
+  "multiballsPerGame": 0.59,
   "stuck": 0
  },
  "Disco Inferno II": {
   "era": "classic",
-  "avg": 741063,
-  "wizardPct": 2,
-  "multiballsPerGame": 0.42,
+  "avg": 744775,
+  "wizardPct": 1.7,
+  "multiballsPerGame": 0.41,
   "stuck": 0
  },
  "Space Cowboy II": {
   "era": "classic",
-  "avg": 683108,
-  "wizardPct": 1.5,
-  "multiballsPerGame": 0.4,
+  "avg": 672333,
+  "wizardPct": 2.3,
+  "multiballsPerGame": 0.42,
   "stuck": 0
  }
 }

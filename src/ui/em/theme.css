@@ -428,9 +428,11 @@ body.lk-em .chm.cur{border-color:var(--ink);background:var(--paper)}
    a little padding (taken from the tile's own) so the glow isn't clipped and the tile keeps its height. A tap still scores. */
 body.lk-em .tile.chain.ready{background:var(--cream);animation:none;box-shadow:none;padding-top:1px;padding-bottom:1px}
 body.lk-em .tile.chain.ready .chs{padding:4px 5px}
-body.lk-em .tile.chain.ready .chm.cur{background:var(--gold);border-color:var(--ink);box-shadow:0 0 0 3px var(--gold),0 0 6px 1px rgba(243,181,48,.6);animation:chmpulse .9s infinite alternate}
+body.lk-em .tile.chain.ready .chm.rdy{background:var(--gold);border-color:var(--ink);box-shadow:0 0 0 3px var(--gold),0 0 6px 1px rgba(243,181,48,.6);animation:chmpulse .9s infinite alternate}
 @keyframes chmpulse{to{box-shadow:0 0 0 3px rgba(243,181,48,.9),0 0 7px 2px rgba(243,181,48,.7)}}
-@media (prefers-reduced-motion:reduce){body.lk-em .tile.chain.ready .chm.cur{animation:none}}
+@media (prefers-reduced-motion:reduce){body.lk-em .tile.chain.ready .chm.rdy{animation:none}}
+/* v0.58: jackpot and super both lit: both step cards glow and each is its own button */
+body.lk-em .tile.chain.pick .chm.rdy{cursor:pointer}
 body.lk-em .chm.next{opacity:.6}
 body.lk-em .chm.done{opacity:.75;border-style:dashed}
 body.lk-em .chn{display:block;font:700 12px/1.25 Jost,sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}

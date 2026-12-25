@@ -17,8 +17,8 @@ export const ED2: any[] = [
       { id: 'l1', n: 'Lock the Lantern', r: ['LR', 'SC'], p: 2 },
       { id: 'l2', n: 'Lock the Lens', after: 'l1', r: ['LR', 'SC'], p: 3 },
       { id: 'mb', n: 'Beacon Multiball', after: 'l2', mb: 1, r: ['SC', 'RR'], p: 5 },
-      { id: 'jp', n: 'Beam Jackpot', jp: 1, r: ['RR', 'LO'], p: 12 },
-      { id: 'sj', n: 'Super Beam', jp: 1, sj: 2, r: ['SC', 'CB'], p: 30 },
+      { id: 'jp', n: 'Beam Jackpot', jpOf: 'mb', jp: 1, r: ['RR', 'LO'], p: 8 },
+      { id: 'sj', n: 'Super Beam', jpOf: 'mb', jp: 1, sj: 2, r: ['SC', 'CB'], p: 60 },
       // Three modes, started at the scoop
       { id: 'm1', n: 'Lantern Sweep', skill: 1, r: ['LO', 'RO', 'LO'], p: 8 },  // the beam sweeps the orbits
       { id: 'm2', n: 'Shipwreck Salvage', r: ['SC', 'DT', 'PB'], p: 7 },
@@ -46,8 +46,8 @@ export const ED2: any[] = [
       { id: 'b4', n: 'Ink Cloud', bx: 4, after: 'b3', r: ['SP', 'SP', 'CB'], p: 2 },
       // One lock path: the captive ball, then up the right ramp. Three locks, shared like a real saucer
       { id: 'mb', n: 'Lock a Tentacle', mb: 1, slock: 5, r: ['CB'], p: 3 },
-      { id: 'jp', n: 'Ink Jackpot', jp: 1, r: ['RR', 'SC'], p: 12 },
-      { id: 'sj', n: 'Kraken Super', jp: 1, sj: 2, r: ['CB', 'SC'], p: 30 },
+      { id: 'jp', n: 'Ink Jackpot', jpOf: 'mb', jp: 1, r: ['RR', 'SC'], p: 8 },
+      { id: 'sj', n: 'Kraken Super', jpOf: 'mb', jp: 1, sj: 2, r: ['CB', 'SC'], p: 60 },
       // Three modes
       { id: 'm1', n: 'Port of Call', r: ['SC', 'LR', 'RR'], p: 7 },
       { id: 'm2', n: 'Whirlpool', skill: 1, r: ['SP', 'PB', 'CB'], p: 6 },
@@ -75,8 +75,8 @@ export const ED2: any[] = [
       { id: 'l1', n: 'Lock the Mirror Ball', r: ['SP', 'CB'], p: 2 },
       { id: 'l2', n: 'Lock the Disco Ball', after: 'l1', r: ['CB', 'SC'], p: 3 },
       { id: 'mb', n: 'Disco Multiball', after: 'l2', mb: 1, r: ['SC', 'RR'], p: 5 },
-      { id: 'jp', n: 'Mirror Ball Jackpot', jp: 1, r: ['LR', 'RR'], p: 12 },
-      { id: 'sj', n: 'Super Disco', jp: 1, sj: 2, r: ['SC', 'CB'], p: 30 },
+      { id: 'jp', n: 'Mirror Ball Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
+      { id: 'sj', n: 'Super Disco', jpOf: 'mb', jp: 1, sj: 2, r: ['SC', 'CB'], p: 60 },
       // Three modes; the dance-off is a race: the first player to finish scores full points
       { id: 'm1', n: 'Strobe Mode', r: ['SC', 'PB', 'DT'], p: 7 },
       { id: 'm2', n: 'Soul Train', skill: 1, r: ['LR', 'RR', 'LR'], p: 8 },
@@ -103,8 +103,8 @@ export const ED2: any[] = [
       { id: 'l1', n: "Round 'Em Up", r: ['LR', 'CB'], p: 2 },
       { id: 'l2', n: 'Close the Corral', after: 'l1', r: ['LR', 'SC'], p: 3 },
       { id: 'mb', n: 'Cosmic Stampede', after: 'l2', mb: 1, r: ['LR', 'RR'], p: 5 },
-      { id: 'jp', n: 'Stampede Jackpot', jp: 1, r: ['RR', 'LO'], p: 12 },
-      { id: 'sj', n: 'Super Stampede', jp: 1, sj: 2, r: ['CB', 'SC'], p: 30 },
+      { id: 'jp', n: 'Stampede Jackpot', jpOf: 'mb', jp: 1, r: ['RR', 'LO'], p: 8 },
+      { id: 'sj', n: 'Super Stampede', jpOf: 'mb', jp: 1, sj: 2, r: ['CB', 'SC'], p: 60 },
       // Three modes; the duel is a race
       { id: 'm1', n: 'Lasso Mode', skill: 1, r: ['RO', 'RO', 'SP'], p: 6 },
       { id: 'm2', n: 'Asteroid Rustlers', r: ['SC', 'DT', 'PB'], p: 7 },

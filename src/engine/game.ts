@@ -90,7 +90,8 @@ const PWD={my:'random award \u00b7 once a ball',kb:'\u22122 warnings \u00b7 once
 const PWN={my:'Mystery',kb:'Light kickback',pf:'2\u00d7 Playfield'};
 const BXM=o=>o.bx>=3?o.bx:o.bx?2:1;
 // what an objective is worth right now: hurry-ups lose value every flip, frenzies grow with every hit this ball
-const curVal=(p,o)=>{if(o.hup){const t=(S.hu||{})[o.id];const el=t==null?0:Math.max(0,(S.flips||0)-t);return Math.max(o.hup.min||2,o.hup.from-o.hup.drop*el)}if(o.fz)return o.p*(1+((S.fz||{})[o.id]||0));return o.p};
+// v0.58 jackpots multiply (Sam): each jackpot in a multiball is worth 1x, 2x ... 5x its base; each super goes up 1x too
+const curVal=(p,o)=>{if(o.jp)return o.p*jpMult(o);if(o.hup){const t=(S.hu||{})[o.id];const el=t==null?0:Math.max(0,(S.flips||0)-t);return Math.max(o.hup.min||2,o.hup.from-o.hup.drop*el)}if(o.fz)return o.p*(1+((S.fz||{})[o.id]||0));return o.p};
 const kind=o=>o.pw?'pw':o.jp?'jp':o.mb?'mbs':/^l\d/.test(o.id)?'chain':o.eb||o.el?'eb':o.needs?'wz':'mode';
 // ---- machine config (editable in the Machine editor; saved per device)
 function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=(o,x?)=>Object.assign({n:o.n,r:o.r.slice(),p:o.p},x||{});
@@ -149,8 +150,49 @@ const canPlay=()=>!busy()&&!S.tilted&&(S.anyTime||!(S.flips>0&&!S.drained));
 const modeB=o=>S.modeBonus&&/^m\d/.test(o.id)?Math.round(o.p*.43):0;
 const cardsOf=p=>p.hand.map((c,i)=>({z:'h',i,c})).concat(S.cur===S.players.indexOf(p)?S.lane.map((c,i)=>({z:'l',i,c})):[]);
 const needDone=(p,x)=>x==='mb'?(p.mbCount||0)>0:!!(p.done[x]||(p.ever&&p.ever[x]));
+// ---- step rows (v0.58, design guide "Step rows: rules for building objectives"). Rows come from the data, never from id names:
+// a row is a start objective plus everything linked to it by `after`; a multiball row also takes every jackpot linked to one of
+// its multiballs (jpOf; a jackpot without jpOf belongs to the machine's first multiball), jackpots before supers.
+// The board, the step headers, the multiball reset and the checks all use this one list.
+const firstMb=(m:any)=>{const x=(m&&m.obj||[]).find(o=>o.mb);return x?x.id:null};
+const jpOfIn=(m:any,o:any)=>o.jpOf||firstMb(m);
+const jpOfO=(o:any)=>jpOfIn(mach(),o);
+const ROWS=new WeakMap();
+export function rowsOf(m:any){
+ if(!m||!Array.isArray(m.obj))return [];if(ROWS.has(m))return ROWS.get(m);
+ const ob=m.obj,by:any={};ob.forEach(o=>{by[o.id]=o});const steps=ob.filter(o=>!o.jp),placed=new Set(),rows:any[]=[];
+ const kids=id=>steps.filter(o=>o.after===id&&!placed.has(o.id));
+ const isHead=o=>!o.after||!by[o.after]||by[o.after].jp;
+ const build=h=>{const st=[h];placed.add(h.id);let c=h,k;while((k=kids(c.id)).length&&st.length<12){c=k[0];placed.add(c.id);st.push(c)}
+  const mbs=st.filter(o=>o.mb).map(o=>o.id);const jps=mbs.length?ob.filter(o=>o.jp&&mbs.includes(jpOfIn(m,o))).sort((a,b)=>(a.sj?1:0)-(b.sj?1:0)):[];jps.forEach(o=>placed.add(o.id));
+  rows.push({key:h.id,steps:st,jps,all:st.concat(jps),mb:mbs.length>0,mbs})};
+ for(const h of steps)if(!placed.has(h.id)&&isHead(h)&&(h.mb||kids(h.id).length))build(h);
+ // a second child of one parent (branching breaks rule 4; the checks flag it) still shows, as its own row
+ for(let g=0;g<20;g++){const h=steps.find(o=>!placed.has(o.id)&&o.after&&placed.has(o.after));if(!h)break;build(h)}
+ ROWS.set(m,rows);return rows}
+// the row an objective is in (null: a single tile)
+export function rowOf(m:any,id:string){return rowsOf(m).find(r=>r.all.some(o=>o.id===id))||null}
+// automatic machine check (rule 7): every after / jpOf resolves, no loops, no branching, jackpots point at a multiball,
+// rows of at most five steps (long rows are listed as warnings)
+export function checkMachine(m:any){const err:string[]=[],warn:string[]=[],ob=m.obj||[],by:any={};
+ ob.forEach(o=>{if(by[o.id])err.push(`${m.name}: two objectives with id ${o.id}`);by[o.id]=o});
+ for(const o of ob){if(o.after&&!by[o.after])err.push(`${m.name}: ${o.id} after ${o.after}, which doesn't exist`);
+  if(o.after&&by[o.after]&&by[o.after].jp)err.push(`${m.name}: ${o.id} comes after a jackpot`);
+  if(o.jpOf&&!(by[o.jpOf]&&by[o.jpOf].mb))err.push(`${m.name}: jackpot ${o.id} jpOf ${o.jpOf}, which is not a multiball`);
+  if(o.jp&&!jpOfIn(m,o))err.push(`${m.name}: jackpot ${o.id} has no multiball`);
+  if(o.jp&&o.after)err.push(`${m.name}: jackpot ${o.id} uses after (jackpots link with jpOf)`);
+  for(const x of o.needs||[])if(x!=='mb'&&!by[x])err.push(`${m.name}: ${o.id} needs ${x}, which doesn't exist`);
+  let c=o,n=0;while(c&&c.after&&n<50){c=by[c.after];n++;if(c===o){err.push(`${m.name}: ${o.id} is in a loop of after links`);break}}}
+ const kidN:any={};ob.forEach(o=>{if(o.after)kidN[o.after]=(kidN[o.after]||0)+1});for(const k in kidN)if(kidN[k]>1)err.push(`${m.name}: ${k} has ${kidN[k]} next steps (one parent per step, no branching)`);
+ const seen:any={};for(const r of rowsOf(m)){for(const o of r.all){if(seen[o.id])err.push(`${m.name}: ${o.id} is in two rows`);seen[o.id]=1}if(r.all.length>5)warn.push(`${m.name}: row ${r.steps[0].n} has ${r.all.length} steps (more than five)`)}
+ return {err,warn}}
+// jackpots: per multiball, jpN = jackpots since the last super (the multiplier), sjN = supers this multiball
+const hasSuper=(mid:string)=>mach().obj.some(o=>o.jp&&o.sj&&jpOfO(o)===mid);
+const JP_MAX=5;
+function jpMult(o:any){let mid;try{mid=jpOfO(o)}catch(e){return 1}if(!S)return 1;if(o.sj)return ((S.sjN||{})[mid]||0)+1;const n=(S.jpN||{})[mid]||0;return hasSuper(mid)?Math.min(n,JP_MAX-1)+1:(n%JP_MAX)+1}
+const mbLive=(p,mid)=>p.mbLeft>0&&(S.mbOn?!!S.mbOn[mid]:S.mbId===mid||!S.mbId);
 function avail(p,o){
- if(o.jp){if(o.jpOf&&S.mbId!==o.jpOf)return false;const jn=o.jpOf?((S.jpBy||{})[o.jpOf]||0):(S.jpBall||0);return p.mbLeft>0&&(!o.sj||jn>=o.sj&&!p.done[o.id])}
+ if(o.jp){const mid=jpOfO(o);if(!mbLive(p,mid))return false;const jn=(S.jpN||{})[mid]||0;return o.sj?jn>=o.sj:!(jn>=JP_MAX&&hasSuper(mid))}
  if(o.hup){const t=(S.hu||{})[o.id];if(t==null||(S.flips||0)-t>=o.hup.flips)return false}
  if(p.done[o.id]&&!o.lap&&!o.rep)return false;
  if(o.hurry&&S.flips>o.hurry)return false;
@@ -168,7 +210,7 @@ function alloc(p,o){
  const bankFirst=S.payPref==='bank';if(!bankFirst)useNu();
  while(cover.includes(false)){
   let bestT=null,bestCost=1e9;
-  for(const t of curShots()){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}}
+  for(const t of curShots()){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=t===S.bankT?-1:ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}} // bankT: the player picked which 3 cards (v0.58)
   if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
  if(bankFirst)useNu();
  const nuAt=nuAts.length?nuAts[0]:-1;
@@ -181,14 +223,15 @@ function complete(p,o){
  if(S.keepBonus&&a.laneVal){S.kept=(S.kept||0)+a.laneVal;log(`${p.name}'s used inlane cards keep their ${PK(a.laneVal)} bonus`)}
  removeCards(p,a.pick).forEach(c=>S.disc.push(c));if(a.bank)log(`Bank shot! ${p.name} traded 3 ${SH[a.bank[0]].n} as a wild`);if(a.cost)log(`${p.name} used inlane cards worth ${PK(a.cost)} bonus`);
  const sk=o.skill&&S.skillLive?2:1;S.skillHit=sk>1;S.skillLive=false;if(sk>1)log(`Skill shot! ${o.n} scores double for ${p.name}`);
- let pv=curVal(p,o);if(o.fz){S.fz=S.fz||{};S.fz[o.id]=(S.fz[o.id]||0)+1;p.done[o.id]=1}if(o.hup&&S.hu)delete S.hu[o.id];if(o.lightHu){S.hu=S.hu||{};S.hu[o.lightHu]=S.flips||0;log(`${p.name} lit a hurry-up: ${objById(o.lightHu).n}`)}
+ const jx=o.jp?jpMult(o):0;let pv=curVal(p,o);if(o.fz){S.fz=S.fz||{};S.fz[o.id]=(S.fz[o.id]||0)+1;p.done[o.id]=1}if(o.hup&&S.hu)delete S.hu[o.id];if(o.lightHu){S.hu=S.hu||{};S.hu[o.lightHu]=S.flips||0;log(`${p.name} lit a hurry-up: ${objById(o.lightHu).n}`)}
  if(o.lap){p.laps=p.laps||{};pv+=o.lap*(p.laps[o.id]||0);p.laps[o.id]=(p.laps[o.id]||0)+1}
  if(o.ot)pv+=o.ot*(S.flips||0);
  if(o.race){S.raceBy=S.raceBy||{};if(S.raceBy[o.id]==null){S.raceBy[o.id]=S.cur;log(`${p.name} won the race: ${o.n}!`)}else if(S.raceBy[o.id]!==S.cur)pv=Math.round(pv/2)}
- const mbn=modeB(o)*sk,pgain=(pv*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn)addKept(mbn);if((!o.jp||o.sj)&&!o.lap&&!o.rep&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
+ const mbn=modeB(o)*sk,pgain=(pv*sk-mbn)*(S.pfx||1);S.lastGain=pgain;p.ms+=pgain;if(mbn)addKept(mbn);if(!o.jp&&!o.lap&&!o.rep&&!(o.slock&&(S.slocks||0)+1<o.slock))p.done[o.id]=1;
+ if(o.jp){const mid=jpOfO(o);S.jpN=S.jpN||{};S.sjN=S.sjN||{};if(o.sj){S.jpN[mid]=0;S.sjN[mid]=(S.sjN[mid]||0)+1;log(`Super jackpot! ${p.name}'s jackpots start again at 1\u00d7`)}else S.jpN[mid]=(S.jpN[mid]||0)+1;p.ever=p.ever||{};p.ever[o.id]=1} // jackpots are never 'done': the ever flag keeps wizard needs and stats
  if(o.bx&&S.mult<BXM(o)){S.mult=BXM(o);log(`${o.n}: this ball's bonus is ${S.mult===2?'doubled':S.mult===3?'tripled':S.mult+'\u00d7'}!`)}
  const lockOnly=!!o.slock&&(S.slocks=(S.slocks||0)+1)<o.slock;S.lockFx=lockOnly?S.slocks:0;if(o.slock){S.lockN=S.slocks;if(!lockOnly)S.slocks=0;log(`${p.name} locked a ball (${lockOnly?S.lockN:o.slock}/${o.slock}, shared)`)}
- if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;S.mbId=o.id;S.jpBy=S.jpBy||{};S.jpBy[o.id]=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
+ if(o.mb&&!lockOnly){if(S.warn)log(`Multiball resets ${p.name}'s warnings`);S.warn=0;p.mbLeft=1;p.mbCount=(p.mbCount||0)+1;S.mbId=o.id;S.jpBy=S.jpBy||{};S.jpBy[o.id]=0;S.mbOn=S.mbOn||{};S.mbOn[o.id]=1;S.jpN=S.jpN||{};S.jpN[o.id]=0;S.sjN=S.sjN||{};S.sjN[o.id]=0;p.ever=p.ever||{};p.ever[o.id]=1;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);S.mbDraw=got;log(`Multiball! ${p.name} draws ${got} cards`)}
  const special=isSpecial(o); // an electromechanical machine's Special (or one marked spc, e.g. on solid state) is just a big score, not a wizard mode
  if(o.needs&&!special){if(S.warn)log(`Wizard Mode resets ${p.name}'s warnings`);S.warn=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
  if(special)log(`SPECIAL! ${p.name} lit the Special`);
@@ -199,7 +242,7 @@ function complete(p,o){
  let colN=0;if(o.collect){syncPot();colN=S.pot*(S.mult||1);if(colN){p.ms+=colN;if(o.collect!==2){S.laneV=(S.laneV||[]).map(()=>0);S.kept=0;syncPot()}S.colN=(S.colN||0)+1;S.colAmt=colN}}
  S.pwTxt='';if(o.pw)powerUp(p,o);if(o.eb)p.ballsLeft++;if(o.el)log(`${p.name} lit the extra ball`);
  S.sel=[];S.lastFlip=null;
- log(`${p.name} completed ${o.n} for ${PK(pgain)}${mbn?` + ${PK(mbn)} bonus`:''}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}${colN?` \u2014 collected a ${PK(colN)} bonus`:o.collect?' (no bonus to collect yet)':''}`);return true}
+ log(`${p.name} completed ${o.n}${jx>1?` (\u00d7${jx})`:''} for ${PK(pgain)}${mbn?` + ${PK(mbn)} bonus`:''}${o.mb?' \u2014 Multiball!':''}${o.eb?' \u2014 Extra ball!':''}${colN?` \u2014 collected a ${PK(colN)} bonus`:o.collect?' (no bonus to collect yet)':''}`);return true}
 function powerUp(p,o){
  if(o.pw==='kb'){const w=S.warn;S.warn=Math.max(0,S.warn-2);S.pwTxt=w?`Warnings ${w} \u2192 ${S.warn}`:'No warnings to clear';log(`Kickback! ${p.name}: ${S.pwTxt}`)}
  else if(o.pw==='pf'){S.pfx=2;S.pwTxt='Objectives score double this ball';log(`2\u00d7 Playfield for the rest of ${p.name}'s ball`)}
@@ -268,12 +311,17 @@ function endBall(p){
   else{S.trim=p.hand.length-LIMIT}
   return}
  E.finishBall(p)}
+// v0.58 (Sam): when a multiball ends (the ball it started on is over) its row starts again: every step of a row whose last multiball
+// was started goes back to not done. The ever flag remembers them for wizard needs, stats and trophies. A row with two multiballs
+// in a ladder (Fundy Fin's Pursuit then Shark Cage) keeps the first until the last one has been played.
+function resetMbRows(p){let n=0;for(const r of rowsOf(mach())){if(!r.mb)continue;const last=r.steps.filter(o=>o.mb).pop();if(!last||!p.done[last.id])continue;
+  for(const o of r.all)if(p.done[o.id]){p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id];n++}}return n}
 function finishBall(p){
  S.trim=0;
  {for(const o of mach().obj)if((o.pw||o.hurry)&&p.done[o.id]){p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id]}}
  {const x3=objById('x3');if(x3&&x3.after){let r=0;for(const k of [x3.after,'x3'])if(p.done[k]){p.ever=p.ever||{};p.ever[k]=1;delete p.done[k];r=1}if(r)log(`${p.name}'s bonus multipliers reset for the next ball`)}}
  {if(S.cm.deck){let r=0;for(const o of mach().obj)if(o.bx&&p.done[o.id]){p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id];r=1}if(r)log(`${p.name}'s bonus multiplier relights for the next ball`)}}
- if(p.mbLeft>0){p.mbLeft--;if(!p.mbLeft){for(const k in p.done)if(/^l\d/.test(k)||k==='mb'||k==='sj'){if(k==='sj'){p.ever=p.ever||{};p.ever.sj=1}delete p.done[k]}log(`${p.name}'s multiball is over: the locks are open again`)}}
+ if(p.mbLeft>0){p.mbLeft--;if(!p.mbLeft){resetMbRows(p);log(`${p.name}'s multiball is over: its steps start again next ball`)}}
  p.ballsLeft--;p.taken++;
  const n=S.players.length;
  for(let k=1;k<=n;k++){const j=(S.cur+k)%n;if(S.players[j].ballsLeft>0){S.cur=j;E.startBall();return}}
@@ -335,6 +383,9 @@ function need(p,c){
   if(have<req)s+=w*(o.p/o.r.length)*1.2;else s+=w*.4}
  const dup=all.filter(x=>x===c).length;if(dup>=2)s+=1.2;
  return s}
+// can the hand pay for a and then b? (bots: take a jackpot before the super when the cards cover both)
+function fitsBoth(p,a,b){const x=alloc(p,a);if(!x.ok)return false;const keep=[p.hand.slice(),S.lane.slice(),(S.laneV||[]).slice(),S.pot,S.atMax];
+ try{removeCards(p,x.pick);return alloc(p,b).ok}finally{[p.hand,S.lane,S.laneV,S.pot,S.atMax]=keep}}
 function feeds(o){for(const x of mach().obj){if(x.needs&&x.needs.includes(o.id))return true;if(x.after===o.id&&(x.mb||x.slock))return true}return false}
 function botStep(){
  if(S.phase!=='play')return;const p=cur();if(!p.bot)return;
@@ -342,8 +393,9 @@ function botStep(){
  if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
  if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}
  if(canPlay()){let best=null;for(const o of mach().obj){if(!avail(p,o))continue;if(o.collect&&!S.atMax&&S.pot*(S.mult||1)<(bmaxOf()?bmaxOf()*0.6:6))continue; // collect when the bonus is worth banking (near its max, or big)
-const a=alloc(p,o);const val=o.p+(o.collect?S.pot*(S.mult||1)*((S.atMax&&o.collect!==2?0.9:0.25)+0.2*(S.warn||0)):0)+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
+const a=alloc(p,o);const val=(o.jp?curVal(p,o):o.p)+(o.collect?S.pot*(S.mult||1)*((S.atMax&&o.collect!==2?0.9:0.25)+0.2*(S.warn||0)):0)+(BXM(o)>S.mult?S.pot*(BXM(o)-S.mult):0)+(p.skill&&(o.mb||o.slock||o.needs||feeds(o))?6:0);if(a.ok&&val>=a.cost*S.mult&&(!best||val>best.v))best={o,v:val}}
  if(best)best=best.o;
+ if(best&&best.sj){const j=mach().obj.find(q=>q.jp&&!q.sj&&jpOfO(q)===jpOfO(best)&&avail(p,q));if(j&&fitsBoth(p,j,best))best=j} // collect the jackpot first while the super stays lit: the super resets jackpots to 1x
  if(best){E.complete(p,best);return again()}}
  if(!S.drained){
   const rl=p.hand.indexOf('RL');
@@ -368,20 +420,20 @@ export function createGame(players: any[], opts: any = {}){
  startMachine();return S}
 
 export const E: any={render(){},schedule(_f?,_ms?){},cancel(){},complete,useRL,takeRow,takeDeck,flip,tilt,finishBall,startBall,endMachine};
-export {curVal,SH,SHOTS,ORDER,WARN,BASE_WARN,curShots,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAMES,BOLD,DEF_M,PU,PF,PK,PWD,PWN,BXM,kind,machToCfg,cfgToMach,DEF_DECK,defCfg,CFG,M,migCfg,validCfg,applyCfg,fmt,mach,objById,cur,shuffle,newDeck,deal1,sortHand,log,gain,syncPot,busy,canPlay,modeB,cardsOf,needDone,avail,alloc,removeCards,complete,powerUp,discardCards,useRL,COST2,fixRow,takeRow,fixTakes,takeDeck,canFlip,flip,useLazarus,refuseLazarus,tilt,drain,endBall,finishBall,startGame,startMachine,startBall,endMachine,need,botStep};
+export {jpMult,jpOfO,hasSuper,mbLive,JP_MAX,firstMb,resetMbRows,fitsBoth,curVal,SH,SHOTS,ORDER,WARN,BASE_WARN,curShots,COPIES,N_NU,N_LZ,N_RL,HAND,LIMIT,BALLS,LPT,COLS,NAMES,BOLD,DEF_M,PU,PF,PK,PWD,PWN,BXM,kind,machToCfg,cfgToMach,DEF_DECK,defCfg,CFG,M,migCfg,validCfg,applyCfg,fmt,mach,objById,cur,shuffle,newDeck,deal1,sortHand,log,gain,syncPot,busy,canPlay,modeB,cardsOf,needDone,avail,alloc,removeCards,complete,powerUp,discardCards,useRL,COST2,fixRow,takeRow,fixTakes,takeDeck,canFlip,flip,useLazarus,refuseLazarus,tilt,drain,endBall,finishBall,startGame,startMachine,startBall,endMachine,need,botStep};
 
 // ---------------------------------------------------------------------------
 // Game-record layer: ball recaps, effect cues and the hand-in marker are game
 // state (the server sends them to every phone), so they live here, not in the UI.
 {
  const _startBall=E.startBall;
- E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.hu={};S.fz={};S.mbId=null;S.jpBy={};S.newLane=false;S.skillLive=true;S.jpBall=0;_startBall()};
+ E.startBall=function(){S.ballRec={obj:[],bonus:0,tilt:false,lost:0,lostCards:0};S.hu={};S.fz={};S.mbId=null;S.jpBy={};S.mbOn={};S.jpN={};S.sjN={};S.newLane=false;S.skillLive=true;S.jpBall=0;_startBall()};
  const _useRL=E.useRL;
  E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
  const _complete=E.complete;
  E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const w0=S.warn;S.drawn=null;const pfOn=(S.pfx||1)>1,locks0=S.lockBy||[];const r=_complete(p,o);
   if(r){if(o.hurry||o.hup)p.huTot=(p.huTot||0)+1;if(o.needs&&!o.mini){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
-   if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;if(S.mbId){S.jpBy=S.jpBy||{};S.jpBy[S.mbId]=(S.jpBy[S.mbId]||0)+1}if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx>=3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
+   if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;{const mid=jpOfO(o);S.jpBy=S.jpBy||{};S.jpBy[mid]=(S.jpBy[mid]||0)+1}if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx>=3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
   if(r){S.ballRec&&S.ballRec.obj.push({id:o.id,n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
    S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs&&!isSpecial(o),spc:isSpecial(o),bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed,cards:(o.mb&&!S.lockFx)||(o.needs&&!isSpecial(o))?(S.drawn||[]).slice():null,had:w0};S.resumed=0;S.drawn=null}
   return r};
@@ -439,7 +491,17 @@ export const COLLECTIBLES=[
 export function earn(p,k){if(!p||p.bot)return;p.ach=p.ach||{};p.ach[k]=1}
 export function botBallText(p,rec){const tot=rec.obj.reduce((a,x)=>a+x.p,0)+rec.bonus;
  return rec.tilt?`${p.name} tilted${rec.obj.length?` after ${rec.obj.map(x=>x.n).join(', ')}`:''}`:`${p.name}: +${PK(tot)}${rec.obj.length?' \u00b7 '+rec.obj.map(x=>x.n).join(', '):''}${rec.bonus?` \u00b7 bonus ${PK(rec.bonus)}`:''}`}
-export function allocWith(p,o,pref){const k=S.payPref;S.payPref=pref;try{return alloc(p,o)}finally{S.payPref=k}}
+export function allocWith(p,o,pref,bt?){const k=S.payPref,kb=S.bankT;S.payPref=pref;S.bankT=bt&&SH[bt]?bt:null;try{return alloc(p,o)}finally{S.payPref=k;S.bankT=kb}}
+// v0.58 bank choice: every different set of 3 cards that can pay a bank shot for o (one per card type), [] when there's no bank
+export function bankOpts(p,o,pref?){const a=allocWith(p,o,pref);if(!a.ok||!a.bank)return [];const out=[];
+ for(const t of curShots()){const b=allocWith(p,o,pref,t);if(b.ok&&b.bank&&b.bank[0]===t)out.push({t,a:b})}return out.length?out:[{t:a.bank[0],a}]}
+// v0.58 tilt guard: can player p use a Return Lane / Lazarus from x now? '' = yes, otherwise the reason. Rescue cards only do
+// something while the ball is live (flipping), so after a tilt, after the ball drains, while the ball ends (hand limit), while
+// drawing cards or on someone else's turn the tap is refused and the card stays in the hand.
+export function cardUseWhy(p,x){
+ if(S.phase!=='play')return 'not in play';if(!p||cur()!==p)return 'not your turn';if(S.recap)return 'ball recap';
+ if(S.tilted||S.tiltWait)return 'tilted';if(S.drained)return 'the ball is over';if(S.lzAsk)return 'death save';if(S.trim>0)return 'hand limit';if(S.takes>0)return 'drawing cards';
+ const c=x&&(x.z==='h'?p.hand[x.i]:x.z==='l'?S.lane[x.i]:null);if(c!=='RL'&&c!=='LZ')return 'not a rescue card';if(!(S.warn>0))return 'no warnings';return ''}
 export function readyObjs(p){return canPlay()?mach().obj.filter(o=>avail(p,o)&&alloc(p,o).ok):[]}
 
 // ---------------------------------------------------------------------------
@@ -451,10 +513,10 @@ export const ACTIONS={
  flip:p=>E.flip(p),
  drain:p=>{if(!S.drained&&!busy()&&S.takes===0){drain(p);if(!p.bot&&!S.trim&&!readyObjs(p).length){S.autoEnd=1;endBall(p)}}},
  end:p=>{if((S.drained||S.tiltWait||S.anyTime&&S.takes===0&&S.flips>0&&!busy())&&!S.trim&&!S.lzAsk)endBall(p)},
- obj:(p,id,pref)=>{const o=typeof id==='string'&&objById(id);if(o&&!busy()){S.payPref=pref==='bank'?'bank':null;try{E.complete(p,o)}finally{S.payPref=null}}},
+ obj:(p,id,pref,bt)=>{const o=typeof id==='string'&&objById(id);if(o&&!busy()){S.payPref=pref==='bank'?'bank':null;S.bankT=typeof bt==='string'&&SH[bt]?bt:null;try{E.complete(p,o)}finally{S.payPref=null;S.bankT=null}}},
  disc:(p,l)=>{if(!Array.isArray(l)||!l.length||l.length>12)return;const ok=l.every(x=>x&&(x.z==='h'?Number.isInteger(x.i)&&x.i>=0&&x.i<p.hand.length:x.z==='l'&&Number.isInteger(x.i)&&x.i>=0&&x.i<S.lane.length));
   if(!ok||new Set(l.map(x=>x.z+x.i)).size!==l.length||S.lzAsk)return;if(S.trim&&l.length>S.trim)return;if(!S.trim&&busy())return;discardCards(p,l.map(x=>({z:x.z,i:x.i})))},
- rl:(p,x)=>{if(!x||S.lzAsk||S.trim)return;const c=x.z==='h'?p.hand[x.i]:x.z==='l'?S.lane[x.i]:null;if((c==='RL'||c==='LZ')&&S.warn>0)E.useRL(p,{z:x.z,i:x.i})},
+ rl:(p,x)=>{if(!x||cardUseWhy(p,x))return;E.useRL(p,{z:x.z,i:x.i})},
  lzuse:p=>{if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);S.fx={t:'saved'}}},
  lzno:p=>{if(S.lzAsk)refuseLazarus(p)},
  recapok:()=>{if(!S.recap)return;S.recap=null;S.recapOk=true;E.finishBall(S.players[S.recapP])}};
@@ -466,6 +528,7 @@ export function applyAction(pl,f,x){
  if(!Object.prototype.hasOwnProperty.call(ACTIONS,f)||S.phase!=='play')return false;x=Array.isArray(x)?x:[];
  if(f==='recapok'){if(!S.recap||S.players[S.recapP]!==pl)return false}
  else if(cur()!==pl||S.recap||pl.bot)return false;
+ if(f==='rl'&&cardUseWhy(pl,x[0]))return false; // refused, the card stays in the hand
  try{ACTIONS[f](pl,...x)}catch(e){return false}S.sel=[];return true}
 // Timed steps a human ball needs without anyone tapping: the free first flip, and
 // ending a tilted ball when nothing is left to shoot. Returns [ms, fn] or null.

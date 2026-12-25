@@ -26,7 +26,8 @@ function randomRun(cfg, seed) {
     else if (S.trim > 0) a = ['disc', [[{ z: 'h', i: Math.floor(r() * p.hand.length) }]]];
     else if (S.takes > 0) a = r() < 0.5 && S.row.length ? ['takeRow', [Math.floor(r() * S.row.length)]] : ['takeDeck'];
     else { const rd = G.readyObjs(p); if (rd.length && r() < 0.8) a = ['obj', [rd[Math.floor(r() * rd.length)].id, r() < 0.3 ? 'bank' : null]]; else if (S.drained || S.tiltWait) a = ['end']; else a = r() < 0.75 ? ['flip'] : ['drain']; }
-    log.push(a); G.applyAction(p, a[0], a[1] || []); G.S.fx = null;
+    if (r() < 0.08 && p.hand.some((c) => c === 'RL' || c === 'LZ')) a = ['rl', [{ z: 'h', i: p.hand.findIndex((c) => c === 'RL' || c === 'LZ') }]]; // v0.58: sometimes at the wrong moment (refused, not logged)
+    if (G.applyAction(p, a[0], a[1] || []) || a[0] !== 'rl') log.push(a); G.S.fx = null;
   }
   return { score: G.S.phase === 'over' ? G.S.players[0].ms : null, log: JSON.parse(JSON.stringify(log)) };
 }

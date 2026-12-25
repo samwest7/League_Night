@@ -6,6 +6,15 @@ const { seedOf, M } = G;
 export function replayDaily(day, log) {
   return replayRun({ seed: seedOf('d' + day), mi: (seedOf('m' + day) >>> 0) % M.length, daily: { day, official: true } }, log);
 }
+// v0.58 refuses a Return Lane / Lazarus after a tilt or once the ball is over (the card stays in the hand). A phone still on
+// v0.57 could play one there, so a refused tap in a log came from an older phone: replay it the old way (the card is used up)
+// so the rest of its taps still line up. A v0.58 phone never sends one (its hand is locked), so this changes nothing for it.
+function legacyRL(p, args) {
+  const S = G.S, x = Array.isArray(args) ? args[0] : null;
+  if (!p || !x || S.lzAsk || S.trim || S.phase !== 'play' || G.cur() !== p || S.recap) return;
+  const c = x.z === 'h' ? p.hand[x.i] : x.z === 'l' ? S.lane[x.i] : null;
+  if ((c === 'RL' || c === 'LZ') && S.warn > 0) G.useRL(p, { z: x.z, i: x.i });
+}
 export function replayRun(g, log) {
   if (!Array.isArray(log) || log.length > 6000) return null;
   const keep = [G.E.render, G.E.cancel, G.E.schedule];
@@ -19,7 +28,7 @@ export function replayRun(g, log) {
       const p = G.cur();
       if (a[0] === '~f') { if (p && S.takes === 0 && S.flips === 0 && !S.drained && !S.recap && G.canFlip()) G.E.flip(p); }
       else if (a[0] === '~e') { if (p && S.tiltWait && !S.trim) G.endBall(p); }
-      else G.applyAction(a[0] === 'recapok' ? S.players[S.recapP] : p, a[0], Array.isArray(a[1]) ? a[1] : []);
+      else if (!G.applyAction(a[0] === 'recapok' ? S.players[S.recapP] : p, a[0], Array.isArray(a[1]) ? a[1] : []) && a[0] === 'rl') legacyRL(p, a[1]);
       G.S.fx = null;
     }
     return G.S.phase === 'over' ? Math.round(G.S.players[0].ms * 4) / 4 : null // flips score quarters of a unit;

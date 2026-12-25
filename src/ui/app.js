@@ -1,5 +1,5 @@
 import {reportErr,getJSON,RC} from './report.js';
-import {curVal,BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF as PF0,PK as PK0,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES,unitOf} from '../engine/game.ts';
+import {curVal,BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF as PF0,PK as PK0,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES,unitOf,rowsOf,jpMult,jpOfO,hasSuper,mbLive,JP_MAX,bankOpts,cardUseWhy,need,resetMbRows} from '../engine/game.ts';
 // scores on screen: in a game, the machine on the table sets the scale (see ERA_UNIT); off the table pass the machine's name
 const uFor=mn=>{if(mn){const d=M.concat(TOUR_MACHINES).find(x=>x.name===mn);return unitOf(d)}const h=document.getElementById('home');return h&&h.hidden&&S&&S.cm?unitOf(S.cm):10000};
 const PF=(n,mn)=>PF0(n,uFor(mn)),PK=(n,mn)=>PK0(n,uFor(mn));
@@ -326,10 +326,13 @@ function mktFly(chg,prev,blind){if(SET.speed==='instant')return;const cell=docum
  else if(blind){const d=slots[slots.length-1];if(d){const el=document.createElement('div');el.className='mktfly';el.innerHTML='<div class="cardx deckc"><span class="dq">?</span></div>';go(el,d)}}}
 // ---- playing cards into an objective: when you shoot an objective, the cards it uses fly from your hand and
 // inlane into its shot slots one by one; a bank shot's three cards merge into one wild on the way in
-function objPlan(id,pref){try{
+// the slots of one step: a step card in a row (data-sid) or the tile's own
+const stepSlots=(root,id)=>{const st=root&&(root.matches&&root.matches(`[data-sid="${id}"]`)?root:root.querySelector(`[data-sid="${id}"]`));const os=st&&st.querySelector('.os')||root&&root.querySelector('.os');return os?[...os.querySelectorAll('.sl')]:[]};
+const objEl=id=>document.querySelector(`#objs [data-id="${id}"]`)||document.querySelector(`#objs [data-sid="${id}"]`);
+function objPlan(id,pref,bt){try{
  if(!myTurnNow()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
- const p=mine()||cur(),o=objById(id);if(!p||!o)return null;const a=pref==='bank'?allocWith(p,o,'bank'):alloc(p,o);if(!a.ok)return null;
- const tile=document.querySelector(`#objs [data-id="${id}"]`);const slots=tile?[...tile.querySelectorAll('.os .sl')]:[];if(!slots.length)return null;
+ const p=mine()||cur(),o=objById(id);if(!p||!o)return null;const a=pref==='bank'||bt?allocWith(p,o,pref==='bank'?'bank':null,bt):alloc(p,o);if(!a.ok)return null;
+ const hit=objEl(id),tile=hit&&hit.closest('.tile')||hit;const slots=stepSlots(hit,id);if(!slots.length)return null;
  const laneEls=[...$('lane').querySelectorAll('.cardx')];
  const src=x=>x.z==='h'?document.querySelector(`#hand .cardx[data-i="${x.i}"]`):laneEls[x.i];
  const used=new Set(),take=f=>{const j=a.pick.findIndex((x,k)=>!used.has(k)&&f(x));if(j<0)return null;used.add(j);return a.pick[j]};
@@ -349,7 +352,7 @@ function playObjAnim(P){const fx=$('fx');if(!fx)return;ui.objAnimUntil=Date.now(
   el.style.cssText=`left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;transition:transform ${ms}ms cubic-bezier(.45,.05,.4,1),opacity 140ms linear ${ms-140}ms`;fx.appendChild(el);
   setTimeout(()=>{const sx=to.width/from.width,sy=to.height/from.height,s=Math.min(1,Math.max(sx,sy)*1.15);el.style.transform=`translate(${to.left+to.width/2-from.left-from.width/2}px,${to.top+to.height/2-from.top-from.height/2}px) scale(${s})`;if(cls!=='bk')el.style.opacity='.15'},delay+16);
   setTimeout(()=>{el.remove();done&&done()},delay+ms+30);return el};
- const pop=k=>{const t=gh||document.querySelector(`#objs [data-id="${P.id}"]`);const sl=t&&t.querySelectorAll('.os .sl')[k];if(sl){sl.classList.remove('slpop');void sl.offsetWidth;sl.classList.add('slpop','f')}snd('take')};
+ const pop=k=>{const t=gh||objEl(P.id);const sl=stepSlots(t,P.id)[k];if(sl){sl.classList.remove('slpop');void sl.offsetWidth;sl.classList.add('slpop','f')}snd('take')};
  P.plan.forEach((m,i)=>{const d=i*140;m.cards.forEach(x=>{if(x.el)x.el.style.visibility='hidden'});
   if(!m.bank){fly(m.cards[0].c,m.cards[0].r,m.to,d,520,'',()=>pop(m.k));return}
   // bank shot: the three cards gather above the slot, flash, and a wild drops in
@@ -360,7 +363,7 @@ function playObjAnim(P){const fx=$('fx');if(!fx)return;ui.objAnimUntil=Date.now(
 function bankFx(t){const fx=$('fx');bannerRoom();const h=document.createElement('div');h.className='bankfx';
  h.innerHTML=`<div class="bkcards">${[0,1,2].map(i=>`<span style="--i:${i}">${cardHtml(t,'','tabindex="-1" disabled')}</span>`).join('')}<span class="bkwild">${cardHtml('NU','','tabindex="-1" disabled')}</span></div><div class="bkt">BANK SHOT!<small>3 ${esc(SH[t].n)} \u2192 1 wild shot</small></div>`;
  fx.appendChild(h);snd('mb');setTimeout(()=>h.remove(),1900)}
-function afterShot(p,o,pref){const a=pref?allocWith(p,o,pref):alloc(p,o);const H=p.hand,L=S.lane,V=S.laneV;
+function afterShot(p,o,pref,bt){const a=pref||bt?allocWith(p,o,pref,bt):alloc(p,o);const H=p.hand,L=S.lane,V=S.laneV;
  const hs=new Set(a.pick.filter(x=>x.z==='h').map(x=>x.i)),ls=new Set(a.pick.filter(x=>x.z==='l').map(x=>x.i));
  const before=mach().obj.filter(q=>q!==o&&avail(p,q)&&alloc(p,q).ok);
  p.hand=H.filter((_,i)=>!hs.has(i));S.lane=L.filter((_,i)=>!ls.has(i));S.laneV=V.filter((_,i)=>!ls.has(i));
@@ -370,8 +373,12 @@ function ecBall(){const p=cur();return S.mi+':'+S.cur+':'+(p?p.ballsLeft:'')}
 function ecReopen(){clearTimeout(ui.ecT);let n=0;const tick=()=>{if(!ui.ecKey)return;if(++n>120||S.phase!=='play'||!myTurnNow()||ecBall()!==ui.ecKey||!(S.drained||S.tiltWait||S.anyTime)){ui.ecKey=null;return}
  if(busy()||ui.modal||document.querySelector('#fx .hero,#fx .dmdwarn,#fx .erafx,#fx .bankfx,#fx .stamp,.vmode,.bcnt')){ui.ecT=setTimeout(tick,250);return}
  ui.ecAfter=1;ui.modal='endconfirm';showModal()};ui.ecT=setTimeout(tick,400)}
+// v0.58 bank choice (Sam): every different set of 3 cards that could pay the bank shot, best first. Best = keeps the most other
+// objectives ready, then costs the least inlane bonus, then spends the cards this machine needs least.
+function bankChoices(p,o,pref){const L=bankOpts(p,o,pref).map(x=>{const {lost}=afterShot(p,o,pref,x.t);return {t:x.t,a:x.a,lost,u:need(p,x.t)}});
+ return L.sort((x,y)=>x.lost.length-y.lost.length||x.a.cost-y.a.cost||x.u-y.u)}
 function shootObj(id){const p=mine();const o=objById(id);if(!p||!o||busy())return;const a=alloc(p,o);const b=allocWith(p,o,'bank');
- ui.bankPref=null;
+ ui.bankPref=null;ui.bankT=null;
  if(a.ok&&!a.bank&&a.nuAts.length&&b.ok&&b.bank){ui.bankId=id;ui.bankPref='choose';ui.modal='bank';showModal();return} // a Nudge or a bank shot could fill the same slot
  if(a.ok&&a.bank){ui.bankId=id;ui.modal='bank';showModal();return}act('obj',id)}
 function machColor(n){if(S.cm&&S.cm.col&&S.cm.name===n)return S.cm.col;n=String(n).toLowerCase();return /haunt|light/.test(n)?'#8fc7ff':/kraken|sea|cruise/.test(n)?'#3fd1c0':/disco/.test(n)?'#ff6ad5':/space|cowboy/.test(n)?'#ffb347':'#e7b84a'}
@@ -441,7 +448,7 @@ function cardHtml(c,cls,attrs,val){
  return `<button class="cardx${c==='NU'?' wild':''}${cls?' '+cls:''}" style="--band:${SH[c].c}" aria-label="${SH[c].n}${a}${val?', worth '+PK(val)+' bonus':''}" ${attrs||''}><span class="b">${SH[c].s}</span>${icon(c)}${w}${v}</button>`}
 const ABBR={LO:'LO',RO:'RO',LR:'LR',RR:'RR',SC:'SC',DT:'DT',SP:'SP',PB:'PB',CB:'CB',TL:'TL',ST:'ST',KH:'KH',BT:'BT',MG:'MG',UF:'UF',TY:'TY',SW:'SW',IL:'IL',CR:'CR'};
 function slotsHtml(o,cover,show,bankAt,nuAt){const vp=S.players?viewer():null,fogR=o.fog&&vp?((vp.fogR||{})[o.id]||[]):[];return o.r.map((t,i)=>{if(o.fog&&i>=o.r.length-o.fog&&!fogR.includes(i)&&!(show&&cover[i]))return `<span class="sl fogsl" title="Hidden in the fog: flip this shot to reveal it">?</span>`;const bk=show&&bankAt&&bankAt.includes(i),wd=show&&Array.isArray(nuAt)?nuAt.includes(i):show&&nuAt===i;return `<span class="sl${show&&cover[i]?' f':''}${bk?' bk':''}${wd?' wd':''}${SET.emCircles?' emsl':' emcube'}" style="--c:${emCol(t)}${emShot(t)?';--ch:'+emShot(t).head+';--chi:'+emShot(t).ink:''}" title="${SH[t].n}${bk?' (bank shot)':wd?' (uses your Nudge)':''}">${SET.emCircles&&window.LeagueNight&&LeagueNight.SHOTS[t]?(LeagueNight.chip(t,true).match(/<svg[\s\S]*<\/svg>/)||[''])[0]:icon(t)}${SET.letters?`<em>${ABBR[t]}</em>`:''}${bk?'<b class="bkstar">3\u00d7</b>':''}${wd?'<b class="wdstar">\u2605</b>':''}</span>`}).join('')}
-function ptsHtml(o){if(S&&S.players&&(o.hup||o.fz))o={...o,p:curVal(cur(),o)};const sk=o.skill&&S&&S.skillLive&&S.phase==='play'&&!cur().done[o.id]?2:1,b=modeB(o)*sk,m=(S&&S.pfx>1?S.pfx:1);o={...o,p:o.p*sk};return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
+function ptsHtml(o){if(S&&S.players&&(o.hup||o.fz||o.jp))o={...o,p:curVal(cur(),o)};const sk=o.skill&&S&&S.skillLive&&S.phase==='play'&&!cur().done[o.id]?2:1,b=modeB(o)*sk,m=(S&&S.pfx>1?S.pfx:1);o={...o,p:o.p*sk};return b?`<span class="pts sp${m>1?' pfx':''}">${PK((o.p-b)*m)}<em>+${PK(b)}<i>bonus</i></em></span>`:`<span class="pts${m>1?' pfx':''}">${PK(o.p*m)}</span>`}
 function tileHtml(o,p,opt){
  opt=opt||{};const k=kind(o),done=!o.jp&&p.done[o.id],av=avail(p,o),mt=myTurnView()&&cur()===p;
  if(opt.preview){
@@ -455,16 +462,20 @@ function tileHtml(o,p,opt){
  let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',o.collect?tb(o.collect===2?'COLLECT BONUS \u00b7 KEEPS':S.atMax&&cur()===p&&S.phase==='play'?'COLLECT \u00b7 BONUS AT MAX':'COLLECT BONUS','cl'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.hup?(()=>{const t=(S.hu||{})[o.id];const left=t==null?-1:o.hup.flips-((S.flips||0)-t)-1;return t==null||left<-1?tb('HURRY-UP \u00b7 NOT LIT','hu off'):left<=0?tb('HURRY-UP \u00b7 LAST CHANCE','hu last'):tb(`HURRY-UP \u00b7 ${left+1} FLIPS`,left<=1?'hu last':'hu')})():'',o.fz?tb('FRENZY \u00d7'+(((S.fz||{})[o.id]||0)+1),'lapt'):'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.rep?REP_TAG:'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lapt'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
  else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
- else if(o.sj)sub=p.mbLeft>0?((S.jpBall||0)>=o.sj?tb('SUPER LIT','go'):tb(`AFTER ${o.sj} JACKPOTS`,'st')):tb('SUPER \u00b7 MULTIBALL','st');
- else if(o.jp)sub=p.mbLeft>0?tb('LIVE THIS BALL','go'):tb('DURING MULTIBALL','st');
+ else if(o.jp)sub=jpTags(p,o,tb);
  else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
- if(opt.chain){const c=opt.chain;// one full-width tile for a whole step chain (Sam's design "E"): a sideways header, then the steps.
-  // The current step's shots sit in its card (the play animation flies cards to .os); ready lights the whole tile, a tap scores it.
-  const lab=opt.label?tb(esc(opt.label),'st'):'',own=keys.replace(lab,'')+(ready?(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):''):'');
-  const tags=x=>x===o?own:[x.bx?tb(BXM(x)+'\u00d7 BONUS','bx'):'',x.eb?tb('+1 BALL','eb'):'',x.skill?tb('SKILL','sk'):'',x.collect?tb('COLLECT','cl'):''].join('');
-  const strip=`<div class="chs n${c.minis.length}" data-ch="${esc(c.key)}" data-cur="${o.id}">${c.minis.map(({o:x,st})=>`<div class="chm ${st}"><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(x.n)}</b><div class="chf">${st==='cur'?`<div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}${tags(x)?`<div class="cht">${tags(x)}</div>`:''}<span class="chp">${PK(x.p)}</span></div></div>`).join('')}</div>`;
-  const h=c.head,fs=Math.min(10.5,Math.max(8,56/(Math.max(...h.t.split(' ').map(w=>w.length))*.68))).toFixed(1);
-  return `<div class="tile chain${ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`role="button" tabindex="0" aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points, ${esc(opt.label||'')}"`:`aria-label="${esc(h.t)}${h.w?' '+esc(h.w):''}, ${esc(opt.label||'')}"`}><span class="chlw"><span class="chl" style="font-size:${fs}px"><b>${esc(h.t)}</b>${h.w?`<small>${esc(h.w)}</small>`:''}</span></span>${strip}</div>`}
+ if(opt.chain){const c=opt.chain;// one full-width tile for a whole step row (Sam's design "E"): a sideways header, then the steps.
+  // The current step's shots sit in its card (the play animation flies cards to .os). v0.58: a multiball row can have two current
+  // steps (jackpot and super both lit); each gets its own slots, and when both are ready the player taps the step card itself.
+  const lab=opt.label?tb(esc(opt.label),'st'):'';
+  const R=c.minis.map(m=>{if(m.st!=='cur')return m;const v=avail(p,m.o),aa=v?allocFor(p,m.o):{ok:false,cover:m.o.r.map(()=>false)};return {...m,av:v,a:aa,rdy:mt&&v&&aa.ok&&canPlay()}});
+  const rd=R.filter(m=>m.rdy),pick=rd.length>1,lead=rd[0]||R.find(m=>m.st==='cur'),tid=lead?lead.o.id:o.id;
+  const pay=m=>m.rdy?(m.a.bank?tb('3\u00d7 BANK','bk'):'')+(m.a.cost?tb(`\u2212${PK(m.a.cost*(S.mult||1))} bonus`,'cost'):''):'';
+  const tags=m=>{const x=m.o;if(x.jp)return jpTags(p,x,tb)+pay(m);if(m.st==='cur'&&x===o)return keys.replace(lab,'')+pay(m);return [x.bx?tb(BXM(x)+'\u00d7 BONUS','bx'):'',x.eb?tb('+1 BALL','eb'):'',x.skill?tb('SKILL','sk'):'',x.collect?tb('COLLECT','cl'):''].join('')+pay(m)};
+  const val=x=>x.jp?curVal(p,x):x.p;
+  const strip=`<div class="chs n${R.length}" data-ch="${esc(c.key)}" data-cur="${tid}">${R.map(m=>{const x=m.o,st=m.st,tg=tags(m);return `<div class="chm ${st}${m.rdy?' rdy':''}" data-sid="${x.id}"${pick&&m.rdy?` data-id="${x.id}" role="button" tabindex="0" aria-label="Shoot ${esc(x.n)} for ${PK(val(x))} points"`:''}><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(x.n)}</b><div class="chf">${st==='cur'?`<div class="os">${slotsHtml(x,m.a.cover,m.av,m.a.ok?m.a.bankAt:null,m.a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}${tg?`<div class="cht">${tg}</div>`:''}<span class="chp">${PK(val(x))}</span></div></div>`}).join('')}</div>`;
+  const h=c.head,fs=Math.min(10.5,Math.max(8,56/(Math.max(...h.t.split(' ').map(w=>w.length))*.68))).toFixed(1),one=rd.length===1?rd[0].o:null;
+  return `<div class="tile chain${rd.length?' ready':''}${pick?' pick':''}" style="--band:${KIND[k]}" data-id="${tid}" ${one?`role="button" tabindex="0" aria-label="Shoot ${esc(one.n)} for ${PK(val(one))} points, ${esc(opt.label||'')}"`:`aria-label="${esc(h.t)}${h.w?' '+esc(h.w):''}, ${esc(pick?'tap the step to shoot':opt.label||'')}"`}><span class="chlw"><span class="chl" style="font-size:${fs}px"><b>${esc(h.t)}</b>${h.w?`<small>${esc(h.w)}</small>`:''}</span></span>${strip}</div>`}
  const tag=ready?'button':'div';
  return `<${tag} class="tile${opt.mini?' mini':''}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}" ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span><span class="k">${sub}</span><div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>${ptsHtml(o)}</${tag}>`}
 // v0.56 (Sam's "half width" multiball tile): a step chain (locks to multiball, bonus ladders, timetables) is one normal tile.
@@ -476,76 +487,58 @@ const CH_SKIP=new Set(['the','a','an','of','to','and','in','on','at','for','mult
 function chainType(st){const x=st.find(o=>o.ct);return x?String(x.ct).toUpperCase():st.some(o=>o.mb||o.slock)?'MULTIBALL':st.some(o=>o.el||o.eb)?'EXTRA BALL':st.every(o=>o.bx)?'BONUS':'MODE'}
 function chainWord(st,type,last){const x=st.find(o=>o.sn);if(x)return String(x.sn);const src=type==='MULTIBALL'?(st.find(o=>o.mb||o.slock)||st[0]).n:st[0].n;
  const w=String(src).replace(/[^A-Za-z0-9'\- ]/g,' ').split(/\s+/).filter(t=>t&&!CH_SKIP.has(t.toLowerCase())&&!/^\d+$/.test(t));const pick=w.length?(last?w[w.length-1]:w[0]):String(src).split(' ')[0];return pick.charAt(0).toUpperCase()+pick.slice(1)}
-// every chain on this machine, in the order the board shows them (for the one-or-several rule)
-function machChains(){const m=mach();if(ui.chM===m)return ui.chL;const ob=m.obj,by=id=>ob.find(o=>o.id===id),L=[],locks=ob.filter(o=>/^l\d/.test(o.id));
- if(by('mb'))L.push([...locks,by('mb')]);
- const skip=new Set(['wz','x3','el','eb','mb','jp','sj',...locks.map(o=>o.id)]);
- if(m.deck)for(const h of ob.filter(o=>!o.after&&!skip.has(o.id)&&ob.some(q=>q.after===o.id&&q.id!=='x3'&&q.id!=='eb'))){const ch=[h];let c=h;while((c=ob.find(q=>q.after===c.id&&q.id!=='x3'&&q.id!=='eb')))ch.push(c);L.push(ch)}
- const x3=by('x3');if(x3&&x3.after&&by(x3.after))L.push([by(x3.after),x3]);
- if(by('el')&&by('eb'))L.push([by('el'),by('eb')]);
- ui.chM=m;ui.chL=L;return L}
+// every step row on this machine (for the one-or-several header rule). v0.58: rows come from the machine data (engine rowsOf):
+// a start objective plus everything linked by `after`; a multiball row also holds its jackpots. Never from id names.
+function machChains(){return rowsOf(mach()).map(r=>r.steps)}
 function chainHead(steps){const t=chainType(steps);let same=[];try{same=machChains().filter(c=>chainType(c)===t)}catch(e){}
  if(same.length<2&&!steps.some(o=>o.sn))return {t};
  // one word each; if two chains would get the same word, use the other end of their names
  const L=true; // the last telling word: Storm, Sail, Disco, Lamp, Deck (the first if two would match)
  let w=chainWord(steps,t,L);if(same.some(c=>c[0].id!==steps[0].id&&chainWord(c,t,L)===w))w=chainWord(steps,t,!L);return {t,w}}
-function chainTile(p,steps,si,label,extra){const minis=steps.map((o,i)=>({o,st:i<si?'done':i===si?'cur':'next'}));if(extra)minis.push({o:extra,st:'next'});
- return tileHtml(steps[si],p,{label,chain:{head:chainHead(steps),minis,key:steps[0].id}})}
-// two-step objectives (a mode then its bonus, light then collect extra ball) are chains too; all done shows the last step done
-function pairTile(p,steps){const si=steps.findIndex(o=>!p.done[o.id]);return si<0?tileHtml(steps[steps.length-1],p):chainTile(p,steps,si,`Step ${si+1}/${steps.length}`)}
+// jackpot tags (v0.58): x n on a live jackpot, the super's state, locked after five jackpots until the super
+function jpTags(p,x,tb){const mid=jpOfO(x),live=mbLive(p,mid),n=(S.jpN||{})[mid]||0;
+ if(x.sj){if(!live)return tb(`AFTER ${x.sj} JACKPOT${x.sj>1?'S':''}`,'st');if(n>=x.sj)return tb('SUPER LIT \u00d7'+jpMult(x),'go');const l=x.sj-n;return tb(`${l} MORE JACKPOT${l>1?'S':''}`,'st')}
+ if(!live)return tb('DURING MULTIBALL','st');if(hasSuper(mid)&&n>=JP_MAX)return tb('LOCKED \u00b7 GET THE SUPER','st');return tb('JACKPOT \u00d7'+jpMult(x),'go')}
+// one step row as one tile. Done steps, the current step(s), later steps. During its multiball the row stays: the qualify steps and the
+// start are done and the jackpots are the current steps (both lit when the super is lit too). A finished row shows every step done.
+function rowTile(p,row){const st=row.steps,si=st.findIndex(x=>!p.done[x.id]),run=row.mb&&row.mbs.some(id=>mbLive(p,id));
+ const minis=row.all.map((x,i)=>({o:x,st:x.jp?(run&&avail(p,x)?'cur':'next'):si<0||i<si?'done':i===si?'cur':'next'}));
+ const c1=minis.find(m=>m.st==='cur'),o=c1?c1.o:st[st.length-1];
+ const label=o.jp?(row.jps.filter(x=>minis.find(m=>m.o===x).st==='cur').length>1?'Jackpot or super':'Multiball live'):o.slock&&!p.done[o.id]?`Locks ${S.slocks||0}/${o.slock} \u00b7 shared`:si<0?'Complete':st.length>1?`Step ${si+1}/${st.length}`:row.mb?'Multiball':'';
+ return tileHtml(o,p,{label,chain:{head:chainHead(st),minis,key:row.key}})}
 // objectives re-render often: a step row keeps where it was swiped to, or shows the current step when it changes
 function objsSet(html){const box=$('objs'),keep={};box.querySelectorAll('.chs[data-ch]').forEach(c=>{keep[c.dataset.ch]={x:c.scrollLeft,cur:c.dataset.cur}});H(box).innerHTML=html;
  box.querySelectorAll('.chs[data-ch]').forEach(c=>{const k=keep[c.dataset.ch];if(k&&k.cur===c.dataset.cur){c.scrollLeft=k.x;return}const m=c.querySelector('.chm.cur');if(m)c.scrollLeft=Math.max(0,m.offsetLeft-c.offsetLeft-(m.previousElementSibling?22:0))})}
+// The board (v0.58: one builder for every machine; rule 1: every objective appears in exactly one place).
+// Order: multiball rows, other step rows, then single objectives in machine order (a mode and its bonus step sit where the mode is),
+// extra ball rows, the wizard / Special / Finale, and the powers strip.
+const rowIsEB=r=>r.steps.some(o=>o.el||o.eb),rowIsPair=r=>!r.mb&&r.steps.length===2&&!!r.steps[1].bx&&!rowIsEB(r);
 function objectivesHtml(p){
- if(mach().deck)return tourObjHtml(p);
- const ob=mach().obj,ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'],si=ids.findIndex(id=>!p.done[id]);
- let chain;
- if(si>=0){const so=objById(ids[si]);chain=chainTile(p,ids.map(objById),si,so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball',objById('jp'))}
- else{const wz=objById('wz');chain=tileHtml(objById('jp'),p)+(p.done.wz?`<div class="tile done" style="--band:${KIND.wz}"><span class="t">${esc(wz.n)}</span><span class="k">Complete</span></div>`:avail(p,wz)?tileHtml(wz,p,{label:'Finale'}):tileHtml(wz,p,{preview:true}))}
- const wz=objById('wz');
- const wzTile=si<0?'':(avail(p,wz)||p.done.wz?tileHtml(wz,p,{label:'Finale'}):tileHtml(wz,p,{preview:true}));
- return `${si>=0?chain:`<div class="full">${chain}</div>`}${ob.filter(o=>/^m\d/.test(o.id)).map(o=>{const x3=objById('x3');if(x3&&x3.after===o.id)return pairTile(p,[o,x3]);return tileHtml(o,p)}).join('')}${pairTile(p,[objById('el'),objById('eb')])}${wzTile||`<div class="tile next" style="--band:${KIND.mbs}"><span class="t">Multiball</span><span class="k">${p.mbLeft>0?'Live! Jackpots open':'Completed'}</span></div>`}${(()=>{const pw=ob.filter(o=>o.pw);return pw.length?`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`:''})()}`}
-function tourObjHtml(p){
- const ob=mach().obj,by=id=>ob.find(o=>o.id===id),wz=by('wz'),x3=by('x3'),em=mach().era==='em'||!!(wz&&wz.spc);
- const out=[];const used=new Set(['wz','x3','el','eb']);
- // multiball chain and jackpots
- if(by('mb')){const ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb'];ids.forEach(i=>used.add(i));used.add('jp');used.add('sj');const si=ids.findIndex(id=>!p.done[id]);
-  if(si>=0){const so=by(ids[si]);out.push(chainTile(p,ids.map(by),si,so.slock?`Locks ${S.slocks||0}/${so.slock} \u00b7 shared`:ids.length>1?`Step ${si+1}/${ids.length}`:'Multiball',by('jp')))}
-  else out.push(`<div class="full">${by('jp')?tileHtml(by('jp'),p):''}${by('sj')?tileHtml(by('sj'),p):`<div class="tile next" style="--band:${KIND.mbs}"><span class="t">Multiball</span><span class="k">${p.mbLeft>0?'Live! Jackpots open':'Completed'}</span></div>`}</div>`)}
- // step chains (timetables and ladders): show the next step
- const heads=ob.filter(o=>!o.after&&!used.has(o.id)&&ob.some(q=>q.after===o.id&&q.id!=='x3'&&q.id!=='eb'));
- for(const h of heads){const chain=[h];let c=h;while((c=ob.find(q=>q.after===c.id&&q.id!=='x3'&&q.id!=='eb')))chain.push(c);chain.forEach(c=>used.add(c.id));
-  const si=chain.findIndex(c=>!p.done[c.id]);out.push(si<0?tileHtml(chain[chain.length-1],p):chainTile(p,chain,si,`Step ${si+1}/${chain.length}`))}
- // modes and everything else
- for(const o of ob){if(used.has(o.id)||o.pw)continue;used.add(o.id);
-  if(x3&&x3.after===o.id){out.push(pairTile(p,[o,x3]));continue}out.push(tileHtml(o,p))}
- if(by('el')&&by('eb'))out.push(pairTile(p,[by('el'),by('eb')]));else if(by('el'))out.push(tileHtml(by('el'),p));
- if(wz)out.push(avail(p,wz)||p.done.wz?tileHtml(wz,p,{label:em?'Special':'Wizard'}):tileHtml(wz,p,{preview:true}));
- const pw=ob.filter(o=>o.pw);if(pw.length)out.push(`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`);
+ const m=mach(),ob=m.obj,rows=rowsOf(m),inRow=new Set(),out=[];rows.forEach(r=>r.all.forEach(o=>inRow.add(o.id)));
+ const wzs=ob.filter(o=>o.needs&&!o.mini&&!inRow.has(o.id)),em=m.era==='em'||wzs.some(o=>o.spc),pairAt={};rows.filter(rowIsPair).forEach(r=>{pairAt[r.key]=r});
+ rows.filter(r=>r.mb).forEach(r=>out.push(rowTile(p,r)));
+ rows.filter(r=>!r.mb&&!rowIsEB(r)&&!rowIsPair(r)).forEach(r=>out.push(rowTile(p,r)));
+ for(const o of ob){if(pairAt[o.id]){out.push(rowTile(p,pairAt[o.id]));continue}if(inRow.has(o.id)||o.pw||wzs.includes(o))continue;out.push(tileHtml(o,p))}
+ rows.filter(rowIsEB).forEach(r=>out.push(rowTile(p,r)));
+ for(const wz of wzs)out.push(avail(p,wz)||p.done[wz.id]?tileHtml(wz,p,{label:!m.deck?'Finale':em?'Special':'Wizard'}):tileHtml(wz,p,{preview:true}));
+ const pw=ob.filter(o=>o.pw&&!inRow.has(o.id));if(pw.length)out.push(`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`);
  return out.join('')}
 const ERA_NAME={em:'Electromechanical',ss:'Solid-state',dmd:'Dot matrix',modern:'Modern'};
 function deckHtml(){const dk=mach().deck;if(!dk)return '';const tot=Object.values(dk.cards).reduce((a,b)=>a+b,0);
  return `<h3 class="lbh">This machine\u2019s deck: ${tot} cards</h3><div class="deckl">${Object.keys(dk.cards).map(k=>`<span style="--c:${emCol(k)+';--ci:'+emInk(k)}"><i>${icon(k)}</i>${esc(SH[k].s)} <b>\u00d7${dk.cards[k]}</b>${dk.warn[k]?`<em>${'!'.repeat(dk.warn[k])}</em>`:''}</span>`).join('')}</div><p class="lbnote">! = warnings when flipped. Every machine on the City Tour has its own deck.</p>`}
-function tourMapHtml(p){
- const ob=mach().obj,by=id=>ob.find(o=>o.id===id),t=o=>avail(p,o)||(p.done[o.id]&&!o.jp)?tileHtml(o,p):tileHtml(o,p,{preview:true}),arr='<span class="maparr">\u203a</span>';
- const used=new Set(['wz','x3','el','eb']);const sec=[];
- if(by('mb')){const ids=[...ob.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb','jp','sj'].filter(by);ids.forEach(i=>used.add(i));sec.push(['Multiball path (steps carry over between balls)',ids.map(i=>t(by(i))).join(arr)])}
- for(const h of ob.filter(o=>!o.after&&!used.has(o.id)&&ob.some(q=>q.after===o.id&&q.id!=='x3'&&q.id!=='eb'))){const ch=[h];let c=h;while((c=ob.find(q=>q.after===c.id&&q.id!=='x3'&&q.id!=='eb')))ch.push(c);ch.forEach(c=>used.add(c.id));sec.push(['Step by step (in order)',ch.map(t).join(arr)])}
- const x3=by('x3');const rest=ob.filter(o=>!used.has(o.id)&&!o.pw&&!o.rep);
- sec.push(['Modes and extras (any time)',rest.map(o=>t(o)+(x3&&x3.after===o.id?arr+t(x3):'')).join('')+(by('el')?t(by('el'))+arr+t(by('eb')):'')]);
- if(ob.some(o=>o.rep))sec.push(['Repeatable (shoot as often as you like)',ob.filter(o=>o.rep).map(t).join('')]);
- if(ob.some(o=>o.pw))sec.push(['Powers (once per ball)',ob.filter(o=>o.pw).map(t).join('')]);
- const wz=by('wz');if(wz)sec.push([`${mach().era==='em'||wz.spc?'Special':'Wizard mode'} (completing it resets every mode for another round): needs ${wz.needs.map(x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':by(x).n).join(', ')}`,t(wz)]);
- return `<p class="lbnote">${esc(mach().year)} \u00b7 ${ERA_NAME[mach().era]} \u00b7 ${esc(mach().blurb)}</p>${deckHtml()}${sec.map(([h,b])=>`<div class="mapsec">${h}</div><div class="maprow">${b}</div>`).join('')}`}
+// the machine map: every objective once, in its row (v0.58: the same rows as the board)
 function mapHtml(p){
- if(mach().deck)return tourMapHtml(p);
- const t=id=>{const o=objById(id);return avail(p,o)||(p.done[o.id]&&!o.jp)?tileHtml(o,p):tileHtml(o,p,{preview:true})};
- const arr='<span class="maparr">\u203a</span>';
- return `${mach().blurb?`<p class="lbnote">${esc(mach().year)} \u00b7 ${ERA_NAME[mach().era]} \u00b7 ${esc(mach().blurb)}</p>`:''}${deckHtml()}<p>The order of everything on <b>${esc(mach().name)}</b>. Locked objectives show what opens them.</p>
- <div class="mapsec">Multiball path (steps carry over between balls)</div><div class="maprow">${[...mach().obj.filter(o=>/^l\d/.test(o.id)).map(o=>o.id),'mb','jp'].map(t).join(arr)}</div>
- <div class="mapsec">Modes and extra ball (any time)</div><div class="maprow">${mach().obj.filter(o=>/^m\d/.test(o.id)).map(o=>t(o.id)+(objById('x3')&&objById('x3').after===o.id?'<span class="maparr">\u203a</span>'+t('x3'):'')).join('')}${t('el')}<span class="maparr">\u203a</span>${t('eb')}</div>
- ${mach().obj.some(o=>o.pw)?`<div class="mapsec">Powers (once per ball)</div><div class="maprow">${mach().obj.filter(o=>o.pw).map(o=>t(o.id)).join('')}</div>`:''}
- <div class="mapsec">Finale: needs multiball and ${objById('wz').needs.length===2?'the mode':objById('wz').needs.length===3?'both modes':'all modes'}</div><div class="maprow">${t('wz')}</div>`}
+ const m=mach(),ob=m.obj,rows=rowsOf(m),inRow=new Set();rows.forEach(r=>r.all.forEach(o=>inRow.add(o.id)));
+ const t=o=>avail(p,o)||(p.done[o.id]&&!o.jp)?tileHtml(o,p):tileHtml(o,p,{preview:true}),arr='<span class="maparr">\u203a</span>';
+ const wzs=ob.filter(o=>o.needs&&!o.mini&&!inRow.has(o.id)),sec=[];
+ for(const r of rows.filter(r=>r.mb)){const h=chainHead(r.steps);sec.push([`Multiball${h.w?' \u00b7 '+esc(h.w):''} (steps carry over between balls and start again when the multiball ends)`,r.all.map(t).join(arr)])}
+ for(const r of rows.filter(r=>!r.mb))sec.push([rowIsEB(r)?'Extra ball (in order)':'Step by step (in order)',r.all.map(t).join(arr)]);
+ const rest=ob.filter(o=>!inRow.has(o.id)&&!o.pw&&!o.rep&&!wzs.includes(o));if(rest.length)sec.push(['Modes and extras (any time)',rest.map(t).join('')]);
+ const reps=ob.filter(o=>o.rep&&!inRow.has(o.id));if(reps.length)sec.push(['Repeatable (shoot as often as you like)',reps.map(t).join('')]);
+ const pws=ob.filter(o=>o.pw&&!inRow.has(o.id));if(pws.length)sec.push(['Powers (once per ball)',pws.map(t).join('')]);
+ const nm=x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':esc((ob.find(o=>o.id===x)||{n:x}).n);
+ for(const wz of wzs)sec.push([!m.deck?`Finale: needs ${wz.needs.map(nm).join(', ')}`:`${m.era==='em'||wz.spc?'Special':'Wizard mode'} (completing it resets every mode for another round): needs ${wz.needs.map(nm).join(', ')}`,t(wz)]);
+ return `${m.blurb?`<p class="lbnote">${esc(m.year)} \u00b7 ${ERA_NAME[m.era]} \u00b7 ${esc(m.blurb)}</p>`:''}${deckHtml()}${!m.deck?`<p>The order of everything on <b>${esc(m.name)}</b>. Locked objectives show what opens them.</p>`:''}${sec.map(([h,b])=>`<div class="mapsec">${h}</div><div class="maprow">${b}</div>`).join('')}`}
 
 const TUT_MACHINE=0;
 const INTRO=[['Welcome to League Night','']];
@@ -596,10 +589,15 @@ function modalHtml(){
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
-  if(ch){const n=allocWith(p,o,null);const t=a.bank[0];return{k:'bankc',h:`<div class="bh">Nudge or Bank shot?</div><div class="bb"><p>You can shoot <b>${esc(o.n)}</b> (${PK(o.p)}) two ways. Pick which cards to use:</p>
-   <div class="bkchoice"><div class="bkopt" role="button" tabindex="0" data-a="nudgego"><span class="bkrow">${cardHtml('NU','wild','tabindex="-1" disabled')}</span><b>Use a Nudge</b><small>plays ${n.pick.length} cards, keeps your 3 ${esc(SH[t].n)}</small></div>
-   <div class="bkopt" role="button" tabindex="0" data-a="bankgo"><span class="bkrow">${[0,1,2].map(()=>cardHtml(t,'','tabindex="-1" disabled')).join('')}</span><b>Bank shot</b><small>trades 3 ${esc(SH[t].n)}, keeps your Nudge</small></div></div>
+  const sets=bankChoices(p,o,ch?'bank':undefined),three=t=>[0,1,2].map(()=>cardHtml(t,'','tabindex="-1" disabled')).join('');
+  const setOpt=(x,i)=>`<div class="bkopt${i===0&&sets.length>1?' best':''}" role="button" tabindex="0" data-a="bankgo" data-bt="${x.t}"><span class="bkrow">${three(x.t)}</span><b>${sets.length>1?'3 '+esc(SH[x.t].n):'Bank shot'}</b><small>${i===0&&sets.length>1?'<i class="bkbest">Keeps your better cards</i> ':''}${ch&&sets.length<2?'trades 3 '+esc(SH[x.t].n)+', keeps your Nudge':x.lost.length?`${x.lost.length} other objective${x.lost.length>1?'s':''} won\u2019t be ready after`:'everything else stays ready'}${x.a.cost?` \u00b7 \u2212${PK(x.a.cost*(S.mult||1))} bonus`:''}</small></div>`;
+  if(ch){const n=allocWith(p,o,null);const t=a.bank[0];return{k:'bankc',h:`<div class="bh">Nudge or Bank shot?</div><div class="bb"><p>You can shoot <b>${esc(o.n)}</b> (${PK(curVal(p,o))}) ${sets.length+1} ways. Pick which cards to use:</p>
+   <div class="bkchoice${sets.length>1?' n3':''}"><div class="bkopt" role="button" tabindex="0" data-a="nudgego"><span class="bkrow">${cardHtml('NU','wild','tabindex="-1" disabled')}</span><b>Use a Nudge</b><small>plays ${n.pick.length} card${n.pick.length===1?'':'s'}, keeps ${sets.length>1?'every set of 3':'your 3 '+esc(SH[t].n)}</small></div>
+   ${sets.map(setOpt).join('')}</div>
    <div class="btns"><button class="alt" data-a="close">Cancel</button></div></div>`}}
+  if(sets.length>1)return{k:'bankc',h:`<div class="bh">Which bank shot?</div><div class="bb"><p>To shoot <b>${esc(o.n)}</b> (${PK(curVal(p,o))}) you can trade any of these sets of 3 cards as one wild shot. Pick one:</p>
+   <div class="bkchoice${sets.length>2?' n3':''}">${sets.map(setOpt).join('')}</div>
+   <div class="btns"><button class="alt" data-a="close">Cancel</button></div></div>`};
   const t=a.bank[0],rest=a.pick.filter(x=>!(a.bank&&x.c===t)||false);const fromL=a.pick.filter(x=>x.z==='l').length;
   return{k:'bank',h:`<div class="bh">Use a Bank shot?</div><div class="bb"><p>To shoot <b>${esc(o.n)}</b> (${PK(o.p)}), you'd trade <b>3 ${esc(SH[t].n)}</b> as one wild shot.</p>
   <div class="bkrow">${[0,1,2].map(()=>cardHtml(t,'','tabindex="-1" disabled')).join('')}<span class="bkeq">=</span>${cardHtml('NU','wild','tabindex="-1" disabled')}</div>
@@ -668,8 +666,9 @@ function showModal(){queueMicrotask(histSync);
  b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.57';
+const APP_V='0.58';
 const CHANGES=[
+ ['0.58','Dec 25',['Each multiball is one row from start to finish: the steps that light it, the start, then its Jackpot and Super Jackpot. Rocket Speedway shows one Green Flag row and its own Restart row.','The row stays put during the multiball: the jackpots light up in the same row. When the ball with the multiball ends, the row starts again from the first step, so you can work towards the next multiball.','Jackpots grow: the 1st jackpot in a multiball scores 1\u00d7, the 2nd 2\u00d7, up to 5\u00d7. Then the jackpots lock until you collect the Super Jackpot, which starts them again at 1\u00d7 and is worth more each time too. Super Jackpots are now worth much more than a jackpot.','When the jackpot and the super are both lit, both step cards glow: tap the one you want.','Bank shots: if two different sets of 3 cards could pay for it, you choose which set to trade. The one that keeps your better cards is marked.','Fixed: after a tilt (or once the ball is over) tapping a Return Lane or Lazarus no longer uses it up. Cards can only be played while the ball is live.']],
  ['0.57','Dec 25',['End of the night fits on one screen: no scrolling, with Play again and Main menu always at the bottom. One-machine nights skip the league points table; longer nights show compact standings.','Share, High scores and Feedback are one small row on the results.','Fixed: on electromechanical machines your score on the results showed as a black box.','Your scores on a high score board: Best, Average and Games are full-width rows, so big numbers no longer spill out.','Online: a bot only takes your turn if your screen has been off or in another app for a while. While the game is on your screen it never does; after 45 seconds you get a buzz and a \u201cYour turn\u201d note instead.','A flip that tilts now shows the card landing in your lane first, then the tilt.','On flipped cards the warning ! and the bonus value no longer overlap.','Return Lane \u22121 and Lazarus \u22122 badges are green: they take warnings away.','A locked wizard mode no longer glows gold like something you can score.','Step-by-step objectives: when a step is ready, only that step lights up.','The first-game pointer stays on its objective when you scroll.','Scroll your objectives and the scoreboard fades to a slim bar with everyone\u2019s score (no more shrinking). Scroll back up for the full board.','An EB lamp beside each name: outlined when the extra ball is lit, glowing when earned, crossed out once played.','The scoreboard no longer shows the machine count next to the ball number.','Sign-in: inside Messenger, Instagram or Facebook you get a note to open the game in Safari or Chrome (Google blocks sign-in there). A sign-in that started in one app and finished in another now starts over by itself, or shows a Try again button, instead of failing quietly.','Fixed: signing in from www.flippergames.ca failed with a Google error. That address now takes you to flippergames.ca.']],
  ['0.56','Dec 25',['Tonight: Quick Play is one machine against a bot. Insert coin and go. Pick the machine and 1 to 3 bots with Pick machine \u00b7 bots.','Play with people: Pass & play, Friends online and Quick match, each on 1, 3 or 5 machines. One player on Pass & play with bots is a longer night on your own.','Your inlane: the warning lamps, Death Save and bonus sit on the lane\u2019s top edge, and the lane is shorter.','Scroll your objectives and the scoreboard shrinks to just your score. Scroll back up to see everyone.','The Market no longer dims your objectives.','Multiball and other step-by-step objectives are one row each: a sideways label (Multiball, Mode, Extra ball, Bonus) and the steps, which you can swipe.','Share link on a computer copies the link instead of opening a share menu. Phones still get the share sheet.','Your friend code can be selected, and has a Copy button.','Fixed: the CODE label on Join a game no longer spills out of its box.','Fixed: big scores on the score reels finish rolling in about a second and a half.','Your phone\u2019s Back button now steps back inside the game: it closes a pop-up, goes back a screen, and at the table opens the pause menu.']],
  ['0.55','Dec 24',['Open Doors: the new Flippins league night, every Thursday 7\u201310 pm at the bar, starting Jan 7. Three machines each week, announced Monday so you can practise them in free play. You get 2 tries on each and your best counts, with everyone on the same shuffle.','Each machine pays 7, 5 and 3 pts for 1st, 2nd and 3rd, and 1 pt to everyone else who posts. Most pts wins the night and a dated prize ticket in their trophy case.','Watch the live board all evening from Leagues, or from the Open Doors card on the menu on Thursdays. Anyone signed in can play; league members get a \u2605 on the board.','Open Doors replaces the weekly league table.']],
@@ -1032,7 +1031,7 @@ const TUT={
  heal:['#hand .suggest','Remove warnings','Tap a green-arrow card. Return Lane \u22121, Lazarus \u22122.'],
  wild:['#objs .wdstar','\u2605 Wild','Each \u2605 shot is filled by one of your Nudges. You can use several on one objective.','.tile'],
  bank:['#objs .bkstar','3\u00d7 Bank shot','Three of the same shot count as one wild.','.tile'],
- mb:['#objs [data-id="jp"]','Multiball!','Warnings are reset. Jackpots are open until this ball ends.']};
+ mb:['#objs .tile.chain .chm.cur','Multiball!','Warnings are reset. Jackpots are open until this ball ends.']};
 const SOFT={refill:1,warn:1,dsave:1,heal:1,wild:1,bank:1,mb:1};
 const GLOW={first:['#flipBtn','Tap to flip'],flip:['#flipBtn','Flip again for more bonus'],play:['#objs .tile.ready','Tap to score!'],end:['#mainBtn','End ball to bank your points'],refill:['#drawer','Tap a card to draw']};
 const NOTE={warn:'<b>Warning!</b> Red ! cards add warnings. 3 warnings tilts your ball and loses your bonus.',dsave:'<b>One more ! tilts you.</b> Your skull Death Save can rescue you once per machine.',
@@ -1105,7 +1104,7 @@ function playFx(){
  else if(f.t==='danger'&&ui.fxOther){snd('tilt');hero('DANGER','one more warning tilts')}
  else if(f.t==='danger'){snd('tilt');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400);ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}
  else if(f.t==='obj'){const oth=ui.fxOther;const aw=Math.max(0,(ui.objAnimUntil||0)-Date.now());const inPlace=f.bank&&Date.now()-(ui.skipBankFx||0)<4000;setTimeout(()=>{if(!S.players||!S.cm||S.phase==='setup')return; // left the table before the delayed effect
-  snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=document.querySelector(`#objs [data-id="${f.id}"]`);if(el){el.classList.add('flash')}burstAt(el,f.pts);
+  snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=objEl(f.id);if(el){el.classList.add('flash')}burstAt(el,f.pts);
   const big0=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb&&notice({t:'mb',sub:'+3 cards \u00b7 warnings reset'}));else if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',PK(f.pts)+' \u00b7 ding!');snd('knock')}
    // new look: the era panel also calls out modes, extra balls and hurry-ups
    const ob=objById(f.id);if(ob&&!f.mb&&!f.wz&&!f.spc){if(/^m\d/.test(ob.id))notice({t:'mode',name:ob.n,sub:'mode started'});else if(ob.eb)notice({t:'again'});else if(ob.lightHu){const h=objById(ob.lightHu);if(h&&h.hup)notice({t:'hurry',from:h.hup.from,to:Math.max(h.hup.min||2,h.hup.from-h.hup.drop*h.hup.flips),secs:2.4,f:v=>PK(v),name:h.n})}}};
@@ -1262,7 +1261,7 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);draw
  const usable=c=>m.obj.some(o=>avail(me,o)&&o.r.includes(c));
  const hideHand=S.passTo!=null||(!!NET.mode&&!S.players.some(p=>p.pid===NET.myId));
  const hand=me.hand;let inMarked=false;
- const handHtml=hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&S.warn>0&&!S.trim&&S.takes===0?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty nocards">No cards in hand</span>';
+ const handHtml=hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&!cardUseWhy(cur(),{z:'h',i})?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty nocards">No cards in hand</span>';
  const fullHand=handHtml+(drawing&&!hideHand?Array.from({length:S.takes},()=>'<div class="cardx hghost" aria-hidden="true"><span>+</span></div>').join(''):'');
  const hEl=$('hand');if(ui.handHtml!==fullHand||ui.handW!==hEl.clientWidth){const fresh=ui.handHtml==null||hEl.children.length===0;ui.handHtml=fullHand;ui.handW=hEl.clientWidth;
   hEl.classList.add('nolay');hEl.innerHTML=fullHand;layoutHand();void hEl.offsetWidth;hEl.classList.remove('nolay')}
@@ -1272,7 +1271,7 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);draw
  // selection bar
  const sb=$('selbar');
  if(myTurn&&S.sel.length&&!S.lzAsk){sb.hidden=false;const rl=selCards.length===1&&(selCards[0]==='RL'||selCards[0]==='LZ')&&!S.trim;
-  H(sb).innerHTML=(rl&&S.warn?`<button data-s="use">Use: \u22121 warning</button>`:'')+`<button data-s="discard" ${S.trim&&selCards.length>S.trim?'disabled':''}>Discard ${selCards.length}</button>`}else sb.hidden=true;
+  H(sb).innerHTML=(rl&&!cardUseWhy(cur(),S.sel[0])?`<button data-s="use">Use: \u22121 warning</button>`:'')+`<button data-s="discard" ${S.trim&&selCards.length>S.trim?'disabled':''}>Discard ${selCards.length}</button>`}else sb.hidden=true;
  // actions
  const fb=$('flipBtn'),mb=$('mainBtn'),sk=$('skipBtn');mb.classList.remove('pickb');
  const botTurn=S.phase==='play'&&cp.bot;
@@ -1484,8 +1483,9 @@ function netOnPeers(ch){
 // actions: what a player can do (rules live in the engine's ACTIONS table)
 const DO=ACTIONS;
 function netApply(pl,a){return applyAction(pl,a.f,a.x)}
+// v0.58: on a daily a refused tap isn't logged (the server replays old phones' refused Return Lanes the old way)
 function act(f,...x){
- const oplan=f==='obj'?objPlan(x[0],x[1]):null;if(oplan){ui.objAnimUntil=Date.now()+oplan.dur+60;if(oplan.plan.some(m=>m.bank))ui.skipBankFx=Date.now();requestAnimationFrame(()=>playObjAnim(oplan))}
+ const oplan=f==='obj'?objPlan(x[0],x[1],x[2]):null;if(oplan){ui.objAnimUntil=Date.now()+oplan.dur+60;if(oplan.plan.some(m=>m.bank))ui.skipBankFx=Date.now();requestAnimationFrame(()=>playObjAnim(oplan))}
  if(ui.coachK&&S.tutSeen){S.tutSeen[S.cur+ui.coachK]=1;ui.coachK=null}
  if(NET.mode==='guest'){
   if(NET.spec)return;
@@ -1494,7 +1494,7 @@ function act(f,...x){
    if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if((NET.connected===false||NET.pending&&Date.now()-NET.pendAt>3000)&&NET.q.length){NET.room.resync&&NET.room.resync();ui.netHold=Date.now();render();return}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x,s:NET.sn});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});NET.retried=0;render();
   setTimeout(()=>{if(NET.pending&&NET.connected!==false&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
- const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;if(S.dlog&&S.phase==='play'){if(S.dlog.length<6000)S.dlog.push(x.length?[f,x]:[f]);applyAction(p,f,x)}else DO[f](p,...x);S.sel=[];render();if(S.dlog&&S.phase==='over')dailySubmit()}
+ const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;if(S.dlog&&S.phase==='play'){const ent=x.length?[f,JSON.parse(JSON.stringify(x))]:[f];if(applyAction(p,f,x)&&S.dlog.length<6000)S.dlog.push(ent)}else DO[f](p,...x);S.sel=[];render();if(S.dlog&&S.phase==='over')dailySubmit()}
 // long-press shouldn't open the phone's copy / look-up menu on game pieces
 document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
 document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.closest('input,textarea,[contenteditable],.bigcode'))e.preventDefault()});
@@ -1684,12 +1684,17 @@ function edTest(N=60){
 // ---- input
 const mine=()=>myTurnNow()?cur():null;
 function toggleSel(z,i){const k=S.sel.findIndex(x=>x.z===z&&x.i===i);if(k>=0)S.sel.splice(k,1);else S.sel.push({z,i});snd('click');render()}
-$('hand').addEventListener('click',e=>{const b=e.target.closest('.cardx');const p=mine();if(!b||!p||S.lzAsk||b.classList.contains('hghost'))return;const i=+b.dataset.i;
- if((p.hand[i]==='RL'||p.hand[i]==='LZ')&&S.warn>0&&!S.trim&&!S.sel.length){act('rl',{z:'h',i});return}toggleSel('h',i)});
+// v0.58 tilt guard: after a tilt, while the ball ends or the bonus counts, during another player's turn and while an objective's cards
+// are still flying, a hand tap does nothing (no wasted Return Lane / Lazarus / Nudge). The engine refuses those plays too (cardUseWhy).
+function handLocked(){return S.phase!=='play'||!myTurnNow()||S.lzAsk||S.recap||((S.tilted||S.tiltWait)&&!S.trim)||Date.now()<(ui.objAnimUntil||0)||!!document.querySelector('.bcnt')}
+$('hand').addEventListener('click',e=>{const b=e.target.closest('.cardx');const p=mine();if(!b||!p||handLocked()||b.classList.contains('hghost'))return;const i=+b.dataset.i;
+ if((p.hand[i]==='RL'||p.hand[i]==='LZ')&&!S.sel.length&&!cardUseWhy(p,{z:'h',i})){act('rl',{z:'h',i});return}toggleSel('h',i)});
 $('app').addEventListener('click',e=>{if(S.phase==='play'&&S.sel&&S.sel.length&&!e.target.closest('#hand,#selbar,#modal')){S.sel=[];render()}});
 $('objs').addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('chs'))ui.chScrollAt=Date.now()},true); // swiping a step row is not a tap
-$('objs').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.tile.chain.ready')){e.preventDefault();e.target.click()}});
-$('objs').addEventListener('click',e=>{if(e.target.closest('.chs')&&Date.now()-(ui.chScrollAt||0)<350)return;const b=e.target.closest('.tile.ready');const p=mine();if(!b||!p||busy())return;shootObj(b.dataset.id)});
+$('objs').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.tile.chain.ready,.chm.rdy[data-id]')){e.preventDefault();e.target.click()}});
+$('objs').addEventListener('click',e=>{if(e.target.closest('.chs')&&Date.now()-(ui.chScrollAt||0)<350)return;const b=e.target.closest('.tile.ready');const p=mine();if(!b||!p||busy())return;
+ // v0.58: jackpot and super both ready: the step card says which one (a tap elsewhere on the row does nothing)
+ if(b.classList.contains('pick')){const st=e.target.closest('.chm.rdy[data-id]');if(st)shootObj(st.dataset.id);return}shootObj(b.dataset.id)});
 $('lineup').addEventListener('click',e=>{const b=e.target.closest('.cardx');const p=mine();if(!b||!p||busy())return;if(b.id==='deckBtn')act('takeDeck');else act('takeRow',+b.dataset.r)});
 $('flipBtn').addEventListener('click',()=>{const p=mine();if(!p)return;act('flip')});
 $('mainBtn').addEventListener('click',()=>{const p=mine();if(!p)return;
@@ -1698,7 +1703,7 @@ $('mainBtn').addEventListener('click',()=>{const p=mine();if(!p)return;
  act(ending?'end':'drain')});
 $('skipBtn').addEventListener('click',()=>{ffStart();if(NET.srv&&NET.room){NET.room.cmd({t:'skip'});NET.skipping=true;S.skip=true;render();return}S.skip=true;render();schedule(botStep,40)});
 $('selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');const p=mine();if(!b||!p)return;const a=b.dataset.s;
- if(a==='cancel'){S.sel=[];render()}else if(a==='use')act('rl',S.sel[0]);else act('disc',S.sel.slice())});
+ if(a==='cancel'){S.sel=[];render()}else if(a==='use'){if(!cardUseWhy(p,S.sel[0]))act('rl',S.sel[0]);else{S.sel=[];render()}}else act('disc',S.sel.slice())});
 $('lane').addEventListener('click',()=>{const p=mine();if(!p||!myTurnNow()||!canFlip())return;act('flip')});
 $('players').addEventListener('click',e=>{const bb=e.target.closest('[data-bb]');if(!bb)return;e.stopPropagation();(bb.dataset.bb==='map'?$('mapBtn'):$('menuBtn')).click()},true);
 $('players').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;ui.modal='board:'+b.dataset.pl;showModal()});
@@ -1729,7 +1734,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='fbrate'||a==='fbcat'){const f=ui.fb;const t=$('fbtext');if(t)f.text=t.value;if(a==='fbrate')f.rating=+b.dataset.v;else f.cat=f.cat===b.dataset.v?'':b.dataset.v;render();showModal();return}
  if(a==='fbsend'){fbSend();return}
  if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});newGame(['You'],3);return}
- if(a==='bankgo'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id,ui.bankPref==='choose'?'bank':undefined);return}
+ if(a==='bankgo'){const id=ui.bankId,bt=b.dataset.bt||null;ui.modal=null;showModal();const p=mine();if(p&&!busy()){if(bt)act('obj',id,ui.bankPref==='choose'?'bank':null,bt);else act('obj',id,ui.bankPref==='choose'?'bank':undefined)}return}
  if(a==='nudgego'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
  if(a==='ecend'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();if(mine())act('end');return}
  if(a==='abandon'){const hum=NET.mode&&S.players?S.players.filter(p=>p.pid&&!p.left).length:0;
@@ -2773,7 +2778,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal()}}catch(e){}
+try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),boardTest:(w,i)=>{const defs=w==='classic'?M:w==='ed2'?ED2:TOUR_MACHINES;createGame([{name:'You',bot:false,color:PCOL[0]},{name:'Ace',bot:true,color:PCOL[1]}],{mdefs:defs,machines:[i],nm:1,anyTime:true});S.passTo=null;ui.modal=null;showModal();$('home').hidden=true;render();return defs.length},objHtml:()=>objectivesHtml(S.players.find(x=>!x.bot)),resetMbRows:()=>resetMbRows(S.players.find(x=>!x.bot)),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal()}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();{const c=document.getElementById('em-cover');if(c)c.remove()}if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main');emOpening(()=>{})}}
