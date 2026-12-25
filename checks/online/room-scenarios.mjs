@@ -228,4 +228,30 @@ const G = await import(new URL('../../src/engine/game.ts', import.meta.url).href
   const name = r.d.S && r.d.S.cm && r.d.S.cm.name, orig = G.M.some((m) => m.name === name);
   out('Q no locked machines online', !(lu && lu.length === 0 && orig), `lineup kept ${JSON.stringify(lu)}, game started on ${name}`);
 }
+// R-T. idle turns (v0.57): a phone that shows the game is never taken over (it gets a "your turn" ping instead);
+// a hidden one is, after the idle limit plus a while hidden; a phone from before v0.57 (never reports) keeps the plain limit
+async function idleRoom(vh) {
+  const r = makeRoom({ IDLE_MS: 400, TURN_NUDGE_MS: 150, HIDE_MS: 200 }); const a = await r.connect(); await r.say(a, { t: 'pr', p: Object.assign({ id: 'pa', nm: 'Ann', own: 1, q: [] }, vh == null ? {} : { vh }) });
+  const b = await r.connect(); await r.say(b, { t: 'pr', p: Object.assign({ id: 'pb', nm: 'Bob', q: [] }, vh == null ? {} : { vh }) });
+  await r.say(a, { t: 'start', bots: 0, nm: 1 }); await tick(30);
+  const pid = r.d.S.players[r.d.S.cur].pid; return { r, pid, sock: pid === 'pa' ? a : b };
+}
+{
+  const { r, pid } = await idleRoom(0); await tick(1300);
+  const p = r.d.S.players.find((x) => x.pid === pid), pinged = !!(r.d.tn && r.d.tn.pid === pid);
+  out('R visible never taken over', !(!p.bot && !p.idle && pinged), `${p.bot ? 'a bot took the turn of a phone showing the game' : 'kept the turn'} after 3x the idle limit, ${pinged ? 'with a your-turn ping' : 'NO your-turn ping'}`);
+}
+{
+  const { r, pid, sock } = await idleRoom(0); await tick(450);
+  await r.say(sock, { t: 'vis', h: 1 }); await tick(100);
+  const early = r.d.S.players.find((x) => x.pid === pid).bot;
+  await tick(350);
+  const p = r.d.S.players.find((x) => x.pid === pid);
+  out('S hidden taken over', !(!early && p.bot && p.idle), `${early ? 'taken over the moment it went hidden' : 'waited while hidden'}, then ${p.idle ? 'a bot took over' : 'NOT taken over'}`);
+}
+{
+  const { r, pid } = await idleRoom(null); await tick(700);
+  const p = r.d.S.players.find((x) => x.pid === pid);
+  out('T old phone plain limit', !(p.bot && p.idle), p.idle ? 'a phone that never reports is taken over after the idle limit' : 'not taken over');
+}
 process.exit(0);

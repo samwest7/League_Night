@@ -941,7 +941,8 @@ const J_LIST = {
     await pg._ctx.route('**/api/auth/google/start*', async (route) => {
       const u = new URL(route.request().url());
       const r = await route.fetch({ url: BASE + u.pathname + u.search, maxRedirects: 0 });
-      const ret = decodeURIComponent((/fg_state=[^.]*\.([^;]*)/.exec(r.headers()['set-cookie'] || '') || [])[1] || '');
+      // since v0.57 the way back rides in the state Google hands back (base64url after the dot), not in the cookie
+      const st = new URL(r.headers().location || 'http://x/').searchParams.get('state') || '', ret = Buffer.from((st.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
       starts.push({ status: r.status(), google: /accounts\.google\.com/.test(r.headers().location || ''), ret });
       await route.fulfill(pg._stay ? { status: 204 } : { status: 200, contentType: 'text/html', body: '<p>Google</p>' });
     });
@@ -1484,6 +1485,176 @@ const J_LIST = {
     if (desk) { if (shared) throw new Error('Share link opened the share sheet on a computer'); if (!(await copied('?friend='))) throw new Error('Share link did not copy the link on a computer'); await J.shot(fr, 'Share link on a computer: copied'); }
     else if (shared !== 1) throw new Error('Share link did not open the share sheet on a phone');
   },
+  // ---- v0.57 (Sam): the end of the night on one screen (one machine and three), score chips per era, Your scores rows,
+  // lane badges, the locked wizard without a ring, a step chain lighting only its step, a tilt showing its card first,
+  // the first-game pointer following a scroll
+  'v057-em': async (J) => {
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await pg.evaluate(() => { window.__ln.ui.tn.q = 'lighthouse2'; });
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
+    await pg.evaluate(() => { const m = document.getElementById('modal'); if (m.classList.contains('open')) document.querySelector('#mbox [data-a=close], #mbox .btns button')?.click(); });
+    await pg.waitForTimeout(500);
+    // a warning card on this machine (shown with a red !)
+    const wc = await pg.evaluate(() => ['LO', 'RO', 'DT', 'SP', 'LR', 'RR', 'SC', 'PB', 'CB', 'TL', 'KH'].find((c) => { try { const h = window.__ln.cardHtml(c); return /class="wn"/.test(h); } catch (e) { return false; } }));
+    if (!wc) throw new Error('no warning card found to test with');
+    // lane cards: the warning ! and the bonus value both visible; Return Lane -1 and Lazarus -2 are green and readable
+    const lb = await pg.evaluate((w) => { const L = window.__ln, S = L.S, keep = [S.lane, S.laneV, S.flips]; S.lane = ['RL', w, 'LZ']; S.laneV = [125000, 250000, 1250000]; S.flips = 3; L.render();
+      const P = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number), lum = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const out = [...document.querySelectorAll('#lane .cardx')].map((c) => { const w = c.querySelector('.wn'), v = c.querySelector('.valm'); if (!w || !v) return { miss: true }; const a = w.getBoundingClientRect(), b = v.getBoundingClientRect();
+        const ov = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5; const cs = getComputedStyle(w), bg = P(cs.backgroundColor), fg = P(cs.color);
+        const l1 = lum(fg), l2 = lum(bg); return { calm: w.classList.contains('calm'), ov, green: bg[1] > bg[0] + 20 && bg[1] > bg[2], ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) }; });
+      [S.lane, S.laneV, S.flips] = keep; return out; }, wc);
+    await J.shot(pg, 'Lane badges');
+    if (lb.length !== 3 || lb.some((x) => x.miss)) throw new Error('lane cards without both badges: ' + JSON.stringify(lb));
+    if (lb.some((x) => x.ov)) throw new Error('a lane card\'s bonus value covers its warning badge: ' + JSON.stringify(lb));
+    if (lb.filter((x) => x.calm).some((x) => !x.green || x.ratio < 4.5)) throw new Error('Return Lane / Lazarus badges are not readable green: ' + JSON.stringify(lb));
+    await pg.evaluate(() => window.__ln.render());
+    // the locked wizard has no gold ring
+    const wz = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.next.wzt'); return t ? getComputedStyle(t).boxShadow : null; });
+    if (wz == null) throw new Error('no locked wizard tile on Haunted Lighthouse');
+    if (wz !== 'none') throw new Error('the locked wizard still has a ring: ' + wz);
+    // a ready step chain: the tile stays paper, only the current step card is gold; a tap still scores it
+    const cid = await pg.evaluate(() => document.querySelector('#objs .tile.chain').dataset.id);
+    await pg.evaluate((id) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot), o = S.cm.obj.find((x) => x.id === id); p.hand = o.r.slice(); S.flips = 0; S.sel = []; L.render(); }, cid);
+    await must(pg, '#objs .tile.chain.ready', 'the step tile ready', 4000); await pg.waitForTimeout(300);
+    const chc = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain.ready'), P = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number), gold = ([r, g, b]) => r > 220 && g > 160 && g < 200 && b < 90;
+      return { tile: gold(P(getComputedStyle(t).backgroundColor)), cur: gold(P(getComputedStyle(t.querySelector('.chm.cur')).backgroundColor)), others: [...t.querySelectorAll('.chm:not(.cur)')].some((m) => gold(P(getComputedStyle(m).backgroundColor))), tb: getComputedStyle(t).backgroundColor }; });
+    await J.shot(pg, 'Step chain ready: only the step lights');
+    if (chc.tile || !chc.cur || chc.others) throw new Error('a ready step chain should keep the tile white and light only the current step: ' + JSON.stringify(chc));
+    // the first-game pointer stays on its target when the objectives scroll
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.tut = true; S.tutP = {}; S.tutSeen = {}; S.ballRec = { obj: [], bonus: 0 }; L.render(); });
+    await pg.waitForFunction(() => { const c = document.getElementById('coach'); return c && !c.hidden && /Tap to score/.test(c.textContent); }, null, { timeout: 5000 }).catch(() => { throw new Error('the Tap to score pointer never showed'); });
+    const pt = await pg.evaluate(async () => { const t = document.querySelector('#objs .tile.ready'); let sc = t.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; if (!sc) return { noscroll: 1 };
+      const ring = () => document.querySelector('#coach .ring').getBoundingClientRect(), t0 = t.getBoundingClientRect(), r0 = ring(); sc.scrollTop += 40; await new Promise((r) => setTimeout(r, 250));
+      // the ring hugs the part of the objective still in view, so compare bottom edges (the top may be clipped by the scroll)
+      const t1 = t.getBoundingClientRect(), r1 = ring(), hid = document.getElementById('coach').hidden; return { moved: t0.top - t1.top, before: r0.bottom - t0.bottom, after: r1.bottom - t1.bottom, hid, vis: t1.bottom > sc.getBoundingClientRect().top + 12 }; });
+    await J.shot(pg, 'Pointer after scrolling the objectives');
+    if (!pt.noscroll && pt.moved > 4 && !pt.hid && Math.abs(pt.after - pt.before) > 6) throw new Error('the pointer stayed put while its objective scrolled: ' + JSON.stringify(pt));
+    if (!pt.noscroll && pt.moved > 4 && !pt.vis && !pt.hid) throw new Error('the pointer points at an objective scrolled out of sight: ' + JSON.stringify(pt));
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.tut = null; L.render(); });
+    // a flip that tilts: first the card in the lane (bonus still showing), then the tilt
+    await pg.evaluate((w) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot); p.dsUsed = 1; S.warn = 2; S.drained = false; S.takes = 0; S.lane = ['SC']; S.laneV = [50000]; S.flips = 1; S.pot = 50000; S.deck.push(w); L.render(); }, wc);
+    await pg.waitForTimeout(400);
+    const t0 = await pg.evaluate(() => { window.__ln.act('flip'); return performance.now(); });
+    await pg.waitForTimeout(150);
+    const early = await pg.evaluate(() => ({ stamp: !!document.querySelector('#fx .stamp'), card: document.querySelectorAll('#lane .cardx').length, newc: !!document.querySelector('#lane .cardx.new'), tilted: window.__ln.S.tilted }));
+    await J.shot(pg, 'Tilting flip: the card first');
+    const st = await pg.waitForFunction(() => document.querySelector('#fx .stamp') && performance.now(), null, { timeout: 4000 }).then((h) => h.jsonValue()).catch(() => null);
+    if (!early.tilted) throw new Error('the rigged flip did not tilt');
+    if (early.stamp || !early.newc || early.card < 2) throw new Error('the tilt came before the flipped card showed in the lane: ' + JSON.stringify(early));
+    if (!st) throw new Error('the tilt never showed after the card');
+    if (st - t0 < 700) throw new Error(`the tilt showed ${Math.round(st - t0)} ms after the flip, before the card had landed`);
+    await J.shot(pg, 'Tilt after the card');
+  },
+  'endnight-em': async (J) => {
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
+    await must(pg, '.c-play', 'the home screen');
+    await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 1); if (L.S.tut) L.S.tut = null; L.S.nm = 1; });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal.open #mbox .rfoot [data-a=home]', 'the end-of-night screen with its button footer', 15000);
+    await pg.waitForTimeout(450); // past the box's opening animation, well before the board arrives
+    const foot0 = await pg.evaluate(() => { const r = document.querySelector('#mbox .rfoot [data-a=home]').getBoundingClientRect(); return [r.top, r.left]; });
+    await pg.waitForTimeout(2200); // the top of the board arrives about 1.4 s after the results: nothing may move
+    const look = () => pg.evaluate(() => { const bb = document.querySelector('#mbox .bb'), m = document.getElementById('modal'), h = document.querySelector('#mbox .rfoot [data-a=home]'), ag = document.querySelector('#mbox .rfoot [data-a=again]'), r = h.getBoundingClientRect(), ra = ag.getBoundingClientRect();
+      const hit = (q) => { const e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !!e && !!e.closest('.rfoot'); };
+      return { bbScroll: bb.scrollHeight - bb.clientHeight, modalScroll: m.scrollHeight - m.clientHeight, homeIn: r.bottom <= innerHeight && r.top >= 0, againIn: ra.bottom <= innerHeight, hit: hit(r) && hit(ra), home: [r.top, r.left], standings: !!document.querySelector('#mbox .rboard.sm'), heads: [...document.querySelectorAll('#mbox .rsub')].map((e) => e.textContent), rlpBig: !!document.querySelector('#mbox .rlp.big'), t5rows: document.querySelectorAll('#mbox .t5r').length, slim: [...document.querySelectorAll('#mbox .rslim button')].map((b) => b.dataset.a) }; });
+    const one = await look();
+    await J.shot(pg, 'One machine: everything on one screen');
+    if (one.standings) throw new Error('a one-machine night still shows the final standings');
+    if (!/^Final scores/.test(one.heads[0] || '')) throw new Error('a one-machine night should head its scores Final scores: ' + JSON.stringify(one.heads));
+    if (one.bbScroll > 1 || one.modalScroll > 1) throw new Error('the one-machine end screen scrolls: ' + JSON.stringify(one));
+    if (!one.homeIn || !one.againIn || !one.hit) throw new Error('Play again / Main menu are not both on screen and tappable: ' + JSON.stringify(one));
+    if (Math.abs(one.home[0] - foot0[0]) > 1) throw new Error(`Main menu moved ${Math.round(one.home[0] - foot0[0])} px when the board arrived`);
+    if (!one.slim.includes('mboard') || !one.slim.includes('fbopen')) throw new Error('the High scores / Feedback row is missing: ' + JSON.stringify(one.slim));
+    // three machines, three players: compact standings first, still no scroll
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.nm = 3; S.mnames = [L.M[0].name, L.M[1].name, S.cm.name]; while (S.players.length < 3) { const q = structuredClone(S.players[S.players.length - 1]); q.name = 'Rookie'; q.pid = null; q.color = '#b9a4ff'; S.players.push(q); S.res.push({ name: 'Rookie', color: '#b9a4ff', ms: 1000, place: 3, g: 1 }); } S.players.forEach((p, i) => { p.lp = 15 - i * 4; p.wins = 2 - Math.min(i, 2); }); L.showModal(); });
+    await pg.waitForTimeout(500);
+    const three = await look();
+    await J.shot(pg, 'Three machines: standings and the last machine, no scroll');
+    if (!three.standings || !/^Final standings · 3 machines/.test(three.heads[0] || '') || !/^Last machine/.test(three.heads[1] || '')) throw new Error('a 3-machine night should show Final standings then Last machine: ' + JSON.stringify(three.heads));
+    if (three.rlpBig) throw new Error('the standings points still use the action-button class "big"');
+    const rowH = await pg.evaluate(() => Math.max(...[...document.querySelectorAll('#mbox .rboard.sm .rrow')].map((r) => r.getBoundingClientRect().height)));
+    if (rowH > 44) throw new Error(`standings rows are ${Math.round(rowH)} px tall (should be compact)`);
+    if (three.bbScroll > 1 || three.modalScroll > 1) throw new Error('the 3-machine end screen scrolls: ' + JSON.stringify(three));
+    if (!three.homeIn || !three.hit) throw new Error('the buttons are not on screen and tappable on a 3-machine night: ' + JSON.stringify(three));
+    // four players: may scroll inside, but the page never does and the buttons stay put
+    await pg.evaluate(() => { const L = window.__ln, S = L.S, q = structuredClone(S.players[1]); q.name = 'Bekka'; q.pid = null; q.color = '#e0533f'; q.lp = 2; S.players.push(q); S.res.push({ name: 'Bekka', color: '#e0533f', ms: 900, place: 4, g: 0 }); L.showModal(); });
+    await pg.waitForTimeout(400);
+    const four = await look();
+    await J.shot(pg, 'Four players');
+    if (four.modalScroll > 1 || !four.homeIn || !four.hit) throw new Error('with four players the page scrolls or the buttons are off screen: ' + JSON.stringify(four));
+    // the score chip on every era is readable (the EM chip used to be navy on black: a "black box" on iPhones)
+    const chips = await pg.evaluate(async () => { const P = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number), lum = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const was = document.body.dataset.era, out = {};
+      for (const e of ['em', 'ss', 'dmd', 'modern']) { document.body.dataset.era = e; await new Promise((r) => setTimeout(r, 450)); const c = document.querySelector('#mbox .rsc'), cs = getComputedStyle(c); let bg = P(cs.backgroundColor); if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') { let q = c.parentElement; while (q && getComputedStyle(q).backgroundColor === 'rgba(0, 0, 0, 0)') q = q.parentElement; bg = P(getComputedStyle(q).backgroundColor); } const fg = P(cs.color), l1 = lum(fg), l2 = lum(bg); out[e] = +((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2); }
+      document.body.dataset.era = was; return out; });
+    if (Object.values(chips).some((r) => r < 3)) throw new Error('a score chip is unreadable on some era (contrast): ' + JSON.stringify(chips));
+    // tapping Main menu where the finger is lands on Main menu
+    const r = await pg.evaluate(() => { const q = document.querySelector('#mbox .rfoot [data-a=home]').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+    await pg.touchscreen.tap(r[0], r[1]); await must(pg, '.c-play', 'the home screen after tapping Main menu', 5000);
+    // Your scores on a board: Best / Average / Games rows, a billion-point best still fits
+    await pg.evaluate(() => window.__ln.openBoard(window.__ln.M[0].name)); await pg.waitForFunction(() => window.__ln.ui.mb, null, { timeout: 8000 }).catch(() => {});
+    await pg.evaluate(() => { const L = window.__ln, now = Date.now(); L.ui.mb = { top: [], mine: { n: 3, best: 1234567890120, avg: 987654321000, last: [{ s: 1234567890120, t: now, m: 'solo', pl: 1 }, { s: 5000, t: now - 9e7, m: 'solo', pl: 2 }] } }; L.ui.mbTab = 'mine'; L.showModal(); });
+    await must(pg, '#mbox .mbstats', 'the Your scores tab');
+    const ys = await pg.evaluate(() => [...document.querySelectorAll('#mbox .mbstats > div')].map((d) => { const b = d.querySelector('b'), dr = d.getBoundingClientRect(), br = b.getBoundingClientRect(); return { out: br.right > dr.right + 0.5 || br.left < dr.left - 0.5, w: Math.round(dr.width) }; }));
+    await J.shot(pg, 'Your scores: Best, Average, Games');
+    if (ys.length !== 3 || ys.some((x) => x.out)) throw new Error('a Your scores number spills out of its row: ' + JSON.stringify(ys));
+  },
+  // ---- v0.57 sign-in: an in-app browser gets "open in Safari"; a callback without its state restarts once, then a Try again page
+  'signin-robust': async (J) => {
+    const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/MessengerForiOS;FBAV/475.0.0.43.109;FBBV/650000000;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/18.1;FBSS/3;FBCR/;FBID/phone;FBLC/en_US;FBOP/5]';
+    const ctx = await browser.newContext({ viewport: SIZES[J.size], deviceScaleFactor: 1, hasTouch: true, isMobile: true, userAgent: UA });
+    try {
+      await ctx.addInitScript(() => { try { sessionStorage.setItem('ln_open', '1'); } catch (e) {} });
+      const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+      await pg.goto('http://flippergames.ca/league-night/'); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('ln_settings', JSON.stringify({ tutDone: true, speed: 'instant' })); }); await pg.reload();
+      await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(800);
+      let went = false; pg.on('request', (r) => { if (/\/api\/auth\/google\/start/.test(r.url())) went = true; });
+      await pg.evaluate(() => { const b = document.createElement('button'); b.dataset.a = 'signin'; b.id = 'tsi'; document.body.appendChild(b); b.click(); });
+      await pg.waitForTimeout(600);
+      const m = await pg.evaluate(() => ({ modal: window.__ln.ui.modal, txt: (document.querySelector('#mbox') || {}).textContent || '' }));
+      await pg.screenshot({ path: `${SHOTS}/signin-robust--${J.size}--inapp.png` });
+      if (went || m.modal !== 'inapp' || !/Safari/.test(m.txt) || !/Messenger/.test(m.txt)) throw new Error('inside Messenger, Sign in should explain how to open Safari instead of going to Google: ' + JSON.stringify({ went, modal: m.modal }));
+      if (!(await pg.evaluate(() => !!document.querySelector('#mbox [data-a=inappcopy]')))) throw new Error('the in-app note has no Copy link button');
+      if (errs.length) throw new Error('page error: ' + errs[0]);
+    } finally { await ctx.close(); }
+    // the server side, with plain requests
+    const g = (path, headers = {}) => fetch(BASE + path, { redirect: 'manual', headers });
+    const ret = Buffer.from('/league-night/').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    let r = await g('/api/auth/google/start?return=%2Fleague-night%2F', { 'User-Agent': UA });
+    if (r.status !== 200 || !/Open in Safari/.test(await r.text())) throw new Error('the sign-in start inside Messenger should be an "Open in Safari" page, got ' + r.status);
+    r = await g('/api/auth/google/start?return=%2Fleague-night%2F', { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' });
+    const loc = r.headers.get('location') || '', sc = r.headers.get('set-cookie') || '';
+    if (r.status !== 302 || !/accounts\.google\.com/.test(loc) || !/state=[0-9a-f]{32}\./.test(loc) || !/fg_state=[0-9a-f]{32};/.test(sc)) throw new Error('a normal sign-in start should send to Google with a fresh state: ' + r.status + ' ' + loc.slice(0, 80) + ' / ' + sc.slice(0, 80));
+    r = await g(`/api/auth/google/callback?state=0123.${ret}&code=x`);
+    if (r.status !== 302 || !/^\/api\/auth\/google\/start\?retry=1&return=%2Fleague-night%2F/.test(r.headers.get('location') || '') || !/fg_retry=1/.test(r.headers.get('set-cookie') || '')) throw new Error('a callback without its state should start sign-in again once: ' + r.status + ' ' + r.headers.get('location'));
+    r = await g(`/api/auth/google/callback?state=0123.${ret}&code=x`, { Cookie: 'fg_retry=1; fg_state=9999' });
+    const body = await r.text();
+    if (r.status !== 400 || !/Try again/.test(body) || !/\/api\/auth\/google\/start\?return=%2Fleague-night%2F/.test(body)) throw new Error('a second failed callback should show a Try again page: ' + r.status);
+    r = await g(`/api/auth/google/callback?state=0123.${ret}&error=access_denied`);
+    if (r.status !== 302 || r.headers.get('location') !== '/league-night/?signin=cancelled') throw new Error('cancelling at Google should go back to the game: ' + r.headers.get('location'));
+    const pg2 = await J.player({});
+    await pg2.route('**/api/auth/google/callback*', async (rt) => { const x = await g(`/api/auth/google/callback?state=0123.${ret}&code=x`, { Cookie: 'fg_retry=1' }); rt.fulfill({ status: x.status, headers: { 'content-type': 'text/html' }, body: await x.text() }); });
+    await pg2.goto('http://flippergames.ca/api/auth/google/callback?state=x&code=y'); await J.shot(pg2, 'Sign-in did not finish: Try again page');
+  },
+  // ---- v0.57 online idle turns: a phone that shows the game is never taken over (it gets a "your turn" ping); a hidden one is
+  'idle-visible': async (J) => {
+    const [a, b] = await onlinePair(J); await startOnline(a, b);
+    const me = await whoseTurn(a, b);
+    await me.waitForTimeout(9500); // longer than the test server's idle limit (6 s) plus its hidden wait
+    const s1 = await me.evaluate(() => { const L = window.__ln, p = L.S.players.find((x) => x.pid === L.NET.myId); return { mine: L.S.players[L.S.cur].pid === L.NET.myId, bot: !!p.bot, idle: !!p.idle, ping: !!(L.ui.tnUntil) }; });
+    await J.shot(me, 'Still my turn while the game is on screen');
+    if (!s1.mine || s1.bot || s1.idle) throw new Error('a bot took the turn of a phone that shows the game: ' + JSON.stringify(s1));
+    if (!s1.ping) throw new Error('no "your turn" ping after a quiet spell');
+    // the page goes to the background: after the idle limit and a few seconds hidden, a bot plays the turn
+    await me.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await me.waitForFunction(() => { const L = window.__ln, p = L.S.players.find((x) => x.pid === L.NET.myId); return p && p.idle; }, null, { timeout: 12000 }).catch(() => { throw new Error('a hidden phone was never taken over'); });
+    await me.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
+    await me.waitForTimeout(800); await J.shot(me, 'Back: a bot is playing my turn');
+    await me.evaluate(() => window.__ln.NET.room.cmd({ t: 'back' }));
+    await me.waitForFunction(() => { const L = window.__ln, p = L.S.players.find((x) => x.pid === L.NET.myId); return p && !p.idle; }, null, { timeout: 8000 }).catch(() => { throw new Error('I\u2019m back did not take the turn back'); });
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -1497,14 +1668,14 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
 await run('contrast-em', 'desktop', J_LIST['contrast-em']);
 await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
-for (const name of ['reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
+for (const name of ['idle-visible', 'reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
 await browser.close();
 fs.writeFileSync(OUT + '/journeys.json', JSON.stringify(results, null, 1));
 const bad = results.filter((r) => !r.ok);

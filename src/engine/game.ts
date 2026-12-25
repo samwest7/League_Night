@@ -246,10 +246,11 @@ function useLazarus(p,c,w){
  if(p.dsUsed)return;p.dsUsed=true;earn(p,'save');
  S.disc.push(c);S.warn-=w;S.lzAsk=null;if(S.lastFlip)S.lastFlip.res='saved';
  log(`Death Save! ${p.name} saved the ball (${SH[c].n} discarded). No more saves on this machine.`)}
-function refuseLazarus(p){const a=S.lzAsk;if(!a)return;S.lzAsk=null;S.disc.push(a.c);if(S.lastFlip)S.lastFlip.res='tilt';E.tilt(p)}
+function refuseLazarus(p){const a=S.lzAsk;if(!a)return;S.lzAsk=null;S.disc.push(a.c);if(S.lastFlip){S.lastFlip.res='tilt';S.lastFlip.asked=1}E.tilt(p)}
 function tilt(p){
- const lost=S.lane.length;S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];
- if(S.lastFlip){S.lastFlip.lostPot=S.pot;S.lastFlip.lost=lost}
+ const lost=S.lane.length;
+ if(S.lastFlip){S.lastFlip.lostPot=S.pot;S.lastFlip.lost=lost;S.lastFlip.lane=S.lane.slice();S.lastFlip.laneV=(S.laneV||[]).slice()} // phones show the tilting card in the lane before the tilt (v0.57)
+ S.lane.forEach(c=>S.disc.push(c));S.lane=[];S.laneV=[];
  log(`TILT! ${p.name} lost a ${PK(S.pot)} bonus and ${lost} inlane card${lost===1?'':'s'}`);
  S.pot=0;S.kept=0;S.drained=true;S.tilted=true;
  if(!p.bot)S.tiltWait=true}
@@ -469,7 +470,7 @@ export function applyAction(pl,f,x){
 // ending a tilted ball when nothing is left to shoot. Returns [ms, fn] or null.
 export function pendingAuto(){
  if(S.phase!=='play'||S.recap)return null;const p=cur();if(!p||p.bot)return null;
- if(S.tiltWait&&!S.trim)return[1600,()=>{if(cur()===p&&S.tiltWait&&!S.trim){endBall(p);return true}return false}];
+ if(S.tiltWait&&!S.trim)return[2500,()=>{if(cur()===p&&S.tiltWait&&!S.trim){endBall(p);return true}return false}];
  return null}
 
 // ---------------------------------------------------------------------------

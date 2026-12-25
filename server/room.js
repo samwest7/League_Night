@@ -6,7 +6,13 @@ import { safeName } from './names.js';
 
 const MAX_PLAYERS = 4;
 const AWAY_MS = 120000;
-const IDLE_MS = 60000;
+// Live games with 2+ people (v0.57, Sam: a bot played a friend's turn before they had a chance). The player whose
+// turn it is gets a "your turn" ping after TURN_NUDGE_MS. A bot only takes over after IDLE_MS without a tap AND
+// while that phone is hidden (another app, screen off) for at least HIDE_MS. A phone that is connected and showing
+// the game is never taken over. A phone that dropped keeps the old flow: after AWAY_MS the others can hand its ball to a bot.
+const IDLE_MS = 165000;
+const TURN_NUDGE_MS = 45000;
+const HIDE_MS = 45000;
 const SPEED = { normal: 700, fast: 260, instant: 60 }; // bot step delay for solo games
 const dayKey = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
 const SLOW_HRS = [1, 4, 12, 24]; // take-your-time games: hours each player gets for a turn
@@ -79,6 +85,7 @@ export class Room extends DurableObject {
         this.joined(att);
         if (!this.d.S && this.d.owner === att.id && (this.d.solo || this.d.daily)) this.autoStart(att); // solo and daily games start right away
       }
+      if ((p.vh === 0 || p.vh === 1) && att.vh !== p.vh) { att.vh = p.vh; att.hidden = !!p.vh; att.hidAt = p.vh ? Date.now() : 0; ws.serializeAttachment(att); if (this.d && this.d.S) this.kick(); }
       if (att.id && Array.isArray(p.q)) this.actions(att, p.q);
       return;
     }
@@ -113,7 +120,12 @@ export class Room extends DurableObject {
       if (!same) this.popCoins();
       return this.changed();
     }
-    if (m.t === 'vis') { att.hidden = !!m.h; ws.serializeAttachment(att); return; } // is this phone looking at the game? (for the nudge)
+    if (m.t === 'vis') { // is this phone looking at the game? (for the nudges, and so a bot never takes over a phone that is showing the game)
+      const h = m.h ? 1 : 0; if (att.vh === h) return;
+      att.vh = h; att.hidden = !!h; att.hidAt = h ? Date.now() : 0; ws.serializeAttachment(att);
+      if (this.d.S) this.kick();
+      return;
+    }
     if (m.t === 'cover') return this.cover();
     if (m.t === 'next' && this.d.S && this.d.S.phase === 'between') { this.withGame(() => G.startMachine()); return this.changed(); }
     if (m.t === 'again' && this.d.S && this.d.S.phase === 'over') {
@@ -330,14 +342,27 @@ export class Room extends DurableObject {
       const key = S.mi + ':' + S.cur + ':' + (p ? p.taken : 0);
       if (d.tk !== key) { d.tk = key; d.lastAct = Date.now(); d.ballSn = d.sn = (d.sn || 0) + 1; }
       if (p && !gone && S.players.filter((x) => x.pid).length >= 2) {
-        const left = (d.lastAct || Date.now()) + (+this.env.IDLE_MS || IDLE_MS) - Date.now();
-        d.idleIn = left;
-        if (!next || left < next[0]) next = [Math.max(0, left), () => { const q = G.cur(); if (q && q === p && !q.bot) { q.bot = true; q.idle = true; this.toast(q.name + ' went idle, so a bot is playing for them. Tap \u201cI\u2019m back\u201d to take over.'); } }];
+        const now = Date.now(), idle = this.idleMs(), since = d.lastAct || now;
+        // "your turn" ping first (a buzz on the phone, and a push if it is hidden)
+        if (d.tnKey !== key + ':' + since) {
+          const due = since + this.turnNudgeMs() - now;
+          if (due <= 0) this.turnNudge(p, key + ':' + since);
+          else if (!next || due < next[0]) next = [due, null];
+        }
+        const look = this.looking(p.pid); // {vis: a phone is showing the game, old: only phones that never said, hidAt}
+        if (look.vis) d.idleIn = null; // present: never taken over (going hidden or dropping calls kick() again)
+        else {
+          // hidden: the idle limit and a while hidden; a phone from before v0.57 (never reports) keeps the plain idle limit
+          const left = Math.max(since + idle, look.old ? 0 : look.hidAt + this.hideMs()) - now;
+          d.idleIn = left;
+          if (!next || left < next[0]) next = [Math.max(0, left), () => { const q = G.cur(); const lk = q && this.looking(q.pid); if (q && q === p && !q.bot && !lk.vis && Date.now() - (d.lastAct || 0) >= idle - 50) { q.bot = true; q.idle = true; this.toast(q.name + ' went idle, so a bot is playing for them. Tap \u201cI\u2019m back\u201d to take over.'); } }];
+        }
       } else d.idleIn = null;
     });
     if (next) {
       const [ms, f] = next;
-      this.timer = setTimeout(() => { this.timer = null; this.withGame(f); this.d.sn = (this.d.sn || 0) + 1; this.changed(); }, ms);
+      // f null: only look again (the turn ping is due); nothing changes, so taps stay valid
+      this.timer = setTimeout(() => { this.timer = null; if (!f) { this.kick(); return; } this.withGame(f); this.d.sn = (this.d.sn || 0) + 1; this.changed(); }, ms);
     }
   }
 
@@ -416,6 +441,23 @@ export class Room extends DurableObject {
     this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).pubSet(this.d.code, info).catch(() => {});
   }
 
+  // ---- idle turns in live games (see IDLE_MS). The test server shortens them with IDLE_MS / TURN_NUDGE_MS / HIDE_MS.
+  idleMs() { const n = +this.env.IDLE_MS; return n > 0 ? n : IDLE_MS; }
+  turnNudgeMs() { const n = +this.env.TURN_NUDGE_MS; return n > 0 ? n : +this.env.IDLE_MS > 0 ? Math.round(+this.env.IDLE_MS * 0.3) : TURN_NUDGE_MS; }
+  hideMs() { const n = +this.env.HIDE_MS; return n > 0 ? n : +this.env.IDLE_MS > 0 ? Math.round(+this.env.IDLE_MS * 0.3) : HIDE_MS; }
+  // Is this player looking at the game? vis: some open phone of theirs shows it. old: their phones never reported (before v0.57).
+  looking(pid) {
+    const a = this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1).map((w) => w.deserializeAttachment() || {}).filter((x) => x.id === pid && !x.spec);
+    const vis = a.some((x) => x.vh === 0), old = a.length > 0 && a.every((x) => x.vh == null);
+    return { vis, old, hidAt: a.reduce((m, x) => (x.vh === 1 ? Math.max(m, x.hidAt || 0) : m), 0) };
+  }
+  turnNudge(p, k) {
+    const d = this.d; d.tnKey = k; d.tn = { pid: p.pid, n: (d.tn ? d.tn.n : 0) + 1 };
+    const lk = this.looking(p.pid), uid = /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null;
+    if (!lk.vis && uid && this.env.ACCOUNTS) this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'Your turn in League Night', body: 'The table is waiting on you.', url: '/league-night/?join=' + d.code, tag: 'turn-' + d.code }).catch(() => {});
+    if (!this.sendT) this.sendT = setTimeout(() => { this.sendT = null; this.broadcast(); }, 60);
+  }
+
   // ---- ready-up: coins in, coins out, and a nudge for the last one
   nudgeMs() { const n = +this.env.NUDGE_MS; return n > 0 ? n : NUDGE_MS; }
   chgMs() { const n = +this.env.CHG_MS; return n > 0 ? n : 4000; }
@@ -471,7 +513,7 @@ export class Room extends DurableObject {
       }
       return Object.assign(base, { lob, bots: d.bots, st: null });
     }
-    return Object.assign(base, { lob: null, st: null, v: d.v, sn: d.sn || 0, againReq: d.againReq || null, fx: d.fx, ts: d.ts, ranked: !!d.ranked, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
+    return Object.assign(base, { lob: null, st: null, v: d.v, sn: d.sn || 0, againReq: d.againReq || null, fx: d.fx, ts: d.ts, ranked: !!d.ranked, tn: d.tn || null, idleIn: d.idleIn == null ? null : Math.max(0, d.idleIn - (Date.now() - d.at)) });
   }
 
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).

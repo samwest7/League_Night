@@ -74,6 +74,8 @@ body.lk-em .tile .t,body.lk-em .tile b.t,body.lk-em .tile .nm{font:600 14px/16px
 body.lk-em .tile .k{min-height:14px;font:600 11px/14px Jost,sans-serif}
 body.lk-em .tile.ready{background:var(--gold)}
 body.lk-em .tile.next{box-shadow:0 0 0 3px var(--gold)}
+/* a locked wizard can't be collected yet: no gold ring (v0.57, Sam). Only ready tiles glow. */
+body.lk-em .tile.next.wzt{box-shadow:none}
 body.lk-em .tile.locked,body.lk-em .tile.lk{background:var(--locked)}
 body.lk-em .tile .pts{font:400 13px/1 'Alfa Slab One',serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:7px;padding:3px 6px 2px;box-shadow:none;flex-direction:column;align-items:flex-end;gap:1px}
 body.lk-em .tile .pts em,body.lk-em .tile .pts small{color:var(--red-ink);font:700 9.5px/1 Jost,sans-serif;font-style:normal;white-space:nowrap}
@@ -102,6 +104,9 @@ body.lk-em .cardx.emc .emic svg,body.lk-em #hand .cardx.emc .emic svg{width:100%
 body.lk-em .cardx.emc .ln-disc{width:82%;max-width:64px;height:auto}
 body.lk-em .cardx.emc .ln-shot{width:56%;max-width:44px;height:auto}
 body.lk-em .cardx.emc .wn{background:var(--paper);color:var(--red);border:2px solid var(--ink);font:700 11px Jost,sans-serif}
+/* Return Lane -1 and Lazarus -2 take warnings away: green, not the warning red (v0.57) */
+body.lk-em .cardx.emc .wn.calm{background:#23704f;color:#fff}
+body.lk-em .cardx.emc.hv .wn{bottom:19px}
 body.lk-em .cardx.emc.wild{background:var(--paper)}
 
 /* inlane and bonus */
@@ -176,7 +181,7 @@ body.lk-em #home .tttl,body.lk-em #home .tmbig{font:400 36px/1.05 Yellowtail,cur
 
 /* readable text on the teal ground and in sheets */
 body.lk-em #home .hw>p,body.lk-em #home .hw>small,body.lk-em #home .hw>.note,body.lk-em #home .hw>div>p{color:var(--ivory)}
-body.lk-em #mbox.res .bb td,body.lk-em #mbox.res .bb th,body.lk-em #mbox.res .bb span:not(.reel i):not(.dot),body.lk-em #mbox.res .bb div,body.lk-em #mbox.res .bb button.linkb,body.lk-em #mbox .bb .linkb{color:var(--ink)}
+body.lk-em #mbox.res .bb td,body.lk-em #mbox.res .bb th,body.lk-em #mbox.res .bb span:not(.reel i):not(.dot):not(.rsc),body.lk-em #mbox.res .bb div,body.lk-em #mbox.res .bb button.linkb,body.lk-em #mbox .bb .linkb{color:var(--ink)}
 body.lk-em #mbox.res .bb .lp,body.lk-em #mbox.res .bb em{color:var(--red-ink)}
 
 /* ---------- the map: the 1960s tourist road map ---------- */
@@ -223,7 +228,11 @@ body.lk-em #home .tsec tr.me td{background:var(--gold)}
 body.lk-em #home .trv{background:var(--paper);border:2px solid var(--ink);border-radius:12px}
 body.lk-em #home .thero,body.lk-em #home .tcity{background:var(--ink);color:var(--ivory);border:3px solid var(--chrome);box-shadow:0 0 0 3px var(--ink);border-radius:16px}
 body.lk-em #home .thero *{color:var(--ivory)}
-body.lk-em #mbox.res .bb .rsc{color:var(--dmd-dot)}
+/* score chips per era on the cream panel (v0.57: the EM chip was navy on black, the "black box" on an iPhone) */
+body.lk-em #mbox.res .bb .rsc{color:var(--ink)}
+body.lk-em[data-era=em] #mbox.res .bb .rsc{color:#f4efe3}
+body.lk-em[data-era=dmd] #mbox.res .bb .rsc{background:#140b05;color:var(--dmd-dot);border-radius:3px;padding:1px 6px;font:700 15px 'Courier New',monospace;letter-spacing:1px}
+body.lk-em[data-era=ss] #mbox.res .bb .rsc{background:#170707;color:#ff3b30;border-radius:3px;padding:2px 6px}
 
 /* a smaller hand so more objectives fit */
 body.lk-em #hand{height:88px}
@@ -362,6 +371,15 @@ body.lk-em #mbox.res .bb .t5r.me,body.lk-em #mbox.res .bb .t5r.me *{color:#fff2c
 body.lk-em #mbox.res .bb .mbstats div{background:var(--paper);border:2px solid var(--ink)}
 body.lk-em #mbox.res .bb .mbstats small{color:var(--ink)!important;opacity:1}
 body.lk-em #mbox.res .bb .mbstats b{font:400 20px 'Alfa Slab One',serif;color:var(--ink)!important}
+/* Your scores (v0.57): Best / Average / Games as full-width rows in one card, so 13-digit scores never spill out */
+body.lk-em #mbox.res .bb .mbstats{display:flex;flex-direction:column;gap:0;border:2.5px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--paper)}
+body.lk-em #mbox.res .bb .mbstats div{flex-direction:row;justify-content:space-between;align-items:center;gap:10px;min-width:0;padding:7px 14px;border:0;border-radius:0;background:none}
+body.lk-em #mbox.res .bb .mbstats div+div{border-top:2px solid var(--rule)}
+body.lk-em #mbox.res .bb .mbstats div:first-child{background:var(--gold)}
+body.lk-em #mbox.res .bb .mbstats b{white-space:nowrap;font-size:20px;line-height:1.1}
+body.lk-em #mbox.res .bb .mbstats div:first-child b{font-size:24px}
+body.lk-em #mbox.res .bb .mbstats b.lng{font-size:16px!important}
+body.lk-em #mbox.res .bb .mbbest b.lng{font-size:22px!important}
 body.lk-em #mbox .mbspark{color:var(--red-ink)!important}
 /* the challenges screen: both tabs readable, the machine card's blurb light on its dark card */
 body.lk-em #mbox .chtabs button{background:var(--paper);color:var(--ink)!important;border:2px solid var(--ink)}
@@ -406,7 +424,13 @@ body.lk-em .tile.chain .chs{flex:1;min-width:0;display:flex;gap:6px;overflow-x:a
 body.lk-em .tile.chain .chs::-webkit-scrollbar{display:none}
 body.lk-em .chm{flex:0 0 auto;min-width:128px;border:2px solid rgba(29,35,64,.35);border-radius:9px;padding:3px 7px 4px;background:rgba(255,250,240,.6);display:flex;flex-direction:column;gap:1px}
 body.lk-em .chm.cur{border-color:var(--ink);background:var(--paper)}
-body.lk-em .tile.ready .chm.cur{background:#fff3c4}
+/* v0.57 (Sam): a ready step chain keeps its tile paper-white; only the current step card lights (gold + glow). The row gets
+   a little padding (taken from the tile's own) so the glow isn't clipped and the tile keeps its height. A tap still scores. */
+body.lk-em .tile.chain.ready{background:var(--cream);animation:none;box-shadow:none;padding-top:1px;padding-bottom:1px}
+body.lk-em .tile.chain.ready .chs{padding:4px 5px}
+body.lk-em .tile.chain.ready .chm.cur{background:var(--gold);border-color:var(--ink);box-shadow:0 0 0 3px var(--gold),0 0 6px 1px rgba(243,181,48,.6);animation:chmpulse .9s infinite alternate}
+@keyframes chmpulse{to{box-shadow:0 0 0 3px rgba(243,181,48,.9),0 0 7px 2px rgba(243,181,48,.7)}}
+@media (prefers-reduced-motion:reduce){body.lk-em .tile.chain.ready .chm.cur{animation:none}}
 body.lk-em .chm.next{opacity:.6}
 body.lk-em .chm.done{opacity:.75;border-style:dashed}
 body.lk-em .chn{display:block;font:700 12px/1.25 Jost,sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
@@ -424,3 +448,61 @@ body.lk-em .tile.ready{animation:empulse .9s infinite alternate;box-shadow:0 0 0
 @media (prefers-reduced-motion:reduce){body.lk-em .tile.ready{animation:none}}
 /* tags wrap beside the points box instead of running under it */
 body.lk-em .tile:not(.chain):not(.mini)>.k{white-space:normal;text-overflow:clip;padding-right:62px;line-height:16px}body.lk-em .tile>.k .tb{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+
+/* ---------- results frame (v0.57, Sam's "Option 2: no scroll") ----------
+   The results sit at the bottom like a sheet, never taller than the screen; only the middle (.bb) scrolls if it must,
+   and Play again / Main menu sit in a footer outside the scroll, so they never move and are always under your thumb. */
+#modal.mkm{overflow:hidden;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#modal.mkm.open{display:flex!important;flex-direction:column;justify-content:flex-end}
+#modal.mkm #mbox{width:100%}
+body.lk-em #mbox.res.mk{display:flex;flex-direction:column;max-height:100%;margin:0 auto;box-sizing:border-box;flex:0 1 auto;min-height:0}
+#mbox.res.mk>.bh{flex:none}
+#mbox.res.mk>.bb{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#mbox.res.mk>.rfoot{flex:none;padding:10px 14px 12px;border-top:2px solid var(--rule);background:var(--cream);border-radius:0 0 17px 17px}
+#mbox.res.mk>.rfoot .btns{margin:0}
+body.lk-em #mbox.res.mk>.rfoot .btns button{min-height:50px}
+#mbox.res .rlp.tot{font-size:17px}
+#mbox.res .rboard.sm .rrow{padding:5px 10px}
+#mbox.res .rboard.sm .rwn{margin-left:auto}
+#mbox.res .rboard.sm .rlp{min-width:52px}
+body.lk-em #mbox.res.cpt .bh.win{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 10px;padding:10px 14px 6px;font-size:34px;line-height:1.05}
+body.lk-em #mbox.res.cpt .bh.win small{flex-basis:100%;text-align:center;font-size:10.5px}
+#mbox.res.cpt .bh.win .rcrown{font-size:22px}
+#mbox.res.cpt>.bb{padding:8px 14px 8px}
+#mbox.res.cpt .rsub{margin:4px 2px 4px}
+#mbox.res.cpt .rboard{margin:0 0 6px;gap:3px}
+#mbox.res.cpt .rboard:not(.sm) .rrow{padding:6px 10px}
+#mbox.res.cpt .mstrip{margin:6px 0 0;padding:5px 10px}
+body.lk-em #mbox.res.cpt .hsinv.slim{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 8px 6px 12px;text-align:left;font:600 13px/1.25 Jost,sans-serif}
+#mbox.res.cpt .hsinv.slim span{flex:1}
+body.lk-em #mbox.res.cpt .hsinv.slim .sgnb{flex:none;min-height:36px;padding:0 12px;font-size:13px;margin:0;border-width:2px}
+#mbox.res.cpt .hsinv.slim .sgnb .gg{width:20px;height:20px;font-size:12px;line-height:20px}
+#mbox.res.cpt .t5{margin:8px 0 0;padding:7px 8px 6px}
+#mbox.res.cpt .t5h{margin-bottom:3px;font-size:11px}
+#mbox.res.cpt .t5r{font-size:14px;line-height:19px;padding:2px 6px}
+#mbox.res.cpt .t5r.gc{font-size:15px}
+#mbox.res.cpt .t5m{font:600 12px Jost,sans-serif;margin-top:3px}
+#mbox.res.cpt .t5r.ph .t5m{grid-column:1/-1;margin:0;text-align:center;line-height:19px}
+#mbox.res.cpt .rslim{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:7px;margin:10px 0 2px}
+#mbox.res.cpt .rslim.two{grid-template-columns:1.3fr 1fr}
+body.lk-em #mbox.res.cpt .rslim button{min-height:42px;padding:0 6px;border:2.5px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);font:700 13.5px Jost,sans-serif;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 3px 0 var(--ink);text-decoration:none}
+body.lk-em #mbox.res.cpt .rslim button.hs{background:var(--gold)}
+#mbox.res.cpt .rslim svg{width:17px;height:17px;flex:none}
+@media (max-width:359px){body.lk-em #mbox.res.cpt .rslim button{font-size:12px;gap:3px}#mbox.res.cpt .rslim svg{width:14px;height:14px}}
+/* short phones (an iPhone SE is 667 tall): a little tighter, so a 3-machine night still needs no scroll */
+@media (max-height:740px){
+body.lk-em #mbox.res.cpt .bh.win{padding:7px 14px 4px;font-size:29px}
+#mbox.res.cpt>.bb{padding:6px 14px 6px}
+#mbox.res.cpt .rsub{margin:3px 2px 3px}
+#mbox.res.cpt .rboard{margin:0 0 4px;gap:2px}
+#mbox.res.cpt .rboard .rrow{padding-top:4px;padding-bottom:4px}
+#mbox.res.cpt .rboard.sm .rrow{padding-top:3px;padding-bottom:3px}
+#mbox.res.cpt .hsinv.slim,#mbox.res.cpt .t5{margin-top:6px}
+#mbox.res.cpt .rslim{margin:8px 0 2px}
+body.lk-em #mbox.res.cpt .rslim button{min-height:38px}
+#mbox.res.mk>.rfoot{padding:8px 14px 10px}
+body.lk-em #mbox.res.mk>.rfoot .btns button{min-height:46px}
+}
+
+/* in-app browser sign-in note: the link to copy */
+body.lk-em #mbox .inapl{word-break:break-all;background:var(--paper);border:2px dashed var(--ink);border-radius:10px;padding:8px 10px;font:600 15px ui-monospace,Menlo,monospace;color:var(--ink);user-select:all;-webkit-user-select:all;margin:4px 0 6px}
