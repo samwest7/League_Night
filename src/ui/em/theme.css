@@ -57,7 +57,10 @@ body.lk-em[data-era="dmd"] #app{background:var(--dmd-ground)}
 body.lk-em[data-era="modern"] #app{background:var(--modern-ground)}
 body.lk-em .topbar,body.lk-em .bbx{background:var(--ink);border:3px solid var(--chrome);box-shadow:0 0 0 3px var(--ink);border-radius:14px}
 body.lk-em .bsc{background:transparent;color:var(--ivory);border-radius:8px}
-body.lk-em .bsc.me{background:rgba(243,181,48,.18);box-shadow:inset 0 0 0 2px var(--gold)}
+/* v0.59 (Sam's turn highlight A): the gold frame follows whoever's turn it is; your own box only keeps a light gold name */
+body.lk-em #players .bsc.me{background:transparent;box-shadow:none}
+body.lk-em #players .bsc.me .bn{color:#ffe08a}
+body.lk-em #players .bsc.on{background:rgba(243,181,48,.18);box-shadow:inset 0 0 0 2px var(--gold),0 0 12px rgba(243,181,48,.45);border-color:transparent}
 body.lk-em .bsc .bn{color:var(--ivory);font:700 12px Jost,sans-serif}
 body.lk-em .bs .reel{display:inline-flex;gap:2px}
 body.lk-em .bs .reel i{font:400 17px/24px 'Alfa Slab One',serif;font-style:normal;color:var(--ink);background:var(--cream);border-radius:3px;min-width:15px;text-align:center;
@@ -526,7 +529,7 @@ body.lk-em #players .bslim{background:var(--ink);border:3px solid var(--chrome)}
 #players.fade .bbx{opacity:0;pointer-events:none}
 #players.fade .bslim{opacity:1;pointer-events:auto}
 #players .bslim .sp{flex:1;min-width:0;display:flex;align-items:center;gap:5px;padding:3px 5px;border-radius:8px;border:1px solid transparent;color:var(--ivory,#fff3d6)}
-#players .bslim .sp.on{border-color:rgba(255,176,59,.6);background:rgba(255,150,40,.1)}
+#players .bslim .sp.on{border-color:var(--gold,#f3b530);background:rgba(243,181,48,.18);box-shadow:0 0 8px rgba(243,181,48,.4)}
 #players .bslim .sp>i{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
 #players .bslim .bs{zoom:calc(.8 * var(--zf,1));line-height:1;white-space:nowrap;overflow:hidden}
 #players .bslim.g2{display:grid;grid-template-columns:1fr 1fr auto;grid-auto-flow:column;grid-template-rows:auto auto;padding:4px 6px 4px 8px;row-gap:2px}
@@ -588,3 +591,5 @@ body.lk-em .tile .bsub{display:block;font:700 10.5px/1.1 Jost,sans-serif;color:v
 body.lk-em .tile.ftl .ft>.k{flex-direction:column;flex-wrap:nowrap;align-items:flex-end;justify-content:flex-end}
 body.lk-em .tile.ftl .ft.kw>.k{flex:1 0 100%;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end}
 body.lk-em .tile.ready .bsub,body.lk-em .tile.next .bsub{color:#7e1407} /* AA on the lit gold and the locked paper */
+/* v0.59: powers sit in the objectives grid as half tiles; columns never grow past half (a long power name ellipsizes) */
+#objs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#objs>.tile{min-width:0}

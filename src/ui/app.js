@@ -1,5 +1,5 @@
 import {reportErr,getJSON,RC} from './report.js';
-import {curVal,BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF as PF0,PK as PK0,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES,unitOf,rowsOf,jpMult,jpOfO,hasSuper,mbLive,JP_MAX,bankOpts,cardUseWhy,need,resetMbRows} from '../engine/game.ts';
+import {curVal,COPIES,N_NU,N_LZ,N_RL,BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF as PF0,PK as PK0,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES,unitOf,rowsOf,jpMult,jpOfO,hasSuper,mbLive,JP_MAX,bankOpts,cardUseWhy,need,resetMbRows} from '../engine/game.ts';
 // scores on screen: in a game, the machine on the table sets the scale (see ERA_UNIT); off the table pass the machine's name
 const uFor=mn=>{if(mn){const d=M.concat(TOUR_MACHINES).find(x=>x.name===mn);return unitOf(d)}const h=document.getElementById('home');return h&&h.hidden&&S&&S.cm?unitOf(S.cm):10000};
 const PF=(n,mn)=>PF0(n,uFor(mn)),PK=(n,mn)=>PK0(n,uFor(mn));
@@ -539,24 +539,34 @@ function objsSet(html){const box=$('objs'),keep={};box.querySelectorAll('.chs[da
 // extra ball rows, the wizard / Special / Finale, and the powers strip.
 const rowIsEB=r=>r.steps.some(o=>o.el||o.eb),rowIsPair=r=>!r.mb&&r.steps.length===2&&!!r.steps[1].bx&&!rowIsEB(r);
 function objectivesHtml(p){
- const m=mach(),ob=m.obj,rows=rowsOf(m),inRow=new Set(),out=[];rows.forEach(r=>r.all.forEach(o=>inRow.add(o.id)));
+ const m=mach(),ob=m.obj,rows=rowsOf(m),inRow=new Set(),out=[],last=[];rows.forEach(r=>r.all.forEach(o=>inRow.add(o.id)));
+ const F=h=>({h,full:1}),Hf=h=>({h,full:0}); // full-width rows and half tiles (v0.59: packed so no half tile sits alone)
  const wzs=ob.filter(o=>o.needs&&!o.mini&&!inRow.has(o.id)),em=m.era==='em'||wzs.some(o=>o.spc),pairAt={};rows.filter(rowIsPair).forEach(r=>{pairAt[r.key]=r});
  // v0.58 wizard multiball (Sam, mocks 4b-4h): while it runs, the wizard is a full-width row at the top (start, Wizard Jackpot, Wizard
- // Super); before that (v0.59) a two-line row at the end with the same three steps; a finished once-only wizard is a Completed tile
- // standing for its jackpots too (data-inc)
+ // Super); before that (v0.59) a two-line row with the same three steps; a finished once-only wizard is a Completed tile
+ // standing for its jackpots too (data-inc). v0.59 (Sam): the wizard (any kind) is always the last thing on the board.
  const wzRows=rows.filter(r=>r.wz),wzRun=r=>r.mbs.some(id=>mbLive(p,id)),wzLate=[];
- for(const r of wzRows){if(wzRun(r))out.push(rowTile(p,r));else wzLate.push(r)}
- rows.filter(r=>r.mb).forEach(r=>out.push(rowTile(p,r)));
- rows.filter(r=>!r.mb&&!r.wz&&!rowIsEB(r)&&!rowIsPair(r)).forEach(r=>out.push(rowTile(p,r)));
- for(const o of ob){if(pairAt[o.id]){out.push(rowTile(p,pairAt[o.id]));continue}if(inRow.has(o.id)||o.pw||wzs.includes(o))continue;out.push(tileHtml(o,p))}
- rows.filter(rowIsEB).forEach(r=>out.push(rowTile(p,r)));
- for(const wz of wzs)out.push(avail(p,wz)||p.done[wz.id]?tileHtml(wz,p,{label:!m.deck?'Finale':em?'Special':'Wizard'}):tileHtml(wz,p,{preview:true}));
- for(const r of wzLate){const wz=r.wz,inc=r.jps.map(o=>o.id).join(',');out.push(p.done[wz.id]?tileHtml(wz,p,{label:'Completed',inc}):wzWaitTile(p,r))} // v0.59: the two-line wizard row until it's done (once-only)
- const pw=ob.filter(o=>o.pw&&!inRow.has(o.id));if(pw.length)out.push(`<div class="full pwrow">${pw.map(o=>tileHtml(o,p,{mini:true})).join('')}</div>`);
- return out.join('')}
+ for(const r of wzRows){if(wzRun(r))out.push(F(rowTile(p,r)));else wzLate.push(r)}
+ rows.filter(r=>r.mb).forEach(r=>out.push(F(rowTile(p,r))));
+ rows.filter(r=>!r.mb&&!r.wz&&!rowIsEB(r)&&!rowIsPair(r)).forEach(r=>out.push(F(rowTile(p,r))));
+ for(const o of ob){if(pairAt[o.id]){out.push(F(rowTile(p,pairAt[o.id])));continue}if(inRow.has(o.id)||o.pw||wzs.includes(o))continue;out.push(Hf(tileHtml(o,p)))}
+ rows.filter(rowIsEB).forEach(r=>out.push(F(rowTile(p,r))));
+ // powers: half tiles like the rest (they were a separate two-across strip), so one can fill a gap beside a lone tile
+ ob.filter(o=>o.pw&&!inRow.has(o.id)).forEach(o=>out.push(Hf(tileHtml(o,p,{mini:true}))));
+ for(const wz of wzs)last.push(Hf(avail(p,wz)||p.done[wz.id]?tileHtml(wz,p,{label:!m.deck?'Finale':em?'Special':'Wizard'}):tileHtml(wz,p,{preview:true})));
+ for(const r of wzLate){const wz=r.wz,inc=r.jps.map(o=>o.id).join(',');last.push(p.done[wz.id]?Hf(tileHtml(wz,p,{label:'Completed',inc})):F(wzWaitTile(p,r)))}
+ return packTiles(out).concat(last).map(x=>x.h).join('')}
+// keep the order, but a half tile left alone before a full-width row takes the next half tile from further down beside it
+function packTiles(list){const res=[],used=new Set();let odd=false;
+ for(let i=0;i<list.length;i++){if(used.has(i))continue;const it=list[i];
+  if(it.full){if(odd){const j=list.findIndex((x,k)=>k>i&&!used.has(k)&&!x.full);if(j>=0){used.add(j);res.push(list[j])}odd=false}res.push(it)}
+  else{res.push(it);odd=!odd}}
+ return res}
 const ERA_NAME={em:'Electromechanical',ss:'Solid-state',dmd:'Dot matrix',modern:'Modern'};
-function deckHtml(){const dk=mach().deck;if(!dk)return '';const tot=Object.values(dk.cards).reduce((a,b)=>a+b,0);
- return `<h3 class="lbh">This machine\u2019s deck: ${tot} cards</h3><div class="deckl">${Object.keys(dk.cards).map(k=>`<span style="--c:${emCol(k)+';--ci:'+emInk(k)}"><i>${icon(k)}</i>${esc(SH[k].s)} <b>\u00d7${dk.cards[k]}</b>${dk.warn[k]?`<em>${'!'.repeat(dk.warn[k])}</em>`:''}</span>`).join('')}</div><p class="lbnote">! = warnings when flipped. Every machine on the City Tour has its own deck.</p>`}
+// v0.59: the deck of the machine being shown; a classic (no deck of its own) shows the standard deck it deals from
+function deckOf(m){if(m&&m.deck)return m.deck;const cards={};for(const k of SHOTS)cards[k]=COPIES;if(N_NU)cards.NU=N_NU;if(N_LZ)cards.LZ=N_LZ;if(N_RL)cards.RL=N_RL;const warn={};for(const k in cards)if(WARN[k])warn[k]=WARN[k];return {cards,warn}}
+function deckHtml(m){m=m||mach();const dk=deckOf(m);if(!dk)return '';const tot=Object.values(dk.cards).reduce((a,b)=>a+b,0);
+ return `<h3 class="lbh">This machine\u2019s deck: ${tot} cards</h3><div class="deckl">${Object.keys(dk.cards).map(k=>`<span style="--c:${emCol(k)+';--ci:'+emInk(k)}"><i>${icon(k)}</i>${esc(SH[k].s)} <b>\u00d7${dk.cards[k]}</b>${dk.warn[k]?`<em>${'!'.repeat(dk.warn[k])}</em>`:''}</span>`).join('')}</div><p class="lbnote">! = warnings when flipped. ${m&&m.deck?'Every machine has its own deck.':'The classic machines all deal from this standard deck.'}</p>`}
 // the machine map: every objective once, in its row (v0.58: the same rows as the board)
 function mapHtml(p){
  const m=mach(),ob=m.obj,rows=rowsOf(m),inRow=new Set();rows.forEach(r=>r.all.forEach(o=>inRow.add(o.id)));
@@ -570,7 +580,8 @@ function mapHtml(p){
  const nm=x=>x==='mb'?'multiball':x==='sj'?'a super jackpot':esc((ob.find(o=>o.id===x)||{n:x}).n);
  for(const r of rows.filter(r=>r.wz))sec.push([`Wizard multiball${r.wz.once?' (once)':' (its modes start again after it ends)'}: needs ${r.wz.needs.map(nm).join(', ')}`,r.all.map(t).join(arr)]);
  for(const wz of wzs)sec.push([!m.deck?`Finale: needs ${wz.needs.map(nm).join(', ')}`:`${m.era==='em'||wz.spc?'Special':'Wizard mode'} (completing it resets every mode for another round): needs ${wz.needs.map(nm).join(', ')}`,t(wz)]);
- return `${m.blurb?`<p class="lbnote">${esc(m.year)} \u00b7 ${ERA_NAME[m.era]} \u00b7 ${esc(m.blurb)}</p>`:''}${deckHtml()}${!m.deck?`<p>The order of everything on <b>${esc(m.name)}</b>. Locked objectives show what opens them.</p>`:''}${sec.map(([h,b])=>`<div class="mapsec">${h}</div><div class="maprow">${b}</div>`).join('')}`}
+ const mt=m.ed?(ORIG_META[m.name]||{}):m; // v0.59: the reworked originals take year and era from the originals (they showed undefined)
+ return `${m.blurb?`<p class="lbnote">${[mt.year?esc(mt.year):'',ERA_NAME[mt.era]||'',esc(m.blurb)].filter(Boolean).join(' \u00b7 ')}</p>`:''}${deckHtml(m)}${!m.deck?`<p>The order of everything on <b>${esc(m.name)}</b>. Locked objectives show what opens them.</p>`:''}${sec.map(([h,b])=>`<div class="mapsec">${h}</div><div class="maprow">${b}</div>`).join('')}`}
 
 const TUT_MACHINE=0;
 const INTRO=[['Welcome to League Night','']];

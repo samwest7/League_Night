@@ -1700,6 +1700,7 @@ const J_LIST = {
       const room = await pg.evaluate(() => { const m = document.getElementById('machine'); return m.scrollHeight - m.clientHeight; });
       if (room < 260) { await pg.evaluate(() => { document.getElementById('objs').style.paddingBottom = '600px'; }); } // v0.59: room to scroll 200px on any board (one-line reward boxes made tiles shorter)
       await pg.evaluate(() => { window.__ln.ui.slimHold = 0; window.__anims = []; const m = document.getElementById('machine'); m.scrollTop = 200; m.dispatchEvent(new Event('scroll')); window.__anims = document.getAnimations().map((a) => { try { return Object.keys((a.effect.getKeyframes() || [])[0] || {}).join(','); } catch (e) { return ''; } }); });
+      await pg.waitForFunction(() => document.getElementById('players').classList.contains('fade'), null, { timeout: 2500 }).catch(() => {}); // v0.59: the fade can start a frame late on a busy machine
       await pg.waitForTimeout(450);
       const after = await pg.evaluate(() => ({ fade: document.getElementById('players').classList.contains('fade'), h: document.querySelector('#players .bbx').getBoundingClientRect().height, pad: getComputedStyle(document.getElementById('machine')).paddingTop, full: getComputedStyle(document.querySelector('#players .bbx')).opacity, slim: getComputedStyle(document.querySelector('#players .bslim')).opacity, grid: document.querySelector('#players .bslim').classList.contains('g2'), order: [...document.querySelectorAll('#players .bslim .sp')].map((e) => +e.dataset.pl), anims: window.__anims, lamps: document.querySelectorAll('#players .bslim .eba').length, hit: (() => { const r = document.querySelector('#players .bslim').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.bottom + 30); return e ? !e.closest('#players') : false; })() }));
       await J.shot(pg, `${bots + 1} players: scrolled, slim bar`);
@@ -1730,6 +1731,14 @@ const J_LIST = {
         const name = await pg.evaluate(([w, i]) => { window.__ln.boardTest(w, i); const S = window.__ln.S; S.takes = 0; window.__ln.render(); document.getElementById('machine').scrollTop = 0; return S.cm.board || S.cm.name; }, [w, i]);
         await pg.waitForTimeout(150);
         const fresh = await pg.evaluate(COUNT);
+        // v0.59 (Sam): the wizard is the last thing on the board, and no half tile sits alone beside an empty slot while another
+        // half tile (not the wizard) comes later; the machine map shows the deck (classics: the standard deck)
+        fresh.push(...(await pg.evaluate(() => { const L = window.__ln, S = L.S, wid = new Set(S.cm.obj.filter((o) => o.needs && !o.mini).map((o) => o.id)), out = [];
+          const kids = [...document.getElementById('objs').children], isWz = (e) => wid.has(e.dataset.id) || wid.has(e.dataset.pid), full = (e) => e.classList.contains('chain') || e.classList.contains('full');
+          if (wid.size && !isWz(kids[kids.length - 1])) out.push('the wizard is not the last tile');
+          let odd = false; kids.forEach((e, i) => { if (full(e)) { if (odd && kids.slice(i + 1).some((x) => !full(x) && !isWz(x))) out.push('a half tile sits alone before ' + ((e.querySelector('.chl b') || {}).textContent || 'a full row')); odd = false; } else odd = !odd; });
+          L.ui.modal = 'map'; L.showModal(); const d = document.querySelector('#mbox .deckl'); if (!d || d.children.length < 9) out.push('the machine map has no deck'); L.ui.modal = null; L.showModal();
+          return out; })));
         // v0.59: a wizard multiball waits as the two-line row with its three step cards inside the width
         fresh.push(...(await pg.evaluate(() => { const S = window.__ln.S; if (!S.cm.obj.some((o) => o.needs && !o.mini && S.cm.obj.some((x) => x.jp && x.jpOf === o.id))) return []; const t = document.querySelector('#objs .tile.wzrow.wzwait'); if (!t) return ['no two-line wizard row'];
           const tr = t.getBoundingClientRect(), ms = [...t.querySelectorAll('.wzc .chm')]; return ms.length !== 3 ? ['wizard row has ' + ms.length + ' step cards'] : ms.some((m) => m.getBoundingClientRect().right > tr.right + 0.5 || m.querySelector('.os,.mos').getBoundingClientRect().right > m.getBoundingClientRect().right + 0.5) ? ['wizard step cards do not fit the width'] : []; })));
@@ -1768,6 +1777,13 @@ const J_LIST = {
       if (k === 'fog') { const sub = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.ftl[data-id=m1]'); return t && t.querySelector('.bsub') ? { txt: t.querySelector('.bsub').textContent, pts: t.querySelector('.pts').textContent } : null; }); if (!sub || !/^\+\S+ bonus$/.test(sub.txt) || /bonus/.test(sub.pts)) bad.push('Lost in the Fog: no red bonus line under the name: ' + JSON.stringify(sub)); }
       if (w === 390) await J.shot(pg, `Tile tags: ${k}`);
     }
+    // v0.59 (Sam's turn highlight A): the gold frame follows whoever's turn it is; your own box keeps only a light gold name
+    const hl = async (c) => pg.evaluate((c) => { const L = window.__ln, S = L.S; S.cur = c; S.phase = 'play'; L.render(); const me = S.players.findIndex((p) => !p.bot), on = document.querySelector(`#players .bsc[data-pl="${c}"]`), mine = document.querySelector(`#players .bsc[data-pl="${me}"]`);
+      return { on: on.classList.contains('on'), onShadow: getComputedStyle(on).boxShadow, me: me === c ? null : { shadow: getComputedStyle(mine).boxShadow, bg: getComputedStyle(mine).backgroundColor, name: getComputedStyle(mine.querySelector('.bn')).color } }; }, c);
+    const bot = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => p.bot)); const hb = await hl(bot);
+    if (!hb.on || !/243, 181, 48/.test(hb.onShadow) || hb.me.shadow !== 'none' || hb.me.bg !== 'rgba(0, 0, 0, 0)' || hb.me.name !== 'rgb(255, 224, 138)') throw new Error('on a bot\'s turn the gold frame should be on the bot and only your name gold: ' + JSON.stringify(hb));
+    await pg.waitForTimeout(300); await J.shot(pg, 'Turn highlight: a bot is up');
+    const hm = await hl(await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot))); if (!hm.on || !/243, 181, 48/.test(hm.onShadow)) throw new Error('on your turn the gold frame should be on you: ' + JSON.stringify(hm));
     // five shots (the most an objective may have) fit a half tile at 360px
     await pg.setViewportSize({ width: 360, height: 844 });
     await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cm.obj.find((o) => o.id === 'm1').r = ['LO', 'LR', 'RR', 'RO', 'SC']; L.render(); });
