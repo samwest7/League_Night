@@ -5,9 +5,9 @@ import { dailyDefs } from '../src/engine/challenges.ts';
 const { seedOf } = G;
 // Rebuild a phone daily from its taps. The same seed and the same taps always give the same game.
 // v0.59: ed is the edition the phone played (2 = the reworked originals; anything else = the classics, older phones)
-export function replayDaily(day, log, ed = 2) {
+export function replayDaily(day, log, ed = 2, rv = 0) {
   const defs = dailyDefs(ed);
-  return replayRun({ seed: seedOf('d' + day), mi: (seedOf('m' + day) >>> 0) % defs.length, mdefs: defs, daily: { day, official: true } }, log);
+  return replayRun({ seed: seedOf('d' + day), mi: (seedOf('m' + day) >>> 0) % defs.length, mdefs: defs, daily: { day, official: true }, rv }, log);
 }
 // v0.58 refuses a Return Lane / Lazarus after a tilt or once the ball is over (the card stays in the hand). A phone still on
 // v0.57 could play one there, so a refused tap in a log came from an older phone: replay it the old way (the card is used up)
@@ -18,12 +18,15 @@ function legacyRL(p, args) {
   const c = x.z === 'h' ? p.hand[x.i] : x.z === 'l' ? S.lane[x.i] : null;
   if ((c === 'RL' || c === 'LZ') && S.warn > 0) G.useRL(p, { z: x.z, i: x.i });
 }
+// v0.61: rv is the rules version the phone played (61 = Specials on EM/SS relight and give a credit). Older phones send none:
+// their games replay with the rules they were played with.
+export const rulesOf = (v) => Math.max(0, Math.min(G.RULES_V, (+v) | 0));
 export function replayRun(g, log) {
   if (!Array.isArray(log) || log.length > 6000) return null;
   const keep = [G.E.render, G.E.cancel, G.E.schedule];
   G.E.render = () => {}; G.E.cancel = () => {}; G.E.schedule = () => {};
   try {
-    G.createGame([{ name: 'You', bot: false, color: '#e8b84a' }], { seed: g.seed, machines: [g.mi], nm: 1, balls: g.balls, mdefs: g.mdefs, daily: g.daily });
+    G.createGame([{ name: 'You', bot: false, color: '#e8b84a' }], { seed: g.seed, machines: [g.mi], nm: 1, balls: g.balls, mdefs: g.mdefs, daily: g.daily, rv: rulesOf(g.rv) });
     for (const a of log) {
       if (!Array.isArray(a) || typeof a[0] !== 'string') return null;
       const S = G.S;

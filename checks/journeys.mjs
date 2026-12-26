@@ -1707,10 +1707,10 @@ const J_LIST = {
       await pg.waitForTimeout(600);
       const ball = await pg.evaluate(() => document.querySelector('#players .bball').textContent);
       if (/\d+\s*\/\s*\d+/.test(ball)) throw new Error('the scoreboard still shows the machine counter: ' + ball);
-      // EB lamps: player 0 earned, 1 used, 2 nothing (hidden), 3 lit
+      // EB lamps (v0.61, Sam): only a player holding an unused extra ball shows one. Player 0 earned (shown), 1 used, 2 nothing, 3 lit: all hidden
       const eb = await pg.evaluate(() => { const L = window.__ln, P = L.S.players; P.forEach((p) => { p.done.el = 0; p.done.eb = 0; p.ebUsed = 0; }); P[0].done.el = 1; P[0].done.eb = 1; P[1].done.el = 1; P[1].done.eb = 1; P[1].ebUsed = 1; if (P[3]) P[3].done.el = 1; L.render();
         return P.map((p, i) => { const c = document.querySelector(`#players .bsc[data-pl="${i}"] .eba`); return c ? c.className.replace('eba', '').trim() : ''; }); });
-      const want = ['earned', 'used', '', 'lit'].slice(0, bots + 1);
+      const want = ['earned', '', '', ''].slice(0, bots + 1);
       if (JSON.stringify(eb) !== JSON.stringify(want)) throw new Error('EB lamps should be ' + JSON.stringify(want) + ': ' + JSON.stringify(eb));
       const sk = await pg.evaluate(() => Math.min(...[...document.querySelectorAll('#players .bsc .dsb')].map((d) => d.getBoundingClientRect().width)));
       if (sk < 6) throw new Error('a Death Save skull is squeezed to ' + sk + ' px');
@@ -1719,8 +1719,13 @@ const J_LIST = {
       const before = await pg.evaluate(() => ({ h: document.querySelector('#players .bbx').getBoundingClientRect().height, pad: getComputedStyle(document.getElementById('machine')).paddingTop }));
       const room = await pg.evaluate(() => { const m = document.getElementById('machine'); return m.scrollHeight - m.clientHeight; });
       if (room < 260) { await pg.evaluate(() => { document.getElementById('objs').style.paddingBottom = '600px'; }); } // v0.59: room to scroll 200px on any board (one-line reward boxes made tiles shorter)
-      await pg.evaluate(() => { window.__ln.ui.slimHold = 0; window.__anims = []; const m = document.getElementById('machine'); m.scrollTop = 200; m.dispatchEvent(new Event('scroll')); window.__anims = document.getAnimations().map((a) => { try { return Object.keys((a.effect.getKeyframes() || [])[0] || {}).join(','); } catch (e) { return ''; } }); });
-      await pg.waitForFunction(() => document.getElementById('players').classList.contains('fade'), null, { timeout: 2500 }).catch(() => {}); // v0.59: the fade can start a frame late on a busy machine
+      // v0.61: a turn banner or bonus count that lands just now (turnFx after the last bot ball's bonus count) holds the full board
+      // for 2.5 s on purpose and swallows the scroll; wait for any such hold to pass and scroll again (up to 4 tries) instead of failing
+      for (let k = 0; k < 4; k++) {
+        await pg.evaluate(() => { const ui = window.__ln.ui; return new Promise((res) => setTimeout(res, Math.max(0, (ui.slimHold || 0) - Date.now(), (ui.bonusUntil || 0) - Date.now()) + 50)); });
+        await pg.evaluate(() => { window.__anims = []; const m = document.getElementById('machine'); m.scrollTop = 0; m.dispatchEvent(new Event('scroll')); m.scrollTop = 200; m.dispatchEvent(new Event('scroll')); window.__anims = document.getAnimations().map((a) => { try { return Object.keys((a.effect.getKeyframes() || [])[0] || {}).join(','); } catch (e) { return ''; } }); });
+        if (await pg.waitForFunction(() => document.getElementById('players').classList.contains('fade'), null, { timeout: 1200 }).then(() => true).catch(() => false)) break; // the fade can start a frame late on a busy machine
+      }
       await pg.waitForTimeout(450);
       const after = await pg.evaluate(() => ({ fade: document.getElementById('players').classList.contains('fade'), h: document.querySelector('#players .bbx').getBoundingClientRect().height, pad: getComputedStyle(document.getElementById('machine')).paddingTop, full: getComputedStyle(document.querySelector('#players .bbx')).opacity, slim: getComputedStyle(document.querySelector('#players .bslim')).opacity, grid: document.querySelector('#players .bslim').classList.contains('g2'), order: [...document.querySelectorAll('#players .bslim .sp')].map((e) => +e.dataset.pl), anims: window.__anims, lamps: document.querySelectorAll('#players .bslim .eba').length, hit: (() => { const r = document.querySelector('#players .bslim').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.bottom + 30); return e ? !e.closest('#players') : false; })() }));
       await J.shot(pg, `${bots + 1} players: scrolled, slim bar`);
@@ -1729,7 +1734,7 @@ const J_LIST = {
       if (after.anims.some((k) => /height/.test(k))) throw new Error('something animates height on scroll: ' + after.anims.join(' | '));
       if (bots === 1 && (after.grid || after.order.length !== 2)) throw new Error('2 players should share one row: ' + JSON.stringify(after));
       if (bots === 3) { const first = await pg.evaluate(() => { const S = window.__ln.S, n = S.players.length; return ((S.mi % n) + n) % n; }); const want4 = [0, 2, 1, 3].map((i) => (first + i) % 4); if (!after.grid || JSON.stringify(after.order) !== JSON.stringify(want4)) throw new Error('4 players should be a 2x2 grid in the board\u2019s corner order: ' + JSON.stringify(after)); }
-      if (after.lamps !== (bots === 1 ? 2 : 3)) throw new Error('the slim bar should carry the EB lamps too: ' + after.lamps);
+      if (after.lamps !== 1) throw new Error('the slim bar should carry the EB lamp too (only the earned one): ' + after.lamps);
       if (!after.hit) throw new Error('taps under the slim bar do not reach the objectives');
       await pg.evaluate(() => { const m = document.getElementById('machine'); m.scrollTop = 0; m.dispatchEvent(new Event('scroll')); });
       await pg.waitForFunction(() => !document.getElementById('players').classList.contains('fade'), null, { timeout: 4000 }).catch(() => { throw new Error('the board did not fade back at the top'); });
@@ -1759,6 +1764,11 @@ const J_LIST = {
           let odd = false; kids.forEach((e, i) => { if (full(e)) { if (odd && kids.slice(i + 1).some((x) => !full(x) && !isWz(x))) out.push('a half tile sits alone before ' + ((e.querySelector('.chl b') || {}).textContent || 'a full row')); odd = false; } else odd = !odd; });
           L.ui.modal = 'map'; L.showModal(); const d = document.querySelector('#mbox .deckl'); if (!d || d.children.length < 9) out.push('the machine map has no deck'); L.ui.modal = null; L.showModal();
           return out; })));
+        // v0.61 (Sam): an EM / SS finale is a Special: the last row is the SPECIAL row (LIGHTS AT n/N), and no Wizard text anywhere on the board
+        fresh.push(...(await pg.evaluate(() => { const S = window.__ln.S; if (!['em', 'ss'].includes(S.cm.era) || !S.cm.obj.some((o) => o.needs && !o.mini)) return [];
+          const objs = document.getElementById('objs'), last = objs.lastElementChild, out = [];
+          if (!last || !last.classList.contains('sprow') || (last.querySelector('.chl b') || {}).textContent !== 'SPECIAL' || !/^LIGHTS AT \d+\/\d+$/.test((last.querySelector('.spq .rh') || {}).textContent || '')) out.push('the last row is not the SPECIAL row');
+          if (/wizard/i.test(objs.textContent)) out.push('the word Wizard is on an ' + S.cm.era.toUpperCase() + ' board'); return out; })));
         // v0.59: a wizard multiball waits as the two-line row with its three step cards inside the width
         fresh.push(...(await pg.evaluate(() => { const S = window.__ln.S; if (!S.cm.obj.some((o) => o.needs && !o.mini && S.cm.obj.some((x) => x.jp && x.jpOf === o.id))) return []; const t = document.querySelector('#objs .tile.wzrow.wzwait'); if (!t) return ['no two-line wizard row'];
           const tr = t.getBoundingClientRect(), ms = [...t.querySelectorAll('.wzc .chm')]; return ms.length !== 3 ? ['wizard row has ' + ms.length + ' step cards'] : ms.some((m) => m.getBoundingClientRect().right > tr.right + 0.5 || m.querySelector('.os,.mos').getBoundingClientRect().right > m.getBoundingClientRect().right + 0.5) ? ['wizard step cards do not fit the width'] : []; })));
@@ -1964,6 +1974,94 @@ const J_LIST = {
     const got = await pg.evaluate(() => ({ p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length, q: window.__ln.ui.tn.q, saved: JSON.parse(localStorage.getItem('ln_tonight') || '{}').q ?? null }));
     if (got.p !== 4 || got.m !== 1 || got.q !== null) throw new Error('Random vs 3 bots did not start or did not stay random: ' + JSON.stringify(got));
   },
+  // v0.61 (Sam's Special option A): Uptown Steps (EM) shows its Special as the last full-width row: LIGHTS AT 0/3 with a chip per
+  // objective, the step card with a dark SPECIAL lamp and +1 CREDIT; lit and payable it turns gold with the lamp on; collecting it
+  // scores, says +1 CREDIT, puts a credit on this phone's coin bar (PRESS START spends it) and relights (its objectives un-tick)
+  'special-em': async (J) => {
+    const pg = await J.player({ beta: true });
+    await pg.evaluate(() => window.__ln.tourTest('steps'));
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && document.querySelector('#objs .tile'), null, { timeout: 10000 });
+    const setup = () => { const L = window.__ln, S = L.S; S.cur = S.players.findIndex((p) => !p.bot); S.takes = 0; S.flips = 1; L.ui.modal = null; L.showModal(); L.render(); };
+    await pg.evaluate(setup); await pg.waitForTimeout(400);
+    const look = () => { const objs = document.getElementById('objs'), row = objs.querySelector('.tile.sprow'), last = objs.lastElementChild;
+      return { row: !!row, last: !!row && last === row, lab: row && row.querySelector('.chl b').textContent, req: row && row.querySelector('.spq .rh').textContent, chips: row ? [...row.querySelectorAll('.spq .c')].map((c) => c.textContent) : [], ok: row ? row.querySelectorAll('.spq .c.ok').length : 0,
+        sid: objs.querySelectorAll('[data-sid=wz]').length, ids: objs.querySelectorAll('[data-id=wz]').length, lamp: row && row.querySelector('.lamp') ? row.querySelector('.lamp').classList.contains('on') : null, cr: row ? /\+1 CREDIT/.test(row.textContent) : false,
+        ready: row ? row.classList.contains('ready') : false, rdy: row ? !!row.querySelector('.chm.rdy[data-sid=wz]') : false, gold: row && row.querySelector('.chm.rdy') ? getComputedStyle(row.querySelector('.chm.rdy')).backgroundColor : '', wizard: /wizard/i.test(objs.textContent) }; };
+    const scrollRow = async () => { await pg.evaluate(() => { const r = document.querySelector('#objs .sprow'); if (r) r.scrollIntoView({ block: 'center' }); }); await pg.waitForTimeout(250); };
+    let a = await pg.evaluate(look); await scrollRow();
+    if (!a.row || !a.last) throw new Error('the Special is not the last row on the board: ' + JSON.stringify(a));
+    if (a.lab !== 'SPECIAL' || a.req !== 'LIGHTS AT 0/3' || a.chips.length !== 3 || a.ok || a.lamp !== false || !a.cr || a.ready) throw new Error('unlit Special row is wrong: ' + JSON.stringify(a));
+    if (a.sid !== 1 || a.ids !== 1) throw new Error('the Special is not shown exactly once: ' + JSON.stringify(a));
+    if (a.wizard) throw new Error('the word Wizard is on an EM board');
+    await J.shot(pg, 'Special 0/3 (unlit)');
+    // lit and payable: every objective it needs done, its shots in hand
+    await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur], o = S.cm.obj.find((x) => x.id === 'wz'); for (const k of ['s1', 's2', 's3', 's4', 'm1', 'm2', 'r2']) p.done[k] = 1; p.hand = o.r.slice(); S.lane = []; S.laneV = []; L.render(); });
+    await pg.waitForTimeout(300); a = await pg.evaluate(look); await scrollRow();
+    if (a.req !== 'LIGHTS AT 3/3' || a.ok !== 3 || !a.lamp || !a.ready || !a.rdy) throw new Error('lit Special row is wrong: ' + JSON.stringify(a));
+    if (!/rgb\(2[34]\d, 1[6-9]\d, [3-7]\d\)/.test(a.gold)) throw new Error('the lit Special card is not gold: ' + a.gold);
+    const bad = await pg.evaluate((src) => new Function('return (' + src + ')()')(), AUDIT.toString().replace("'body *'", "'#objs .sprow *'"));
+    if (bad.length) throw new Error('Special row text under WCAG AA: ' + JSON.stringify(bad.slice(0, 3)));
+    await J.shot(pg, 'Special lit (gold, lamp on)');
+    const ms0 = await pg.evaluate(() => window.__ln.S.players[window.__ln.S.cur].ms);
+    await tap(pg, '#objs .tile.sprow.ready');
+    await pg.waitForFunction(() => { const S = window.__ln.S; return S.players[S.cur].spcN === 1; }, null, { timeout: 6000 }).catch(() => { throw new Error('tapping the lit Special did not collect it'); });
+    await pg.waitForFunction(() => /\+1 CREDIT/.test(document.getElementById('fx').textContent), null, { timeout: 5000 }).catch(() => { throw new Error('no +1 CREDIT call-out after collecting'); });
+    const after = await pg.evaluate(() => { const S = window.__ln.S, p = S.players[S.cur]; return { gain: p.ms, bank: localStorage.getItem('ln_spcr'), done: Object.keys(p.done).sort().join(',') }; });
+    if (after.gain - ms0 !== 28 || after.bank !== '1') throw new Error('collecting the Special: ' + JSON.stringify(after) + ' from ' + ms0);
+    if (!/r2/.test(after.done) || !/s3/.test(after.done) || /s4|m1|m2/.test(after.done)) throw new Error('relight should un-tick only Fort Howe Lookout, Double Bonus and City Market: ' + after.done);
+    await pg.waitForTimeout(1600); await pg.evaluate(() => window.__ln.render()); a = await pg.evaluate(look); await scrollRow();
+    if (a.req !== 'LIGHTS AT 0/3' || a.ok || a.lamp || a.ready || a.sid !== 1) throw new Error('after collecting, the Special should relight from 0/3: ' + JSON.stringify(a));
+    await J.shot(pg, 'Special collected: relights at 0/3');
+    // the credit waits on the coin bar: Tonight shows it and PRESS START spends it
+    await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again');
+    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight');
+    const cb = await pg.evaluate(() => ({ n: document.querySelector('.c-quick .c-credits b').textContent, start: !!document.querySelector('.c-quick .c-coinbtn.start[data-h=cgo]') }));
+    if (cb.n !== '1' || !cb.start) throw new Error('the won credit is not on the coin bar: ' + JSON.stringify(cb));
+    await J.shot(pg, 'Tonight: the credit is in');
+    await tap(pg, '.c-quick [data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    if ((await pg.evaluate(() => localStorage.getItem('ln_spcr'))) !== '0') throw new Error('PRESS START did not spend the won credit');
+  },
+  // v0.61: DSEG7 has no letters (and a hairline dot), so short scores like 46.6M put the dot and the unit in the UI font. No
+  // element drawn in DSEG7 may hold a letter: the Machines tiles' GC, the flyer front's Grand Champion and the Tonight machine card
+  'gc-seg': async (J) => {
+    const pg = await J.player({ signIn: 760 + ++userN, beta: true });
+    const post = (machine, score) => pg.evaluate(([m, sc]) => fetch('/api/results', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dev: 'chk', r: { kind: 'machine', mode: 'solo', machine: m, score: sc, place: 1, players: 2, lp: 3 } }) }), [machine, score]);
+    await post('Chalk It Up', 4660); // a board no other walkthrough uses: 46.6M on a solid-state machine
+    const SEG = () => { const out = []; for (const el of document.querySelectorAll('body *')) { if (el.closest('svg')) continue; const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(''); if (!/[A-Za-z]/.test(own)) continue;
+      if (/DSEG7/i.test(getComputedStyle(el).fontFamily)) out.push(own.trim().slice(0, 20) + ' in ' + el.tagName.toLowerCase() + '.' + [...el.classList].join('.')); } return out; };
+    const bad = [];
+    const scan = async (where, sel) => { await pg.waitForFunction((s) => document.querySelector(s), sel, { timeout: 8000 }).catch(() => { throw new Error(where + ': no Grand Champion score shown (' + sel + ')'); });
+      for (const x of await pg.evaluate(SEG)) bad.push(where + ': ' + x);
+      const t = await pg.evaluate((s) => document.querySelector(s).textContent, sel); if (!/^\d[\d,]*(\.\d+)?[KMB]?$/.test(t)) bad.push(where + ': GC reads ' + t); };
+    await pg.evaluate(() => { window.__ln.ui.mbCt = 0; });
+    await tap(pg, '[data-h=cmachines]'); await scan('Machines tiles', '[data-cmach=chalkitup] .mgc em'); await J.shot(pg, 'Machines: GC on the tiles');
+    await tap(pg, '[data-cmach=chalkitup]'); await scan('Machines pop-up', '.fpop .fly.on .fgc b'); await J.shot(pg, 'Machines pop-up: Grand Champion');
+    await tap(pg, '#fact [data-h=cplaym]'); await scan('Tonight machine card', '.c-quick .qmg b'); await J.shot(pg, 'Tonight: the machine card GC');
+    await tap(pg, '.c-quick .qmf[data-h=cqpick]'); await scan('Quick play deck', '.fdeck .fly.on .fgc b');
+    if (bad.length) throw new Error('letters drawn in the 7-segment font: ' + bad.join(' | '));
+  },
+  // v0.61 (Sam): the bonus pill (BONUS small on top, value and xN under it) never slides under the warning lamps capsule at 360,
+  // 390 and 412px, for values up to 999.9M x5 (Container Port, modern units) and a bonus with its max (Uptown Steps, EM)
+  'bonus-fit': async (J) => {
+    const pg = await J.player();
+    const bad = [];
+    for (const [k, pots] of [['port', [0, 9, 450, 3999.6]], ['steps', [3, 12]]]) {
+      await pg.evaluate((k) => window.__ln.tourTest(k), k);
+      await pg.waitForFunction(() => window.__ln.S.phase === 'play' && document.querySelector('#objs .tile'), null, { timeout: 10000 });
+      await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cur = S.players.findIndex((p) => !p.bot); S.takes = 0; S.flips = 1; L.ui.modal = null; L.showModal(); L.render(); });
+      for (const w of [360, 390, 412]) {
+        await pg.setViewportSize({ width: w, height: 844 });
+        for (const pot of pots) for (const m of [1, 5]) {
+          const r = await pg.evaluate(([pot, m]) => { const L = window.__ln, S = L.S; S.lane = ['LO']; S.laneV = [pot]; S.kept = 0; S.pot = pot; S.mult = m; S.atMax = 0; L.render(); const bn = document.getElementById('bn'); bn.classList.remove('pop'); bn.getAnimations().forEach((a) => a.finish());
+            const a = bn.getBoundingClientRect(), c = document.querySelector('.lanetop .lmid').getBoundingClientRect(), wm = document.getElementById('wm').getBoundingClientRect(), lw = document.getElementById('lanewrap').getBoundingClientRect();
+            return { t: bn.textContent, gap: a.left - Math.max(c.right, wm.right), out: a.right - lw.right }; }, [pot, m]);
+          if (r.gap < 2 || r.out > 0.5) bad.push(`${k} ${w}px "${r.t}": gap ${r.gap.toFixed(1)}px to the lamps, ${r.out.toFixed(1)}px past the edge`);
+        }
+        if (k === 'port' && w === 390) await J.shot(pg, 'Bonus 999.9M x5 at 390px');
+      }
+    }
+    if (bad.length) throw new Error('the bonus pill hits the warning lamps: ' + bad.join(' | '));
+  },
   'machines-popup': async (J) => {
     // Machines: a tile opens the flyer pop-up; swipe to the next machine; Play this machine goes to Tonight with it
     const pg = await J.player({ beta: true });
@@ -2000,7 +2098,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
@@ -2008,7 +2106,7 @@ await run('contrast-em', 'desktop', J_LIST['contrast-em']);
 await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
 // v0.58: step rows on every machine (one size, the report's board screenshots) and the Rocket Speedway walkthrough
-for (const name of ['rows-all', 'rows-speedway', 'tile-tags']) await run(name, 'iphone', J_LIST[name]);
+for (const name of ['rows-all', 'rows-speedway', 'tile-tags', 'bonus-fit']) await run(name, 'iphone', J_LIST[name]);
 // v0.60 Quick play must fit the smallest phone we support without scrolling
 await run('quick-deck', 'tiny', J_LIST['quick-deck']);
 for (const name of ['idle-visible', 'reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);

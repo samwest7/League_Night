@@ -22,7 +22,7 @@ const CSS = `
 .fly .fera{position:absolute;z-index:2;left:10px;top:10px;font:800 10px/1.2 Barlow,sans-serif;letter-spacing:1.5px;color:#1d2340;background:#ffe08a;padding:3px 7px;border-radius:5px;text-transform:uppercase}
 .fly .fera.new{background:#c9321f;color:#fff8e8}
 .fly .fgc{position:absolute;z-index:2;right:10px;top:9px;text-align:right;font:700 10px/1.25 Jost,sans-serif;color:#fff3d6;letter-spacing:.5px}
-.fly .fgc b{display:block;font:400 13px/1.2 DSEG7,monospace;color:#ff7a59;text-shadow:0 0 6px #ff3b30;letter-spacing:0}
+.fly .fgc b{display:block;margin:2px 0 1px;font-weight:400}
 .fly .fflip{position:absolute;right:10px;bottom:10px;z-index:3;font:800 11px/1 Jost,sans-serif;color:#1d2340;background:#ffe08a;border:2px solid #1d2340;border-radius:99px;padding:6px 10px;cursor:pointer;min-height:30px}
 .fly .fbd{flex:none;display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:9px 12px 11px;border:0;background:none;color:#1d2340;font:inherit;cursor:pointer;width:100%;border-radius:0;box-shadow:none;margin:0}
 .fly .fbd>span{display:block}
@@ -96,7 +96,7 @@ body.lk-em #home .c-scr.q-scr,#home .c-scr.q-scr{height:100%;min-height:0;box-si
 .qmf .qmt{font:800 17px/1.1 Jost,sans-serif;color:#1d2340}
 .qmf .qmd{font:500 12px/1.25 Jost,sans-serif;color:#3b3550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qmf .qmg{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 11px Jost,sans-serif;color:#1d2340}
-.qmf .qmg b{font:400 12px DSEG7,monospace;color:#c42a14;font-weight:400}
+.qmf .qmg b{font-weight:400}
 .qmf .qmc{font:700 12px Jost,sans-serif;color:#b3261e;text-decoration:underline;white-space:nowrap;margin-left:auto}
 /* Machines: tiles with an art window, and the flyer as a pop-up */
 .c-grid .c-mc{padding:0;overflow:hidden;position:relative;gap:0}
@@ -104,7 +104,18 @@ body.lk-em #home .c-scr.q-scr,#home .c-scr.q-scr{height:100%;min-height:0;box-si
 .c-grid .c-mc .mw svg{width:70px;height:auto;margin-bottom:-4px}
 .c-grid .c-mc>b{margin:6px 4px 0;max-width:calc(100% - 8px)}
 .c-mc .mgc{display:flex;justify-content:center;align-items:baseline;gap:4px;font:800 9px Barlow,sans-serif;color:#6e4f1e;letter-spacing:1px;margin:2px 0 7px}
-.c-mc .mgc em{font:400 11px DSEG7,monospace;font-style:normal;color:#c42a14}
+.c-mc .mgc em{font-style:normal}
+/* v0.61: Grand Champion scores in the machine's own era display (gcHtml) */
+.gce{display:inline-flex;align-items:baseline;white-space:nowrap;line-height:1.25;border-radius:4px;padding:1px 5px;vertical-align:middle;letter-spacing:0;font-style:normal}
+.gce-ss{font-family:DSEG7,monospace;color:#ff5a3c;text-shadow:0 0 6px rgba(255,59,48,.85);background:#170707}
+.gce-dmd{font-family:'Courier New',monospace;font-weight:700;color:#ffac45;text-shadow:0 0 5px rgba(255,172,69,.6);background:#140b05 radial-gradient(rgba(255,172,69,.12) 1px,transparent 1.2px) 0 0/3px 3px}
+.gce-modern{font-family:Jost,sans-serif;font-weight:800;color:#fff;background:linear-gradient(180deg,#0f4a80,#0b3157)}
+.gce-em{gap:1px;padding:0;background:none}
+.gce-em i{font-family:'Alfa Slab One',serif;font-style:normal;color:#1d2340;background:#f3e6c4;border-radius:2px;min-width:.82em;text-align:center;line-height:1.35;box-shadow:inset 0 3px 3px -2px rgba(35,18,5,.55),inset 0 -3px 3px -2px rgba(35,18,5,.55)}
+.gce-em .sgd,.gce-em .sgu{color:inherit}
+/* v0.61: short scores on 7-segment digits: the dot and the unit letter in the UI font (DSEG7 can't draw letters; its dot is a hairline) */
+.sgd,.sgu{font-family:Jost,sans-serif;font-weight:800;font-style:normal;font-size:1.08em;line-height:1;color:inherit;text-shadow:inherit;letter-spacing:0}
+.sgd{margin:0 .5px}.sgu{margin-left:2px}
 .c-mc .mgc.none{visibility:hidden}
 .c-mc .mbg{position:absolute;left:5px;top:5px;z-index:1;font:800 9px/1.2 Barlow,sans-serif;letter-spacing:1px;background:#1d2340e6;color:#fff3d6;border-radius:4px;padding:2px 5px;font-style:normal}
 .c-mc .mbg.new{background:#c9321f}

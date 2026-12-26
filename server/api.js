@@ -2,7 +2,7 @@
 import { cookies, currentUser } from './auth.js';
 import * as G from '../src/engine/game.ts';
 import { safeName } from './names.js';
-import { replayDaily, replayRun } from './replay.js';
+import { replayDaily, replayRun, rulesOf } from './replay.js';
 import { odDef } from '../src/engine/opendoors.ts';
 import { DAILY_DEFS, weekDefsFor } from '../src/engine/challenges.ts';
 export { replayDaily, replayRun };
@@ -210,7 +210,7 @@ export async function handleApi(req, env, url) {
     const run = who && tok ? await acct(env).weeklyRun(who, tok) : null;
     if (!run || run.done) return json({ ok: true, official: false, why: run ? 'played' : 'none' });
     const ed = body.ed === 2 ? 2 : 1; // v0.59: the edition the phone played (older phones send none: the classics)
-    const score = replayRun({ seed: seedOf('w' + run.week), mdefs: weekDefsFor(ed), mi: weekMachine(run.week), balls: 1, daily: { day: run.week, kind: 'week', official: true } }, body.log);
+    const score = replayRun({ seed: seedOf('w' + run.week), mdefs: weekDefsFor(ed), mi: weekMachine(run.week), balls: 1, daily: { day: run.week, kind: 'week', official: true }, rv: rulesOf(body.rv) }, body.log);
     if (score == null) return json({ ok: false, error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     return json(Object.assign({ ok: true, official: true, score }, await acct(env).weeklyFinish(run.week, who, tok, score)));
   }
@@ -223,7 +223,7 @@ export async function handleApi(req, env, url) {
     if (!row && user && dev && tok) { row = await acct(env).dailyRow(dev, tok); if (row) { who = dev; moveTo = user; } }
     if (!row) return json({ ok: true, official: false, why: who ? await acct(env).dailyWhy(dailyDay(), who) : 'none' });
     if (row.done) return json({ ok: true, official: false, why: 'played' });
-    const score = replayDaily(row.day, body.log, body.ed === 2 ? 2 : 1); // v0.59: the edition the phone played (older phones send none: the classics)
+    const score = replayDaily(row.day, body.log, body.ed === 2 ? 2 : 1, rulesOf(body.rv)); // v0.59: the edition the phone played (older phones send none: the classics)
     if (score == null) return json({ ok: false, official: false, why: 'check', error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     await acct(env).dailyFinish(row.day, who, tok, score);
     if (moveTo && await acct(env).dailyClaim(row.day, dev, moveTo.id, safeName(String(moveTo.name || 'Player').slice(0, 20)) || 'Player') === 'moved') who = 'u' + moveTo.id;
@@ -271,7 +271,7 @@ export async function handleApi(req, env, url) {
     if (!run) return json({ ok: true, official: false, why: 'none' });
     if (run.done) return json({ ok: true, official: false, why: 'played' });
     const def = odDef(run.mkey);
-    const score = def ? replayRun({ seed: run.seed, mi: 0, mdefs: [def], daily: { day: run.date, kind: 'od', official: true } }, body.log) : null;
+    const score = def ? replayRun({ seed: run.seed, mi: 0, mdefs: [def], daily: { day: run.date, kind: 'od', official: true }, rv: rulesOf(body.rv) }, body.log) : null;
     if (score == null) return json({ ok: false, official: false, why: 'check', error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     return json(await acct(env).odFinish(tok, user.id, score, nowOf(req, env)));
   }

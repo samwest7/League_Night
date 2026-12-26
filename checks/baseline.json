@@ -29,8 +29,8 @@
  },
  "Harbour Ferry": {
   "era": "em",
-  "avg": 611138,
-  "wizardPct": 9.8,
+  "avg": 611817,
+  "wizardPct": 9.7,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -50,8 +50,8 @@
  },
  "Hub City Rail": {
   "era": "em",
-  "avg": 779108,
-  "wizardPct": 7.5,
+  "avg": 772242,
+  "wizardPct": 8.8,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -71,8 +71,8 @@
  },
  "Uptown Steps": {
   "era": "em",
-  "avg": 767417,
-  "wizardPct": 8.8,
+  "avg": 770446,
+  "wizardPct": 9.7,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -120,7 +120,7 @@
  },
  "Chalk It Up": {
   "era": "ss",
-  "avg": 642388,
+  "avg": 646229,
   "wizardPct": 2,
   "multiballsPerGame": 0,
   "stuck": 0

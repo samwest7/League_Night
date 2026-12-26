@@ -237,9 +237,13 @@ function complete(p,o){
  const wzMb=!!o.needs&&!special&&mach().obj.some(x=>x.jp&&x.jpOf===o.id); // v0.58 (Sam): the wizard is a multiball with its own jackpots and super
  if(wzMb){p.mbLeft=Math.max(1,p.mbLeft||0);S.mbOn=S.mbOn||{};S.mbOn[o.id]=1;S.jpN=S.jpN||{};S.jpN[o.id]=0;S.sjN=S.sjN||{};S.sjN[o.id]=0;p.ever=p.ever||{};p.ever[o.id]=1}
  if(o.needs&&!special){if(S.warn)log(`Wizard Mode resets ${p.name}'s warnings`);S.warn=0;let got=0;S.drawn=[];for(let i=0;i<3;i++){const c=deal1();if(c){p.hand.push(c);S.drawn.push(c);got++}}sortHand(p);log(`Wizard Mode! ${p.name} draws ${got} cards`)}
- if(special)log(`SPECIAL! ${p.name} lit the Special`);
- // Tour machines: finishing the Special/wizard resets the modes for another round, so there's always something to shoot.
- if(o.needs&&!o.mini&&S.cm.deck&&!wzMb){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
+ if(special)log(`SPECIAL! ${p.name} collected the Special`);
+ // v0.61 (Sam): a Special scores its points and a credit (+1 CREDIT on this phone; never part of the score), then relights:
+ // only the objectives it needs go back to not done, so it can be earned again. Nothing else resets; no multiball, no jackpots.
+ const relight=special&&spc61();
+ if(relight){p.spcN=(p.spcN||0)+1;S.spcCr=1;p.ever=p.ever||{};p.ever[o.id]=1;delete p.done[o.id];for(const x of o.needs){if(x==='mb')continue;delete p.done[x];delete p.ever[x]}log(`${p.name} won a credit! The Special relights: ${o.needs.map(x=>(objById(x)||{n:x}).n).join(', ')} start again`)}
+ // Tour machines: finishing the wizard (and, before v0.61, the Special) resets the modes for another round, so there's always something to shoot.
+ if(o.needs&&!o.mini&&S.cm.deck&&!wzMb&&!relight){p.round=(p.round||0)+1;for(const x of S.cm.obj){if(x.el||x.eb||x.bx)continue;delete p.done[x.id]}if(o.once)p.done[o.id]=1;p.ever={};p.mbCount=0;if(p.laps)p.laps={};log(`${p.name} starts round ${p.round+1}: every mode resets`)}
  if((o.mb&&!lockOnly||o.needs&&!special)&&S.drained&&!S.tilted&&!S.tiltWait){S.drained=false;S.resumed=1;log(`The ball is back in play: ${p.name} can keep flipping`)}
  // Bonus collect (o.collect): bank this ball's bonus now, multiplier and all, safe from a tilt. collect:1 spends the bonus (it drops to 0); collect:2 keeps it building, like machines that collect without resetting (Sam, Dec 24: some of both).
  let colN=0;if(o.collect){syncPot();colN=S.pot*(S.mult||1);if(colN){p.ms+=colN;if(o.collect!==2){S.laneV=(S.laneV||[]).map(()=>0);S.kept=0;syncPot()}S.colN=(S.colN||0)+1;S.colAmt=colN}}
@@ -421,7 +425,7 @@ const a=alloc(p,o);const val=(o.jp?curVal(p,o):o.p)+(o.needs?mach().obj.filter(x
 
 
 export function createGame(players: any[], opts: any = {}){
- setS({phase:'play',rs:typeof opts.seed==='number'?opts.seed:undefined,mseed:typeof opts.seed==='number'?opts.seed:(Math.random()*2**31)|0,nm:opts.nm||3,ballsN:opts.balls||undefined,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
+ setS({phase:'play',rv:opts.rv!=null?(+opts.rv||0):RULES_V,rs:typeof opts.seed==='number'?opts.seed:undefined,mseed:typeof opts.seed==='number'?opts.seed:(Math.random()*2**31)|0,nm:opts.nm||3,ballsN:opts.balls||undefined,daily:opts.daily||undefined,bankOpt:!!opts.bank,order:[],mi:-1,players:[],log:[],deck:[],disc:[],row:[],lane:[],laneV:[],cur:0,takes:0,warn:0,pot:0,flips:0,sel:[],lastHuman:null,passTo:null});
  players.forEach(x=>S.players.push({name:x.name,color:x.color,bot:!!x.bot,bold:x.bold,cap:x.cap,skill:x.skill?1:0,lp:0,wins:0,hand:[],ms:0,done:{},mbLeft:0,ballsLeft:S.ballsN||BALLS,taken:0}));
  if(opts.mdefs)S.mdefs=opts.mdefs;
  S.order=opts.machines?opts.machines.slice(0,S.nm):shuffle((S.mdefs||M).map((_,i)=>i)).slice(0,S.nm);
@@ -440,11 +444,11 @@ export {jpMult,jpOfO,hasSuper,mbLive,JP_MAX,firstMb,resetMbRows,fitsBoth,curVal,
  const _useRL=E.useRL;
  E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
  const _complete=E.complete;
- E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const w0=S.warn;S.drawn=null;const pfOn=(S.pfx||1)>1,locks0=S.lockBy||[];const r=_complete(p,o);
+ E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const w0=S.warn;S.drawn=null;const pfOn=(S.pfx||1)>1,locks0=S.lockBy||[];S.spcCr=0;const r=_complete(p,o);
   if(r){if(o.hurry||o.hup)p.huTot=(p.huTot||0)+1;if(o.needs&&!o.mini){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
    if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;{const mid=jpOfO(o);S.jpBy=S.jpBy||{};S.jpBy[mid]=(S.jpBy[mid]||0)+1}if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx>=3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
   if(r){S.ballRec&&S.ballRec.obj.push({id:o.id,n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
-   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs&&!isSpecial(o),spc:isSpecial(o),bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed,cards:(o.mb&&!S.lockFx)||(o.needs&&!isSpecial(o))?(S.drawn||[]).slice():null,had:w0};S.resumed=0;S.drawn=null}
+   S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs&&!isSpecial(o),spc:isSpecial(o),cr:S.spcCr?1:0,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed,cards:(o.mb&&!S.lockFx)||(o.needs&&!isSpecial(o))?(S.drawn||[]).slice():null,had:w0};S.resumed=0;S.drawn=null;S.spcCr=0}
   return r};
  const _flip=E.flip;
  E.flip=function(p){const n=S.lane.length;_flip(p);const lf=S.lastFlip;if(!lf)return;
@@ -532,7 +536,11 @@ export const ACTIONS={
 // Apply an action sent by player `pl` (a phone). Returns true if the game changed.
 // a Special scores but isn't a wizard: always on electromechanical machines, and on any objective marked spc (solid-state Specials).
 // A mini-wizard (mini) plays like a wizard but doesn't reset the modes or count as the machine's wizard.
-export const isSpecial=(o:any)=>!!o.needs&&(S.cm.era==='em'||!!o.spc);
+// v0.61 (Sam): every electromechanical and solid-state machine's finale is a Special (never a wizard). Games started by an older phone
+// (rules version below 61, replayed on the server) keep the old rules: only EM and spc were Specials and finishing one reset every mode.
+export const RULES_V=61;
+export const spc61=()=>!!S&&(S.rv||0)>=61;
+export const isSpecial=(o:any)=>!!o.needs&&(S.cm.era==='em'||!!o.spc||(spc61()&&S.cm.era==='ss'));
 export function applyAction(pl,f,x){
  if(!Object.prototype.hasOwnProperty.call(ACTIONS,f)||S.phase!=='play')return false;x=Array.isArray(x)?x:[];
  if(f==='recapok'){if(!S.recap||S.players[S.recapP]!==pl)return false}

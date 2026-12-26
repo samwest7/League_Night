@@ -24,7 +24,7 @@ test('every tour machine has a 52-card deck that holds every shot its objectives
 
 // a random player who taps anything legal, logging the taps the way the phone does
 function randomRun(cfg, seed) {
-  G.createGame([{ name: 'You', bot: false, color: '#fff' }], { seed: cfg.seed, machines: [cfg.mi], nm: 1, balls: cfg.balls, mdefs: cfg.mdefs, daily: cfg.daily });
+  G.createGame([{ name: 'You', bot: false, color: '#fff' }], { seed: cfg.seed, machines: [cfg.mi], nm: 1, balls: cfg.balls, mdefs: cfg.mdefs, daily: cfg.daily, rv: cfg.rv });
   const log = []; let rs = seed;
   const r = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff; };
   for (let i = 0; i < 5000 && G.S.phase === 'play'; i++) {
@@ -72,8 +72,9 @@ test('a classic daily (no edition from the phone) still replays on the classics'
 });
 
 test('one-ball weekly challenges replay to the same score on every machine', () => {
-  for (const L of [WEEK_DEFS, DEFS]) for (let g = 0; g < L.length * 2; g++) {
-    const cfg = { seed: G.seedOf('w' + g), mdefs: L, mi: g % L.length, balls: 1, daily: { day: 'w', kind: 'week', official: true } };
+  // v0.61: a phone sends its rules version (rv); an older phone sends none and is replayed with the old Special rules
+  for (const rv of [0, G.RULES_V]) for (const L of [WEEK_DEFS, DEFS]) for (let g = 0; g < L.length * 2; g++) {
+    const cfg = { seed: G.seedOf('w' + g), mdefs: L, mi: g % L.length, balls: 1, daily: { day: 'w', kind: 'week', official: true }, rv };
     const run = randomRun(cfg, g * 104729 + 7);
     assert.equal(replayRun(cfg, run.log), run.score, L[cfg.mi].board || L[cfg.mi].name);
   }
@@ -82,8 +83,8 @@ test('one-ball weekly challenges replay to the same score on every machine', () 
 test('Open Doors tries replay to the same score on every machine in the pool', async () => {
   const { odPool, odSeed } = await import('../src/engine/opendoors.ts');
   const pool = odPool();
-  for (let g = 0; g < pool.length * 2; g++) {
-    const cfg = { seed: odSeed('salt' + g, pool[g % pool.length].key, 1 + (g % 2)), mdefs: [pool[g % pool.length]], mi: 0, daily: { day: '2027-01-07', kind: 'od', official: true } };
+  for (const rv of [0, G.RULES_V]) for (let g = 0; g < pool.length * 2; g++) {
+    const cfg = { seed: odSeed('salt' + g, pool[g % pool.length].key, 1 + (g % 2)), mdefs: [pool[g % pool.length]], mi: 0, daily: { day: '2027-01-07', kind: 'od', official: true }, rv };
     const run = randomRun(cfg, g * 7307 + 3);
     assert.notEqual(run.score, null, pool[g % pool.length].name);
     assert.equal(replayRun(cfg, run.log), run.score, pool[g % pool.length].name);
@@ -126,6 +127,52 @@ test('a Special marked spc on a solid-state machine scores like a Special, not a
   assert.equal(G.S.warn, 1);
   assert.equal(G.S.fx.spc, true);
   assert.equal(G.S.fx.wz, false);
+});
+
+// v0.61 (Sam): Specials on every EM and SS machine. Lit when its modes are done; collecting scores, gives +1 credit, then relights:
+// only the objectives it needs un-tick (other modes never reset); no multiball, no jackpots, no cards
+test('a Special lights when its objectives are done, scores and flags +1 credit, then relights (only its own objectives reset)', () => {
+  const mi = TOUR_MACHINES.findIndex((m) => m.key === 'steps');
+  const { p, o } = readyFor(TOUR_MACHINES, mi, 'wz');
+  assert.equal(G.isSpecial(o), true);
+  delete p.done.m2; assert.equal(G.avail(p, o), false, 'not lit while City Market is not done');
+  p.done.m2 = 1; assert.equal(G.avail(p, o), true, 'lit when Fort Howe Lookout, Double Bonus and City Market are done');
+  p.done.s1 = p.done.s2 = p.done.s3 = 1; p.done.el = 1; p.done.r2 = 1; // other progress: never reset by the Special
+  const before = p.ms, hand0 = p.hand.length;
+  assert.equal(G.E.complete(p, o), true);
+  assert.equal(p.ms - before, o.p, 'scores its points');
+  assert.equal(p.hand.length, hand0 - o.r.length, 'no free cards'); assert.equal(G.S.warn, 1, 'warnings stay');
+  assert.ok(!(p.mbLeft > 0), 'no multiball');
+  assert.equal(G.S.fx.spc, true); assert.equal(G.S.fx.wz, false); assert.equal(G.S.fx.cr, 1, '+1 credit');
+  assert.equal(p.spcN, 1);
+  for (const x of o.needs) assert.ok(!p.done[x] && !G.needDone(p, x), x + ' un-ticks');
+  assert.ok(p.done.s1 && p.done.s2 && p.done.s3 && p.done.el && p.done.r2, 'other objectives keep their progress');
+  assert.equal(G.avail(p, o), false, 'unlit again until its objectives are done again');
+  for (const x of o.needs) p.done[x] = 1;
+  assert.equal(G.avail(p, o), true, 'relit: it can be earned again');
+  p.hand = o.r.slice(); assert.equal(G.E.complete(p, o), true); assert.equal(p.spcN, 2);
+});
+
+test('Specials on every EM and SS machine with a finale; DMD and modern keep their wizards; an old phone keeps the old rules', () => {
+  const sp = [];
+  TOUR_MACHINES.forEach((m, mi) => {
+    const wz = m.obj.find((o) => o.needs && !o.mini); if (!wz) return;
+    const { p, o } = readyFor(TOUR_MACHINES, mi, wz.id);
+    if (m.era === 'em' || m.era === 'ss') {
+      sp.push(m.name); assert.equal(G.isSpecial(o), true, m.name);
+      assert.equal(G.E.complete(p, o), true, m.name); assert.equal(G.S.fx.cr, 1, m.name);
+    } else assert.equal(G.isSpecial(o), false, m.name);
+  });
+  assert.deepEqual(sp.sort(), ['Chalk It Up', 'Covered Bridge', 'Harbour Ferry', 'Hub City Rail', 'Uptown Steps']);
+  // rules version 0 (a phone before v0.61, replayed on the server): Chalk It Up's finale is still a wizard; an EM Special resets every mode, no credit
+  const ci = TOUR_MACHINES.findIndex((m) => m.key === 'chalkitup');
+  G.createGame([{ name: 'You', bot: false }], { seed: 5, mdefs: TOUR_MACHINES, machines: [ci], nm: 1, rv: 0 });
+  assert.equal(G.isSpecial(G.objById('wz')), false);
+  const si = TOUR_MACHINES.findIndex((m) => m.key === 'steps');
+  G.createGame([{ name: 'You', bot: false }], { seed: 5, mdefs: TOUR_MACHINES, machines: [si], nm: 1, rv: 0 });
+  const p = G.cur(), o = G.objById('wz'); for (const n of o.needs) p.done[n] = 1; p.done.r2 = 1; p.done.s1 = 1;
+  p.hand = o.r.slice(); G.S.flips = 1; G.S.takes = 0;
+  assert.equal(G.E.complete(p, o), true); assert.equal(G.S.fx.cr, 0); assert.ok(!p.done.s1, 'old rules: every mode resets');
 });
 
 test('a mini-wizard plays like a wizard but keeps the other modes done', () => {
