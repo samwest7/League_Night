@@ -2,9 +2,12 @@
 // Durable Object's storage after every change, so a restart picks up where it left off.
 import { DurableObject } from 'cloudflare:workers';
 import * as G from '../src/engine/game.ts';
+import { ONLINE_DEFS, DAILY_DEFS } from '../src/engine/challenges.ts'; // v0.59: online tables and the daily play the reworked originals
 import { safeName } from './names.js';
 
 const MAX_PLAYERS = 4;
+// results and high score boards: the reworked originals post to their own boards (Haunted Lighthouse II), the classics keep theirs
+const boardOf = (m) => (m && (m.board || m.name)) || '';
 const AWAY_MS = 120000;
 // Live games with 2+ people (v0.57, Sam: a bot played a friend's turn before they had a chance). The player whose
 // turn it is gets a "your turn" ping after TURN_NUDGE_MS. A bot only takes over after IDLE_MS without a tap AND
@@ -113,7 +116,7 @@ export class Room extends DurableObject {
       me.ready = !!m.on; this.rdyTick(); return this.changed();
     }
     if (m.t === 'lineup' && this.d.rdy && !this.d.S && att.id === this.d.owner) { // the host's picks, shown to everyone; a change keeps coins in but opens a short coin-return window
-      const nm = [1, 3, 5].includes(m.nm) ? m.nm : 3, ms = (Array.isArray(m.ms) ? m.ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < G.M.length).slice(0, nm); // only the original machines play online: locked tour machines can't be picked
+      const nm = [1, 3, 5].includes(m.nm) ? m.nm : 3, ms = (Array.isArray(m.ms) ? m.ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < ONLINE_DEFS.length).slice(0, nm); // only the original machines play online: locked tour machines can't be picked
       const bots = Number.isInteger(m.bots) ? Math.max(0, Math.min(3, m.bots)) : this.d.bots;
       const lu = this.d.lu || { nm: 3, ms: [] }, same = lu.nm === nm && JSON.stringify(lu.ms) === JSON.stringify(ms) && this.d.bots === bots;
       this.d.lu = { nm, ms }; this.d.bots = bots;
@@ -205,10 +208,10 @@ export class Room extends DurableObject {
     this.withGame(() => {
       // the host's picks: 1, 3 or 5 machines, chosen ones first, the rest random and never repeated
       const n = [1, 3, 5].includes(nm) ? nm : 3;
-      const picked = [...new Set((Array.isArray(ms) ? ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < G.M.length))].slice(0, n);
-      const rest = G.M.map((_, i) => i).filter((i) => !picked.includes(i)).sort(() => Math.random() - 0.5);
-      const order = picked.concat(rest).slice(0, Math.min(n, G.M.length));
-      G.createGame(players.map((x, i) => ({ name: x.name, bot: x.bot, color: PCOL[i] })), { machines: order, nm: order.length });
+      const picked = [...new Set((Array.isArray(ms) ? ms : []).filter((i) => Number.isInteger(i) && i >= 0 && i < ONLINE_DEFS.length))].slice(0, n);
+      const rest = ONLINE_DEFS.map((_, i) => i).filter((i) => !picked.includes(i)).sort(() => Math.random() - 0.5);
+      const order = picked.concat(rest).slice(0, Math.min(n, ONLINE_DEFS.length));
+      G.createGame(players.map((x, i) => ({ name: x.name, bot: x.bot, color: PCOL[i] })), { machines: order, nm: order.length, mdefs: ONLINE_DEFS });
       lob.forEach((x, i) => { G.S.players[i].pid = x.id; });
     }, true);
     d.rec = {}; d.lastAct = Date.now(); d.sn = (d.sn || 0) + 1; d.ballSn = d.sn;
@@ -224,16 +227,16 @@ export class Room extends DurableObject {
     d.starting = true;
     try {
       if (d.daily) { // one machine, no bots, the same shuffles for everyone today
-        const day = dayKey(), mi = (G.seedOf('m' + day) >>> 0) % G.M.length;
+        const day = dayKey(), mi = (G.seedOf('m' + day) >>> 0) % DAILY_DEFS.length;
         const uid = att.uid ? +att.uid.slice(1) : null, who = att.uid || att.id;
         let official = true;
         if (this.env.ACCOUNTS) official = (await this.acct().dailyStart(day, who, uid, att.nm, d.code)).official;
-        this.withGame(() => { G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }], { seed: G.seedOf('d' + day), machines: [mi], nm: 1, daily: { day, official } }); G.S.players[0].pid = att.id; }, true);
+        this.withGame(() => { G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }], { seed: G.seedOf('d' + day), machines: [mi], nm: 1, mdefs: DAILY_DEFS, daily: { day, official } }); G.S.players[0].pid = att.id; }, true);
         d.dayWho = who;
       } else {
         const nb = d.solo.bots;
         this.withGame(() => {
-          G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }].concat(G.NAMES.slice(1, 1 + nb).map((n, i) => ({ name: n, bot: true, color: PCOL[i + 1] }))), {});
+          G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }].concat(G.NAMES.slice(1, 1 + nb).map((n, i) => ({ name: n, bot: true, color: PCOL[i + 1] }))), { mdefs: ONLINE_DEFS });
           G.S.players[0].pid = att.id;
         }, true);
       }
@@ -391,12 +394,12 @@ export class Room extends DurableObject {
     const mode = d.daily ? 'daily' : S.players.filter((p) => p.pid).length > 1 ? 'online' : 'solo';
     if (d.daily) {
       if (S.phase === 'over' && !d.rec.daily && S.daily && S.daily.official) { d.rec.daily = 1; A.dailyFinish(S.daily.day, d.dayWho, d.code, S.players[0].ms).catch(() => {}); }
-      if (S.phase === 'over' && !d.rec.dm) { d.rec.dm = 1; let machine = ''; this.withGame(() => { machine = G.mach().name; }); A.recordMachine({ machine, ranked: false, n: 1, mode, players: [{ uid: uidOf(S.players[0]), score: S.players[0].ms, place: 1, lp: 0 }] }).catch(() => {}); }
+      if (S.phase === 'over' && !d.rec.dm) { d.rec.dm = 1; let machine = ''; this.withGame(() => { machine = boardOf(G.mach()); }); A.recordMachine({ machine, ranked: false, n: 1, mode, players: [{ uid: uidOf(S.players[0]), score: S.players[0].ms, place: 1, lp: 0 }] }).catch(() => {}); }
       return;
     }
     if (!d.rec['m' + S.mi] && S.res) {
       d.rec['m' + S.mi] = 1;
-      let machine = ''; this.withGame(() => { machine = G.mach().name; });
+      let machine = ''; this.withGame(() => { machine = boardOf(G.mach()); });
       const players = S.players.map((p, i) => ({ p, m: S.match && S.match.mi === S.mi && S.match.p[i] })).filter((x) => !x.p.left).map(({ p, m }) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g, matched: !!(m && m.hit) }; });
       A.recordMachine({ machine, ranked, n, mode, players }).catch(() => {});
     }

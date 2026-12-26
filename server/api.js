@@ -2,11 +2,11 @@
 import { cookies, currentUser } from './auth.js';
 import * as G from '../src/engine/game.ts';
 import { safeName } from './names.js';
-import { TOUR_MACHINES } from '../src/engine/tour.ts';
 import { replayDaily, replayRun } from './replay.js';
 import { odDef } from '../src/engine/opendoors.ts';
+import { DAILY_DEFS, weekDefsFor } from '../src/engine/challenges.ts';
 export { replayDaily, replayRun };
-const { COLLECTIBLES, seedOf, M } = G;
+const { COLLECTIBLES, seedOf } = G;
 import qrcode from 'qrcode-generator';
 
 const acct = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('site'));
@@ -93,12 +93,12 @@ export async function handleApi(req, env, url) {
     const day = String(url.searchParams.get('day'));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > dailyDay()) return json({ error: 'bad day' }, 400);
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
-    return json(Object.assign(await acct(env).dailyBoard(day, user ? 'u' + user.id : dev), { machine: M[(seedOf('m' + day) >>> 0) % M.length].name }));
+    return json(Object.assign(await acct(env).dailyBoard(day, user ? 'u' + user.id : dev), { machine: dayDef(day).name }));
   }
   if (p === '/api/daily/days' && req.method === 'GET') {
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
     const days = await acct(env).dailyDays(user ? 'u' + user.id : dev, dailyDay());
-    return json({ days: days.map((d) => Object.assign(d, { machine: M[(seedOf('m' + d.day) >>> 0) % M.length].name })) });
+    return json({ days: days.map((d) => Object.assign(d, { machine: dayDef(d.day).name })) });
   }
   if (p === '/api/slow' && req.method === 'GET') return json(user ? { games: await acct(env).slowMine(user.id) } : { games: [] });
   if (p === '/api/weekly' && req.method === 'GET') {
@@ -115,8 +115,7 @@ export async function handleApi(req, env, url) {
     const dev = /^p[a-z0-9]{4,12}$/.test(url.searchParams.get('dev') || '') ? url.searchParams.get('dev') : null;
     const who = user ? 'u' + user.id : dev;
     const claim = user && dev ? await acct(env).dailyClaim(day, dev, user.id, safeName(String(user.name || 'Player').slice(0, 20)) || 'Player') : null;
-    const mi = (seedOf('m' + day) >>> 0) % M.length;
-    return json(Object.assign(await acct(env).dailyBoard(day, who), { machine: M[mi].name }, claim ? { claim } : {}));
+    return json(Object.assign(await acct(env).dailyBoard(day, who), { machine: dayDef(day).name }, claim ? { claim } : {}));
   }
   if (p === '/api/leagues/near' && req.method === 'GET') { // the location is only compared, never stored
     const lat = +url.searchParams.get('lat'), lng = +url.searchParams.get('lng');
@@ -192,7 +191,7 @@ export async function handleApi(req, env, url) {
   if (p === '/api/daily/start') { // a daily played on the phone: the server hands out today's game and keeps who got the first try
     const who = user ? 'u' + user.id : dev;
     if (!who) return json({ error: 'no device' }, 400);
-    const day = dailyDay(), mi = (seedOf('m' + day) >>> 0) % M.length, tok = 'P' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    const day = dailyDay(), mi = (seedOf('m' + day) >>> 0) % DAILY_DEFS.length, tok = 'P' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
     const nm = safeName(String((user && user.name) || body.nm || 'Player').slice(0, 20)) || 'Player';
     const { official } = await acct(env).dailyStart(day, who, uid, nm, tok);
     return json({ ok: true, day, mi, official, tok });
@@ -210,7 +209,8 @@ export async function handleApi(req, env, url) {
     const who = user ? 'u' + user.id : dev, tok = str(body.tok, 14);
     const run = who && tok ? await acct(env).weeklyRun(who, tok) : null;
     if (!run || run.done) return json({ ok: true, official: false, why: run ? 'played' : 'none' });
-    const score = replayRun({ seed: seedOf('w' + run.week), mdefs: weekDefs(), mi: weekMachine(run.week), balls: 1, daily: { day: run.week, kind: 'week', official: true } }, body.log);
+    const ed = body.ed === 2 ? 2 : 1; // v0.59: the edition the phone played (older phones send none: the classics)
+    const score = replayRun({ seed: seedOf('w' + run.week), mdefs: weekDefsFor(ed), mi: weekMachine(run.week), balls: 1, daily: { day: run.week, kind: 'week', official: true } }, body.log);
     if (score == null) return json({ ok: false, error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     return json(Object.assign({ ok: true, official: true, score }, await acct(env).weeklyFinish(run.week, who, tok, score)));
   }
@@ -223,7 +223,7 @@ export async function handleApi(req, env, url) {
     if (!row && user && dev && tok) { row = await acct(env).dailyRow(dev, tok); if (row) { who = dev; moveTo = user; } }
     if (!row) return json({ ok: true, official: false, why: who ? await acct(env).dailyWhy(dailyDay(), who) : 'none' });
     if (row.done) return json({ ok: true, official: false, why: 'played' });
-    const score = replayDaily(row.day, body.log);
+    const score = replayDaily(row.day, body.log, body.ed === 2 ? 2 : 1); // v0.59: the edition the phone played (older phones send none: the classics)
     if (score == null) return json({ ok: false, official: false, why: 'check', error: 'That game didn\u2019t check out, so it wasn\u2019t counted.' });
     await acct(env).dailyFinish(row.day, who, tok, score);
     if (moveTo && await acct(env).dailyClaim(row.day, dev, moveTo.id, safeName(String(moveTo.name || 'Player').slice(0, 20)) || 'Player') === 'moved') who = 'u' + moveTo.id;
@@ -314,7 +314,8 @@ const dailyDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Hal
 
 // ---- weekly challenge: one ball on one machine, the same deck order for everyone, one official try a day, best counts
 const WEEK_TRIES = 7; // one official try a day
-const weekDefs = () => M.concat(TOUR_MACHINES);
+const weekDefs = () => weekDefsFor(2); // v0.59: the reworked originals (same order and length as the classics, so the week's machine index is unchanged)
+const dayDef = (day) => DAILY_DEFS[(seedOf('m' + day) >>> 0) % DAILY_DEFS.length];
 // the Monday (Halifax time) that starts the week
 function weekKey(t = Date.now()) {
   const d = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax' }).format(t) + 'T12:00:00Z');

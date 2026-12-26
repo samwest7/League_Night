@@ -1,4 +1,5 @@
-// The four original free-play machines, reworked (Sam, Dec 24): played in free play; online and the daily/weekly keep the classics (G.M).
+// The four original free-play machines, reworked (Sam, Dec 24). Since v0.59 they are what free play, online tables, the daily and the weekly play
+// (src/engine/challenges.ts); the classics (G.M) stay for the tutorial, the machine editor and replays from older phones.
 // Same nine shots and the same card counts as today's classics; only the objectives change.
 // Rules depth is early dot matrix (modes, one multiball with jackpots and a super, a hurry-up, a hard wizard),
 // but scores stay at 10,000 per unit like today (no era field = classic scoring and look).

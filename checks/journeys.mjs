@@ -586,6 +586,13 @@ const J_LIST = {
     const ed = await pg.evaluate(() => ({ n: window.__ln.S.cm.name, ed: window.__ln.S.cm.ed }));
     if (ed.n !== 'Kraken Cruise' || ed.ed !== 2) throw new Error('free play started ' + JSON.stringify(ed));
     await pg.evaluate(() => { const S = window.__ln.S; if (S.tut) S.tut = null; });
+    // v0.59: reels are for EM machines only; the reworked originals (no era) show dot-matrix digits on a dark panel
+    await pg.waitForTimeout(600);
+    const dm = await pg.evaluate(() => { const c = document.querySelector('#players .bsc[data-pl="0"] .bs'); return { reel: !!c.querySelector('.emreel,.reel'), era: document.body.dataset.era, bg: getComputedStyle(c).backgroundColor, font: getComputedStyle(c).fontFamily }; });
+    if (dm.reel || dm.era !== 'dmd' || dm.bg !== 'rgb(20, 11, 5)' || !/Courier/.test(dm.font)) throw new Error('Kraken Cruise should show dot-matrix digits, not reels: ' + JSON.stringify(dm));
+    await J.shot(pg, 'Kraken Cruise: dot-matrix score');
+    await pg.evaluate(() => window.__ln.tourTest('ferry')); await pg.waitForFunction(() => window.__ln.S.phase === 'play' && window.__ln.S.cm.era === 'em', null, { timeout: 8000 });
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; if (S.tut) S.tut = null; S.players.forEach((p) => { p.ms = 0; }); L.ui.modal = null; L.showModal(); L.render(); });
     await must(pg, '#players .emreel .emr-d', 'spinning score reels');
     const blank = await pg.evaluate(() => document.querySelectorAll('#players .bsc[data-pl="0"] .emreel .emr-blank').length);
     if (blank < 5) throw new Error('only ' + blank + ' blank leading drums on a zero score');
@@ -596,7 +603,7 @@ const J_LIST = {
     const shown = await pg.evaluate(() => { const r = document.querySelector('#players .bsc[data-pl="0"] .emreel'); return [...r.querySelectorAll('.emr-d')].map((d) => d.classList.contains('emr-blank') ? '' : (d.querySelector('.emr-s').style.transform.match(/-?[0-9.]+px,0/) || ['0'])[0]).length; });
     const want = await pg.evaluate(() => (document.querySelector('#players .bsc[data-pl="0"] .emreel').getAttribute('aria-label')));
     await J.shot(pg, 'Score reels landed: ' + want);
-    if (!/^23[2-4],[0-9]{3} points$/.test(want)) throw new Error('the reels landed on ' + want); // 23.25 units = 232,500 plus the low 'dust' digits
+    if (!/^23,[2-4][0-9]{2} points$/.test(want)) throw new Error('the reels landed on ' + want); // 23.25 units on an EM machine (1,000 a unit) = 23,250 plus the low 'dust' digits
   },
   // ---- bonus collect: Corner Pocket Collect banks the ball bonus on the spot (test build, where the newest machines are open)
   'collect-em': async (J) => {
@@ -703,7 +710,7 @@ const J_LIST = {
     const pg = await J.player({ settings: { tutDone: true, speed: 'normal', sound: true } });
     await must(pg, '.c-play', 'the new home screen');
     let em = false;
-    for (let i = 0; i < 12 && !em; i++) em = await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 2); const S = L.S; if (S.tut) S.tut = null; return !S.cm.era || S.cm.era === 'em'; });
+    for (let i = 0; i < 3 && !em; i++) em = await pg.evaluate(() => { const L = window.__ln; L.tourTest('ferry'); const S = L.S; if (S.tut) S.tut = null; L.ui.modal = null; L.showModal(); L.render(); return S.cm.era === 'em'; }); // v0.59: reels only on EM machines
     if (!em) throw new Error('no EM machine came up to test on');
     await must(pg, '#players .emreel', 'score reels');
     await playUntil(pg, async (st) => st === 'bot', { limit: 3000 });
@@ -1419,7 +1426,7 @@ const J_LIST = {
     // design "E": full width, about a normal tile's height, a sideways header with the chain's type, no title / step badge / points box
     const ch = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.chain'); if (!t) return null; const n = document.querySelector('#objs .tile:not(.chain):not(.mini)'), ob = document.getElementById('objs').getBoundingClientRect();
       return { id: t.dataset.id, minis: t.querySelectorAll('.chs .chm').length, cur: !!t.querySelector('.chm.cur .os .sl'), full: t.getBoundingClientRect().width > ob.width - 4, h: t.getBoundingClientRect().height, nh: n ? n.getBoundingClientRect().height : 0, old: !!t.querySelector(':scope > .t, :scope > .pts, :scope > .k'),
-        heads: [...document.querySelectorAll('#objs .tile.chain .chl')].map((e) => [e.querySelector('b').textContent, (e.querySelector('small') || {}).textContent || '']), cube: t.querySelector('.chm.cur .os .sl').getBoundingClientRect().width }; });
+        heads: [...document.querySelectorAll('#objs .tile.chain:not(.wzwait) .chl')].map((e) => [e.querySelector('b').textContent, (e.querySelector('small') || {}).textContent || '']), cube: t.querySelector('.chm.cur .os .sl').getBoundingClientRect().width }; });
     if (!ch || ch.minis < 2 || !ch.cur || !ch.full || ch.old) throw new Error('no full-width step tile with step cards: ' + JSON.stringify(ch));
     if (ch.h > ch.nh + 12 || ch.cube < 20) throw new Error('the step tile is too tall or its cubes are crushed: ' + JSON.stringify(ch));
     if (JSON.stringify(ch.heads) !== JSON.stringify([['MULTIBALL', ''], ['BONUS', ''], ['EXTRA BALL', '']])) throw new Error('Haunted Lighthouse step headers should be MULTIBALL, BONUS, EXTRA BALL with no names: ' + JSON.stringify(ch.heads));
@@ -1513,7 +1520,7 @@ const J_LIST = {
     if (lb.filter((x) => x.calm).some((x) => !x.green || x.ratio < 4.5)) throw new Error('Return Lane / Lazarus badges are not readable green: ' + JSON.stringify(lb));
     await pg.evaluate(() => window.__ln.render());
     // the locked wizard has no gold ring
-    const wz = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.next.wzt'); return t ? getComputedStyle(t).boxShadow : null; });
+    const wz = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.next.wzt, #objs .tile.wzrow.wzwait:not(.ready)'); return t ? getComputedStyle(t).boxShadow : null; });
     if (wz == null) throw new Error('no locked wizard tile on Haunted Lighthouse');
     if (wz !== 'none') throw new Error('the locked wizard still has a ring: ' + wz);
     // a ready step chain: the tile stays paper, only the current step card is gold; a tap still scores it
@@ -1691,7 +1698,7 @@ const J_LIST = {
       // scroll: the board fades to the slim bar; nothing changes size and nothing animates height
       const before = await pg.evaluate(() => ({ h: document.querySelector('#players .bbx').getBoundingClientRect().height, pad: getComputedStyle(document.getElementById('machine')).paddingTop }));
       const room = await pg.evaluate(() => { const m = document.getElementById('machine'); return m.scrollHeight - m.clientHeight; });
-      if (room < 60) { await pg.evaluate(() => { document.getElementById('objs').style.paddingBottom = '600px'; }); }
+      if (room < 260) { await pg.evaluate(() => { document.getElementById('objs').style.paddingBottom = '600px'; }); } // v0.59: room to scroll 200px on any board (one-line reward boxes made tiles shorter)
       await pg.evaluate(() => { window.__ln.ui.slimHold = 0; window.__anims = []; const m = document.getElementById('machine'); m.scrollTop = 200; m.dispatchEvent(new Event('scroll')); window.__anims = document.getAnimations().map((a) => { try { return Object.keys((a.effect.getKeyframes() || [])[0] || {}).join(','); } catch (e) { return ''; } }); });
       await pg.waitForTimeout(450);
       const after = await pg.evaluate(() => ({ fade: document.getElementById('players').classList.contains('fade'), h: document.querySelector('#players .bbx').getBoundingClientRect().height, pad: getComputedStyle(document.getElementById('machine')).paddingTop, full: getComputedStyle(document.querySelector('#players .bbx')).opacity, slim: getComputedStyle(document.querySelector('#players .bslim')).opacity, grid: document.querySelector('#players .bslim').classList.contains('g2'), order: [...document.querySelectorAll('#players .bslim .sp')].map((e) => +e.dataset.pl), anims: window.__anims, lamps: document.querySelectorAll('#players .bslim .eba').length, hit: (() => { const r = document.querySelector('#players .bslim').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.bottom + 30); return e ? !e.closest('#players') : false; })() }));
@@ -1723,6 +1730,9 @@ const J_LIST = {
         const name = await pg.evaluate(([w, i]) => { window.__ln.boardTest(w, i); const S = window.__ln.S; S.takes = 0; window.__ln.render(); document.getElementById('machine').scrollTop = 0; return S.cm.board || S.cm.name; }, [w, i]);
         await pg.waitForTimeout(150);
         const fresh = await pg.evaluate(COUNT);
+        // v0.59: a wizard multiball waits as the two-line row with its three step cards inside the width
+        fresh.push(...(await pg.evaluate(() => { const S = window.__ln.S; if (!S.cm.obj.some((o) => o.needs && !o.mini && S.cm.obj.some((x) => x.jp && x.jpOf === o.id))) return []; const t = document.querySelector('#objs .tile.wzrow.wzwait'); if (!t) return ['no two-line wizard row'];
+          const tr = t.getBoundingClientRect(), ms = [...t.querySelectorAll('.wzc .chm')]; return ms.length !== 3 ? ['wizard row has ' + ms.length + ' step cards'] : ms.some((m) => m.getBoundingClientRect().right > tr.right + 0.5 || m.querySelector('.os,.mos').getBoundingClientRect().right > m.getBoundingClientRect().right + 0.5) ? ['wizard step cards do not fit the width'] : []; })));
         await J.shot(pg, `Board: ${name}`);
         // mid-multiball: the first multiball row started, two jackpots in (the super lit where there is one)
         const mid = await pg.evaluate((C) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot); const m = S.cm, mb = m.obj.find((o) => o.mb); if (!mb) return null;
@@ -1737,6 +1747,34 @@ const J_LIST = {
       }
     }
     if (bad.length) throw new Error('objectives not shown exactly once: ' + bad.join(' | '));
+  },
+  // v0.59 (Sam's option 2): the reward box is one line, a mode's bonus is a red line under the name, tags stack beside the shots or
+  // take their own line under them; nothing on a half tile overlaps at 360, 390 and 412px; five shots fit a half tile
+  'tile-tags': async (J) => {
+    const pg = await J.player();
+    const OV = () => { const ov = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5; const bad = [];
+      document.querySelectorAll('#objs .tile.ftl').forEach((t) => { const tags = [...t.querySelectorAll('.ft>.k>*')].map((e) => e.getBoundingClientRect()), cubes = [...t.querySelectorAll('.ft>.os .sl')].map((e) => e.getBoundingClientRect()), pts = t.querySelector(':scope>.pts').getBoundingClientRect(), tr = t.getBoundingClientRect(), nm = t.dataset.id;
+        if (t.querySelector('.pts em')) bad.push(nm + ': reward box still has the bonus in it');
+        tags.forEach((a, i) => { if (ov(a, pts)) bad.push(nm + ' tag/points'); cubes.forEach((c) => { if (ov(a, c)) bad.push(nm + ' tag/cube'); }); tags.forEach((c, j) => { if (j > i && ov(a, c)) bad.push(nm + ' tag/tag'); }); if (a.right > tr.right) bad.push(nm + ' tag outside'); });
+        cubes.forEach((c) => { if (ov(c, pts)) bad.push(nm + ' cube/points'); if (c.right > tr.right - 2) bad.push(nm + ' cube outside'); }); }); return bad; };
+    const bad = [];
+    for (const k of ['fog', 'garrison']) for (const w of [360, 390, 412]) {
+      await pg.setViewportSize({ width: w, height: 844 });
+      await pg.evaluate((k) => window.__ln.tourTest(k), k);
+      await pg.waitForFunction(() => window.__ln.S.phase === 'play' && document.querySelector('#objs .tile'), null, { timeout: 10000 });
+      await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cur = S.players.findIndex((p) => !p.bot); S.takes = 0; S.flips = 1; S.skillLive = true; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; });
+      await pg.waitForTimeout(500);
+      const r = await pg.evaluate(OV); if (r.length) bad.push(`${k} ${w}px: ${r.join(', ')}`);
+      if (k === 'fog') { const sub = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.ftl[data-id=m1]'); return t && t.querySelector('.bsub') ? { txt: t.querySelector('.bsub').textContent, pts: t.querySelector('.pts').textContent } : null; }); if (!sub || !/^\+\S+ bonus$/.test(sub.txt) || /bonus/.test(sub.pts)) bad.push('Lost in the Fog: no red bonus line under the name: ' + JSON.stringify(sub)); }
+      if (w === 390) await J.shot(pg, `Tile tags: ${k}`);
+    }
+    // five shots (the most an objective may have) fit a half tile at 360px
+    await pg.setViewportSize({ width: 360, height: 844 });
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cm.obj.find((o) => o.id === 'm1').r = ['LO', 'LR', 'RR', 'RO', 'SC']; L.render(); });
+    await pg.waitForTimeout(400);
+    const r5 = await pg.evaluate(OV); if (r5.length) bad.push('five shots at 360px: ' + r5.join(', '));
+    await J.shot(pg, 'Tile tags: five shots in a half tile at 360px');
+    if (bad.length) throw new Error('objective tiles overlap: ' + bad.join(' | '));
   },
   // v0.58 Rocket Speedway: one Green row through the super, it stays during the multiball with x n, both lit = tap the step,
   // it resets after the ball; Restart has its own row and jackpot; the bank chooser; the tilt guard
@@ -1793,9 +1831,15 @@ const J_LIST = {
     // the wizard is a multiball: once started it's a full-width row at the top with its jackpot and super
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.ever = Object.assign(p.ever || {}, { mb2: 1, b3: 1 }); p.done.ps = 1; p.done.rc = 1; p.hand = ['LO', 'LR', 'RR', 'RO', 'TY']; L.render(); });
     await pg.waitForTimeout(200);
-    const wt = await pg.evaluate(() => { const t = document.querySelector('#objs [data-id=wz]'); return t ? { inc: t.dataset.inc, txt: t.textContent } : null; });
-    if (!wt || wt.inc !== 'wj,ws' || !/Wizard multiball/i.test(wt.txt)) throw new Error('the ready wizard tile should say Wizard multiball and stand for its jackpots: ' + JSON.stringify(wt));
-    await pg.evaluate(() => { window.__ln.act('obj', 'wz'); }); await pg.waitForTimeout(1900);
+    // v0.59 (Sam's option B): before it runs, the wizard is a two-line row: n/N with a chip per mode, then the start, Jackpot and
+    // Super cards side by side (no swiping); the start lights when every mode is done, the jackpots stay locked
+    const wt = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.wzrow.wzwait'); if (!t) return null; const m = document.getElementById('machine'); m.scrollTop += t.getBoundingClientRect().top - m.getBoundingClientRect().top - 150; const c = t.querySelector('.wzc'), tr = t.getBoundingClientRect();
+      return { ready: t.classList.contains('ready'), id: t.dataset.id, req: t.querySelector('.wzreq .rh').textContent, chips: [...t.querySelectorAll('.wzreq .rl span')].map((s) => s.className + ':' + s.textContent), steps: [...t.querySelectorAll('.chm')].map((m) => m.dataset.sid + ':' + m.className.replace('chm ', '') + ':' + m.querySelector('.chn').textContent), fit: c.scrollWidth <= c.clientWidth + 1 && [...t.querySelectorAll('.chm')].every((m) => m.getBoundingClientRect().right <= tr.right) }; });
+    if (!wt || !wt.ready || wt.id !== 'wz' || wt.req !== '4/4' || wt.chips.length !== 4 || wt.chips.some((x) => !/^ok:\u2713/.test(x)) || JSON.stringify(wt.steps) !== JSON.stringify(['wz:cur rdy:Checkered Flag', 'wj:next lk:Jackpot', 'ws:next lk:Super']) || !wt.fit) throw new Error('the ready wizard should be the two-line row: 4/4, every mode ticked, the start lit, Jackpot and Super locked, all in the width: ' + JSON.stringify(wt));
+    await pg.waitForTimeout(300); { const f = await pg.evaluate(AUDIT); const wb = f.filter((x) => /wz|chm|wzreq|rl/.test(x.sel)); if (wb.length) throw new Error('the wizard row has text under WCAG AA: ' + JSON.stringify(wb)); }
+    await J.shot(pg, 'Speedway: wizard ready (two-line row)');
+    await tap(pg, '#objs .tile.wzrow.wzwait.ready'); await pg.waitForTimeout(1900);
+    if (!(await pg.evaluate(() => { const S = window.__ln.S; return !!(S.mbOn && S.mbOn.wz); }))) throw new Error('tapping the lit wizard row did not start the wizard multiball');
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LO', 'RO']; L.ui.modal = null; L.showModal(); L.render(); }); await pg.waitForTimeout(150);
     await tap(pg, '#objs .tile.chain.wzrow.ready'); await pg.waitForTimeout(1800);
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; p.hand = ['LO', 'RO', 'TY']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; const c = document.querySelector('#objs .wzrow .chs'), m = c.querySelector('.chm[data-sid=wj]'); c.scrollLeft = m.offsetLeft - c.offsetLeft - 22; }); await pg.waitForTimeout(300);
@@ -1844,7 +1888,7 @@ await run('contrast-em', 'desktop', J_LIST['contrast-em']);
 await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
 // v0.58: step rows on every machine (one size, the report's board screenshots) and the Rocket Speedway walkthrough
-for (const name of ['rows-all', 'rows-speedway']) await run(name, 'iphone', J_LIST[name]);
+for (const name of ['rows-all', 'rows-speedway', 'tile-tags']) await run(name, 'iphone', J_LIST[name]);
 for (const name of ['idle-visible', 'reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
 await browser.close();
 fs.writeFileSync(OUT + '/journeys.json', JSON.stringify(results, null, 1));

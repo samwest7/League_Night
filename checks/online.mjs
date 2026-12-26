@@ -8,6 +8,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ln-online-'));
 let src = fs.readFileSync(path.join(root, 'server/room.js'), 'utf8')
   .replace("import { DurableObject } from 'cloudflare:workers';", 'class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }\nglobalThis.WebSocketRequestResponsePair ||= class { constructor(a, b) { this.a = a; this.b = b; } };')
   .replace("'../src/engine/game.ts'", JSON.stringify(pathToFileURL(path.join(root, 'src/engine/game.ts')).href))
+  .replace("'../src/engine/challenges.ts'", JSON.stringify(pathToFileURL(path.join(root, 'src/engine/challenges.ts')).href))
   .replace("'./names.js'", JSON.stringify(pathToFileURL(path.join(root, 'server/names.js')).href));
 const room = path.join(dir, 'room.mjs'); fs.writeFileSync(room, src);
 let bad = 0;

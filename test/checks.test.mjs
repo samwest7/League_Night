@@ -4,8 +4,15 @@ import assert from 'node:assert/strict';
 import * as G from '../src/engine/game.ts';
 import { TOUR_MACHINES } from '../src/engine/tour.ts';
 import { replayDaily, replayRun } from '../server/replay.js';
+import { DAILY_DEFS, WEEK_DEFS, ONLINE_DEFS } from '../src/engine/challenges.ts';
+import { ED2 } from '../src/engine/originals2.ts';
 
 const DEFS = G.M.concat(TOUR_MACHINES);
+
+// machine design guide rule "max 5 shots per objective": five fit a half tile beside its tags at 360px; six would not
+test('no objective has more than 5 shots (design guide: max 5 shots per objective)', () => {
+  for (const m of G.M.concat(TOUR_MACHINES, ED2)) for (const o of m.obj) assert.ok(o.r.length <= 5, `${m.name}: ${o.n} has ${o.r.length} shots; the machine design guide rule is max 5 shots per objective`);
+});
 
 test('every tour machine has a 52-card deck that holds every shot its objectives need', () => {
   for (const m of TOUR_MACHINES) {
@@ -35,18 +42,40 @@ function randomRun(cfg, seed) {
 test('daily challenges replay to the same score on the server', () => {
   for (let g = 0; g < 40; g++) {
     const day = '2026-12-' + String(1 + (g % 28)).padStart(2, '0');
-    const cfg = { seed: G.seedOf('d' + day), mi: (G.seedOf('m' + day) >>> 0) % G.M.length, daily: { day, official: true } };
+    const cfg = { seed: G.seedOf('d' + day), mi: (G.seedOf('m' + day) >>> 0) % DAILY_DEFS.length, mdefs: DAILY_DEFS, daily: { day, official: true } };
     const run = randomRun(cfg, g * 7919 + 1);
     assert.notEqual(run.score, null);
-    assert.equal(replayDaily(day, run.log), run.score);
+    assert.equal(replayDaily(day, run.log, 2), run.score);
+  }
+});
+
+// v0.59: online, the daily and the weekly play the reworked originals; a phone that played the classics (older version, or a
+// classic daily saved before the update) sends no edition and is replayed on the classics
+test('the daily, weekly and online tables use the reworked originals in the classics\' order', () => {
+  assert.deepEqual(DAILY_DEFS.map((d) => d.name), G.M.map((m) => m.name));
+  assert.deepEqual(ONLINE_DEFS.map((d) => d.key), ED2.map((d) => d.key));
+  assert.deepEqual(WEEK_DEFS.slice(0, 4).map((d) => d.board), ['Haunted Lighthouse II', 'Kraken Cruise II', 'Disco Inferno II', 'Space Cowboy II']);
+  assert.equal(WEEK_DEFS.length, G.M.length + TOUR_MACHINES.length);
+  for (let g = 0; g < 4; g++) { // each plays as its II edition and posts to its II board
+    G.createGame([{ name: 'You', bot: false }], { seed: 5 + g, machines: [g], nm: 1, mdefs: DAILY_DEFS });
+    assert.equal(G.S.cm.ed, 2); assert.equal(G.S.cm.board, ED2[g].board);
+  }
+});
+
+test('a classic daily (no edition from the phone) still replays on the classics', () => {
+  for (let g = 0; g < 12; g++) {
+    const day = '2026-11-' + String(1 + (g % 28)).padStart(2, '0');
+    const cfg = { seed: G.seedOf('d' + day), mi: (G.seedOf('m' + day) >>> 0) % G.M.length, daily: { day, official: true } };
+    const run = randomRun(cfg, g * 6151 + 11);
+    assert.equal(replayDaily(day, run.log, 1), run.score);
   }
 });
 
 test('one-ball weekly challenges replay to the same score on every machine', () => {
-  for (let g = 0; g < DEFS.length * 2; g++) {
-    const cfg = { seed: G.seedOf('w' + g), mdefs: DEFS, mi: g % DEFS.length, balls: 1, daily: { day: 'w', kind: 'week', official: true } };
+  for (const L of [WEEK_DEFS, DEFS]) for (let g = 0; g < L.length * 2; g++) {
+    const cfg = { seed: G.seedOf('w' + g), mdefs: L, mi: g % L.length, balls: 1, daily: { day: 'w', kind: 'week', official: true } };
     const run = randomRun(cfg, g * 104729 + 7);
-    assert.equal(replayRun(cfg, run.log), run.score, DEFS[cfg.mi].name);
+    assert.equal(replayRun(cfg, run.log), run.score, L[cfg.mi].board || L[cfg.mi].name);
   }
 });
 

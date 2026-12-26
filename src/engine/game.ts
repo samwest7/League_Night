@@ -553,5 +553,5 @@ export function encS(v){if(Array.isArray(v)){if(v.length&&v.every(x=>typeof x===
  if(v&&typeof v==='object'){const o={};for(const k in v){if(v[k]!==undefined)o[k]=encS(v[k])}return o}return v}
 export function decS(v){if(typeof v==='string'&&v[0]==='~')return [...v.slice(1)].map(c=>CK[CC.indexOf(c)]);if(Array.isArray(v))return v.map(decS);
  if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=decS(v[k]);return o}return v}
-export const NOSEND={log:1,sel:1,tut:1,tips:1,tutSeen:1,tutP:1,skip:1,fx:1,ballRec:1,lastHuman:1,passTo:1,recapOk:1,botNote:1};
+export const NOSEND={mdefs:1,log:1,sel:1,tut:1,tips:1,tutSeen:1,tutP:1,skip:1,fx:1,ballRec:1,lastHuman:1,passTo:1,recapOk:1,botNote:1};
 export function packS(st=S){const o:any={};for(const k in st)if(!NOSEND[k])o[k]=st[k];o.log=[];return encS(o)}

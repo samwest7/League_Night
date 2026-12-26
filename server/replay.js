@@ -1,10 +1,13 @@
 // Rebuild a challenge game from its taps on the server: the same seed and the same taps always give the same game,
 // so only the replayed score counts. Kept apart from the API so the checks can test it directly.
 import * as G from '../src/engine/game.ts';
-const { seedOf, M } = G;
+import { dailyDefs } from '../src/engine/challenges.ts';
+const { seedOf } = G;
 // Rebuild a phone daily from its taps. The same seed and the same taps always give the same game.
-export function replayDaily(day, log) {
-  return replayRun({ seed: seedOf('d' + day), mi: (seedOf('m' + day) >>> 0) % M.length, daily: { day, official: true } }, log);
+// v0.59: ed is the edition the phone played (2 = the reworked originals; anything else = the classics, older phones)
+export function replayDaily(day, log, ed = 2) {
+  const defs = dailyDefs(ed);
+  return replayRun({ seed: seedOf('d' + day), mi: (seedOf('m' + day) >>> 0) % defs.length, mdefs: defs, daily: { day, official: true } }, log);
 }
 // v0.58 refuses a Return Lane / Lazarus after a tilt or once the ball is over (the card stays in the hand). A phone still on
 // v0.57 could play one there, so a refused tap in a log came from an older phone: replay it the old way (the card is used up)

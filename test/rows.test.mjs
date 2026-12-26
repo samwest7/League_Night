@@ -158,7 +158,7 @@ test('a daily from a v0.57 phone that used a Return Lane after a tilt still repl
     }
     if (!old || G.S.phase !== 'over') continue;
     found++;
-    assert.equal(replayDaily(day, JSON.parse(JSON.stringify(log))), G.S.players[0].ms);
+    assert.equal(replayDaily(day, JSON.parse(JSON.stringify(log)), 1), G.S.players[0].ms); // a v0.57 phone played the classics (no edition sent)
   }
   assert.ok(found > 0, 'no test game used a Return Lane after a tilt');
 });
