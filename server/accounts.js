@@ -694,7 +694,7 @@ export class Accounts extends DurableObject {
   }
 
   // one machine's board: each signed-in player's best score ever, plus where you stand
-  async machineBoard(machine, uid, dev) {
+  async machineBoard(machine, uid, dev, since = null) {
     const q = (sql, ...a) => this.sql.exec(sql, ...a).toArray();
     const rows = q(`SELECT r.uid, u.name, u.initials, MAX(r.score) score, r.ts ts FROM results r JOIN users u ON u.id = r.uid
                     WHERE r.machine = ? AND r.uid IS NOT NULL AND u.banned = 0 GROUP BY r.uid ORDER BY score DESC LIMIT 200`, machine);
@@ -707,7 +707,19 @@ export class Accounts extends DurableObject {
       const agg = q(`SELECT COUNT(*) n, MAX(score) best, AVG(score) avg FROM results WHERE machine = ? AND uid = ?`, machine, uid)[0] || {};
       mine = { n: agg.n || 0, best: agg.best || 0, avg: agg.avg || 0, last: h.map((r) => ({ s: r.score, t: r.ts, pl: r.place, n: r.players, m: r.mode })) };
     }
-    return { machine, top, rank, of: rows.length, mine };
+    const out = { machine, top, rank, of: rows.length, mine };
+    // v0.60 flyer high scores (full=1): this week's best per player, and you plus your friends (all time)
+    if (since != null) {
+      const wk = q(`SELECT r.uid, u.name, u.initials, MAX(r.score) score FROM results r JOIN users u ON u.id = r.uid
+                    WHERE r.machine = ? AND r.ts >= ? AND r.uid IS NOT NULL AND u.banned = 0 GROUP BY r.uid ORDER BY score DESC LIMIT 10`, machine, since);
+      out.week = wk.map((r) => ({ name: r.name, ini: r.initials || '', score: r.score, me: uid != null && r.uid === uid }));
+      if (uid != null) {
+        const fr = q(`SELECT r.uid, u.name, u.initials, MAX(r.score) score FROM results r JOIN users u ON u.id = r.uid
+                      WHERE r.machine = ? AND u.banned = 0 AND (r.uid = ? OR r.uid IN (SELECT b FROM friends WHERE a = ?)) GROUP BY r.uid ORDER BY score DESC LIMIT 10`, machine, uid, uid);
+        out.friends = fr.map((r) => ({ name: r.name, ini: r.initials || '', score: r.score, me: r.uid === uid }));
+      } else out.friends = null;
+    }
+    return out;
   }
 
   async leaderboard(since) {

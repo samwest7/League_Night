@@ -14,7 +14,7 @@ const SIZE = arg('--size', ''); // e.g. --size iphone: run each chosen journey o
 const RAN = new Set();
 const OUT = 'checks-report', SHOTS = OUT + '/shots';
 fs.mkdirSync(SHOTS, { recursive: true });
-const SIZES = { iphone: { width: 390, height: 844 }, small: { width: 375, height: 667 }, large: { width: 430, height: 932 }, desktop: { width: 1280, height: 800 }, wide: { width: 1920, height: 1080 } };
+const SIZES = { iphone: { width: 390, height: 844 }, small: { width: 375, height: 667 }, tiny: { width: 360, height: 640 }, large: { width: 430, height: 932 }, desktop: { width: 1280, height: 800 }, wide: { width: 1920, height: 1080 } };
 // Requests the checks can't reach in a sandbox (fonts, CDNs) are not the game's fault.
 const IGNORE = /net::ERR|Failed to load resource|ERR_CONNECTION|ERR_NAME|jsdelivr|googleapis|gstatic|favicon/i;
 
@@ -66,6 +66,7 @@ const AUDIT = () => {
   const out = [];
   for (const el of document.querySelectorAll('body *')) {
     if (['SCRIPT', 'STYLE', 'SVG', 'svg', 'path'].includes(el.tagName)) continue;
+    if (el.closest('svg[aria-hidden=true]')) continue; // artwork (the cabinet drawings' backglass words): hidden from readers, and drawn with fill, not color
     const txt = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
     if (!txt) continue;
     const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight) continue;
@@ -344,7 +345,7 @@ const J_LIST = {
     const pg = await J.player({ signIn: 70 + ++userN });
     await post(pg, 233);
     await pg.evaluate(() => { localStorage.setItem('ln_hist', JSON.stringify({ 'Space Cowboy': [{ s: 233, pl: 1, n: 2, m: 'solo', t: Date.now() }] })); });
-    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach]'); await must(pg, '[data-h=mboard]', 'the high scores button on the machine panel');
+    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach]'); await tap(pg, '.fpop .fly.on [data-h=qflip]'); await must(pg, '.fpop [data-h=mboard]', 'the Full board button on the back of the machine card');
     await pg.evaluate(() => window.__ln.openBoard('Space Cowboy'));
     await pg.waitForFunction(() => document.querySelector('.hsg') || document.querySelector('.hsd .hsm:not(.blink)'), null, { timeout: 8000 }).catch(() => {});
     const t = await pg.evaluate(() => (document.querySelector('.hsd') || {}).textContent || '');
@@ -523,10 +524,13 @@ const J_LIST = {
     await J.shot(pg, 'Home (new menus)');
     await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'the Tonight card with Quick Play');
     await J.shot(pg, 'Tonight');
-    await tap(pg, '[data-cslot="0"]'); await must(pg, '[data-h=cpickput]', 'the machine picker');
-    await J.shot(pg, 'Picker');
-    const want = await pg.evaluate(() => document.querySelector('[data-h=cpickput]').dataset.k);
-    await tap(pg, '[data-h=cpickput]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight');
+    // v0.60: the machine card on Tonight opens the Quick play deck; tapping a card picks it
+    await tap(pg, '.c-quick .qmf[data-h=cqpick]'); await must(pg, '.q-scr .fdeck .fly', 'the Quick play deck');
+    await J.shot(pg, 'Quick play deck');
+    const want = await pg.evaluate(() => document.querySelector('.fdeck .fly[data-fi="1"]').dataset.fk);
+    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForFunction((k) => window.__ln.ui.tn.q === k, want, { timeout: 5000 }).catch(() => { throw new Error('tapping a card did not pick it'); });
+    await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight');
+    if (!(await pg.evaluate(() => !!document.querySelector('.c-quick .qmf:not(.rnd)')))) throw new Error('Tonight does not show the picked machine');
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
     await J.shot(pg, 'Coin in: press start');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
@@ -576,8 +580,8 @@ const J_LIST = {
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=kraken2]', 'the reworked Kraken Cruise');
     if (await pg.$('[data-cmach="o:Kraken Cruise"]')) throw new Error('the classic Kraken Cruise is listed twice');
-    await tap(pg, '[data-cmach=kraken2]'); await must(pg, '.linkb.mbc', 'the Classic board link');
-    await tap(pg, '.linkb.mbc'); await pg.waitForFunction(() => /CLASSIC/.test(document.querySelector('#mbox .bh')?.textContent || ''), null, { timeout: 6000 });
+    await tap(pg, '[data-cmach=kraken2]'); await must(pg, '.fpop .mbc', 'the Classic board link');
+    await tap(pg, '.fpop .mbc'); await pg.waitForFunction(() => /CLASSIC/.test(document.querySelector('#mbox .bh')?.textContent || ''), null, { timeout: 6000 });
     await J.shot(pg, 'Kraken Cruise: the classic board');
     await tap(pg, '#mbox [data-a=close]');
     await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-coinbar', 'Tonight with Kraken Cruise');
@@ -752,6 +756,13 @@ const J_LIST = {
     await scan('home'); await J.shot(pg, 'Home');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await scan('tonight'); await J.shot(pg, 'Tonight');
     for (const w of ['pass', 'online', 'quick']) { if (await tap(pg, `[data-cwho=${w}]`)) { await scan('setup ' + w); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight'); } }
+    // v0.60 Quick play: the deck, a machine card, its high scores on the back, a locked card
+    await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck', 'Quick play'); await scan('quick play: random'); await J.shot(pg, 'Quick play');
+    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForTimeout(900); await scan('quick play: machine');
+    await tap(pg, '.fdeck .fly.on [data-h=qflip]'); await pg.waitForTimeout(1500); await scan('quick play: high scores'); await J.shot(pg, 'Quick play: high scores');
+    await tap(pg, '.fdeck .fly.on .fback [data-h=qflip]'); await pg.waitForTimeout(600);
+    if (await tap(pg, '.fdeck .fly.lk .fbd')) { await pg.waitForTimeout(1000); await scan('quick play: locked'); }
+    await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight');
     await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(600); await scan('machines'); await J.shot(pg, 'Machines');
     if (await tap(pg, '[data-cmach]')) { await pg.waitForTimeout(600); await scan('machine detail'); await J.shot(pg, 'Machine detail'); }
     await home(); await tap(pg, '[data-h=cjoin]'); await pg.waitForTimeout(600); await scan('join'); await J.shot(pg, 'Join');
@@ -773,6 +784,7 @@ const J_LIST = {
       found = await pg.evaluate(() => !!document.querySelector('[data-h=mboard].mbc'));
       if (!found) { await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(500); }
     }
+    await tap(pg, '.fpop .fly.on [data-h=qflip]'); await pg.waitForTimeout(900); // v0.60: the high scores are on the back of the pop-up card
     const names = await pg.evaluate(() => [...document.querySelectorAll('[data-h=mboard]')].map((b) => b.dataset.k));
     // small scores, so a later guest's real score still makes these boards (bot-night's sign-in invitation)
     for (const nm of names) { await post(other, nm, 3); await post(pg, nm, 1); await post(pg, nm, 2); }
@@ -1205,20 +1217,28 @@ const J_LIST = {
     await post(o, 61); await post(pg, 47);
     await pg.evaluate(() => localStorage.setItem('ln_hist', JSON.stringify({ 'Space Cowboy II': [{ s: 47, pl: 1, n: 1, m: 'solo', t: Date.now() }] })));
     await pg.reload(); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(800);
-    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach=cowboy2]'); await must(pg, '.c-msel .wt5', 'the top 5 on the machine panel');
-    await pg.waitForFunction(() => document.querySelectorAll('.c-msel .wt5 .t5r:not(.ph)').length >= 2, null, { timeout: 8000 }).catch(() => { throw new Error('the machine panel does not show the top 5 rows'); });
-    const best = await pg.$eval('.c-msel .wt5me b', (e) => e.textContent);
-    if (!/\d/.test(best)) throw new Error('Your best is missing on the machine panel: ' + best);
-    await pg.evaluate(() => document.querySelector('.c-msel .wt5').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300);
-    await J.shot(pg, 'Machine panel: top 5 and your best');
-    await tap(pg, '.c-msel [data-h=mhist]'); await must(pg, '#mbox [data-a=mbtab][data-k=mine].on', 'History opens Your scores');
-    await pg.waitForTimeout(600); await J.shot(pg, 'History from the machine panel');
+    // v0.60: the tile shows the grand champion and your place; the pop-up card flips to the top 5 (all time, this week, friends)
+    await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=cowboy2]', 'Space Cowboy on the Machines screen');
+    await pg.waitForFunction(() => /\d(st|nd|rd|th)/.test(document.querySelector('[data-cmach=cowboy2] .mrk')?.textContent || '') && /GC/.test(document.querySelector('[data-cmach=cowboy2] .mgc:not(.none)')?.textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the tile does not show GC and your place in the top 5'); });
+    await tap(pg, '[data-cmach=cowboy2]'); await must(pg, '.fpop .fly.on[data-fk=cowboy2]', 'the machine pop-up');
+    await tap(pg, '.fpop .fly.on [data-h=qflip]'); await must(pg, '.fpop .fly.on.flipped .fback .fbt', 'the high scores on the back of the card');
+    const rows = (sel) => pg.waitForFunction((q) => document.querySelectorAll(q).length >= 2, sel, { timeout: 8000 }).then(() => true).catch(() => false);
+    if (!(await rows('.fpop .fly.on .fbl li:not(.ph):not(.fbn)'))) throw new Error('the back of the card does not show the top 5 rows');
+    const back = await pg.evaluate(() => ({ gc: document.querySelector('.fpop .fly.on .fbl li.gc')?.textContent || '', me: document.querySelector('.fpop .fly.on .fbl li.me')?.textContent || '', best: document.querySelector('.fpop .fly.on .fbm span')?.textContent || '' }));
+    if (!/YOU/.test(back.me) || !/\d/.test(back.best) || !/\d(st|nd|rd|th)/.test(back.best)) throw new Error('your row or Your best is wrong on the back: ' + JSON.stringify(back));
+    await J.shot(pg, 'Machine pop-up: high scores');
+    await tap(pg, '.fpop .fly.on [data-v=week]'); if (!(await rows('.fpop .fly.on .fbl li:not(.ph):not(.fbn)'))) throw new Error('This week has no rows');
+    await tap(pg, '.fpop .fly.on [data-v=friends]'); await pg.waitForFunction(() => /YOU/.test(document.querySelector('.fpop .fly.on .fbl')?.textContent || ''), null, { timeout: 5000 }).catch(() => { throw new Error('Friends does not include you'); });
+    await J.shot(pg, 'Machine pop-up: friends');
+    await tap(pg, '.fpop .fly.on .fbfull'); await must(pg, '#mbox .hsd, #mbox [data-a=mbtab]', 'Full board opens the high score board');
     await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(300);
-    // a guest: the board, and your best from this phone
+    await tap(pg, '.fpop .fly.on .fback [data-h=qflip]'); await pg.waitForFunction(() => !document.querySelector('.fpop .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('BACK does not flip the card back'); });
+    // a guest: the board, and a note instead of friends
     const g = await J.player();
-    await tap(g, '[data-h=cmachines]'); await tap(g, '[data-cmach=cowboy2]'); await must(g, '.c-msel .wt5 .wt5me', 'Your best for a guest');
-    await g.waitForTimeout(1200); await g.evaluate(() => document.querySelector('.c-msel .wt5').scrollIntoView({ block: 'center' })); await g.waitForTimeout(300);
-    await J.shot(g, 'Machine panel for a guest');
+    await tap(g, '[data-h=cmachines]'); await tap(g, '[data-cmach=cowboy2]'); await tap(g, '.fpop .fly.on [data-h=qflip]'); await must(g, '.fpop .fly.on .fbm', 'Your best for a guest');
+    await g.waitForFunction(() => document.querySelectorAll('.fpop .fly.on .fbl li:not(.ph):not(.fbn)').length >= 2, null, { timeout: 8000 }).catch(() => { throw new Error('a guest does not see the top 5'); });
+    await tap(g, '.fpop .fly.on [data-v=friends]'); await must(g, '.fpop .fly.on .fbl .fbn', 'the sign-in note on Friends');
+    await J.shot(g, 'Machine pop-up for a guest');
   },
   // ---- Open Doors (v0.55): before, during and after a Thursday night, with the test server's clock set by an ln_now
   // cookie (only read when CHECKS=1). Two players post tries, the board updates, the try limit holds, the board locks
@@ -1883,6 +1903,90 @@ const J_LIST = {
     if (arrows || kept.hand.length !== 3 || kept.sel) throw new Error('after a tilt the hand should be locked (no arrows, no use, no select): ' + JSON.stringify({ arrows, kept }));
     await J.shot(pg, 'Tilt: hand taps do nothing, Return Lane kept');
   },
+  // ---- v0.60 Quick play (Sam's design 2): the flyer deck, the dock's bots and coin, Random that stays random, era chips,
+  // locked tour machines that can't start, the high scores on the back of a card, all on one screen with no scrolling
+  'quick-deck': async (J) => {
+    const pg = await J.player({ beta: true });
+    await tap(pg, '.c-play'); await must(pg, '.c-quick .qmf.rnd', 'the Random machine card on Tonight');
+    await tap(pg, '.c-quick .qmf'); await must(pg, '.q-scr .fdeck .fly.rnd.on', 'the Quick play deck with Random in the middle');
+    // one screen: no page scroll, the dock and its coin button inside the window
+    const fit = await pg.evaluate(() => { const h = document.getElementById('home'), d = document.querySelector('.q-dock').getBoundingClientRect(), c = document.querySelector('.q-dock .c-coinbtn').getBoundingClientRect(), f = document.querySelector('.fdeck .fly.on').getBoundingClientRect(); return { over: h.scrollHeight - h.clientHeight, dock: d.bottom <= innerHeight + 1, coin: c.bottom <= innerHeight && c.top >= 0, card: f.top >= 0 && f.bottom <= d.top + 1 }; });
+    if (fit.over > 1 || !fit.dock || !fit.coin || !fit.card) throw new Error('Quick play does not fit the screen: ' + JSON.stringify(fit));
+    if (await pg.$('.q-scr [data-h=crandom], .q-scr [data-h=cleave], .q-scr .c-qbots, .q-scr .barwall')) throw new Error('the old Random buttons, bots panel or bar wall are still on Quick play');
+    await J.shot(pg, 'Quick play: Random');
+    // pick a machine by tapping its card; the dock names it; coin in, start: the night is that machine vs 1 bot
+    const k = await pg.evaluate(() => document.querySelector('.fdeck .fly[data-fi="1"]').dataset.fk);
+    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd');
+    await pg.waitForFunction((k) => window.__ln.ui.tn.q === k && document.querySelector('.fdeck .fly.on')?.dataset.fk === k, k, { timeout: 5000 }).catch(() => { throw new Error('tapping a card did not pick it'); });
+    const nm = await pg.evaluate(() => document.querySelector('.fdeck .fly.on .fh').textContent);
+    if (!(await pg.evaluate((nm) => document.querySelector('.q-dock .c-coinbtn small').textContent.startsWith(nm + ' \u00b7 you vs 1 bot'), nm))) throw new Error('the coin button does not name ' + nm);
+    await J.shot(pg, 'Quick play: ' + nm);
+    // era chips filter the deck (Random stays first)
+    await tap(pg, '[data-qera=em]'); await must(pg, '[data-qera=em][aria-pressed=true]', 'the EM chip');
+    const eras = await pg.evaluate(() => [...document.querySelectorAll('.fdeck .fly:not(.rnd)')].map((f) => window.__ln.tnEntry(f.dataset.fk).era));
+    if (!eras.length || eras.some((e) => e !== 'em') || !(await pg.$('.fdeck .fly.rnd[data-fi="0"]'))) throw new Error('the EM chip did not filter the deck: ' + JSON.stringify(eras));
+    await J.shot(pg, 'Quick play: EM only');
+    // a locked tour machine: a silhouette, and the coin button can't start it
+    await tap(pg, '.fdeck .fly.lk .fbd'); await pg.waitForFunction(() => document.querySelector('.fdeck .fly.on.lk'), null, { timeout: 5000 }).catch(() => { throw new Error('the locked card did not come to the middle'); });
+    await pg.waitForTimeout(300);
+    const lk = await pg.evaluate(() => ({ dis: document.querySelector('.q-dock .c-coinbtn').disabled, q: window.__ln.ui.tn.q, txt: document.querySelector('.fdeck .fly.on .fp').textContent, flip: !!document.querySelector('.fdeck .fly.on [data-h=qflip]') }));
+    if (!lk.dis || lk.flip || !/on the City Tour/.test(lk.txt)) throw new Error('a locked card can be started or is missing its note: ' + JSON.stringify(lk));
+    await tap(pg, '.q-dock .c-coinbtn'); await pg.waitForTimeout(400);
+    if (await pg.evaluate(() => window.__ln.S.phase !== 'setup' || window.__ln.ui.tn.coin)) throw new Error('tapping the coin button on a locked card did something');
+    await J.shot(pg, 'Quick play: locked tour machine');
+    // back to All, centre the picked machine, flip it to its high scores and back
+    await tap(pg, '[data-qera=all]'); await pg.waitForTimeout(300);
+    await tap(pg, `.fdeck .fly[data-fk="${k}"] .fbd`); await pg.waitForFunction((k) => document.querySelector('.fdeck .fly.on')?.dataset.fk === k, k, { timeout: 5000 });
+    await tap(pg, '.fdeck .fly.on [data-h=qflip]'); await must(pg, '.fdeck .fly.on.flipped .fback .fbt [aria-selected=true]', 'the high scores on the back');
+    await pg.waitForTimeout(700); await J.shot(pg, 'Quick play: high scores');
+    await tap(pg, '.fdeck .fly.on .fback [data-h=qflip]'); await pg.waitForFunction(() => !document.querySelector('.fdeck .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('BACK did not flip the card back'); });
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.q-dock .c-coinbtn.start', 'PRESS START in the dock');
+    await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('PRESS START in the dock did not start the night'); });
+    const got = await pg.evaluate(() => ({ k: window.__ln.S.cm.key, n: window.__ln.S.cm.name, p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length }));
+    if ((got.k !== k && got.n !== nm) || got.p !== 2 || got.m !== 1) throw new Error('the night did not start on the picked machine vs 1 bot: ' + JSON.stringify(got) + ' wanted ' + k);
+  },
+  'quick-random': async (J) => {
+    // Random stays random: pick it, three bots from the dock's seats, start; the slot is still random afterwards
+    const pg = await J.player();
+    await tap(pg, '.c-play'); await must(pg, '.c-quick', 'Tonight');
+    await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck', 'Quick play');
+    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForFunction(() => window.__ln.ui.tn.q, null, { timeout: 5000 });
+    await tap(pg, '.fdeck .fly.rnd .fbd'); await pg.waitForFunction(() => window.__ln.ui.tn.q === null && document.querySelector('.fdeck .fly.rnd.on'), null, { timeout: 5000 }).catch(() => { throw new Error('Random did not become the pick'); });
+    await tap(pg, '.q-seats [data-cbots="3"]'); await pg.waitForTimeout(150);
+    const d = await pg.evaluate(() => ({ b: window.__ln.ui.tn.bots, on: document.querySelectorAll('.q-seats button.on').length, sub: document.querySelector('.q-dock .c-coinbtn small').textContent }));
+    if (d.b !== 3 || d.on !== 3 || d.sub !== 'Random machine \u00b7 you vs 3 bots') throw new Error('the bot seats did not set 3 bots: ' + JSON.stringify(d));
+    await tap(pg, '.q-seats [data-cbots="2"]'); await pg.waitForTimeout(150);
+    if ((await pg.evaluate(() => window.__ln.ui.tn.bots)) !== 2) throw new Error('tapping the last bot did not remove it');
+    await tap(pg, '.q-seats [data-cbots="3"]'); await pg.waitForTimeout(150);
+    await J.shot(pg, 'Quick play: Random vs 3 bots');
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.q-dock .c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('the random night did not start'); });
+    const got = await pg.evaluate(() => ({ p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length, q: window.__ln.ui.tn.q, saved: JSON.parse(localStorage.getItem('ln_tonight') || '{}').q ?? null }));
+    if (got.p !== 4 || got.m !== 1 || got.q !== null) throw new Error('Random vs 3 bots did not start or did not stay random: ' + JSON.stringify(got));
+  },
+  'machines-popup': async (J) => {
+    // Machines: a tile opens the flyer pop-up; swipe to the next machine; Play this machine goes to Tonight with it
+    const pg = await J.player({ beta: true });
+    await tap(pg, '[data-h=cmachines]'); await must(pg, '.c-grid .c-mc .mw svg', 'the machine tiles with art');
+    await J.shot(pg, 'Machines: tiles');
+    const first = await pg.evaluate(() => document.querySelectorAll('.c-grid [data-cmach]')[3].dataset.cmach);
+    await tap(pg, `[data-cmach="${first}"]`); await must(pg, `.fpop .fly.on[data-fk="${first}"]`, 'the pop-up on the tapped machine');
+    if (!(await pg.$('.fpop .fx[aria-label=Close]'))) throw new Error('the pop-up has no close button');
+    await J.shot(pg, 'Machines: pop-up');
+    // swipe: scroll the deck to the next card
+    await pg.evaluate(() => { const d = document.querySelector('.fpop .fdeck'), c = d.querySelector('.fly.on').nextElementSibling; d.scrollLeft = c.offsetLeft - (d.clientWidth - c.offsetWidth) / 2; });
+    await pg.waitForFunction((f) => window.__ln.ui.cMach && window.__ln.ui.cMach !== f, first, { timeout: 5000 }).catch(() => { throw new Error('swiping did not move to the next machine'); });
+    const next = await pg.evaluate(() => window.__ln.ui.cMach);
+    const act = await pg.evaluate(() => document.querySelector('#fact [data-h=cplaym]')?.dataset.k || (document.querySelector('#fact .c-lockmsg') ? 'locked' : ''));
+    if (act !== next && act !== 'locked') throw new Error('the play button is not for the machine in the middle: ' + act + ' vs ' + next);
+    await J.shot(pg, 'Machines: swiped to the next machine');
+    await tap(pg, '.fpop [data-h=cmclose]'); await pg.waitForFunction(() => !document.querySelector('.fpop'), null, { timeout: 3000 }).catch(() => { throw new Error('the close button did not close the pop-up'); });
+    await tap(pg, '[data-cmach=lighthouse2]'); await must(pg, '.fpop .fly.on[data-fk=lighthouse2]', 'Haunted Lighthouse pop-up');
+    await tap(pg, '#fact [data-h=cplaym]'); await must(pg, '.c-quick .qmf:not(.rnd)', 'Tonight with the machine card');
+    const q = await pg.evaluate(() => ({ q: window.__ln.ui.tn.q, t: document.querySelector('.c-quick .qmf .qmt').textContent, sub: document.querySelector('.c-quick .c-credits em').textContent }));
+    if (q.q !== 'lighthouse2' || q.t !== 'Haunted Lighthouse' || !q.sub.startsWith('Haunted Lighthouse')) throw new Error('Play this machine did not set Tonight: ' + JSON.stringify(q));
+    await J.shot(pg, 'Tonight with the picked machine');
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -1896,7 +2000,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
@@ -1905,6 +2009,8 @@ await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
 // v0.58: step rows on every machine (one size, the report's board screenshots) and the Rocket Speedway walkthrough
 for (const name of ['rows-all', 'rows-speedway', 'tile-tags']) await run(name, 'iphone', J_LIST[name]);
+// v0.60 Quick play must fit the smallest phone we support without scrolling
+await run('quick-deck', 'tiny', J_LIST['quick-deck']);
 for (const name of ['idle-visible', 'reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
 await browser.close();
 fs.writeFileSync(OUT + '/journeys.json', JSON.stringify(results, null, 1));
