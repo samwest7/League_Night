@@ -113,6 +113,7 @@ body.lk-em #home .c-scr.q-scr,#home .c-scr.q-scr{height:100%;min-height:0;box-si
 .gce-em{gap:1px;padding:0;background:none}
 .gce-em i{font-family:'Alfa Slab One',serif;font-style:normal;color:#1d2340;background:#f3e6c4;border-radius:2px;min-width:.82em;text-align:center;line-height:1.35;box-shadow:inset 0 3px 3px -2px rgba(35,18,5,.55),inset 0 -3px 3px -2px rgba(35,18,5,.55)}
 .gce-em .sgd,.gce-em .sgu{color:inherit}
+.gce-em .rc{flex:none;width:.34em;font:800 1em/1 Jost,sans-serif;color:#c9a75a;text-align:center;transform:translateY(.18em)}
 /* v0.61: short scores on 7-segment digits: the dot and the unit letter in the UI font (DSEG7 can't draw letters; its dot is a hairline) */
 .sgd,.sgu{font-family:Jost,sans-serif;font-weight:800;font-style:normal;font-size:1.08em;line-height:1;color:inherit;text-shadow:inherit;letter-spacing:0}
 .sgd{margin:0 .5px}.sgu{margin-left:2px}

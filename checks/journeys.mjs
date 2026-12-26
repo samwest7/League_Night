@@ -2062,6 +2062,29 @@ const J_LIST = {
     }
     if (bad.length) throw new Error('the bonus pill hits the warning lamps: ' + bad.join(' | '));
   },
+  // v0.61 (Sam's option A): EM reels get cream commas every 3 places (none before missing leading drums); scores still fit their boxes
+  'em-commas': async (J) => {
+    const pg = await J.player({ beta: true });
+    await pg.evaluate(() => window.__ln.tourTest('ferry'));
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && document.querySelector('#players .emreel'), null, { timeout: 10000 });
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cur = S.players.findIndex((p) => !p.bot); S.takes = 0; L.ui.modal = null; L.showModal(); S.players.forEach((p, i) => { p.ms = [9876.54, 0.5, 2345.01, 45.6][i % 4]; }); L.render(); });
+    await pg.waitForTimeout(2600); await pg.evaluate(() => window.__ln.render()); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => window.__ln.S.players.map((p, i) => { const c = document.querySelector(`#players .bsc[data-pl="${i}"]`), bs = c.querySelector('.bs'), er = c.querySelector('.emreel'); const cr = c.getBoundingClientRect(), br = bs.getBoundingClientRect(), rr = er.getBoundingClientRect();
+      return { lbl: er.getAttribute('aria-label'), cm: er.querySelectorAll('.emr-c:not(.emr-blank)').length, over: Math.max(br.right - cr.right, rr.right - cr.right, cr.left - br.left, cr.left - rr.left) }; }));
+    // the low digits wiggle (the game's 'dust' 10s), so the check goes by digit count: 7 digits = 2 commas, 5 = 1, 3 = none
+    const bad = [], nd = r.map((x) => (x.lbl.match(/\d/g) || []).length).sort().join(',');
+    if (nd !== '3,5,7,7') bad.push('scores are not 3, 5, 7 and 7 digits: ' + r.map((x) => x.lbl).join(' / '));
+    for (const x of r) { const d = (x.lbl.match(/\d/g) || []).length; if (x.cm !== Math.floor((d - 1) / 3)) bad.push(`${x.lbl}: ${x.cm} commas`); if (x.over > 0.5) bad.push(`${x.lbl} runs ${x.over.toFixed(1)}px past its box`); }
+    // the slim bar's static reels carry the same commas
+    await pg.evaluate(() => { const m = document.getElementById('machine'); document.getElementById('objs').style.paddingBottom = '600px'; window.__ln.ui.slimHold = 0; m.scrollTop = 300; m.dispatchEvent(new Event('scroll')); });
+    await pg.waitForTimeout(700);
+    const slim = await pg.evaluate(() => [...document.querySelectorAll('#players .bslim .sp')].map((e) => e.querySelectorAll('.reel .rc').length).sort().join(','));
+    if (slim !== '0,1,2,2') bad.push('slim bar commas ' + slim);
+    await J.shot(pg, 'EM reels with commas (slim bar)');
+    await pg.evaluate(() => { const m = document.getElementById('machine'); m.scrollTop = 0; m.dispatchEvent(new Event('scroll')); }); await pg.waitForTimeout(700);
+    await J.shot(pg, 'EM reels with commas');
+    if (bad.length) throw new Error('EM reel commas: ' + bad.join(' | '));
+  },
   'machines-popup': async (J) => {
     // Machines: a tile opens the flyer pop-up; swipe to the next machine; Play this machine goes to Tonight with it
     const pg = await J.player({ beta: true });
@@ -2098,7 +2121,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

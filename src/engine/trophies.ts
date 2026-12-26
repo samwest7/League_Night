@@ -22,6 +22,7 @@ export const TROPHIES: any[] = [
   { k: 'od_podium', n: 'Open Doors Podium', d: 'Finish in the top 3 at an Open Doors league night', cat: 'league', g: 'T3', tier: 'silver' },
   { k: 'lg_goal', n: 'Team Player', d: 'Be a member when your league hits its monthly goal', cat: 'league', g: '\u271A', tier: 'plain' },
   { k: 'wizard', n: 'Wizard', d: 'Reach a wizard mode', cat: 'play', g: '\u2726', tier: 'silver', local: 1 },
+  { k: 'special', n: 'Special', d: 'Collect a Special', cat: 'play', g: 'SP', tier: 'silver', local: 1 }, // v0.61: EM and SS machines' Specials (Wizard stays for wizard modes)
   { k: 'million', n: 'Millionaire', d: 'Score 1,000,000 on one machine', cat: 'play', g: '1M', tier: 'bronze', local: 1 },
   { k: 'allm', n: 'Full Lineup', d: 'Play every free play machine', cat: 'play', g: 'ALL', tier: 'plain' },
   { k: 'jackpot', n: 'Jackpot', d: 'Score a multiball jackpot', cat: 'play', g: 'JP', tier: 'bronze', local: 1 },
@@ -29,4 +30,4 @@ export const TROPHIES: any[] = [
 ];
 export const trophyOf = (k: string) => TROPHIES.find((t) => t.k === k) || null;
 // which of this phone's collectibles count as a local (guest) milestone
-export const LOCAL_FROM: any = { wizard: (c: any) => Object.keys(c).some((k) => /^wz:/.test(k)), million: (c: any) => !!c.million, jackpot: (c: any) => !!(c.jp || c.jp3) };
+export const LOCAL_FROM: any = { wizard: (c: any) => Object.keys(c).some((k) => /^wz:/.test(k)), special: (c: any) => !!c.spc, million: (c: any) => !!c.million, jackpot: (c: any) => !!(c.jp || c.jp3) };

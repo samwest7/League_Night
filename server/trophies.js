@@ -56,6 +56,7 @@ const EARN = [
     .flatMap((r) => [r.n1 ? { uid: r.uid, k: 'od_win', ts: r.t1, n: r.n1 } : null, { uid: r.uid, k: 'od_podium', ts: r.ts, n: r.n3 }].filter(Boolean)),
   // milestones
   (A, uid) => A.q(`SELECT uid, MIN(ts) ts FROM (SELECT uid, ts FROM collect WHERE k LIKE 'wz:%' UNION ALL SELECT uid, ts FROM nights WHERE wizards > 0) WHERE uid IS NOT NULL AND (?1 IS NULL OR uid = ?1) GROUP BY uid`, uid).map((r) => ({ uid: r.uid, k: 'wizard', ts: r.ts })),
+  (A, uid) => A.q(`SELECT uid, MIN(ts) ts FROM collect WHERE k = 'spc' AND (?1 IS NULL OR uid = ?1) GROUP BY uid`, uid).map((r) => ({ uid: r.uid, k: 'special', ts: r.ts })), // v0.61: a Special collected on an EM / SS machine
   (A, uid) => A.q(`SELECT uid, MIN(ts) ts FROM (SELECT uid, ts FROM collect WHERE k = 'million' UNION ALL SELECT uid, ts FROM results WHERE score >= 100 AND machine IN (${inList(ORIG)})) WHERE uid IS NOT NULL AND (?1 IS NULL OR uid = ?1) GROUP BY uid`, uid).map((r) => ({ uid: r.uid, k: 'million', ts: r.ts })),
   (A, uid) => A.q(`SELECT uid, MAX(f) ts FROM (SELECT uid, REPLACE(machine, ' II', '') base, MIN(ts) f FROM results WHERE uid IS NOT NULL AND (?1 IS NULL OR uid = ?1) AND machine IN (${inList(ORIG)}) GROUP BY uid, base) GROUP BY uid HAVING COUNT(*) >= ${ALL_MACHINES.length}`, uid).map((r) => ({ uid: r.uid, k: 'allm', ts: r.ts })),
   (A, uid) => A.q(`SELECT uid, MIN(ts) ts FROM collect WHERE k IN ('jp', 'jp3') AND (?1 IS NULL OR uid = ?1) GROUP BY uid`, uid).map((r) => ({ uid: r.uid, k: 'jackpot', ts: r.ts })),

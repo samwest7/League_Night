@@ -21,7 +21,7 @@ function runSkilled(mi) {
     G.createGame([0, 1, 2, 3].map((i) => ({ name: 'S' + i, bot: true, skill: true, bold: 0.35, cap: 9 })), { seed: 5000 + k, mdefs: DEFS, machines: [mi], nm: 1 });
     q.push(G.botStep); let s = 0;
     while (G.S.phase !== 'over' && s < 30000) { const f = q.shift(); if (f) f(); else q.push(G.botStep); s++; }
-    for (const p of G.S.players) { r.n++; r.tot += p.ms; if (p.mbTot) r.mb++; if (p.huTot) r.hu++; if (p.wzTot) r.wz++; }
+    for (const p of G.S.players) { r.n++; r.tot += p.ms; if (p.mbTot) r.mb++; if (p.huTot) r.hu++; if (p.wzTot || p.spcTot) r.wz++; }
   }
   const pc = (x) => +((100 * x) / Math.max(1, r.n)).toFixed(1);
   return { mbPct: pc(r.mb), hurryPct: pc(r.hu), wizardPct: pc(r.wz), avg: Math.round(r.tot / Math.max(1, r.n)) };
@@ -34,7 +34,7 @@ for (let mi = 0; mi < DEFS.length; mi++) {
     q.push(G.botStep); let s = 0;
     while (G.S.phase !== 'over' && s < 30000) { const f = q.shift(); if (f) f(); else q.push(G.botStep); s++; }
     if (G.S.phase !== 'over') { stuck++; continue; }
-    for (const p of G.S.players) { if (!Number.isFinite(p.ms) || p.ms < 0) bad++; tot += p.ms; n++; wz += p.wzTot || 0; mb += p.mbTot || 0; }
+    for (const p of G.S.players) { if (!Number.isFinite(p.ms) || p.ms < 0) bad++; tot += p.ms; n++; wz += (p.wzTot || 0) + (p.spcTot || 0); mb += p.mbTot || 0; }
   }
   const avg = n ? Math.round((tot / n) * 10000) : 0;
   const nm = m.board || m.name; // the reworked originals (ED2) report under their own board name

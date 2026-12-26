@@ -620,3 +620,5 @@ body.lk-em .tile.chain.sprow.ready .chs.sps{padding:4px 5px}
 .lanetop .bonus small{grid-area:l;font-size:8.5px;line-height:10px;margin:0;letter-spacing:1px}
 .lanetop .bonus .bv{grid-area:v;font-size:var(--bf,17px);line-height:1.05;white-space:nowrap}
 .lanetop .bonus em{grid-area:x;margin:0;font-size:min(13px,calc(var(--bf,17px) - 3px));line-height:1.2}
+/* v0.61 (Sam's option A): cream commas between EM reel groups (static reels; the rolling reels draw .emr-c in reels.js) */
+body.lk-em .bs .reel .rc{flex:none;width:5px;margin:0 -1px;color:#fff3d6;font:800 15px/1 Jost,sans-serif;transform:translateY(5px);text-align:center}

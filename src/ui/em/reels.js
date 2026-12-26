@@ -88,6 +88,11 @@
     for (const d of drums.slice().reverse()) host.appendChild(d.el);
     // fixed zeros: painted on, never move (most EMs scored in 10s)
     const fixedD = []; for (let i = 0; i < o.fixed; i++) { const z = makeDrum(o.h); z.el.classList.add('emr-fixed'); host.appendChild(z.el); fixedD.push(z); }
+    // v0.61 (Sam's option A): a cream comma painted between reel groups every 3 places from the right (counting the fixed zeros),
+    // shown only when the drum to its left shows (no comma before missing leading drums)
+    const commas = []; // {el, d: the drum on its left}
+    if (o.commas !== false) for (let i = 0; i < drums.length; i++) { const place = i + o.fixed; if (place > 0 && place % 3 === 0) { const c = document.createElement('span'); c.className = 'emr-c'; c.textContent = ','; c.setAttribute('aria-hidden', 'true'); drums[i].el.after(c); commas.push({ el: c, d: drums[i] }); } }
+    const paintC = () => { for (const c of commas) c.el.classList.toggle('emr-blank', !!c.d.blank); };
     if (o.wear != null) { // deterministic per seed. Sam: wear is per printed digit, like a real reel: only the 3 on one drum is faded or scuffed, the rest of that drum is fine
       let h = (o.wear >>> 0) || 1; const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
       drums.concat(fixedD).forEach((d) => {
@@ -122,7 +127,7 @@
         const d = drums[place]; if (!d) return; // overflow past the top drum just rolls over, like the real thing
         const now = performance.now();
         d.from = d.cur; d.to = d.to + 1; d.t0 = now; d.dur = dur;
-        const was = d.n; d.n = (d.n + 1) % 10; if (d.blank) { d.blank = false; d.el.classList.remove('emr-blank'); }
+        const was = d.n; d.n = (d.n + 1) % 10; if (d.blank) { d.blank = false; d.el.classList.remove('emr-blank'); paintC(); }
         kick(this);
         if (was === 9) setTimeout(() => this._step(place + 1, dur), o.carryLag);
       },
@@ -139,7 +144,7 @@
       _snap(v) {
         this.queue = []; clearTimeout(this.busy); this.busy = null;
         let x = v; const nd = v > 0 ? String(v).length : 1; // a 0 score shows one drum
-        drums.forEach((d, i) => { const dg = x % 10; x = Math.floor(x / 10); d.n = dg; d.cur = d.to = d.from = dg; this._paint(d); d.blank = i >= nd; d.el.classList.toggle('emr-blank', d.blank); });
+        drums.forEach((d, i) => { const dg = x % 10; x = Math.floor(x / 10); d.n = dg; d.cur = d.to = d.from = dg; this._paint(d); d.blank = i >= nd; d.el.classList.toggle('emr-blank', d.blank); }); paintC();
         this.shown = v;
         const r = this.resolves; this.resolves = []; r.forEach((f) => f());
       },
@@ -163,6 +168,8 @@
           const resolves = this.resolves; this.resolves = []; this._snap(v - k); this.resolves = resolves; sound.step(1);
           this.queue = pulsesOf(k);
         } else this.queue.push(...pulses);
+        // v0.61: a drum the pulses never reach (a 0 inside the new score, e.g. 2,346,070 from 0) shows its 0 instead of staying hidden
+        { const nd = String(v).length; let ch = false; drums.forEach((d, i) => { if (i < nd && d.blank) { d.blank = false; d.el.classList.remove('emr-blank'); ch = true; } }); if (ch) paintC(); }
         this.shown = v; if (!this.busy) this._pump();
         return this.idle();
       },
@@ -193,6 +200,7 @@
 .emr-s i{display:block;height:var(--h);font:400 calc(var(--h) * .7)/var(--h) 'Alfa Slab One',serif;font-style:normal;text-align:center;color:#1d2340}
 .emr-blur i{text-shadow:0 calc(var(--h) * -.22) 0 rgba(29,35,64,.28),0 calc(var(--h) * .22) 0 rgba(29,35,64,.28)}
 .emr-fixed .emr-s i{color:#1d2340}
+.emr-c{display:inline-block;flex:none;width:5px;margin:0 -1px;color:#fff3d6;font:800 calc(var(--h) * .62)/1 Jost,sans-serif;transform:translateY(calc(var(--h) * .24));text-align:center}
 .emr-blank{display:none} /* Sam: no leading zeros and no blank drums: only as many drums as the score has digits */
 .emr-w1 .emr-s{top:var(--wy,1px)}
 .emr-s i.emr-f1{color:#5d5f70;opacity:.62} /* faded ink */

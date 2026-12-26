@@ -445,7 +445,7 @@ export {jpMult,jpOfO,hasSuper,mbLive,JP_MAX,firstMb,resetMbRows,fitsBoth,curVal,
  E.useRL=function(p,x){const w=S.warn,lz=(x.z==='h'?p.hand[x.i]:S.lane[x.i])==='LZ';_useRL(p,x);S.fx={t:lz?'lzr':'rl',bot:p.bot,from:x.z,had:w}};
  const _complete=E.complete;
  E.complete=function(p,o){const pre=canPlay()&&avail(p,o)?alloc(p,o):null;const w0=S.warn;S.drawn=null;const pfOn=(S.pfx||1)>1,locks0=S.lockBy||[];S.spcCr=0;const r=_complete(p,o);
-  if(r){if(o.hurry||o.hup)p.huTot=(p.huTot||0)+1;if(o.needs&&!o.mini){earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}if(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
+  if(r){if(o.hurry||o.hup)p.huTot=(p.huTot||0)+1;if(o.needs&&!o.mini){if(isSpecial(o)){earn(p,'spc');p.spcTot=(p.spcTot||0)+1}else{earn(p,'wz:'+mach().name);p.wzTot=(p.wzTot||0)+1}} // v0.61 (Sam): a Special earns the Special trophy, never Wizardif(o.mb&&!S.lockFx){earn(p,'mb');p.mbTot=(p.mbTot||0)+1}if(o.slock){if(S.lockFx){S.lockBy=locks0.concat([S.cur])}else{if(locks0.some(i=>i!==S.cur))earn(p,'steal');S.lockBy=[]}}
    if(o.jp){earn(p,'jp');S.jpBall=(S.jpBall||0)+1;{const mid=jpOfO(o);S.jpBy=S.jpBy||{};S.jpBy[mid]=(S.jpBy[mid]||0)+1}if(S.jpBall>=3)earn(p,'jp3')}if(S.skillHit)earn(p,'skill');if(o.bx>=3)earn(p,'x3');if(pfOn)earn(p,'pf');if(o.pw==='kb')earn(p,'kick');if(o.pw==='my')earn(p,'mystery');if(o.eb)earn(p,'eb')}
   if(r){S.ballRec&&S.ballRec.obj.push({id:o.id,n:o.n,p:S.lastGain,bp:modeB(o),bx:o.bx?BXM(o):0,bank:!!(pre&&pre.bank)});
    S.fx={t:'obj',id:o.id,pts:S.lastGain,pw:o.pw||null,aw:S.pwTxt||'',sk:!!S.skillHit,mb:!!o.mb&&!S.lockFx,lk:S.lockFx||0,wz:!!o.needs&&!isSpecial(o),spc:isSpecial(o),cr:S.spcCr?1:0,bot:p.bot,bank:pre&&pre.bank?pre.bank[0]:null,res:!!S.resumed,cards:(o.mb&&!S.lockFx)||(o.needs&&!isSpecial(o))?(S.drawn||[]).slice():null,had:w0};S.resumed=0;S.drawn=null;S.spcCr=0}
@@ -493,6 +493,7 @@ export const COLLECTIBLES=[
  {k:'mystery',n:'Mystery Award',d:'Collect a Mystery award'},
  {k:'eb',n:'Extra Ball',d:'Collect an extra ball'},
  {k:'save',n:'Back From the Dead',d:'Use a Death Save'},
+ {k:'spc',n:'Special!',d:'Collect a Special on an electromechanical or solid-state machine'},
  {k:'million',n:'Millionaire',d:'Score 1,000,000 on one machine'},
  {k:'wz:Haunted Lighthouse',n:'Beacon of Doom',d:'Reach Wizard Mode on Haunted Lighthouse',m:'Haunted Lighthouse'},
  {k:'wz:Kraken Cruise',n:'Davy Jones\u2019 Locker',d:'Reach Wizard Mode on Kraken Cruise',m:'Kraken Cruise'},

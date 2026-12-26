@@ -982,11 +982,11 @@ function flyHtml(e,o){o=o||{};const on=o.on?' on':'';
 // dot matrix (and the originals) amber dots on the dot-grid panel, modern white digits. The full number when it fits (o.max chars),
 // else the short form (digits stay digits; the dot and K/M/B in the UI font). The font shrinks so it fits o.w px, never clips.
 const gcEra=e=>e&&['em','ss','modern'].includes(e.era)?e.era:'dmd';
-const GC_EM={em:1.08,ss:.82,dmd:.62,modern:.6},GC_SEP={em:0,ss:.25,dmd:.62,modern:.3};
-function gcHtml(e,s,o){o=o||{};const era=gcEra(e);let t=PF(s,e.name);if(o.max&&t.length>o.max)t=PK(s,e.name);if(era==='em')t=t.replace(/,/g,'');
+const GC_EM={em:1.08,ss:.82,dmd:.62,modern:.6},GC_SEP={em:.4,ss:.25,dmd:.62,modern:.3};
+function gcHtml(e,s,o){o=o||{};const era=gcEra(e);let t=PF(s,e.name);if(o.max&&t.length>o.max)t=PK(s,e.name);
  const nd=(t.match(/\d/g)||[]).length,ns=t.length-nd,u=nd*GC_EM[era]+ns*GC_SEP[era]+(era==='em'?nd*.12:0);
  const fs=Math.max(o.min||7,Math.min(o.base||13,Math.floor((o.w||120)/Math.max(1,u)*10)/10));
- const inner=era==='em'?[...t].map(c=>/\d/.test(c)?`<i>${c}</i>`:c==='.'?'<em class="sgd">.</em>':`<em class="sgu">${esc(c)}</em>`).join(''):segK(t);
+ const inner=era==='em'?[...t].map(c=>/\d/.test(c)?`<i>${c}</i>`:c===','?'<b class="rc" aria-hidden="true">,</b>':c==='.'?'<em class="sgd">.</em>':`<em class="sgu">${esc(c)}</em>`).join(''):segK(t);
  return `<span class="gce gce-${era}" style="font-size:${fs}px">${inner}</span>`}
 // v0.61: a short score (46.6M) on a red 7-segment display. DSEG7 has no letters and its decimal point is a hairline at small sizes
 // ("46.6M" read as "466n"), so the digits stay in DSEG7 and the dot and the unit (K / M / B) are drawn in the UI font, same colour.
@@ -1313,7 +1313,7 @@ function H(el){return{set innerHTML(v){if(el._h!==v){el._h=v;el.innerHTML=v}}}}
 // repeatable objective, new look: two arrows chasing round a circle (unlike the one-way shot arrows)
 const REP_TAG='<span class="tb rp rpi" role="img" aria-label="Repeatable" title="Repeatable: shoot it as often as you like"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11a7.5 7.5 0 0 1 13-4.6"/><path d="M18.5 2.8v4h-4"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4.6"/><path d="M5.5 21.2v-4h4"/></svg></span>';
 function emScore(t){const era=S&&S.cm&&S.cm.era;if(era!=='em')return t; // v0.59: reel tiles only on EM machines (SS keeps its 7-segment LEDs, DMD and the classics their dot matrix)
- const d=t.replace(/,/g,'');return '<span class="reel">'+d.split('').map(x=>'<i>'+x+'</i>').join('')+'</span>'}
+ return '<span class="reel">'+[...t].map(x=>x===','?'<b class="rc" aria-hidden="true">,</b>':'<i>'+x+'</i>').join('')+'</span>'} // v0.61: cream commas between reel groups (Sam's option A)
 // ---- EM machines: real spinning score reels (Sam: no blank drums, a few worn reels; one chime per score event, quieter when the reel scroll sound is on)
 const REELS={};
 const pfNum=v=>+String(v).replace(/[^0-9]/g,'')||0;
@@ -1351,7 +1351,7 @@ function fitTags(){document.querySelectorAll('#objs .tile.ftl').forEach(t=>{cons
  document.querySelectorAll('#objs .tile.ftl .ft').forEach(ft=>{const k=ft.querySelector(':scope>.k'),os=ft.querySelector(':scope>.os');if(!k||!os||!k.children.length)return;ft.classList.remove('kw');
  const cs=[...os.children];if(!cs.length)return;const last=cs[cs.length-1].getBoundingClientRect(),tr=[...k.children].map(x=>x.getBoundingClientRect());if(Math.min(...tr.map(r=>r.top))>=last.bottom-1||Math.min(...tr.map(r=>r.left))<last.right+6)ft.classList.add('kw')})}
 try{addEventListener('resize',()=>requestAnimationFrame(fitTags))}catch(e){}
-function fitScores(){fitTags();document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const er=el.querySelector('.emreel');if(er){er.style.transform='';const box=el.parentElement,cs=getComputedStyle(box),max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2,w=er.getBoundingClientRect().width/ZF;if(max>30&&w>max){er.style.transform=`scale(${(max/w).toFixed(3)})`;er.style.transformOrigin='left center'}return}const box=el.parentElement,cs=getComputedStyle(box),es=getComputedStyle(el);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(es.paddingLeft)-parseFloat(es.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
+function fitScores(){fitTags();document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const er=el.querySelector('.emreel');if(er){er.style.transform='';el.style.width='';const box=el.parentElement,cs=getComputedStyle(box),es=getComputedStyle(el),pad=parseFloat(es.paddingLeft)+parseFloat(es.paddingRight)+parseFloat(es.borderLeftWidth)+parseFloat(es.borderRightWidth),max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-pad-2,w=er.getBoundingClientRect().width/ZF;if(max>30&&w>max){const k=max/w;er.style.transform=`scale(${k.toFixed(3)})`;er.style.transformOrigin='left center';el.style.width=Math.ceil(w*k+pad+1)+'px';el.style.boxSizing='border-box'}return} /* v0.61: the reel panel shrinks with the scaled reels (commas make reels wider), so it never runs past its box */const box=el.parentElement,cs=getComputedStyle(box),es=getComputedStyle(el);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(es.paddingLeft)-parseFloat(es.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
 function againNote(){if(!NET.srv||!NET.againReq)return '';const r=NET.againReq;if(NET.lobOwner===NET.myId&&r.id!==NET.myId)return `<div class="againreq">\u{1F3B1} <b>${esc(r.nm)}</b> wants a rematch. Tap <b>Play again</b> to start one.</div>`;if(r.id===NET.myId)return '<div class="againreq">Waiting for the host to start the rematch\u2026</div>';return ''}
 function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return '';
  if(NET.dead)return `<div class="netpill bad">Can\u2019t reach the game <button data-a="netretry">Try again</button></div>`;

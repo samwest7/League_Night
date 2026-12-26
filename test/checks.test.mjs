@@ -145,12 +145,22 @@ test('a Special lights when its objectives are done, scores and flags +1 credit,
   assert.ok(!(p.mbLeft > 0), 'no multiball');
   assert.equal(G.S.fx.spc, true); assert.equal(G.S.fx.wz, false); assert.equal(G.S.fx.cr, 1, '+1 credit');
   assert.equal(p.spcN, 1);
+  assert.ok(p.ach && p.ach.spc, 'earns the Special collectible (the Special trophy)');
+  assert.ok(!Object.keys(p.ach).some((k) => /^wz:/.test(k)) && !p.wzTot, 'never the wizard one');
   for (const x of o.needs) assert.ok(!p.done[x] && !G.needDone(p, x), x + ' un-ticks');
   assert.ok(p.done.s1 && p.done.s2 && p.done.s3 && p.done.el && p.done.r2, 'other objectives keep their progress');
   assert.equal(G.avail(p, o), false, 'unlit again until its objectives are done again');
   for (const x of o.needs) p.done[x] = 1;
   assert.equal(G.avail(p, o), true, 'relit: it can be earned again');
   p.hand = o.r.slice(); assert.equal(G.E.complete(p, o), true); assert.equal(p.spcN, 2);
+});
+
+test('the Special trophy: its own trophy from the spc collectible; Wizard stays for wizard modes', async () => {
+  const { TROPHIES, LOCAL_FROM } = await import('../src/engine/trophies.ts');
+  const sp = TROPHIES.find((t) => t.k === 'special'), wz = TROPHIES.find((t) => t.k === 'wizard');
+  assert.ok(sp && /Special/.test(sp.n) && !/wizard/i.test(sp.n + sp.d)); assert.equal(sp.tier, wz.tier);
+  assert.equal(LOCAL_FROM.special({ spc: 1 }), true); assert.equal(LOCAL_FROM.wizard({ spc: 1 }), false);
+  assert.ok(G.COLLECTIBLES.some((c) => c.k === 'spc'), 'the server accepts the spc key');
 });
 
 test('Specials on every EM and SS machine with a finale; DMD and modern keep their wizards; an old phone keeps the old rules', () => {
