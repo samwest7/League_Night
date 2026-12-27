@@ -1270,7 +1270,7 @@ function hero(text,sub,balls){const fx=$('fx');
   const who=(()=>{try{return esc(cur().name)}catch(e){return''}})();q.innerHTML=`<div>${who?`<i>${who}</i>`:''}${text}${sub?`<small>${sub}</small>`:''}</div>`;
   fx.querySelectorAll('.hero.quiet').forEach(x=>x.remove());fx.appendChild(q);setTimeout(()=>q.remove(),1900);return}
  bannerRoom();const h=document.createElement('div');h.className='hero';h.innerHTML=`<div>${text}${sub?`<small>${sub}</small>`:''}</div>`;fx.appendChild(h);
- if(balls)for(let i=0;i<3;i++){const b=document.createElement('span');b.className='ballp';b.style.left=(35+i*15)+'%';b.style.top='70%';['--a','--b','--c','--d'].forEach(v=>b.style.setProperty(v,(Math.random()*160-80)+'px'));b.style.animationDelay=i*.12+'s';fx.appendChild(b);setTimeout(()=>b.remove(),2000)}
+ if(balls)for(let i=0;i<3;i++){const b=document.createElement('span');b.className='ballp';b.style.left=(35+i*15)+'%';b.style.top=`calc(100% - ${(ui.bnB||120)+70}px)`;/* v0.62: the bouncing balls stay inside the banner, clear of the buttons */['--a','--b','--c','--d'].forEach(v=>b.style.setProperty(v,(Math.random()*160-80)+'px'));b.style.animationDelay=i*.12+'s';fx.appendChild(b);setTimeout(()=>b.remove(),2000)}
  setTimeout(()=>h.remove(),2500)}
 // v0.61: a Special collected by a player on this phone puts a credit in (see spcBank). Bots, other phones and spectators get none.
 function spcCredit(f){if(!f||f.t!=='obj'||!f.cr||f.bot||NET.spec)return;if(NET.mode&&(f.pid||(cur()&&cur().pid))!==NET.myId)return;spcBankAdd(1);ui.spcCrN=(ui.spcCrN||0)+1}
@@ -1287,7 +1287,8 @@ function playFx(){
  else if(f.t==='danger'){snd('tilt');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz([90,40,90,40,320]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');const fx=$('fx');const rf=document.createElement('div');rf.className='redflash';fx.appendChild(rf);const st=document.createElement('div');st.className='stamp';st.textContent='TILT';fx.appendChild(st);setTimeout(()=>{rf.remove();st.remove()},1400);ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}
  else if(f.t==='obj'){const oth=ui.fxOther;const aw=Math.max(0,(ui.objAnimUntil||0)-Date.now());const inPlace=f.bank&&Date.now()-(ui.skipBankFx||0)<4000;setTimeout(()=>{if(!S.players||!S.cm||S.phase==='setup')return; // left the table before the delayed effect
   snd(f.mb||f.wz?'mb':'obj');if(!f.bot)buzz([20,30,20]);const el=objEl(f.id);if(el){el.classList.add('flash')}burstAt(el,f.pts);
-  const big0=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb&&notice({t:'mb',sub:'+3 cards \u00b7 warnings reset'}));else if(f.mb)hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true);if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',f.cr?PK(f.pts)+' \u00b7 +1 CREDIT':PK(f.pts)+' \u00b7 ding!');snd('knock')}
+  // v0.62 (Sam): a multiball shows the full-screen banner again (v0.51 had moved it into the scoreboard panel only), plus the panel call-out
+  const big0=()=>{if(f.sk)hero('SKILL SHOT!','Double value');if(f.lk)hero('BALL LOCKED',`${f.lk} of ${(objById('mb')||{}).slock||3} \u00b7 shared by everyone`);if(f.pw)hero(f.pw==='my'?'MYSTERY!':f.pw==='kb'?'KICKBACK!':'2\u00d7 PLAYFIELD',f.aw);if(f.mb){notice({t:'mb',sub:'+3 cards \u00b7 warnings reset'});hero('MULTIBALL!',f.res?'+3 cards \u00b7 Warnings reset \u00b7 Keep flipping!':'+3 cards \u00b7 Warnings reset \u00b7 Jackpots open',true)}if(f.wz)hero('WIZARD MODE',f.res?'+3 cards \u00b7 warnings cleared \u00b7 ball back in play!':'+3 cards \u00b7 warnings cleared',true);if(f.spc){hero('SPECIAL!',f.cr?PK(f.pts)+' \u00b7 +1 CREDIT':PK(f.pts)+' \u00b7 ding!');snd('knock')}
    // new look: the era panel also calls out modes, extra balls and hurry-ups
    const ob=objById(f.id);if(ob&&!f.mb&&!f.wz&&!f.spc){if(/^m\d/.test(ob.id))notice({t:'mode',name:ob.n,sub:'mode started'});else if(ob.eb)notice({t:'again'});else if(ob.lightHu){const h=objById(ob.lightHu);if(h&&h.hup)notice({t:'hurry',from:h.hup.from,to:Math.max(h.hup.min||2,h.hup.from-h.hup.drop*h.hup.flips),secs:2.4,f:v=>PK(v),name:h.n})}}};
   const big=()=>{const o0=ui.fxOther;ui.fxOther=oth;try{big0()}finally{ui.fxOther=o0}};
@@ -2182,7 +2183,7 @@ function claimHold(){const h=store.get('ln_hold',null);if(!h||!ACCT.signedIn)ret
 const TROPHY='<svg class="tro" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v3a5 5 0 0 1-10 0V3Z" fill="currentColor"/><path d="M7 5H4v1a4 4 0 0 0 4 4M17 5h3v1a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 13h4v3h-4zM8 19h8v2H8z" fill="currentColor"/></svg>';
 function top5Key(mn){return mn+'|'+(S.mseed||'')+'|'+(S.mi||0)}
 function fetchTop5(mn){ui.t5=ui.t5||{};const k=top5Key(mn);if(k in ui.t5)return;ui.t5[k]=null;
- setTimeout(()=>fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.t5[k]=j;if(S.phase==='between'||S.phase==='over')showModal()}).catch(()=>{ui.t5[k]={err:1}}),1400)}
+ setTimeout(()=>Promise.race([ui.lastPost,new Promise(r=>setTimeout(r,4000))]).then(()=>fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.t5[k]=j;if(S.phase==='between'||S.phase==='over')showModal()}).catch(()=>{ui.t5[k]={err:1}})),1400)}
 // n (results frame): only the top n rows and no button (the High scores pill opens the board); while it loads, n blank rows
 // hold the space so nothing moves when the board arrives
 function top5Html(m,n){const mn=bName(m);const btn=n?'':`<button class="hsbtn" data-a="mboard" data-k="${esc(mn)}">${TROPHY}<span>All high scores</span></button>`;
@@ -2223,7 +2224,8 @@ function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=
  const ttl=ED2.find(d=>d.board===mn)?ED2.find(d=>d.board===mn).name:mn,cls=ED2_BY[mn]?' \u00b7 CLASSIC':'';
  const tab=ui.mbTab==='mine'?'mine':'board';const tabs=`<div class="seg mbtabs" role="tablist"><button role="tab" aria-selected="${tab==='board'}" class="${tab==='board'?'on':''}" data-a="mbtab" data-k="board">Board</button><button role="tab" aria-selected="${tab==='mine'}" class="${tab==='mine'?'on':''}" data-a="mbtab" data-k="mine">Your scores</button></div>`;
  return{k:'mboard'+(M2?1:0)+tab,h:`<div class="bh rhd"><small>HIGH SCORES${cls}</small>${esc(ttl)}<button data-a="close">Close</button></div><div class="bb">${tabs}${tab==='board'?disp:mine}</div>`}}
-function postResult(r){if(!SITE)return;try{fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})})}catch(e){}}
+// LN-101: the end screen's board waits for this post, so a new best shows there (ui.lastPost)
+function postResult(r){if(!SITE)return;try{ui.lastPost=fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})}).catch(()=>{})}catch(e){}}
 const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
 const PLAY_BOTS_ONLINE=false;
 const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?'pass':'solo';
@@ -2249,9 +2251,12 @@ function syncCollectibles(){if(!ACCT.signedIn)return;acctPost('/api/collect',{ke
 function statsWatch(){
  if(NET.spec)return;
  if(!S.players||!S.phase||S.phase==='setup')return;
- const gid=(NET.code||'local')+':'+(S.order||[]).join('')+':'+S.players.map(p=>p.name).join('|');
- if(S.phase==='play'&&S.mi===0&&!(cur().taken)&&ui.gid!==gid){ui.gid=gid;ui.g0=Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM={};track('start',{mode:gameMode(),humans:S.players.filter(p=>!p.bot).length,bots:S.players.filter(p=>p.bot).length})}
- if(ui.gid!==gid){ui.gid=gid;ui.g0=ui.g0||Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM=ui.seenM||{}}
+ // LN-101: the game's seed is part of the id, so playing the same machine again with the same names is a new game and its
+ // score is posted (before, a Quick Play replay looked like the last game and was skipped)
+ const gid=(NET.code||'local')+':'+(S.mseed??'')+':'+(S.order||[]).join('')+':'+S.players.map(p=>p.name).join('|');
+ if(S.phase==='play'&&S.mi===0&&!(cur().taken)&&ui.gid!==gid){ui.gid=gid;ui.gseed=S.mseed;ui.g0=Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM={};track('start',{mode:gameMode(),humans:S.players.filter(p=>!p.bot).length,bots:S.players.filter(p=>p.bot).length})}
+ // a name change mid-game (a bot takes a seat) keeps what was already recorded; a different game starts over
+ if(ui.gid!==gid){const same=ui.gseed===S.mseed;ui.gid=gid;ui.gseed=S.mseed;ui.g0=same&&ui.g0||Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM=same&&ui.seenM||{}}
  // collectibles earned by players on this phone
  const ach=[];localHumans().forEach(p=>Object.keys(p.ach||{}).forEach(k=>ach.push(k)));gotCollectibles(ach);
  // a ball just ended
@@ -2973,7 +2978,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),boardTest:(w,i)=>{const defs=w==='classic'?M:w==='ed2'?ED2:TOUR_MACHINES;createGame([{name:'You',bot:false,color:PCOL[0]},{name:'Ace',bot:true,color:PCOL[1]}],{mdefs:defs,machines:[i],nm:1,anyTime:true});S.passTo=null;ui.modal=null;showModal();$('home').hidden=true;render();return defs.length},objHtml:()=>objectivesHtml(S.players.find(x=>!x.bot)),resetMbRows:()=>resetMbRows(S.players.find(x=>!x.bot)),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal(),tnEntry:k=>tnEntry(k)}}catch(e){}
+try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),tonightStart:q=>tonightStart(q),boardTest:(w,i)=>{const defs=w==='classic'?M:w==='ed2'?ED2:TOUR_MACHINES;createGame([{name:'You',bot:false,color:PCOL[0]},{name:'Ace',bot:true,color:PCOL[1]}],{mdefs:defs,machines:[i],nm:1,anyTime:true});S.passTo=null;ui.modal=null;showModal();$('home').hidden=true;render();return defs.length},objHtml:()=>objectivesHtml(S.players.find(x=>!x.bot)),resetMbRows:()=>resetMbRows(S.players.find(x=>!x.bot)),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal(),tnEntry:k=>tnEntry(k)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();{const c=document.getElementById('em-cover');if(c)c.remove()}if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main');emOpening(()=>{})}}
