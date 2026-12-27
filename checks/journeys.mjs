@@ -1210,6 +1210,33 @@ const J_LIST = {
     await g.waitForTimeout(700); await J.shot(g, 'Trophies for a guest');
   },
   // ---- machine select: top 5 and your best on the machine's panel without a tap; History opens your scores
+  'replay-posts': async (J) => {
+    // LN-101 (Bekka's missing high scores): Quick Play on the same machine twice in a row is two games. Both scores are
+    // posted, and the second game's end screen shows the new best on the board (before, the replay was taken for the
+    // last game and never posted)
+    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3;
+    const pg = await J.player({ signIn: n, settings: { tutDone: true, speed: 'instant' } });
+    const posts = [];
+    pg.on('request', (r) => { if (r.method() !== 'POST' || !r.url().endsWith('/api/results')) return; try { const b = JSON.parse(r.postData() || '{}'); if (b.r && b.r.kind === 'machine') posts.push(b.r); } catch (e) {} });
+    const game = async (k) => {
+      await pg.evaluate(() => { const L = window.__ln; L.ui.modal = null; L.showModal(); L.ui.tn = { n: 1, slots: [], who: 'quick', bots: 1, coin: 1, q: 'cowboy2' }; L.tonightStart(true); });
+      await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error(`Quick Play game ${k} did not start`); });
+      await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+      for (let i = 0; i < 60 && !(await pg.evaluate(() => { document.querySelector('#mbox [data-a=inilater]')?.click(); return !!document.querySelector('#modal.open #mbox [data-a=again]'); })); i++) await pg.waitForTimeout(250);
+      await must(pg, '#modal.open #mbox [data-a=again]', `the end screen of game ${k}`, 2000);
+      return pg.evaluate(() => { const S = window.__ln.S; return { m: (S.mnames || [])[0] || S.cm.name, seed: S.mseed, me: S.players.find((p) => !p.bot).ms }; });
+    };
+    const g1 = await game(1); await pg.waitForTimeout(600);
+    const g2 = await game(2);
+    if (g1.m !== g2.m) throw new Error('both games should be on the same machine: ' + JSON.stringify([g1, g2]));
+    for (let i = 0; i < 30 && posts.length < 2; i++) await pg.waitForTimeout(200);
+    await pg.waitForTimeout(500); // a third post would be a double count
+    if (posts.length !== 2 || posts[0].score !== g1.me || posts[1].score !== g2.me) throw new Error('playing the same machine twice should post both scores: ' + JSON.stringify({ posts, g1, g2 }));
+    const best = Math.max(g1.me, g2.me);
+    const t5 = await pg.waitForFunction((b) => { const L = window.__ln, T = L.ui.t5 || {}; const v = Object.entries(T).find(([k]) => k.endsWith('|' + L.S.mseed + '|0')); const mine = v && v[1] && v[1].mine; return mine && mine.n === 2 && mine.best === b ? mine.best : false; }, best, { timeout: 10000 }).then((h) => h.jsonValue()).catch(() => null);
+    if (t5 !== best) throw new Error(`the end screen's board should have both games and your best (${best}) after the second game`);
+    await J.shot(pg, 'Quick Play replay: the second game posted and on the board');
+  },
   'machine-top5': async (J) => {
     const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
     const o = await J.player({ signIn: n }), pg = await J.player({ signIn: n + 1 });
@@ -1901,7 +1928,10 @@ const J_LIST = {
     if (opts.length !== 2 || opts.filter((x) => x[1]).length !== 1) throw new Error('the bank chooser should offer both sets with one recommended: ' + JSON.stringify(opts));
     await J.shot(pg, 'Bank shot: choose which 3 cards');
     const pickT = opts.find((x) => !x[1])[0];
-    await tap(pg, `#mbox .bkopt[data-bt="${pickT}"]`); await pg.waitForTimeout(1500);
+    // LN-102: a real tap on the option's card pictures (most of the option), not a click sent to the option itself
+    const at = await pg.evaluate((t) => { const e = document.querySelector(`#mbox .bkopt[data-bt="${t}"] .bkrow`); if (!e) return null; e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }, pickT);
+    if (!at) throw new Error('the bank option has no card pictures');
+    await pg.mouse.click(at[0], at[1]); await pg.waitForTimeout(1500);
     const hand = await pg.evaluate(() => window.__ln.S.players[window.__ln.S.cur].hand.slice());
     if (hand.includes(pickT) || hand.length !== 3) throw new Error(`picking the ${pickT} set did not trade those cards: ` + JSON.stringify(hand));
     // tilt guard: after a tilt a tap on a Return Lane does nothing and the card stays
@@ -2121,7 +2151,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
