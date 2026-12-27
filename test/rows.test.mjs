@@ -191,3 +191,13 @@ test('wizard multiball (repeatable): only its required modes un-tick, and only w
   assert.ok(p.done.l1, 'a mode in progress that the wizard does not need is kept');
   assert.ok(p.ever.wz && p.wzTot === 1, 'the wizard is still remembered for stats and trophies');
 });
+
+test('a multiball earns the Multiball trophy (v0.61 had the line inside a comment)', () => {
+  G.E.schedule = () => {};
+  G.createGame([{ name: 'A', bot: false }], { machines: [0], nm: 1, seed: 11 }); // classic Haunted Lighthouse
+  const p = G.S.players[0]; G.S.takes = 0;
+  shoot(p, 'l1'); shoot(p, 'l2'); shoot(p, 'mb');
+  assert.equal(G.S.fx.mb, true, 'the multiball effect is flagged');
+  assert.equal(p.mbTot, 1, 'one multiball counted');
+  assert.ok(p.ach && p.ach.mb, 'the Multiball trophy is earned');
+});
