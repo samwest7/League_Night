@@ -1824,6 +1824,30 @@ const J_LIST = {
   },
   // v0.58 Rocket Speedway: one Green row through the super, it stays during the multiball with x n, both lit = tap the step,
   // it resets after the ball; Restart has its own row and jackpot; the bank chooser; the tilt guard
+  'mb-banner': async (J) => {
+    // LN-103: shooting a multiball shows the multiball banner (the era panel's MULTIBALL, or the big banner). Records what
+    // the effects layer shows every 100 ms after a real tap on the lit multiball step, so a failure says what was there.
+    const pg = await J.player({ settings: { tutDone: true } });
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e.message).slice(0, 160))); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 160)); });
+    await pg.evaluate(() => window.__ln.tourTest('speedway'));
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && document.querySelector('#objs .tile.chain'), null, { timeout: 10000 });
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cur = S.players.findIndex((p) => !p.bot); S.takes = 0; S.flips = 1; const p = S.players[S.cur]; p.done.q1 = 1; p.done.q2 = 1; p.hand = ['LR', 'RR']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; });
+    await pg.waitForTimeout(600);
+    const sel = await pg.evaluate(() => { const t = [...document.querySelectorAll('#objs .tile.chain.ready, #objs [data-id="mb"]')][0]; if (!t) return null; t.scrollIntoView({ block: 'center' }); const q = t.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2, what: t.className + ' ' + (t.dataset.id || '') }; });
+    const t0 = await pg.evaluate(() => performance.now());
+    if (sel) await pg.mouse.click(sel.x, sel.y); else await pg.evaluate(() => window.__ln.act('obj', 'mb'));
+    const tl = []; let seen = false;
+    for (let i = 0; i < 45; i++) {
+      const s = await pg.evaluate((a) => { const L = window.__ln, S = L.S; const fx = [...document.querySelectorAll('#fx > *')].map((e) => e.className.split(' ').slice(0, 2).join('.') + (e.textContent ? ':' + e.textContent.replace(/\s+/g, ' ').trim().slice(0, 22) : ''));
+        const mb = [...document.querySelectorAll('#fx .erafx, #fx .hero')].some((e) => /multiball/i.test(e.textContent || ''));
+        return { t: Math.round(performance.now() - a), mb, txt: (fx.join(', ') || '-') + (L.ui.modal ? ' | modal=' + L.ui.modal : '') + ' | done=' + (S.players[S.cur].done.mb ? 1 : 0) + ' fx=' + (S.fx ? S.fx.t : '-') }; }, t0);
+      if (s.mb) seen = true;
+      if (!tl.length || tl[tl.length - 1].txt !== s.txt) tl.push(s);
+      if (i === 6) await J.shot(pg, 'Multiball shot: what the screen shows');
+      await pg.waitForTimeout(100);
+    }
+    if (!seen) throw new Error('no multiball banner after shooting the multiball (tapped ' + (sel ? sel.what : 'nothing, used act') + '): ' + tl.map((s) => s.t + 'ms ' + s.txt).join(' / ').slice(0, 1800) + (errs.length ? ' | errors: ' + errs.join(' ; ') : ''));
+  },
   'rows-speedway': async (J) => {
     const pg = await J.player();
     await pg.evaluate(() => window.__ln.tourTest('speedway'));
@@ -2129,7 +2153,7 @@ await run('contrast-em', 'desktop', J_LIST['contrast-em']);
 await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
 // v0.58: step rows on every machine (one size, the report's board screenshots) and the Rocket Speedway walkthrough
-for (const name of ['rows-all', 'rows-speedway', 'tile-tags', 'bonus-fit']) await run(name, 'iphone', J_LIST[name]);
+for (const name of ['rows-all', 'rows-speedway', 'tile-tags', 'bonus-fit', 'mb-banner']) await run(name, 'iphone', J_LIST[name]);
 // v0.60 Quick play must fit the smallest phone we support without scrolling
 await run('quick-deck', 'tiny', J_LIST['quick-deck']);
 for (const name of ['idle-visible', 'reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
