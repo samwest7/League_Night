@@ -1851,6 +1851,33 @@ const J_LIST = {
   },
   // v0.58 Rocket Speedway: one Green row through the super, it stays during the multiball with x n, both lit = tap the step,
   // it resets after the ball; Restart has its own row and jackpot; the bank chooser; the tilt guard
+  'mb-banner': async (J) => {
+    // v0.62 (Sam): a multiball shows the full-screen MULTIBALL banner and the scoreboard panel's call-out, and the banner
+    // and its bouncing balls stay clear of the buttons at the bottom, like the other banners
+    const pg = await J.player({ settings: { tutDone: true } });
+    await pg.evaluate(() => window.__ln.tourTest('speedway'));
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && document.querySelector('#objs .tile.chain'), null, { timeout: 10000 });
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.cur = S.players.findIndex((p) => !p.bot); S.takes = 0; S.flips = 1; const p = S.players[S.cur]; p.done.q1 = 1; p.done.q2 = 1; p.hand = ['LR', 'RR']; L.ui.modal = null; L.showModal(); L.render(); document.getElementById('machine').scrollTop = 0; });
+    await pg.waitForTimeout(600);
+    await tap(pg, '#objs .tile.chain.ready');
+    let hero = false, panel = false, shot = false;
+    for (let i = 0; i < 40 && !(hero && panel && shot); i++) {
+      const s = await pg.evaluate(() => {
+        const btns = [...document.querySelectorAll('#app .actions button')].filter((b) => !b.hidden && b.offsetParent).map((b) => b.getBoundingClientRect().top);
+        const top = btns.length ? Math.min(...btns) : innerHeight;
+        const h = [...document.querySelectorAll('#fx .hero:not(.quiet)')].find((e) => /MULTIBALL/.test(e.textContent));
+        const host = document.querySelector('#fx .erafx .erahost');
+        const over = [h, ...document.querySelectorAll('#fx .ballp')].filter(Boolean).map((e) => ({ c: e.className, b: Math.round(e.getBoundingClientRect().bottom) })).filter((x) => x.b > top + 2);
+        return { hero: !!h, panel: !!host && /multiball/i.test(host.textContent || ''), over, top: Math.round(top) };
+      });
+      if (s.over.length) throw new Error(`the multiball banner reaches the buttons (buttons start at ${s.top}): ` + JSON.stringify(s.over));
+      hero = hero || s.hero; panel = panel || s.panel;
+      if (s.hero && !shot) { await J.shot(pg, 'Multiball: full-screen banner above the buttons, call-out in the scoreboard'); shot = true; }
+      await pg.waitForTimeout(100);
+    }
+    if (!hero) throw new Error('no full-screen MULTIBALL banner after shooting the multiball');
+    if (!panel) throw new Error('the scoreboard panel did not call out the multiball');
+  },
   'rows-speedway': async (J) => {
     const pg = await J.player();
     await pg.evaluate(() => window.__ln.tourTest('speedway'));
@@ -2159,7 +2186,7 @@ await run('contrast-em', 'desktop', J_LIST['contrast-em']);
 await run('contrast-em', 'wide', J_LIST['contrast-em']);
 // reconnect walkthroughs: one size, one at a time (each breaks connections on purpose)
 // v0.58: step rows on every machine (one size, the report's board screenshots) and the Rocket Speedway walkthrough
-for (const name of ['rows-all', 'rows-speedway', 'tile-tags', 'bonus-fit']) await run(name, 'iphone', J_LIST[name]);
+for (const name of ['rows-all', 'rows-speedway', 'tile-tags', 'bonus-fit', 'mb-banner']) await run(name, 'iphone', J_LIST[name]);
 // v0.60 Quick play must fit the smallest phone we support without scrolling
 await run('quick-deck', 'tiny', J_LIST['quick-deck']);
 for (const name of ['idle-visible', 'reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
