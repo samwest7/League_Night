@@ -1611,7 +1611,10 @@ const J_LIST = {
     await must(pg, '#modal.open #mbox .rfoot [data-a=home]', 'the end-of-night screen with its button footer', 15000);
     await pg.waitForTimeout(450); // past the box's opening animation, well before the board arrives
     const foot0 = await pg.evaluate(() => { const r = document.querySelector('#mbox .rfoot [data-a=home]').getBoundingClientRect(); return [r.top, r.left]; });
-    await pg.waitForTimeout(2200); // the top of the board arrives about 1.4 s after the results: nothing may move
+    // the top of the board arrives 1.4 s or more after the results (after the score post): nothing may move. v0.62 (LN-106): wait for
+    // the board itself, not a fixed 2.2 s, so the check never lands mid-redraw
+    await pg.waitForFunction(() => { const t = window.__ln.ui.t5; return t && Object.keys(t).length && Object.values(t).every((v) => v !== null); }, null, { timeout: 12000 }).catch(() => {});
+    await pg.waitForTimeout(400);
     const look = () => pg.evaluate(() => { const bb = document.querySelector('#mbox .bb'), m = document.getElementById('modal'), h = document.querySelector('#mbox .rfoot [data-a=home]'), ag = document.querySelector('#mbox .rfoot [data-a=again]'), r = h.getBoundingClientRect(), ra = ag.getBoundingClientRect();
       const hit = (q) => { const e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !!e && !!e.closest('.rfoot'); };
       return { bbScroll: bb.scrollHeight - bb.clientHeight, modalScroll: m.scrollHeight - m.clientHeight, homeIn: r.bottom <= innerHeight && r.top >= 0, againIn: ra.bottom <= innerHeight, hit: hit(r) && hit(ra), home: [r.top, r.left], standings: !!document.querySelector('#mbox .rboard.sm'), heads: [...document.querySelectorAll('#mbox .rsub')].map((e) => e.textContent), rlpBig: !!document.querySelector('#mbox .rlp.big'), t5rows: document.querySelectorAll('#mbox .t5r').length, slim: [...document.querySelectorAll('#mbox .rslim button')].map((b) => b.dataset.a) }; });
@@ -1624,9 +1627,14 @@ const J_LIST = {
     if (Math.abs(one.home[0] - foot0[0]) > 1) throw new Error(`Main menu moved ${Math.round(one.home[0] - foot0[0])} px when the board arrived`);
     if (!one.slim.includes('mboard') || !one.slim.includes('fbopen')) throw new Error('the High scores / Feedback row is missing: ' + JSON.stringify(one.slim));
     // three machines, three players: compact standings first, still no scroll
-    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.nm = 3; S.mnames = [L.M[0].name, L.M[1].name, S.cm.name]; while (S.players.length < 3) { const q = structuredClone(S.players[S.players.length - 1]); q.name = 'Rookie'; q.pid = null; q.color = '#b9a4ff'; S.players.push(q); S.res.push({ name: 'Rookie', color: '#b9a4ff', ms: 1000, place: 3, g: 1 }); } S.players.forEach((p, i) => { p.lp = 15 - i * 4; p.wins = 2 - Math.min(i, 2); }); L.showModal(); });
+    await pg.evaluate(() => { const L = window.__ln, S = L.S; S.nm = 3; S.mnames = [L.M[0].name, L.M[1].name, S.cm.name]; while (S.players.length < 3) { const q = structuredClone(S.players[S.players.length - 1]); q.name = 'Rookie'; q.pid = null; q.color = '#b9a4ff'; S.players.push(q); S.res.push({ name: 'Rookie', color: '#b9a4ff', ms: 1000, place: 3, g: 1 }); } S.players.forEach((p, i) => { p.lp = 15 - i * 4; p.wins = 2 - Math.min(i, 2); });
+      // v0.62 (LN-106): a fixed board where you rank #12, so the layout no longer depends on other runs' scores on the test server
+      const t5 = L.ui.t5 || (L.ui.t5 = {}); for (const k of Object.keys(t5)) t5[k] = { top: ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map((ini, i) => ({ ini, name: 'Player ' + ini, score: 900000 - i * 100000 })), rank: 12, of: 30 };
+      L.showModal(); });
     await pg.waitForTimeout(500);
     const three = await look();
+    const rk = await pg.evaluate(() => document.querySelector('#mbox .t5.cpt .t5h .t5rk')?.textContent || '');
+    if (!/#12/.test(rk)) throw new Error('the compact board should show your rank in its header: ' + JSON.stringify(rk));
     await J.shot(pg, 'Three machines: standings and the last machine, no scroll');
     if (!three.standings || !/^Final standings · 3 machines/.test(three.heads[0] || '') || !/^Last machine/.test(three.heads[1] || '')) throw new Error('a 3-machine night should show Final standings then Last machine: ' + JSON.stringify(three.heads));
     if (three.rlpBig) throw new Error('the standings points still use the action-button class "big"');
@@ -1641,9 +1649,15 @@ const J_LIST = {
     await J.shot(pg, 'Four players');
     if (four.modalScroll > 1 || !four.homeIn || !four.hit) throw new Error('with four players the page scrolls or the buttons are off screen: ' + JSON.stringify(four));
     // the score chip on every era is readable (the EM chip used to be navy on black: a "black box" on iPhones)
-    const chips = await pg.evaluate(async () => { const P = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number), lum = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    // v0.62 (LN-106): read see-through colours properly (rgba and color(srgb ... / a), as color-mix gives) and lay them over what is behind;
+    // the old reader took only the first three numbers, so a 16% gold row read as near-black
+    const chips = await pg.evaluate(async () => {
+      const P = (c) => { const m = c.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/); if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]]; const n = (c.match(/[\d.]+/g) || ['0', '0', '0', '0']).map(Number); return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };
+      const over = (top, bot) => [0, 1, 2].map((i) => top[i] * top[3] + bot[i] * (1 - top[3]));
+      const bgOf = (el) => { const layers = []; for (let q = el; q; q = q.parentElement) { const c = P(getComputedStyle(q).backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] >= 1) break; } let b = [255, 255, 255]; for (let i = layers.length - 1; i >= 0; i--) b = over(layers[i], b); return b; };
+      const lum = ([r, g, b]) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
       const was = document.body.dataset.era, out = {};
-      for (const e of ['em', 'ss', 'dmd', 'modern']) { document.body.dataset.era = e; await new Promise((r) => setTimeout(r, 450)); const c = document.querySelector('#mbox .rsc'), cs = getComputedStyle(c); let bg = P(cs.backgroundColor); if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') { let q = c.parentElement; while (q && getComputedStyle(q).backgroundColor === 'rgba(0, 0, 0, 0)') q = q.parentElement; bg = P(getComputedStyle(q).backgroundColor); } const fg = P(cs.color), l1 = lum(fg), l2 = lum(bg); out[e] = +((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2); }
+      for (const e of ['em', 'ss', 'dmd', 'modern']) { document.body.dataset.era = e; await new Promise((r) => setTimeout(r, 450)); const c = document.querySelector('#mbox .rsc'), bg = bgOf(c), fg = over(P(getComputedStyle(c).color), bg), l1 = lum(fg), l2 = lum(bg); out[e] = +((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2); }
       document.body.dataset.era = was; return out; });
     if (Object.values(chips).some((r) => r < 3)) throw new Error('a score chip is unreadable on some era (contrast): ' + JSON.stringify(chips));
     // tapping Main menu where the finger is lands on Main menu
@@ -1749,7 +1763,9 @@ const J_LIST = {
       // v0.61: a turn banner or bonus count that lands just now (turnFx after the last bot ball's bonus count) holds the full board
       // for 2.5 s on purpose and swallows the scroll; wait for any such hold to pass and scroll again (up to 4 tries) instead of failing
       for (let k = 0; k < 4; k++) {
-        await pg.evaluate(() => { const ui = window.__ln.ui; return new Promise((res) => setTimeout(res, Math.max(0, (ui.slimHold || 0) - Date.now(), (ui.bonusUntil || 0) - Date.now()) + 50)); });
+        // v0.62 (LN-106): a turn banner that waits for a bonus count runs ~380 ms after it (ui.turnAt) and sets a fresh 2.5 s hold, which
+        // un-faded the board mid-check; keep waiting until no hold, bonus count or queued turn banner is left
+        await pg.evaluate(() => { const ui = window.__ln.ui; return new Promise((res) => { const go = () => { const t = Math.max((ui.slimHold || 0) - Date.now(), (ui.bonusUntil || 0) + 430 - Date.now(), ui.turnAt ? ui.turnAt + 50 - Date.now() : 0); if (t > 0) setTimeout(go, t + 50); else res(); }; go(); }); });
         await pg.evaluate(() => { window.__anims = []; const m = document.getElementById('machine'); m.scrollTop = 0; m.dispatchEvent(new Event('scroll')); m.scrollTop = 200; m.dispatchEvent(new Event('scroll')); window.__anims = document.getAnimations().map((a) => { try { return Object.keys((a.effect.getKeyframes() || [])[0] || {}).join(','); } catch (e) { return ''; } }); });
         if (await pg.waitForFunction(() => document.getElementById('players').classList.contains('fade'), null, { timeout: 1200 }).then(() => true).catch(() => false)) break; // the fade can start a frame late on a busy machine
       }
@@ -2150,6 +2166,9 @@ const J_LIST = {
     const first = await pg.evaluate(() => document.querySelectorAll('.c-grid [data-cmach]')[3].dataset.cmach);
     await tap(pg, `[data-cmach="${first}"]`); await must(pg, `.fpop .fly.on[data-fk="${first}"]`, 'the pop-up on the tapped machine');
     if (!(await pg.$('.fpop .fx[aria-label=Close]'))) throw new Error('the pop-up has no close button');
+    // v0.62 (LN-105, Sam): the cross sits in the middle of its circle
+    const xc = await pg.evaluate(() => { const b = document.querySelector('.fpop .fx'), g = b.querySelector('svg'); if (!g) return null; const r = b.getBoundingClientRect(), q = g.getBoundingClientRect(); return { dx: (q.left + q.width / 2) - (r.left + r.width / 2), dy: (q.top + q.height / 2) - (r.top + r.height / 2) }; });
+    if (!xc || Math.abs(xc.dx) > 1 || Math.abs(xc.dy) > 1) throw new Error('the pop-up\u2019s close cross is off centre: ' + JSON.stringify(xc));
     await J.shot(pg, 'Machines: pop-up');
     // swipe: scroll the deck to the next card
     await pg.evaluate(() => { const d = document.querySelector('.fpop .fdeck'), c = d.querySelector('.fly.on').nextElementSibling; d.scrollLeft = c.offsetLeft - (d.clientWidth - c.offsetWidth) / 2; });

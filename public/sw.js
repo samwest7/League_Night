@@ -1,7 +1,7 @@
 // League Night service worker: network first, so updates arrive right away when online,
 // with the last good copy of the game kept for offline solo and pass & play.
 const CACHE = 'league-night-v2';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './badge-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -32,8 +32,9 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  // LN-104: Android draws the small badge from its alpha channel only, so the full-colour icon showed as a white square
   e.waitUntil(self.registration.showNotification(d.title || 'League Night', {
-    body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: './icon-192.png', badge: './icon-192.png', data: { url: d.url || '/league-night/' } }));
+    body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: './icon-192.png', badge: './badge-96.png', data: { url: d.url || '/league-night/' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

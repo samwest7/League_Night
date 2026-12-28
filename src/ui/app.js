@@ -94,7 +94,7 @@ function ffStart(){if(ui.ff)return;ui.ff={from:S.players.map(p=>p.ms),lines:[],l
 function ffTrack(){const f=ui.ff;if(!f)return;const L=S.log||[],nu=[];for(const l of L){if(l===f.last)break;nu.push(l)}if(nu.length){f.lines.push(...nu.reverse());f.last=L[0]}}
 function ffEnd(){const f=ui.ff;if(!f)return;ffTrack();ui.ff=null;if(S.phase!=='play')S.skip=false;
  for(const k in REELS){const R=REELS[k],p=S.players[k];if(R&&p){R.r.setScore(pfNum(PF(p.ms)),1,{instant:true});R.ms=p.ms}} // nothing left rolling
- ui.bonusUntil=0;clearTimeout(ui.turnT);const fx=$('fx');if(fx)fx.innerHTML='';const tb=$('toasts');if(tb)tb.innerHTML='';
+ ui.bonusUntil=0;clearTimeout(ui.turnT);ui.turnAt=0;const fx=$('fx');if(fx)fx.innerHTML='';const tb=$('toasts');if(tb)tb.innerHTML='';
  reelSound();
  const parts=[];S.players.forEach((p,i)=>{if(!p.bot)return;const d=p.ms-(f.from[i]||0),ev=[];
   for(const l of f.lines){if(String(l).indexOf(p.name)<0)continue;const m=/super jackpot|jackpot|multiball|tilt|wizard|extra ball|special|hurry/i.exec(l);if(!m)continue;const w=m[0].toLowerCase();
@@ -171,7 +171,7 @@ function eraBox(extra,say){const r=eraRect();if(!r)return null;document.querySel
 const NOTE_SAY={warn:'Warning',danger:'Danger: next warning tilts',tilt:'Tilt',turn:'',again:'Shoot again',mode:'Mode started',mb:'Multiball',hurry:'Hurry-up',ballover:'Ball over',match:'Match'};
 function notice(n){if(ffQuiet()||!$('home').hidden)return false;const o=eraBox('',(NOTE_SAY[n.t]||'')+(n.name?' '+n.name:''));if(!o)return false;
  const id=ui.noteId=(ui.noteId||0)+1;o._p.show(n).catch(e=>reportErr('era',e)).then(()=>{if(ui.noteId!==id||!o.isConnected){o.remove();return}o.classList.add('out');setTimeout(()=>o.remove(),260)});return true}
-function turnFx(){if(ui.bonusUntil>Date.now()+40){clearTimeout(ui.turnT);ui.turnT=setTimeout(turnFx,ui.bonusUntil-Date.now()+380);return}boardFull();const mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box||S.phase!=='play')return;const p=cur();if(!p)return;
+function turnFx(){if(ui.bonusUntil>Date.now()+40){clearTimeout(ui.turnT);const w=ui.bonusUntil-Date.now()+380;ui.turnAt=Date.now()+w;ui.turnT=setTimeout(turnFx,w);return}ui.turnAt=0;boardFull();const mid=document.querySelector('.bbx .bmid'),box=document.querySelector('.bbx');if(!mid||!box||S.phase!=='play')return;const p=cur();if(!p)return;
  const mine0=NET.mode?p.pid===NET.myId:!p.bot;if(notice({t:'turn',p:S.cur+1,name:p.name+(mine0&&NET.mode?' (you)':''),ball:Math.min(p.taken+1,BALLS+3),color:p.color,sub:mine0?'your shot':'is up'}))return;
  const mr=mid.zRect(),br=box.zRect();const ww=Math.min(br.width-16,mr.width*1.9);
  const d=document.createElement('div');d.className='dmdwarn turnann';d.style.left=(mr.left+mr.width/2-ww/2)+'px';d.style.top=(br.top+5)+'px';d.style.width=ww+'px';d.style.height=(br.height-10)+'px';d.style.setProperty('--pc',p.color||'#e7b84a');
@@ -724,8 +724,9 @@ function showModal(){queueMicrotask(histSync);
  b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.61';
+const APP_V='0.62';
 const CHANGES=[
+ ['0.62','Dec 28',['A high score from a replayed night now goes up on the machine\u2019s board.','Bank shot cards can be tapped again.','The Multiball trophy and the Multiball banner are back.','Your bookmark and home screen show the League Night icon, and phone notifications show the League Night ball instead of a white square.','The close button on the Machines pop-up has its cross in the middle of the circle.','On a three-machine night the end screen fits on a phone again. When you are lower down a machine\u2019s board, your place shows next to the board\u2019s title.']],
  ['0.61','Dec 26',['Electromechanical and solid-state machines have a Special instead of a wizard mode. It sits at the bottom of the board, shows which objectives light it, and its SPECIAL lamp flashes when it is lit. Collecting it scores its points and wins you a credit (with the knocker), then it lights again once you finish those objectives again.','A credit you win waits on the coin bar next time you play, as if a coin were already in.','Grand Champion scores on the machine cards show the whole number in the machine\u2019s own display: score reels, red LED digits, amber dot matrix or modern digits. No more 466n for 46.6M.','The bonus at the bottom shows BONUS small on top of the number, so big bonuses no longer slide under the warning lights.','The EB light in the scoreboard only shows once you actually have an extra ball.']],
  ['0.60','Dec 26',['Quick Play has a new look: swipe through the machines as cards and tap one to pick it. Random is the first card and now stays random every game. Filter by era at the top, and pick your bots and insert your coin at the bottom, all on one screen.','Flip any machine card over to see its high scores: all time, this week and your friends, with your best and your place.','Tonight shows the machine you picked as a small card. Tap it to change machines or bots.','The Machines screen has bigger tiles with the grand champion\u2019s score and a star when you\u2019re in the top 5. Tap a tile to open its card, swipe to the next machine, and play it from there.','City Tour machines you haven\u2019t won yet show up as locked cards in Quick Play, so you can see what\u2019s coming.']],
  ['0.59','Dec 25',['Score displays match each machine again: rolling score reels on the electromechanical machines only, red LED digits on the solid-state machines, and amber dot-matrix digits on the dot-matrix machines and the four originals.','The wizard waits in its own full-width row: what it needs ticked off on top, then its start, Jackpot and Super side by side. The start lights up when every mode is done.','Online tables, the daily and the weekly challenge now play the reworked Haunted Lighthouse, Kraken Cruise, Disco Inferno and Space Cowboy, and their scores go on the new high score boards.','Objective tiles: the reward box shows just the points, and a mode\u2019s bonus is a small red line under the name. Tags never cover the shots.']],
@@ -1059,7 +1060,7 @@ function cMachinesHtml(){const era=ui.cEra||'all',shown=cMachinesList(),free=new
   ${cSeg([['all','All'],['em','EM'],['ss','SS'],['dmd','DMD'],['modern','Modern']],era,'data-cera')}
   <p class="c-onteal">Tap a machine to see it and play it.</p>
   <div class="c-grid">${shown.map(tile).join('')}</div>
-  ${sel?`<div class="fpop" role="dialog" aria-modal="true" aria-label="${esc(sel.name)}"><button class="fx" data-h="cmclose" aria-label="Close">\u2715</button>
+  ${sel?`<div class="fpop" role="dialog" aria-modal="true" aria-label="${esc(sel.name)}"><button class="fx" data-h="cmclose" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
    <div class="fdeck" data-deck="m">${shown.map((e,i)=>flyHtml(e,{i,on:e===sel,pop:1,flipped:e===sel&&ui.qFlip===e.key})).join('')}</div>
    <div class="fact" id="fact">${mActHtml(sel)}</div><p class="fhint">Swipe for the next machine</p></div>`:''}</div>`}
 function mActHtml(e){return (mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:`<button class="c-btn" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`)+(e.ed?`<button class="mbc" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:'')}
@@ -2195,8 +2196,10 @@ function top5Html(m,n){const mn=bName(m);const btn=n?'':`<button class="hsbtn" d
  if(!T)body='<div class="t5m">Loading the board\u2026</div>';
  else if(T.err)body='<div class="t5m">Board unavailable right now</div>';
  else if(!T.top||!T.top.length)body='<div class="t5m">No scores yet. Be the first on the board.</div>';
- else{const top=T.top.slice(0,n||5);body=top.map((r,i)=>`<div class="t5r${i?'':' gc'}${r.me?' me':''}"><em>${i?i:'GC'}</em><b>${ini(r)}</b><span class="t5n">${esc(r.name)}</span><span class="t5s">${PF(r.score,mn)}</span></div>`).join('')+(T.rank&&T.rank>(n||5)?`<div class="t5m">You\u2019re #${T.rank} of ${T.of} on this machine</div>`:'')}
- return `<div class="t5${n?' cpt':''}"><div class="t5h">${TROPHY} ${esc(m.name)} \u00b7 high scores</div>${body}${btn}</div>`}
+ else{const top=T.top.slice(0,n||5);body=top.map((r,i)=>`<div class="t5r${i?'':' gc'}${r.me?' me':''}"><em>${i?i:'GC'}</em><b>${ini(r)}</b><span class="t5n">${esc(r.name)}</span><span class="t5s">${PF(r.score,mn)}</span></div>`).join('')+(!n&&T.rank&&T.rank>5?`<div class="t5m">You\u2019re #${T.rank} of ${T.of} on this machine</div>`:'')}
+ // v0.62 (LN-106): on the compact end-of-night board the rank line added a row and made a 3-machine night scroll on phones; it rides in the header there
+ const rk=n&&T&&T.top&&T.top.length&&T.rank&&T.rank>n?` <span class="t5rk">\u00b7 you #${T.rank}</span>`:'';
+ return `<div class="t5${n?' cpt':''}"><div class="t5h">${TROPHY} ${esc(m.name)} \u00b7 high scores${rk}</div>${body}${btn}</div>`}
 function openBoard(mn){ui.mbName=mn;ui.mb=null;ui.mbTab='board';ui.modal='mboard';showModal();if(!SITE)return;
  fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.mb=j;if(ui.modal==='mboard')showModal()}).catch(()=>{ui.mb={err:1};if(ui.modal==='mboard')showModal()})}
 function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=>!b||x.s>b.s?x:b,null);
