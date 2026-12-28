@@ -1951,7 +1951,7 @@ const J_LIST = {
     // Super cards side by side (no swiping); the start lights when every mode is done, the jackpots stay locked
     const wt = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.wzrow.wzwait'); if (!t) return null; const m = document.getElementById('machine'); m.scrollTop += t.getBoundingClientRect().top - m.getBoundingClientRect().top - 150; const c = t.querySelector('.wzc'), tr = t.getBoundingClientRect();
       return { ready: t.classList.contains('ready'), id: t.dataset.id, req: t.querySelector('.wzreq .rh').textContent, chips: [...t.querySelectorAll('.wzreq .rl span')].map((s) => s.className + ':' + s.textContent), steps: [...t.querySelectorAll('.chm')].map((m) => m.dataset.sid + ':' + m.className.replace('chm ', '') + ':' + m.querySelector('.chn').textContent), fit: c.scrollWidth <= c.clientWidth + 1 && [...t.querySelectorAll('.chm')].every((m) => m.getBoundingClientRect().right <= tr.right) }; });
-    if (!wt || !wt.ready || wt.id !== 'wz' || wt.req !== '4/4' || wt.chips.length !== 4 || wt.chips.some((x) => !/^ok:\u2713/.test(x)) || JSON.stringify(wt.steps) !== JSON.stringify(['wz:cur rdy:Checkered Flag', 'wj:next lk:Jackpot', 'ws:next lk:Super']) || !wt.fit) throw new Error('the ready wizard should be the two-line row: 4/4, every mode ticked, the start lit, Jackpot and Super locked, all in the width: ' + JSON.stringify(wt));
+    if (!wt || !wt.ready || wt.id !== 'wz' || wt.req !== '4/4' || wt.chips.length !== 4 || wt.chips.some((x) => !/^ok:\u2713/.test(x)) || JSON.stringify(wt.steps) !== JSON.stringify(['wz:cur rdy mbst:Checkered Flag', 'wj:next lk:Jackpot', 'ws:next lk:Super']) || !wt.fit) throw new Error('the ready wizard should be the two-line row: 4/4, every mode ticked, the start lit, Jackpot and Super locked, all in the width: ' + JSON.stringify(wt));
     await pg.waitForTimeout(300); { const f = await pg.evaluate(AUDIT); const wb = f.filter((x) => /wz|chm|wzreq|rl/.test(x.sel)); if (wb.length) throw new Error('the wizard row has text under WCAG AA: ' + JSON.stringify(wb)); }
     await J.shot(pg, 'Speedway: wizard ready (two-line row)');
     await tap(pg, '#objs .tile.wzrow.wzwait.ready'); await pg.waitForTimeout(1900);
@@ -2012,7 +2012,7 @@ const J_LIST = {
     // a locked tour machine: a silhouette, and the coin button can't start it
     await tap(pg, '.fdeck .fly.lk .fbd'); await pg.waitForFunction(() => document.querySelector('.fdeck .fly.on.lk'), null, { timeout: 5000 }).catch(() => { throw new Error('the locked card did not come to the middle'); });
     await pg.waitForTimeout(300);
-    const lk = await pg.evaluate(() => ({ dis: document.querySelector('.q-dock .c-coinbtn').disabled, q: window.__ln.ui.tn.q, txt: document.querySelector('.fdeck .fly.on .fp').textContent, flip: !!document.querySelector('.fdeck .fly.on .fa') }));
+    const lk = await pg.evaluate(() => ({ dis: document.querySelector('.q-dock .c-coinbtn').disabled, q: window.__ln.ui.tn.q, txt: document.querySelector('.fdeck .fly.on .fp').textContent, flip: !!document.querySelector('.fdeck .fly.on .fhint') }));
     if (!lk.dis || lk.flip || !/on the City Tour/.test(lk.txt)) throw new Error('a locked card can be started or is missing its note: ' + JSON.stringify(lk));
     await tap(pg, '.fdeck .fly.on.lk .fa'); await pg.waitForTimeout(300); if (await pg.evaluate(() => !!document.querySelector('.fdeck .fly.flipped'))) throw new Error('tapping a locked card flipped it'); // LN-125
     await tap(pg, '.q-dock .c-coinbtn'); await pg.waitForTimeout(400);
