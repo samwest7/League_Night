@@ -498,7 +498,7 @@ function tileHtml(o,p,opt){
  const tag=ready?'button':'div';
  const osH=`<div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>`;
  // v0.58 (Sam, mock 1b): the tags sit on the shots line at the bottom-right, so tiles are shorter (powers keep their own layout)
- return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}" style="--band:${bandOf(o,k)}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}${opt.mini&&startsMode(o)?`<small>${START_SUB}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}${startSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
+ return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}${huOff(o)?' huoff':''}" style="--band:${bandOf(o,k)}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}${opt.mini&&startsMode(o)?`<small>${START_SUB}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}${startSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
 // v0.56 (Sam's "half width" multiball tile): a step chain (locks to multiball, bonus ladders, timetables) is one normal tile.
 // Title, Step x/N, the current step's points, and a sideways row of mini steps (done, current, later). The current step lights
 // the whole tile when it's ready and a tap scores it, as before. Rendering only: the rules still see separate objectives.
@@ -981,6 +981,8 @@ const startsMode=o=>!!o&&((!!o.mb&&!(o.slock&&(S.slocks||0)+1<o.slock))||(!!o.ne
 // the number counts the lock steps from the start of the row (a Light Lock step in between doesn't count). One step locked again and again (slock) says LOCK 2 OF 3 until the lock that starts the multiball.
 const lockNo=o=>{if(!o.lock)return 0;const ob=mach().obj;let i=1,n=0,a=o.after&&ob.find(y=>y.id===o.after);while(a&&!a.mb&&n<20){if(a.lock)i++;n++;a=a.after&&ob.find(y=>y.id===a.after)}return i};
 const lockTag=(o,tb)=>{if(!o)return '';if(o.slock)return tb(`LOCK ${(S.slocks||0)+1} OF ${o.slock}`,'lkt');const n=lockNo(o);return n?tb('LOCK '+n,'lkt'):''};
+// v0.63 (Sam, Dec 28): a hurry-up that isn't lit looks disabled (darker paper, faded shots and points)
+const huOff=o=>!!(o&&o.hup&&S&&(S.hu||{})[o.id]==null);
 // v0.63 (Sam, Dec 28): the shot that lights a hurry-up says so (lightHu in the data), in the hurry-up's red as an outline
 const huTag=(o,tb)=>o&&o.lightHu&&(objById(o.lightHu)||{}).hup?tb('LIGHTS HURRY-UP','hut'):'';
 const startTags=(o,tb)=>startsMode(o)?(o.mb?tb('MULTIBALL','stg'):tb('WIZARD','wzg')):lockTag(o,tb);
