@@ -633,3 +633,5 @@ body.lk-em .tile.ready .mss,body.lk-em .chm.cur .mss{color:#4a3a22}
 body.lk-em .tb.lkt,body.lk-em .tb.stg{background:#2b7444;color:#fff6e0}
 body.lk-em .tb.wzg{background:linear-gradient(90deg,#7048e8,#c2338f,#e8590c);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25)}
 body.lk-em .tile.wzrow,body.lk-em .tile.wzt,body.lk-em .tile.chain.wzrow.ready{border-left-color:transparent;background:linear-gradient(var(--cream),var(--cream)) padding-box,linear-gradient(180deg,#7048e8,#c2338f,#e8590c,#f2c230,#3f9d52,#1c7ed6) border-box}
+body.lk-em .tb.hut{background:transparent;color:#a3301f;box-shadow:inset 0 0 0 1.5px #b34231}
+body.lk-em .tile.ready .tb.hut,body.lk-em .chm.rdy .tb.hut{color:#7e1407;box-shadow:inset 0 0 0 1.5px #7e1407}

@@ -184,7 +184,7 @@ export function checkMachine(m:any){const err:string[]=[],warn:string[]=[],ob=m.
   if(o.jp&&o.after)err.push(`${m.name}: jackpot ${o.id} uses after (jackpots link with jpOf)`);
   for(const x of o.needs||[])if(x!=='mb'&&!by[x])err.push(`${m.name}: ${o.id} needs ${x}, which doesn't exist`);
   let c=o,n=0;while(c&&c.after&&n<50){c=by[c.after];n++;if(c===o){err.push(`${m.name}: ${o.id} is in a loop of after links`);break}}}
- for(const o of ob)if(o.lock){let c=ob.find((x:any)=>x.after===o.id),n=0;while(c&&c.lock&&n<20){c=ob.find((x:any)=>x.after===c.id);n++}if(!c||!c.mb)err.push(`${m.name}: lock ${o.id} doesn't lead to a multiball`)}
+ for(const o of ob)if(o.lock){let c=ob.find((x:any)=>x.after===o.id),n=0;while(c&&!c.mb&&n<20){c=ob.find((x:any)=>x.after===c.id);n++}if(!c||!c.mb)err.push(`${m.name}: lock ${o.id} doesn't lead to a multiball`)}
  const kidN:any={};ob.forEach(o=>{if(o.after)kidN[o.after]=(kidN[o.after]||0)+1});for(const k in kidN)if(kidN[k]>1)err.push(`${m.name}: ${k} has ${kidN[k]} next steps (one parent per step, no branching)`);
  const seen:any={};for(const r of rowsOf(m)){for(const o of r.all){if(seen[o.id])err.push(`${m.name}: ${o.id} is in two rows`);seen[o.id]=1}if(r.all.length>5)warn.push(`${m.name}: row ${r.steps[0].n} has ${r.all.length} steps (more than five)`)}
  return {err,warn}}
