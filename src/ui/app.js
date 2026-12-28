@@ -46,7 +46,12 @@ function icon(c){
  const J={...I,...I2};let g=c==='LO'||c==='RO'?J.orbit:c==='LR'||c==='RR'?J.ramp:J[c];
  if(c==='RO'||c==='LR')g=`<g transform="translate(40 0) scale(-1 1)">${g}</g>`;
  return `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g}</svg>`}
-const KIND={pw:'#4fc6b8',chain:'#9cc7e6',mbs:'#6fb0d8',jp:'#ff8a7a',mode:'#b9a3ff',eb:'#ff9e5e',wz:'#e7b84a'};
+// v0.63 (Sam, Dec 28): row strips and tags take real pinball insert colours: locks and multiballs green, bonus yellow,
+// extra ball red, Wizard Mode a rainbow (CSS .wzrow / .wzt). Modes, powers and jackpots keep their colours.
+const INS={mb:'#3f9d52',bx:'#f2c230',eb:'#e0533f'};
+const KIND={pw:'#4fc6b8',chain:INS.mb,mbs:INS.mb,jp:'#ff8a7a',mode:'#b9a3ff',eb:INS.eb,wz:'#e7b84a'};
+const bandOf=(o,k)=>o&&o.bx?INS.bx:KIND[k];
+const CH_BAND={MULTIBALL:INS.mb,'EXTRA BALL':INS.eb,BONUS:INS.bx};
 try{const raw=localStorage.getItem('ln_cfg');if(raw)applyCfg(JSON.parse(raw))}catch(e){}
 
 const QUICK=`<ol class="w3 howto"><li><b>Flip cards</b> to fill your inlane. Each card adds bonus.</li><li><b>Match the shots</b> on an objective to score it. Tap it when it glows.</li><li><b>3 red <span class="wbang">!</span> = tilt.</b> End your ball before that to bank your points.</li></ol>
@@ -462,21 +467,21 @@ function tileHtml(o,p,opt){
   // a wizard lists what it needs, ticked off as you finish each one
   if(o.needs){const nm=x=>x==='mb'?'Multiball':x==='sj'?'Super jackpot':(objById(x)||{n:x}).n;const dn=o.needs.filter(x=>needDone(p,x)).length;
    return `<div class="tile next wzt" style="--band:${KIND[k]}" data-pid="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''}><span class="t">${esc(o.n)}</span><span class="k">${isSpecial(o)?'Special \u00b7 lights at':'Wizard'+(opt.inc?' MB':'')+' \u00b7'} ${dn}/${o.needs.length}${isSpecial(o)?'':' done'}</span><div class="wzl">${o.needs.map(x=>`<span class="${needDone(p,x)?'y':''}">${needDone(p,x)?'\u2713':'\u25CB'} ${esc(nm(x))}</span>`).join('')}</div>${ptsOne(o)}</div>`}
-  return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span>${bonusSub(o)}<span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsOne(o)}</div>`}
+  return `<div class="tile next" style="--band:${bandOf(o,k)}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span>${bonusSub(o)}<span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsOne(o)}</div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
  let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',startTags(o,tb),o.needs&&isSpecial(o)?tb('+1 CREDIT','cr'):'',o.collect?tb(o.collect===2?'COLLECT \u00b7 KEEPS':S.atMax&&cur()===p&&S.phase==='play'?'COLLECT \u00b7 BONUS AT MAX':'COLLECT BONUS','cl'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.hup?(()=>{const t=(S.hu||{})[o.id];const left=t==null?-1:o.hup.flips-((S.flips||0)-t)-1;return t==null||left<-1?tb('HURRY-UP \u00b7 NOT LIT','hu off'):left<=0?tb('HURRY-UP \u00b7 LAST CHANCE','hu last'):tb(`HURRY-UP \u00b7 ${left+1} FLIPS`,left<=1?'hu last':'hu')})():'',o.fz?tb('FRENZY \u00d7'+(((S.fz||{})[o.id]||0)+1),'lapt'):'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.rep?REP_TAG:'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lapt'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
- else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
+ else if(ready)sub=keys+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
  else if(o.jp)sub=jpTags(p,o,tb);
- else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
+ else sub=keys;
  if(opt.chain){const c=opt.chain;// one full-width tile for a whole step row (Sam's design "E"): a sideways header, then the steps.
   // The current step's shots sit in its card (the play animation flies cards to .os). v0.58: a multiball row can have two current
   // steps (jackpot and super both lit); each gets its own slots, and when both are ready the player taps the step card itself.
   const lab=opt.label?tb(esc(opt.label),'st'):'';
   const R=c.minis.map(m=>{if(m.st!=='cur')return m;const v=avail(p,m.o),aa=v?allocFor(p,m.o):{ok:false,cover:m.o.r.map(()=>false)};return {...m,av:v,a:aa,rdy:mt&&v&&aa.ok&&canPlay()}});
   const rd=R.filter(m=>m.rdy),pick=rd.length>1,lead=rd[0]||R.find(m=>m.st==='cur'),tid=lead?lead.o.id:o.id;
-  const pay=m=>m.rdy?(m.a.bank?tb('3\u00d7 BANK','bk'):'')+(m.a.cost?tb(`\u2212${PK(m.a.cost*(S.mult||1))} bonus`,'cost'):''):'';
+  const pay=m=>m.rdy?(m.a.cost?tb(`\u2212${PK(m.a.cost*(S.mult||1))} bonus`,'cost'):''):'';
   const tags=m=>{const x=m.o;if(x.jp)return pay(m);if(m.st==='cur'&&x===o)return keys.replace(lab,'')+pay(m);return [x.bx?tb(BXM(x)+'\u00d7 BONUS','bx'):'',x.eb?tb('+1 BALL','eb'):'',startTags(x,tb),x.skill?tb('SKILL','sk'):'',x.collect?tb('COLLECT','cl'):''].join('')+pay(m)};
   const val=x=>x.jp?curVal(p,x):x.p;
   // v0.58 (Sam, mocks 2b/3): points top-right beside the name; a multiball row's start drops the word Multiball (the side label says it)
@@ -489,11 +494,11 @@ function tileHtml(o,p,opt){
   const strip=c.wzw?`<div class="chs wzw n${R.length}" data-ch="${esc(c.key)}" data-cur="${tid}">${wzw}<div class="wzc">${cards}</div></div>`:`<div class="chs n${R.length}" data-ch="${esc(c.key)}" data-cur="${tid}">${cards}</div>`;
   const h=c.head,fs=Math.min(10.5,Math.max(8,56/(Math.max(...h.t.split(' ').map(w=>w.length))*.68))).toFixed(1),one=rd.length===1?rd[0].o:null;
   const wzr=c.head.t==='WIZARD';
-  return `<div class="tile chain${wzr?' wzrow':''}${c.wzw?' wzwait':''}${rd.length?' ready':''}${pick?' pick':''}" style="--band:${wzr?KIND.wz:KIND[k]}" data-id="${tid}" ${one?`role="button" tabindex="0" aria-label="Shoot ${esc(one.n)} for ${PK(val(one))} points, ${esc(opt.label||'')}"`:`aria-label="${esc(h.t)}${h.w?' '+esc(h.w):''}, ${esc(pick?'tap the step to shoot':opt.label||'')}"`}><span class="chlw"><span class="chl" style="font-size:${fs}px"><b>${esc(h.t)}</b>${h.w?`<small>${esc(h.w)}</small>`:''}</span></span>${strip}</div>`}
+  return `<div class="tile chain${wzr?' wzrow':''}${c.wzw?' wzwait':''}${rd.length?' ready':''}${pick?' pick':''}" style="--band:${wzr?KIND.wz:CH_BAND[c.head.t]||KIND[k]}" data-id="${tid}" ${one?`role="button" tabindex="0" aria-label="Shoot ${esc(one.n)} for ${PK(val(one))} points, ${esc(opt.label||'')}"`:`aria-label="${esc(h.t)}${h.w?' '+esc(h.w):''}, ${esc(pick?'tap the step to shoot':opt.label||'')}"`}><span class="chlw"><span class="chl" style="font-size:${fs}px"><b>${esc(h.t)}</b>${h.w?`<small>${esc(h.w)}</small>`:''}</span></span>${strip}</div>`}
  const tag=ready?'button':'div';
  const osH=`<div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>`;
  // v0.58 (Sam, mock 1b): the tags sit on the shots line at the bottom-right, so tiles are shorter (powers keep their own layout)
- return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}${opt.mini&&startsMode(o)?`<small>${START_SUB}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}${startSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
+ return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}" style="--band:${bandOf(o,k)}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}${opt.mini&&startsMode(o)?`<small>${START_SUB}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}${startSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
 // v0.56 (Sam's "half width" multiball tile): a step chain (locks to multiball, bonus ladders, timetables) is one normal tile.
 // Title, Step x/N, the current step's points, and a sideways row of mini steps (done, current, later). The current step lights
 // the whole tile when it's ready and a tap scores it, as before. Rendering only: the rules still see separate objectives.
@@ -566,7 +571,7 @@ function specialRow(p,o){
  const nd=o.needs||[],nm=x=>x==='mb'?'Multiball':x==='sj'?'Super jackpot':(objById(x)||{n:x}).n,dn=nd.filter(x=>needDone(p,x)).length;
  const lit=avail(p,o),mt=myTurnView()&&cur()===p,a=lit?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)},ready=mt&&lit&&a.ok&&canPlay(),done=!lit&&!!p.done[o.id];
  const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;
- const pay=ready?(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):''):'';
+ const pay=ready?(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):''):'';
  const req=`<div class="spq"><b class="rh">LIGHTS AT ${dn}/${nd.length}</b>${nd.map(x=>`<span class="c${needDone(p,x)?' ok':''}">${needDone(p,x)?'\u2713':'\u25CB'} ${esc(nm(x))}</span>`).join('')}</div>`;
  const card=`<div class="chm ${lit?'cur':done?'done':'next'}${ready?' rdy':''}" data-sid="${o.id}"><div class="chh"><b class="chn" title="${esc(o.n)}">${done?'\u2713 ':''}${esc(o.n)}</b><span class="chp">${PK(o.p)}</span></div><div class="chf"><div class="os">${slotsHtml(o,lit?a.cover:[],lit,a.ok?a.bankAt:null,a.nuAts||[])}</div><div class="cht spt"><span class="lamp${lit?' on':''}" aria-hidden="true">SPECIAL</span>${tb('+1 CREDIT','cr')}${pay}</div></div></div>`;
  const al=ready?`role="button" tabindex="0" aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points and a credit, Special lit"`:`aria-label="Special, ${esc(o.n)}: ${lit?'lit':'lights at '+dn+' of '+nd.length}"`;
@@ -976,7 +981,7 @@ const startsMode=o=>!!o&&((!!o.mb&&!(o.slock&&(S.slocks||0)+1<o.slock))||(!!o.ne
 // the number counts the lock steps from the start of the row. One step locked again and again (slock) says LOCK 2 OF 3 until the lock that starts the multiball.
 const lockNo=o=>{if(!o.lock)return 0;const ob=mach().obj;let i=1,a=o.after&&ob.find(y=>y.id===o.after);while(a&&a.lock&&i<20){i++;a=a.after&&ob.find(y=>y.id===a.after)}return i};
 const lockTag=(o,tb)=>{if(!o)return '';if(o.slock)return tb(`LOCK ${(S.slocks||0)+1} OF ${o.slock}`,'lkt');const n=lockNo(o);return n?tb('LOCK '+n,'lkt'):''};
-const startTags=(o,tb)=>startsMode(o)?tb('MULTIBALL','stg'):lockTag(o,tb);
+const startTags=(o,tb)=>startsMode(o)?(o.mb?tb('MULTIBALL','stg'):tb('WIZARD','wzg')):lockTag(o,tb);
 // Sam's look (Dec 28): what starting it does reads as grey text under the name, like Light kickback's '\u22122 warnings \u00b7 once a ball'
 const START_SUB='\u22122 warnings \u00b7 +3 cards';const startSub=o=>startsMode(o)?`<small class="mss">${START_SUB}</small>`:'';
 function flyHtml(e,o){o=o||{};const on=o.on?' on':'';
