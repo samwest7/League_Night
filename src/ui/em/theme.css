@@ -492,6 +492,7 @@ body.lk-em #mbox.res.cpt .hsinv.slim .sgnb{flex:none;min-height:36px;padding:0 1
 #mbox.res.cpt .t5r{font-size:14px;line-height:19px;padding:2px 6px}
 #mbox.res.cpt .t5r.gc{font-size:15px}
 #mbox.res.cpt .t5m{font:600 12px Jost,sans-serif;margin-top:3px}
+#mbox.res.cpt .t5h .t5rk{white-space:nowrap}
 #mbox.res.cpt .t5r.ph .t5m{grid-column:1/-1;margin:0;text-align:center;line-height:19px}
 #mbox.res.cpt .rslim{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:7px;margin:10px 0 2px}
 #mbox.res.cpt .rslim.two{grid-template-columns:1.3fr 1fr}

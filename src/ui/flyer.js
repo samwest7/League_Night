@@ -132,6 +132,9 @@ body.lk-em #home .c-scr.q-scr,#home .c-scr.q-scr{height:100%;min-height:0;box-si
 .fpop .fly .fa{flex:none;height:200px}
 .fpop .fly .fp{-webkit-line-clamp:4}
 .fpop .fx{position:absolute;right:14px;top:12px;width:40px;height:40px;border-radius:99px;border:2.5px solid #1d2340;background:#fff8e8;font:800 18px/1 Jost,sans-serif;color:#1d2340;cursor:pointer;box-shadow:0 3px 0 #000}
+/* LN-105: the \u2715 glyph came from a fallback font with its own baseline, so it sat off-centre; a drawn cross centred in the circle */
+.fpop .fx{display:grid;place-items:center;padding:0}
+.fpop .fx svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
 .fpop .fact{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 20px;min-height:52px}
 .fpop .fact .c-btn{min-width:240px}
 .fpop .fact .c-lockmsg{margin:0;max-width:300px}
