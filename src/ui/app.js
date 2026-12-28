@@ -481,7 +481,7 @@ function tileHtml(o,p,opt){
   const val=x=>x.jp?curVal(p,x):x.p;
   // v0.58 (Sam, mocks 2b/3): points top-right beside the name; a multiball row's start drops the word Multiball (the side label says it)
   const sn=x=>{const n=String(x.n);if(c.head.t==='MULTIBALL'&&x.mb){const t=n.replace(/\s*\bMultiball\b/i,'').trim();if(t)return t}if(c.head.t==='WIZARD'&&x.jp){const t=n.replace(/^\s*Wizard\s+/i,'').trim();if(t)return t}return n}; // v0.59: Jackpot / Super under the WIZARD label
-  const cards=R.map(m=>{const x=m.o,st=m.st,tg=tags(m);return `<div class="chm ${st}${m.rdy?' rdy':''}${m.lk?' lk':''}${startsMode(x)?' mst':''}" data-sid="${x.id}"${pick&&m.rdy?` data-id="${x.id}" role="button" tabindex="0" aria-label="Shoot ${esc(x.n)} for ${PK(val(x))} points"`:''}><div class="chh"><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(sn(x))}</b><span class="chp">${PK(val(x))}</span></div><div class="chf">${st==='cur'?`<div class="os">${slotsHtml(x,m.a.cover,m.av,m.a.ok?m.a.bankAt:null,m.a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}${tg?`<div class="cht">${tg}</div>`:''}${x.jp?jpChip(p,x):''}</div></div>`}).join('');
+  const cards=R.map(m=>{const x=m.o,st=m.st,tg=tags(m);return `<div class="chm ${st}${m.rdy?' rdy':''}${m.lk?' lk':''}${startsMode(x)?' mst':''}" data-sid="${x.id}"${pick&&m.rdy?` data-id="${x.id}" role="button" tabindex="0" aria-label="Shoot ${esc(x.n)} for ${PK(val(x))} points"`:''}><div class="chh"><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(sn(x))}</b><span class="chp">${PK(val(x))}</span></div>${startSub(x)}<div class="chf">${st==='cur'?`<div class="os">${slotsHtml(x,m.a.cover,m.av,m.a.ok?m.a.bankAt:null,m.a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}${tg?`<div class="cht">${tg}</div>`:''}${x.jp?jpChip(p,x):''}</div></div>`}).join('');
   // v0.59 (Sam's wizard option B): before it starts, the wizard row has two lines: what it needs (n/N and a chip per mode), then
   // three step cards (the start, Jackpot, Super) that fit the width without swiping; the jackpots stay locked until it runs
   const wzw=c.wzw?(()=>{const nd=o.needs||[],nm=x=>x==='mb'?'Multiball':x==='sj'?'Super jackpot':(objById(x)||{n:x}).n,dn=nd.filter(x=>needDone(p,x)).length;
@@ -493,7 +493,7 @@ function tileHtml(o,p,opt){
  const tag=ready?'button':'div';
  const osH=`<div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>`;
  // v0.58 (Sam, mock 1b): the tags sit on the shots line at the bottom-right, so tiles are shorter (powers keep their own layout)
- return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
+ return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}${opt.mini&&startsMode(o)?`<small>${START_SUB}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}${startSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
 // v0.56 (Sam's "half width" multiball tile): a step chain (locks to multiball, bonus ladders, timetables) is one normal tile.
 // Title, Step x/N, the current step's points, and a sideways row of mini steps (done, current, later). The current step lights
 // the whole tile when it's ready and a tap scores it, as before. Rendering only: the rules still see separate objectives.
@@ -971,7 +971,9 @@ const qDrawN=()=>freePlayList().filter(e=>!mLocked(e.key)).length;
 // v0.63 (LN-115, Sam): the step that starts a multiball or Wizard Mode says what starting it does. Both clear every warning
 // (never more than 2, since a third tilts) and draw 3 cards (game.ts, the o.mb and o.needs branches). A Special is not a start.
 const startsMode=o=>!!o&&(!!o.mb||(!!o.needs&&!isSpecial(o)));
-const startTags=(o,tb)=>startsMode(o)?tb('\u22122 WARNINGS','stg')+tb('+3 CARDS','stg'):'';
+const startTags=(o,tb)=>startsMode(o)?tb('MULTIBALL','stg'):'';
+// Sam's look (Dec 28): what starting it does reads as grey text under the name, like Light kickback's '\u22122 warnings \u00b7 once a ball'
+const START_SUB='\u22122 warnings \u00b7 +3 cards';const startSub=o=>startsMode(o)?`<small class="mss">${START_SUB}</small>`:'';
 function flyHtml(e,o){o=o||{};const on=o.on?' on':'';
  if(!e){const n=o.n|0;return `<div class="fly rnd${on}" data-fk="" data-fi="${o.i|0}"><div class="fin"><div class="ffront"><div class="fa"><span class="fera">Mystery</span><span class="fq" aria-hidden="true">?</span></div><button class="fbd" data-h="qsel" aria-label="Random machine: a different machine every time" aria-pressed="${!!o.on}"><span class="fh">Random</span><span class="fp">A different machine from your wall every time. Stays random.</span><span class="ftg"><span>ANY ERA</span></span><span class="fme"><span>${n} machine${n===1?'':'s'} in the draw</span></span></button></div></div></div>`}
  const st=mStats(e),lk=!!o.lk,nm=esc(e.name);
