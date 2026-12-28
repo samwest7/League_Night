@@ -46,7 +46,12 @@ function icon(c){
  const J={...I,...I2};let g=c==='LO'||c==='RO'?J.orbit:c==='LR'||c==='RR'?J.ramp:J[c];
  if(c==='RO'||c==='LR')g=`<g transform="translate(40 0) scale(-1 1)">${g}</g>`;
  return `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${g}</svg>`}
-const KIND={pw:'#4fc6b8',chain:'#9cc7e6',mbs:'#6fb0d8',jp:'#ff8a7a',mode:'#b9a3ff',eb:'#ff9e5e',wz:'#e7b84a'};
+// v0.63 (Sam, Dec 28): row strips and tags take real pinball insert colours: locks and multiballs green, bonus yellow,
+// extra ball red, Wizard Mode a rainbow (CSS .wzrow / .wzt). Modes, powers and jackpots keep their colours.
+const INS={mb:'#3f9d52',bx:'#f2c230',eb:'#e0533f'};
+const KIND={pw:'#4fc6b8',chain:INS.mb,mbs:INS.mb,jp:'#ff8a7a',mode:'#b9a3ff',eb:INS.eb,wz:'#e7b84a'};
+const bandOf=(o,k)=>o&&o.bx?INS.bx:KIND[k];
+const CH_BAND={MULTIBALL:INS.mb,'EXTRA BALL':INS.eb,BONUS:INS.bx};
 try{const raw=localStorage.getItem('ln_cfg');if(raw)applyCfg(JSON.parse(raw))}catch(e){}
 
 const QUICK=`<ol class="w3 howto"><li><b>Flip cards</b> to fill your inlane. Each card adds bonus.</li><li><b>Match the shots</b> on an objective to score it. Tap it when it glows.</li><li><b>3 red <span class="wbang">!</span> = tilt.</b> End your ball before that to bank your points.</li></ol>
@@ -57,7 +62,7 @@ const RULES=`<ul>
 <li><b>Flip:</b> tap your lane to flip. Every ball needs at least one flip, and the first flip can never tilt you. Then flip as often as you dare: turn over the top Deck card into your inlane. Each inlane card carries a bonus value shown on it, growing with each flip: 10K, 10K, 10K, 20K, 20K, 20K, 30K and so on. A flipped Return Lane removes 1 warning automatically and is worth no bonus. You can shoot objectives at any time, even between flips (a Settings option can require Stop flipping first, the older rule).</li>
 <li><b>Skill shot:</b> one objective on each machine is marked <b>SKILL \u00d72</b>. If it\u2019s the first objective you score on a ball, it\u2019s worth double (points and bonus). Score anything else first and the skill shot is gone until your next ball.</li>
 <li><b>Warnings:</b> flipped cards with a red ! badge add warnings: Pop Bumpers 2; Spinner, Drop Targets and Orbits 1. Warnings only count on flips. A third warning is a <b>Tilt</b>: your inlane cards are discarded and the bonus is lost. Flipping stops, but you can still play objectives using your hand cards. Objectives you already completed are safe.</li>
-<li><b>Objectives:</b> play an objective's full set of cards at once, from your hand and inlane together. Nothing half-built carries over. Multiball steps carry over once completed: Lock 1, then Lock 2, then Start multiball. Starting multiball (or Wizard Mode) draws you <b>3 random cards</b> and puts the ball back in play: you can flip again (not after a tilt). Multiball also clears your warnings; Wizard Mode keeps them as they were. Multiball lasts the rest of that ball, and its Jackpot can be shot again and again while it runs. When the ball ends, the locks reset and you can build to multiball again. Wizard Mode unlocks after multiball and both modes. Extra ball takes two steps: Light extra ball (it stays lit for the rest of the machine), then Collect extra ball for a 4th ball. Some machines also have <b>powers</b> you can shoot once per ball: <b>Mystery</b> (a random award: draw 2, \u22121 warning, +20K bonus or a free Nudge), <b>Kickback</b> (removes 2 warnings) and <b>2\u00d7 Playfield</b> (objective points double for the rest of that ball). One machine starts multiball with 5 Left Ramps instead of locks. On Kraken Cruise the ball locks are <b>shared</b>: every player's lock counts toward the same 3, and whoever makes the 3rd lock starts multiball.</li>
+<li><b>Objectives:</b> play an objective's full set of cards at once, from your hand and inlane together. Nothing half-built carries over. Multiball steps carry over once completed: Lock 1, then Lock 2, then Start multiball. Starting multiball (or Wizard Mode) draws you <b>3 random cards</b> and puts the ball back in play: you can flip again (not after a tilt). Both also clear your warnings. Multiball lasts the rest of that ball, and its Jackpot can be shot again and again while it runs. When the ball ends, the locks reset and you can build to multiball again. Wizard Mode unlocks after multiball and both modes. Extra ball takes two steps: Light extra ball (it stays lit for the rest of the machine), then Collect extra ball for a 4th ball. Some machines also have <b>powers</b> you can shoot once per ball: <b>Mystery</b> (a random award: draw 2, \u22121 warning, +20K bonus or a free Nudge), <b>Kickback</b> (removes 2 warnings) and <b>2\u00d7 Playfield</b> (objective points double for the rest of that ball). One machine starts multiball with 5 Left Ramps instead of locks. On Kraken Cruise the ball locks are <b>shared</b>: every player's lock counts toward the same 3, and whoever makes the 3rd lock starts multiball.</li>
 <li><b>Discards</b> score nothing, but they make room for fresh cards when you refill next ball.</li>
 <li><b>Bank shot:</b> when completing an objective, 3 of the same shot (from your hand, inlane, or both) count as one wild shot. You don't take a card; the 3 are discarded with the set.</li>
 <li><b>Shooting:</b> play objectives from your hand and inlane together; inlane cards used this way still count toward your bonus (a Settings option can turn this off). When you tap End ball, your whole ball bonus is banked and the inlane is discarded. Some objectives are marked <b>2\u00d7 ball bonus</b>: completing one doubles that ball's banked bonus. Once it's done, a harder <b>3\u00d7 ball bonus</b> objective unlocks that triples it. Both reset when the ball ends, so you earn the 2\u00d7 again each ball before the 3\u00d7 opens (the 2\u00d7 mode still counts toward Wizard Mode once you've done it). The bonus display shows the base value with the \u00d72 or \u00d73 beside it. Hand limit is 8 at the end of your ball.</li>
@@ -462,26 +467,26 @@ function tileHtml(o,p,opt){
   // a wizard lists what it needs, ticked off as you finish each one
   if(o.needs){const nm=x=>x==='mb'?'Multiball':x==='sj'?'Super jackpot':(objById(x)||{n:x}).n;const dn=o.needs.filter(x=>needDone(p,x)).length;
    return `<div class="tile next wzt" style="--band:${KIND[k]}" data-pid="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''}><span class="t">${esc(o.n)}</span><span class="k">${isSpecial(o)?'Special \u00b7 lights at':'Wizard'+(opt.inc?' MB':'')+' \u00b7'} ${dn}/${o.needs.length}${isSpecial(o)?'':' done'}</span><div class="wzl">${o.needs.map(x=>`<span class="${needDone(p,x)?'y':''}">${needDone(p,x)?'\u2713':'\u25CB'} ${esc(nm(x))}</span>`).join('')}</div>${ptsOne(o)}</div>`}
-  return `<div class="tile next" style="--band:${KIND[k]}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span>${bonusSub(o)}<span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsOne(o)}</div>`}
+  return `<div class="tile next" style="--band:${bandOf(o,k)}" data-pid="${o.id}"><span class="t">${esc(o.n)}</span>${bonusSub(o)}<span class="k">${why}</span><div class="os">${slotsHtml(o,[],false)}</div>${ptsOne(o)}</div>`}
  const a=av?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)};
  const ready=mt&&av&&a.ok&&canPlay();const have=a.cover.filter(Boolean).length;
- let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',o.needs&&isSpecial(o)?tb('+1 CREDIT','cr'):'',o.collect?tb(o.collect===2?'COLLECT \u00b7 KEEPS':S.atMax&&cur()===p&&S.phase==='play'?'COLLECT \u00b7 BONUS AT MAX':'COLLECT BONUS','cl'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.hup?(()=>{const t=(S.hu||{})[o.id];const left=t==null?-1:o.hup.flips-((S.flips||0)-t)-1;return t==null||left<-1?tb('HURRY-UP \u00b7 NOT LIT','hu off'):left<=0?tb('HURRY-UP \u00b7 LAST CHANCE','hu last'):tb(`HURRY-UP \u00b7 ${left+1} FLIPS`,left<=1?'hu last':'hu')})():'',o.fz?tb('FRENZY \u00d7'+(((S.fz||{})[o.id]||0)+1),'lapt'):'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.rep?REP_TAG:'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lapt'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
+ let sub;const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;const skl=o.skill&&S.skillLive&&!done&&S.phase==='play'&&cur()===p;const pi=S.players?S.players.indexOf(p):-1,rb=o.race&&S.raceBy?S.raceBy[o.id]:null;const keys=[skl?tb('SKILL \u00d72','sk'):'',opt.label?tb(esc(opt.label),'st'):'',o.bx?tb(BXM(o)+'\u00d7 BONUS','bx'):'',o.eb?tb('+1 BALL','eb'):'',startTags(o,tb),huTag(o,tb),o.needs&&isSpecial(o)?tb('+1 CREDIT','cr'):'',o.collect?tb(o.collect===2?'COLLECT \u00b7 KEEPS':S.atMax&&cur()===p&&S.phase==='play'?'COLLECT \u00b7 BONUS AT MAX':'COLLECT BONUS','cl'):'',o.hurry&&!done?(()=>{const live=cur()===p&&S.phase==='play';const left=o.hurry-S.flips;return !live?tb(`HURRY \u2264${o.hurry} FLIPS`,'hu'):left<0?tb('NEXT BALL','hu off'):left===0?tb('HURRY \u00b7 LAST CHANCE','hu last'):tb(`HURRY \u00b7 ${left} FLIP${left>1?'S':''} LEFT`,left===1?'hu last':'hu')})():'',o.hup?(()=>{const t=(S.hu||{})[o.id];const left=t==null?-1:o.hup.flips-((S.flips||0)-t)-1;return t==null||left<-1?tb('HURRY-UP \u00b7 NOT LIT','hu off'):left<=0?tb('HURRY-UP \u00b7 LAST CHANCE','hu last'):tb(`HURRY-UP \u00b7 ${left+1} FLIPS`,left<=1?'hu last':'hu')})():'',o.fz?tb('FRENZY \u00d7'+(((S.fz||{})[o.id]||0)+1),'lapt'):'',o.race?tb(rb==null?'RACE':rb===pi?'WON':'HALF VALUE','rc'):'',o.rep?REP_TAG:'',o.lap?tb('LAP '+((p.laps&&p.laps[o.id]||0)+1),'lapt'):'',o.ot?tb('+'+PK(o.ot)+' / FLIP','ot'):'',o.video?tb('VIDEO MODE','vd'):'',o.fog?tb('FOG','fg'):''].join('');
  if(done)sub=tb('\u2713 DONE','dn');
- else if(ready)sub=keys+(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
+ else if(ready)sub=keys+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):'');
  else if(o.jp)sub=jpTags(p,o,tb);
- else sub=keys+(a.bank&&a.ok?tb('3\u00d7 BANK','bk'):'');
+ else sub=keys;
  if(opt.chain){const c=opt.chain;// one full-width tile for a whole step row (Sam's design "E"): a sideways header, then the steps.
   // The current step's shots sit in its card (the play animation flies cards to .os). v0.58: a multiball row can have two current
   // steps (jackpot and super both lit); each gets its own slots, and when both are ready the player taps the step card itself.
   const lab=opt.label?tb(esc(opt.label),'st'):'';
   const R=c.minis.map(m=>{if(m.st!=='cur')return m;const v=avail(p,m.o),aa=v?allocFor(p,m.o):{ok:false,cover:m.o.r.map(()=>false)};return {...m,av:v,a:aa,rdy:mt&&v&&aa.ok&&canPlay()}});
   const rd=R.filter(m=>m.rdy),pick=rd.length>1,lead=rd[0]||R.find(m=>m.st==='cur'),tid=lead?lead.o.id:o.id;
-  const pay=m=>m.rdy?(m.a.bank?tb('3\u00d7 BANK','bk'):'')+(m.a.cost?tb(`\u2212${PK(m.a.cost*(S.mult||1))} bonus`,'cost'):''):'';
-  const tags=m=>{const x=m.o;if(x.jp)return pay(m);if(m.st==='cur'&&x===o)return keys.replace(lab,'')+pay(m);return [x.bx?tb(BXM(x)+'\u00d7 BONUS','bx'):'',x.eb?tb('+1 BALL','eb'):'',x.skill?tb('SKILL','sk'):'',x.collect?tb('COLLECT','cl'):''].join('')+pay(m)};
+  const pay=m=>m.rdy?(m.a.cost?tb(`\u2212${PK(m.a.cost*(S.mult||1))} bonus`,'cost'):''):'';
+  const tags=m=>{const x=m.o;if(x.jp)return pay(m);if(m.st==='cur'&&x===o)return keys.replace(lab,'')+pay(m);return [x.bx?tb(BXM(x)+'\u00d7 BONUS','bx'):'',x.eb?tb('+1 BALL','eb'):'',startTags(x,tb),huTag(x,tb),x.skill?tb('SKILL','sk'):'',x.collect?tb('COLLECT','cl'):''].join('')+pay(m)};
   const val=x=>x.jp?curVal(p,x):x.p;
   // v0.58 (Sam, mocks 2b/3): points top-right beside the name; a multiball row's start drops the word Multiball (the side label says it)
   const sn=x=>{const n=String(x.n);if(c.head.t==='MULTIBALL'&&x.mb){const t=n.replace(/\s*\bMultiball\b/i,'').trim();if(t)return t}if(c.head.t==='WIZARD'&&x.jp){const t=n.replace(/^\s*Wizard\s+/i,'').trim();if(t)return t}return n}; // v0.59: Jackpot / Super under the WIZARD label
-  const cards=R.map(m=>{const x=m.o,st=m.st,tg=tags(m);return `<div class="chm ${st}${m.rdy?' rdy':''}${m.lk?' lk':''}" data-sid="${x.id}"${pick&&m.rdy?` data-id="${x.id}" role="button" tabindex="0" aria-label="Shoot ${esc(x.n)} for ${PK(val(x))} points"`:''}><div class="chh"><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(sn(x))}</b><span class="chp">${PK(val(x))}</span></div><div class="chf">${st==='cur'?`<div class="os">${slotsHtml(x,m.a.cover,m.av,m.a.ok?m.a.bankAt:null,m.a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}${tg?`<div class="cht">${tg}</div>`:''}${x.jp?jpChip(p,x):''}</div></div>`}).join('');
+  const cards=R.map(m=>{const x=m.o,st=m.st,tg=tags(m);return `<div class="chm ${st}${m.rdy?' rdy':''}${m.lk?' lk':''}${startsMode(x)?' mbst':''}" data-sid="${x.id}"${pick&&m.rdy?` data-id="${x.id}" role="button" tabindex="0" aria-label="Shoot ${esc(x.n)} for ${PK(val(x))} points"`:''}><div class="chh"><b class="chn" title="${esc(x.n)}">${st==='done'?'\u2713 ':''}${esc(sn(x))}</b><span class="chp">${PK(val(x))}</span></div>${startSub(x)}<div class="chf">${st==='cur'?`<div class="os">${slotsHtml(x,m.a.cover,m.av,m.a.ok?m.a.bankAt:null,m.a.nuAts||[])}</div>`:`<div class="mos">${slotsHtml(x,st==='done'?x.r.map(()=>true):[],st==='done')}</div>`}${tg?`<div class="cht">${tg}</div>`:''}${x.jp?jpChip(p,x):''}</div></div>`}).join('');
   // v0.59 (Sam's wizard option B): before it starts, the wizard row has two lines: what it needs (n/N and a chip per mode), then
   // three step cards (the start, Jackpot, Super) that fit the width without swiping; the jackpots stay locked until it runs
   const wzw=c.wzw?(()=>{const nd=o.needs||[],nm=x=>x==='mb'?'Multiball':x==='sj'?'Super jackpot':(objById(x)||{n:x}).n,dn=nd.filter(x=>needDone(p,x)).length;
@@ -489,11 +494,11 @@ function tileHtml(o,p,opt){
   const strip=c.wzw?`<div class="chs wzw n${R.length}" data-ch="${esc(c.key)}" data-cur="${tid}">${wzw}<div class="wzc">${cards}</div></div>`:`<div class="chs n${R.length}" data-ch="${esc(c.key)}" data-cur="${tid}">${cards}</div>`;
   const h=c.head,fs=Math.min(10.5,Math.max(8,56/(Math.max(...h.t.split(' ').map(w=>w.length))*.68))).toFixed(1),one=rd.length===1?rd[0].o:null;
   const wzr=c.head.t==='WIZARD';
-  return `<div class="tile chain${wzr?' wzrow':''}${c.wzw?' wzwait':''}${rd.length?' ready':''}${pick?' pick':''}" style="--band:${wzr?KIND.wz:KIND[k]}" data-id="${tid}" ${one?`role="button" tabindex="0" aria-label="Shoot ${esc(one.n)} for ${PK(val(one))} points, ${esc(opt.label||'')}"`:`aria-label="${esc(h.t)}${h.w?' '+esc(h.w):''}, ${esc(pick?'tap the step to shoot':opt.label||'')}"`}><span class="chlw"><span class="chl" style="font-size:${fs}px"><b>${esc(h.t)}</b>${h.w?`<small>${esc(h.w)}</small>`:''}</span></span>${strip}</div>`}
+  return `<div class="tile chain${wzr?' wzrow':''}${c.wzw?' wzwait':''}${rd.length?' ready':''}${pick?' pick':''}" style="--band:${wzr?KIND.wz:CH_BAND[c.head.t]||KIND[k]}" data-id="${tid}" ${one?`role="button" tabindex="0" aria-label="Shoot ${esc(one.n)} for ${PK(val(one))} points, ${esc(opt.label||'')}"`:`aria-label="${esc(h.t)}${h.w?' '+esc(h.w):''}, ${esc(pick?'tap the step to shoot':opt.label||'')}"`}><span class="chlw"><span class="chl" style="font-size:${fs}px"><b>${esc(h.t)}</b>${h.w?`<small>${esc(h.w)}</small>`:''}</span></span>${strip}</div>`}
  const tag=ready?'button':'div';
  const osH=`<div class="os">${slotsHtml(o,a.cover,av,a.ok?a.bankAt:null,a.nuAts||[])}</div>`;
  // v0.58 (Sam, mock 1b): the tags sit on the shots line at the bottom-right, so tiles are shorter (powers keep their own layout)
- return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}" style="--band:${KIND[k]}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
+ return `<${tag} class="tile${opt.mini?' mini':' ftl'}${done?' done':ready?' ready':''}${huOff(o)?' huoff':''}" style="--band:${bandOf(o,k)}" data-id="${o.id}"${opt.inc?` data-inc="${opt.inc}"`:''} ${ready?`aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points"`:''}><span class="t">${esc(o.n)}${opt.mini&&o.pw?`<small>${PWD[o.pw]}</small>`:''}${opt.mini&&startsMode(o)?`<small>${START_SUB}</small>`:''}</span>${opt.mini?`<span class="k">${sub}</span>${osH}`:`${bonusSub(o)}${startSub(o)}<div class="ft">${osH}<span class="k">${sub}</span></div>`}${opt.mini?ptsHtml(o):ptsOne(o)}</${tag}>`}
 // v0.56 (Sam's "half width" multiball tile): a step chain (locks to multiball, bonus ladders, timetables) is one normal tile.
 // Title, Step x/N, the current step's points, and a sideways row of mini steps (done, current, later). The current step lights
 // the whole tile when it's ready and a tap scores it, as before. Rendering only: the rules still see separate objectives.
@@ -566,7 +571,7 @@ function specialRow(p,o){
  const nd=o.needs||[],nm=x=>x==='mb'?'Multiball':x==='sj'?'Super jackpot':(objById(x)||{n:x}).n,dn=nd.filter(x=>needDone(p,x)).length;
  const lit=avail(p,o),mt=myTurnView()&&cur()===p,a=lit?allocFor(p,o):{ok:false,cover:o.r.map(()=>false)},ready=mt&&lit&&a.ok&&canPlay(),done=!lit&&!!p.done[o.id];
  const tb=(t,c)=>`<span class="tb ${c}">${t}</span>`;
- const pay=ready?(a.bank?tb('3\u00d7 BANK','bk'):'')+(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):''):'';
+ const pay=ready?(a.cost?tb(`\u2212${PK(a.cost*(S.mult||1))} bonus`,'cost'):''):'';
  const req=`<div class="spq"><b class="rh">LIGHTS AT ${dn}/${nd.length}</b>${nd.map(x=>`<span class="c${needDone(p,x)?' ok':''}">${needDone(p,x)?'\u2713':'\u25CB'} ${esc(nm(x))}</span>`).join('')}</div>`;
  const card=`<div class="chm ${lit?'cur':done?'done':'next'}${ready?' rdy':''}" data-sid="${o.id}"><div class="chh"><b class="chn" title="${esc(o.n)}">${done?'\u2713 ':''}${esc(o.n)}</b><span class="chp">${PK(o.p)}</span></div><div class="chf"><div class="os">${slotsHtml(o,lit?a.cover:[],lit,a.ok?a.bankAt:null,a.nuAts||[])}</div><div class="cht spt"><span class="lamp${lit?' on':''}" aria-hidden="true">SPECIAL</span>${tb('+1 CREDIT','cr')}${pay}</div></div></div>`;
  const al=ready?`role="button" tabindex="0" aria-label="Shoot ${esc(o.n)} for ${PK(o.p)} points and a credit, Special lit"`:`aria-label="Special, ${esc(o.n)}: ${lit?'lit':'lights at '+dn+' of '+nd.length}"`;
@@ -724,8 +729,9 @@ function showModal(){queueMicrotask(histSync);
  b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.62';
+const APP_V='0.63';
 const CHANGES=[
+ ['0.63','Dec 28',['On Quick Play and the Machines pop-up, tap a machine card to flip it to its high scores, and tap again to flip it back.','The step that starts a multiball shows a green MULTIBALL tag, and Wizard Mode a rainbow WIZARD tag, with “−2 warnings · +3 cards” under the name.','Lock steps show LOCK 1, LOCK 2, and a step you lock more than once counts up.','Objective rows take colours from real machines: green for multiball, yellow for bonus, red for extra ball.','The shot that lights a hurry-up has a LIGHTS HURRY-UP tag, and the hurry-up looks greyed out until it is lit.','Share my score makes a picture of the board you placed on, with your row, who you passed and any new personal best.']],
  ['0.62','Dec 28',['A high score from a replayed night now goes up on the machine\u2019s board.','Bank shot cards can be tapped again.','The Multiball trophy and the Multiball banner are back.','Your bookmark and home screen show the League Night icon, and phone notifications show the League Night ball instead of a white square.','The close button on the Machines pop-up has its cross in the middle of the circle.','On a three-machine night the end screen fits on a phone again. When you are lower down a machine\u2019s board, your place shows next to the board\u2019s title.']],
  ['0.61','Dec 26',['Electromechanical and solid-state machines have a Special instead of a wizard mode. It sits at the bottom of the board, shows which objectives light it, and its SPECIAL lamp flashes when it is lit. Collecting it scores its points and wins you a credit (with the knocker), then it lights again once you finish those objectives again.','A credit you win waits on the coin bar next time you play, as if a coin were already in.','Grand Champion scores on the machine cards show the whole number in the machine\u2019s own display: score reels, red LED digits, amber dot matrix or modern digits. No more 466n for 46.6M.','The bonus at the bottom shows BONUS small on top of the number, so big bonuses no longer slide under the warning lights.','The EB light in the scoreboard only shows once you actually have an extra ball.']],
  ['0.60','Dec 26',['Quick Play has a new look: swipe through the machines as cards and tap one to pick it. Random is the first card and now stays random every game. Filter by era at the top, and pick your bots and insert your coin at the bottom, all on one screen.','Flip any machine card over to see its high scores: all time, this week and your friends, with your best and your place.','Tonight shows the machine you picked as a small card. Tap it to change machines or bots.','The Machines screen has bigger tiles with the grand champion\u2019s score and a star when you\u2019re in the top 5. Tap a tile to open its card, swipe to the next machine, and play it from there.','City Tour machines you haven\u2019t won yet show up as locked cards in Quick Play, so you can see what\u2019s coming.']],
@@ -968,16 +974,31 @@ function mStats(e){const mn=bName(e.def),b=(ui.mbC||{})[mn]||{},c=(ui.qHs||{})[m
 const mLockWhy=e=>{const c=e&&e.city?CITIES.find(x=>x.key===e.city):null;return c?`Win ${c.name} on the City Tour to put it on your wall.`:'Unlock it on the City Tour.'};
 const qDrawN=()=>freePlayList().filter(e=>!mLocked(e.key)).length;
 // o: {i, on, lk (locked silhouette), pop (Machines pop-up), n (Random: machines in the draw), flipped}
+// v0.63 (LN-115, Sam): the step that starts a multiball or Wizard Mode says what starting it does. Both clear every warning
+// (never more than 2, since a third tilts) and draw 3 cards (game.ts, the o.mb and o.needs branches). A Special is not a start.
+// a shared lock step (slock) only starts the multiball on its last lock; the locks before it get a Lock tag instead
+const startsMode=o=>!!o&&((!!o.mb&&!(o.slock&&(S.slocks||0)+1<o.slock))||(!!o.needs&&!isSpecial(o)));
+// v0.63 (Sam, Dec 28): lock steps say which lock they are. Found from the data (lock:1), never from id names (design guide, Step rows):
+// the number counts the lock steps from the start of the row (a Light Lock step in between doesn't count). One step locked again and again (slock) says LOCK 2 OF 3 until the lock that starts the multiball.
+const lockNo=o=>{if(!o.lock)return 0;const ob=mach().obj;let i=1,n=0,a=o.after&&ob.find(y=>y.id===o.after);while(a&&!a.mb&&n<20){if(a.lock)i++;n++;a=a.after&&ob.find(y=>y.id===a.after)}return i};
+const lockTag=(o,tb)=>{if(!o)return '';if(o.slock)return tb(`LOCK ${(S.slocks||0)+1} OF ${o.slock}`,'lkt');const n=lockNo(o);return n?tb('LOCK '+n,'lkt'):''};
+// v0.63 (Sam, Dec 28): a hurry-up that isn't lit looks disabled (darker paper, faded shots and points)
+const huOff=o=>!!(o&&o.hup&&S&&(S.hu||{})[o.id]==null);
+// v0.63 (Sam, Dec 28): the shot that lights a hurry-up says so (lightHu in the data), in the hurry-up's red as an outline
+const huTag=(o,tb)=>o&&o.lightHu&&(objById(o.lightHu)||{}).hup?tb('LIGHTS HURRY-UP','hut'):'';
+const startTags=(o,tb)=>startsMode(o)?(o.mb?tb('MULTIBALL','stg'):tb('WIZARD','wzg')):lockTag(o,tb);
+// Sam's look (Dec 28): what starting it does reads as grey text under the name, like Light kickback's '\u22122 warnings \u00b7 once a ball'
+const START_SUB='\u22122 warnings \u00b7 +3 cards';const startSub=o=>startsMode(o)?`<small class="mss">${START_SUB}</small>`:'';
 function flyHtml(e,o){o=o||{};const on=o.on?' on':'';
  if(!e){const n=o.n|0;return `<div class="fly rnd${on}" data-fk="" data-fi="${o.i|0}"><div class="fin"><div class="ffront"><div class="fa"><span class="fera">Mystery</span><span class="fq" aria-hidden="true">?</span></div><button class="fbd" data-h="qsel" aria-label="Random machine: a different machine every time" aria-pressed="${!!o.on}"><span class="fh">Random</span><span class="fp">A different machine from your wall every time. Stays random.</span><span class="ftg"><span>ANY ERA</span></span><span class="fme"><span>${n} machine${n===1?'':'s'} in the draw</span></span></button></div></div></div>`}
  const st=mStats(e),lk=!!o.lk,nm=esc(e.name);
  const badge=lk?'<span class="fera">Locked</span>':NEW_MACH.has(e.key)&&o.pop?`<span class="fera new">New \u00b7 ${e.year}</span>`:`<span class="fera">${esc((ERA_TAG[e.era]||'')+' \u00b7 '+e.year)}</span>`;
  const gc=!lk&&st.gc?`<span class="fgc">GRAND CHAMPION<b>${gcHtml(e,st.gc.s,{w:118,base:14})}</b>${esc(st.gc.ini||'')}</span>`:'';
- const flip=lk?'':`<button class="fflip" data-h="qflip" aria-label="High scores for ${nm}">\u21bb HIGH SCORES</button>`;
+ const flip=lk?'':`<span class="fhint" aria-hidden="true">\u21bb Tap for high scores</span>`; // v0.63 (LN-125): the whole card flips
  const tags=lk?'':mFeats(e).map(f=>`<span>${esc(f.toUpperCase())}</span>`).join('');
  const best=`Your best: ${st.best?esc(PK(st.best,e.name)):'\u2014'}${st.rank?' \u00b7 '+ordN(st.rank):''}`;
  const me=lk?'':`<span class="fme"><span>${best}</span>${o.pop&&st.played?`<span>Played ${st.played}\u00d7</span>`:''}</span>`;
- return `<div class="fly${on}${lk?' lk':''}${o.flipped?' flipped':''}" data-fk="${esc(e.key)}" data-fi="${o.i|0}" data-mn="${esc(st.mn)}" style="--mc:${e.col}"><div class="fin"><div class="ffront"><div class="fa">${badge}${gc}${cabSvg(e)}${flip}</div><button class="fbd" data-h="qsel" aria-label="${o.pop?'Show':lk?'Locked:':'Choose'} ${nm}" aria-pressed="${!!o.on}"><span class="fh">${nm}</span><span class="fp">${esc(lk?mLockWhy(e):e.blurb)}</span>${tags?`<span class="ftg">${tags}</span>`:''}${me}</button></div><div class="fback">${o.flipped?flyBackHtml(e):''}</div></div></div>`}
+ return `<div class="fly${on}${lk?' lk':''}${o.flipped?' flipped':''}" data-fk="${esc(e.key)}" data-fi="${o.i|0}" data-mn="${esc(st.mn)}" style="--mc:${e.col}"><div class="fin"><div class="ffront"><div class="fa">${badge}${gc}${cabSvg(e)}${flip}</div><button class="fbd" data-h="qsel" aria-label="${o.pop?'Show':lk?'Locked:':'Choose'} ${nm}${lk?'':o.on?', tap for high scores':''}" aria-pressed="${!!o.on}"><span class="fh">${nm}</span><span class="fp">${esc(lk?mLockWhy(e):e.blurb)}</span>${tags?`<span class="ftg">${tags}</span>`:''}${me}</button></div><div class="fback">${o.flipped?flyBackHtml(e):''}</div></div></div>`}
 // the back of the card: top 5 in LED digits (all time, this week, you and your friends)
 // v0.61 (Sam): a Grand Champion score in its machine's own display: EM small cream reel tiles, SS red 7-segment on a dark panel,
 // dot matrix (and the originals) amber dots on the dot-grid panel, modern white digits. The full number when it fits (o.max chars),
@@ -1004,7 +1025,7 @@ function flyBackHtml(e){const st=mStats(e),c=(ui.qHs||{})[st.mn],j=c&&c.j,tab=ui
   else if(!L.length)rows=note(tab==='week'?'No scores this week yet. Be the first.':tab==='friends'?'No scores from you or your friends yet.':'No scores yet. Be the first on the board.');
   else rows=L.slice(0,5).map((r,i)=>`<li class="${i?'':tab==='all'?'gc':'top'}${r.me?' me':''}"><span>${r.me?'YOU':ini(r)}</span>${esc(PF(r.score,e.name))}</li>`).join('')}
  const tabs=[['all','All time'],['week','This week'],['friends','Friends']].map(([v,l])=>`<button role="tab" data-h="qhst" data-v="${v}" aria-selected="${v===tab}">${l}</button>`).join('');
- return `<div class="fbh"><b>HIGH SCORES</b><small>${esc(e.name)}</small></div><div class="fbt" role="tablist" aria-label="Which high scores">${tabs}</div><ol class="fbl">${rows}</ol><div class="fbm"><span>Your best: ${st.best?esc(PK(st.best,e.name)):'\u2014'}${st.rank?' \u00b7 '+ordN(st.rank):''}</span>${SITE?`<button class="fbfull mbl" data-h="mboard" data-k="${esc(st.mn)}">Full board \u203a</button>`:''}</div><button class="fflip" data-h="qflip" aria-label="Back to ${esc(e.name)}">\u21bb BACK</button>`}
+ return `<div class="fbh"><b>HIGH SCORES</b><small>${esc(e.name)}</small></div><div class="fbt" role="tablist" aria-label="Which high scores">${tabs}</div><ol class="fbl">${rows}</ol><div class="fbm"><span>Your best: ${st.best?esc(PK(st.best,e.name)):'\u2014'}${st.rank?' \u00b7 '+ordN(st.rank):''}</span>${SITE?`<button class="fbfull mbl" data-h="mboard" data-k="${esc(st.mn)}">Full board \u203a</button>`:''}</div><button class="fhint fhb" data-h="qflip" aria-label="Back to ${esc(e.name)}">\u21bb Tap to flip back</button>`}
 function qHsLoad(mn){if(!SITE)return;ui.qHs=ui.qHs||{};const c=ui.qHs[mn];if(c&&(c.busy||Date.now()-c.at<120e3))return;ui.qHs[mn]=Object.assign(c||{},{busy:1});
  fetch('/api/mboard?m='+encodeURIComponent(mn)+'&full=1&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.qHs[mn]={at:Date.now(),j}}).catch(()=>{ui.qHs[mn]={at:Date.now()-105e3,err:1}})
   .finally(()=>document.querySelectorAll('.fly.flipped').forEach(f=>{if(f.dataset.mn===mn)flyBackFill(f)}))}
@@ -1012,7 +1033,7 @@ const flyEntry=f=>f&&f.dataset.fk?tnEntry(f.dataset.fk):null;
 function flyBackFill(f){const e=flyEntry(f);if(e)f.querySelector('.fback').innerHTML=flyBackHtml(e)}
 function flyFlip(f,on,kb){const e=flyEntry(f);if(!e)return;if(on==null)on=!f.classList.contains('flipped');
  if(on){document.querySelectorAll('.fly.flipped').forEach(x=>{if(x!==f)flyFlip(x,false)});flyBackFill(f);f.classList.add('flipped');ui.qFlip=e.key;qHsLoad(bName(e.def));if(kb)setTimeout(()=>{const b=f.querySelector('.fback [aria-selected=true]');if(b&&f.classList.contains('flipped'))b.focus({preventScroll:true})},60)}
- else{const had=kb&&f.contains(document.activeElement);f.classList.remove('flipped');if(ui.qFlip===e.key)ui.qFlip=null;if(had){const b=f.querySelector('.ffront .fflip');if(b)b.focus({preventScroll:true})}}}
+ else{const had=kb&&f.contains(document.activeElement);f.classList.remove('flipped');if(ui.qFlip===e.key)ui.qFlip=null;if(had){const b=f.querySelector('.ffront .fbd');if(b)b.focus({preventScroll:true})}}}
 function deckGo(f){const d=f.closest('.fdeck');if(!d)return;ui.deckAt=Date.now();d.scrollTo({left:f.offsetLeft-(d.clientWidth-f.offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
 const dotsHtml=(n,on,id)=>`<div class="fdots${n>13?' many':''}" data-for="${id}" aria-hidden="true">${Array.from({length:n},(_,i)=>`<i${i===on?' class="on"':''}></i>`).join('')}</div>`;
 // a deck keeps the card nearest the middle lit; landing on a card picks it (Quick Play) or shows it (Machines)
@@ -1153,6 +1174,8 @@ function cClick(e,b){
  const qe=e.target.closest('[data-qera]');if(qe){ui.qEra=qe.dataset.qera;ui.qFlip=null;showHome('cquick');return true}
  // a card off to the side: bring it to the middle (that picks it); the flip and board buttons do their own thing
  const fc=e.target.closest('.fdeck .fly');if(fc&&!fc.classList.contains('on')&&!e.target.closest('[data-h=qflip],[data-h=mboard]')){deckGo(fc);return true}
+ // v0.63 (LN-125, Sam): a tap anywhere on the centred card flips it to its high scores and back; locked cards and Random don't flip
+ if(fc&&!fc.classList.contains('lk')&&!fc.classList.contains('rnd')&&!e.target.closest('[data-h=qhst],[data-h=mboard]')){flyFlip(fc,null,e.detail===0);return true}
  if(ui.home==='machines'&&ui.cMach&&e.target.classList&&e.target.classList.contains('fpop')){ui.cMach=null;ui.qFlip=null;cRefresh();return true}
  const cs=e.target.closest('[data-cslow]');if(cs){ui.slowHrs=+cs.dataset.cslow;showHome('cpeople');return true}
  const ce=e.target.closest('[data-cera]');if(ce){ui.cEra=ce.dataset.cera;showHome('machines');return true}
@@ -2259,6 +2282,7 @@ function statsWatch(){
  const gid=(NET.code||'local')+':'+(S.mseed??'')+':'+(S.order||[]).join('')+':'+S.players.map(p=>p.name).join('|');
  if(S.phase==='play'&&S.mi===0&&!(cur().taken)&&ui.gid!==gid){ui.gid=gid;ui.gseed=S.mseed;ui.g0=Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM={};track('start',{mode:gameMode(),humans:S.players.filter(p=>!p.bot).length,bots:S.players.filter(p=>p.bot).length})}
  // a name change mid-game (a bot takes a seat) keeps what was already recorded; a different game starts over
+ shBase();
  if(ui.gid!==gid){const same=ui.gseed===S.mseed;ui.gid=gid;ui.gseed=S.mseed;ui.g0=same&&ui.g0||Date.now();ui.seenRec=S.lastRec?S.lastRec.n:0;ui.seenM=same&&ui.seenM||{}}
  // collectibles earned by players on this phone
  const ach=[];localHumans().forEach(p=>Object.keys(p.ach||{}).forEach(k=>ach.push(k)));gotCollectibles(ach);
@@ -2266,7 +2290,7 @@ function statsWatch(){
  const r=S.lastRec;if(r&&r.n!==ui.seenRec){ui.seenRec=r.n;const p=S.players[r.pi];if(p&&localHumans().includes(p))track('ball',{machine:r.mname,ball:r.ball,score:r.obj.reduce((a,x)=>a+x.p,0)+(r.bonus||0),bonus:r.bonus||0,tilt:r.tilt?1:0,objs:r.obj.map(x=>x.id).filter(Boolean),mode:gameMode()})}
  // a machine just ended
  if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=bName(mach());
-  if(!S.mi)ui.nres=[];(ui.nres=ui.nres||[])[S.mi]={name:mach().name,res:S.res.map(r=>({name:r.name,ms:r.ms,place:r.place,g:r.g,m:matchOf(S.players.find(x=>x.name===r.name))?1:0}))};
+  if(!S.mi)ui.nres=[];(ui.nres=ui.nres||[])[S.mi]={name:mach().name,bn:mname,res:S.res.map(r=>({name:r.name,ms:r.ms,place:r.place,g:r.g,m:matchOf(S.players.find(x=>x.name===r.name))?1:0}))};
   localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;histAdd(mname,{s:p.ms,pl:rr.place,n:S.players.length,m:S.tour?'tour':gameMode(),who:localHumans().length>1?p.name:''});if(!NET.mode&&!S.daily)postResult({kind:'machine',mode:S.tour?'tour':gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g,matched:matchOf(p)?1:0});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
   hsInviteCheck(mname);
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
@@ -2445,7 +2469,8 @@ const SHARE_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7
 const CHAT_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>';
 function resSlim(fin){const sh=fin&&shareBtn()?`<button data-a="shareres">${SHARE_SVG}Share</button>`:'';
  return `<div class="rslim${sh?'':' two'}">${sh}<button class="hs" data-a="mboard" data-k="${esc(bName(mach()))}">${TROPHY}High scores</button><button data-a="fbopen">${CHAT_SVG}Feedback</button></div>`}
-function shareBtn(){return !IN_CLAUDE&&S.players&&viewer()&&!viewer().bot?'<button class="hb" data-a="shareres">Share my night<small>picture for your group chat</small></button>':''}
+// v0.63 (LN-124): after a challenge the button shares your score and the leaderboard
+function shareBtn(){return !IN_CLAUDE&&S.players&&viewer()&&!viewer().bot?`<button class="hb" data-a="shareres">${S.daily&&S.daily.kind!=='od'?'Share my score':'Share my night'}<small>picture for your group chat</small></button>`:''}
 // "Share my night": the result summary card as a picture (1080x1350, the shape group chats show whole).
 // Draws the cream card and ink of the game's look.
 function nightData(){const me=viewer();if(!me||!S.players)return null;
@@ -2457,43 +2482,134 @@ function nightData(){const me=viewer();if(!me||!S.players)return null;
  const venue=city?city.venue:NET.mode?'Online with friends':gameMode()==='pass'?'Pass & play':'vs the house bots';
  const date=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
  return{me,ranked,place,mach,venue,date,n:S.players.length}}
-async function drawShare(){const D=nightData();
- try{await Promise.race([Promise.all(['400 60px "Alfa Slab One"','400 60px Yellowtail','700 40px Jost','600 30px Jost'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+// v0.63 (LN-124): the picture fits what you played. A daily or weekly challenge shows its leaderboard, a one-machine game
+// the machine's high scores, and a night the standings plus the board of the machine where you placed highest.
+// Teal header with the menu's reel logo and a machine plate (mockups approved by Sam, Dec 27).
+function shareKind(){if(S.daily&&S.daily.kind!=='od')return S.daily.kind==='week'?'week':'day';return (S.mnames||S.order||[]).length<=1?'one':'night'}
+const shIni=r=>String(r.ini||String(r.name||'???').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase().padEnd(3,'.'));
+const shWait=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),ms))]);
+// the machine's board after your score went in (as on the results); null if it can't load in time
+function shBoard(mn,mi){ui.t5=ui.t5||{};const k=mn+'|'+(S.mseed||'')+'|'+(mi==null?S.mi||0:mi),T=ui.t5[k];if(T&&T.top)return Promise.resolve(T);if(!SITE)return Promise.resolve(null);
+ return shWait(shWait(ui.lastPost,2500).then(()=>fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'})).then(r=>r.json()).then(j=>{if(j&&j.top){ui.t5[k]=j;return j}return null}),5000)}
+// the board as it stood when this machine started, for "You passed NAME" and "New personal best" (decided with Sam, Dec 27)
+function shBase(){if(!SITE||S.daily||!S.players||S.phase!=='play')return;const mn=bName(mach()),k=top5Key(mn);ui.b0=ui.b0||{};if(k in ui.b0)return;ui.b0[k]=null;
+ fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.b0[k]=j&&j.top?j:null}).catch(()=>{})}
+// a machine board's rows with your score in its place: a guest's or unsent score is slotted in and marked
+function shMachRows(T,me,ms){const rows=(T&&T.top||[]).map(r=>({ini:shIni(r),name:r.name,score:r.score,me:!!r.me}));let mine=rows.find(r=>r.me);
+ if(!mine||mine.score<ms-.01){if(mine)rows.splice(rows.indexOf(mine),1);mine={ini:shIni(ACCT.user&&ACCT.user.initials?{ini:ACCT.user.initials}:{name:me.name}),name:me.name,score:ms,me:true,off:true};
+  const at=rows.findIndex(r=>r.score<ms);if(at<0&&rows.length>=10)return{rows,mine:null};rows.splice(at<0?rows.length:at,0,mine)}
+ return{rows,mine}}
+// what goes on the picture
+async function shareInfo(){const me=viewer();if(!me||!S.players)return null;const kind=shareKind();
+ const date=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+ const base={kind,me,name:mach().name,date};
+ if(kind==='day'||kind==='week'){const wk=kind==='week',p=S.players[0],prac=!S.daily.official;
+  let B=wk?ui.weekly:ui.daily;if(!B||(wk?B.week:B.day)!==S.daily.day)B=await shWait(wk?chGet('/api/weekly').then(j=>{if(j&&j.week)ui.weekly=j;return j}):loadDaily().then(()=>ui.daily),4000);
+  if(!B||(wk?B.week:B.day)!==S.daily.day||!B.top)return null;
+  const mid=r=>!!(ACCT.user&&r.uid===ACCT.user.id);let rows=B.top.map(r=>({name:r.name,score:r.score,me:mid(r)}));
+  const mineScore=prac?p.ms:wk?(B.me&&B.me.best!=null?Math.max(B.me.best,p.ms):p.ms):(B.me&&B.me.done?B.me.score:p.ms);
+  let mine=rows.find(r=>r.me);if(prac){rows=rows.filter(r=>!r.me);mine=null}
+  if(!mine){mine={name:me.name,score:mineScore,me:true,off:!prac,prac};const at=rows.findIndex(r=>r.score<mineScore);rows.splice(at<0?rows.length:at,0,mine)}
+  {let k=0;rows.forEach(r=>{r.rank=prac&&r===mine?null:++k})}
+  const rank=prac?null:mine.off?mine.rank:(wk?B.me&&B.me.rank:B.me&&B.me.rank)||mine.rank;
+  const wkOf=wk?new Date(S.daily.day+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+  return Object.assign(base,{rows,mine,rank,prac,score:mineScore,players:B.players||0,sub:(wk?'Weekly challenge \u00b7 week of '+wkOf:'Daily challenge \u00b7 '+date)})}
+ if(kind==='one'){const mn=bName(mach()),T=await shBoard(mn);if(!T)return null;const R=shMachRows(T,me,me.ms);
+  const B0=ui.b0&&ui.b0[top5Key(mn)],old=B0&&B0.mine&&B0.mine.n?B0.mine.best:null;let passed=null,more=0,pb=false;
+  if(B0&&R.mine&&!R.mine.off){const prev=(B0.top||[]).find(r=>r.me),from=prev?prev.score:old||0;const ps=(B0.top||[]).filter(r=>!r.me&&r.score>from&&r.score<me.ms);if(ps.length){passed=ps[0].name;more=ps.length-1}pb=old!=null&&me.ms>old}
+  const N=nightData();return Object.assign(base,{T,rows:R.rows,mine:R.mine,rank:R.mine?R.rows.indexOf(R.mine)+1:null,score:me.ms,passed,more,pb,sub:N.venue+' \u00b7 '+date})}
+ const N=nightData();if(!N)return null;const names=S.mnames||(S.order||[]).map(i=>M[i]&&M[i].name);let best=null;
+ const Ts=await Promise.all(N.mach.map((m,k)=>{const bn=(ui.nres&&ui.nres[k]&&ui.nres[k].bn)||m.name;return shBoard(bn,k).then(T=>({m,T,bn}))}));
+ Ts.forEach(x=>{if(!x.T)return;const R=shMachRows(x.T,me,x.m.ms);if(!R.mine)return;const rk=R.rows.indexOf(R.mine)+1;if(!best||rk<best.rank||rk===best.rank&&(x.m.pl||9)<(best.m.pl||9))best={m:x.m,rows:R.rows,mine:R.mine,rank:rk}});
+ return Object.assign(base,{N,best,names:names.slice(0,N.mach.length),sub:N.venue+' \u00b7 '+date})}
+async function drawShare(){let D=null;try{D=await shareInfo()}catch(e){reportErr('shareInfo',e)}
+ if(!D)D={kind:'night',me:viewer(),name:mach().name,N:nightData(),best:null,names:(S.mnames||[]).slice(0,(nightData()||{mach:[]}).mach.length),sub:''};
+ if(D.kind==='night'&&!D.sub&&D.N)D.sub=D.N.venue+' \u00b7 '+D.N.date;
+ try{await Promise.race([Promise.all(['400 60px "Alfa Slab One"','400 60px Bungee','700 40px Jost','600 30px Jost','800 30px Jost'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,1500))])}catch(e){}
  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
- const C={bg:'#1d2340',card:'#f6ecd6',ink:'#1d2340',sub:'#4a4f6a',hi:'#b3261e',gold:'#e8b84a',row:'#fffaf0',brand:'Yellowtail',head:'"Alfa Slab One"',body:'Jost'};
+ const C={bg:'#1d2340',card:'#f6ecd6',ink:'#1d2340',sub:'#4a4f6a',hi:'#b3261e',gold:'#e8b84a',row:'#fffaf0',teal:'#1f8a86',plate:'#0d0a08',hs:'#0d0906',or:'#f3a640',head:'"Alfa Slab One"',body:'Jost',dmd:'Bungee'};
  const F=(wt,sz,fam)=>g.font=`${wt} ${sz}px ${fam},system-ui,sans-serif`;
  let BG=C.card;const texts=[];c._texts=texts;
  const T=(t,x,y,col,al)=>{texts.push({t:String(t),col,bg:BG});g.fillStyle=col;g.textAlign=al||'center';g.fillText(t,x,y)};
  const fit=(t,max)=>{t=String(t);while(t.length>3&&g.measureText(t).width>max)t=t.slice(0,-2)+'\u2026';return t};
+ const fitF=(t,wt,sz,fam,max)=>{F(wt,sz,fam);while(sz>40&&g.measureText(t).width>max){sz-=4;F(wt,sz,fam)}return sz};
  const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)};
+ const icon=n=>new Promise(res=>{try{const col=machColor(n),svg=machArt(n).replace(/currentColor/g,col).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" ');const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}catch(e){res(null)}});
  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
- // sunburst behind the card, like the menu's backglass
  g.save();g.translate(W/2,250);for(let i=0;i<24;i++){g.rotate(Math.PI/12);g.fillStyle=i%2?'#262d52':C.bg;g.beginPath();g.moveTo(0,0);g.lineTo(-90,-1400);g.lineTo(90,-1400);g.fill()}g.restore();
- rr(50,50,W-100,H-100,40);g.fillStyle=C.card;g.fill();g.lineWidth=10;g.strokeStyle=C.ink;g.stroke();
- {g.save();rr(50,50,W-100,H-100,40);g.clip();g.fillStyle=C.hi;g.fillRect(50,50,W-100,190);g.restore();g.fillStyle=C.ink;g.fillRect(50,236,W-100,8);
-  BG=C.hi;F(400,124,C.brand);T('League Night',W/2,175,'#fff3e0');BG=C.card}
- F(600,32,C.body);T(fit(D.venue+'  \u00b7  '+D.date,W-200),W/2,292,C.sub);
- const rowH=D.mach.length>4?92:112,nst=Math.min(D.ranked.length,6),off=Math.max(0,Math.min(120,((H-190)-(562+D.mach.length*rowH+40+Math.ceil(nst/3)*70))/2));
- const ord=['1st','2nd','3rd','4th','5th','6th'][D.place-1]||D.place+'th';
- F(400,D.place===1?96:104,C.head);T(D.place===1?'WON THE NIGHT':ord.toUpperCase()+' PLACE',W/2,410+off,D.place===1?C.hi:C.ink);
- F(700,44,C.body);T(fit(D.me.name,W-260)+'  \u00b7  '+ptsN(D.me.lp)+'  \u00b7  '+D.me.wins+' win'+(D.me.wins===1?'':'s'),W/2,474+off,C.sub);
- let y=540+off;F(700,26,C.body);T('MACHINE BY MACHINE',110,y,C.sub,'left');T('SCORE \u00b7 '+PTS.toUpperCase(),970,y,C.sub,'right');y+=22;
- D.mach.forEach(m=>{BG=C.row;rr(100,y,880,rowH-14,18);g.fillStyle=C.row;g.fill();g.lineWidth=4;g.strokeStyle=C.ink;g.stroke();
-  const cy=y+(rowH-14)/2;if(m.pl){rr(122,cy-30,60,60,30);const pb=m.pl===1?C.gold:C.card;g.fillStyle=pb;g.fill();g.lineWidth=3;g.strokeStyle=C.ink;g.stroke();F(400,30,C.head);BG=pb;T(String(m.pl),152,cy+11,C.ink)}
-  BG=C.row;F(600,40,C.body);T(fit(m.name,m.m?340:420),204,cy+14,C.ink,'left');
-  if(m.m){const w=Math.min(g.measureText(fit(m.name,340)).width,340);rr(214+w,cy-16,104,34,17);g.fillStyle=C.hi;g.fill();F(800,20,C.body);BG=C.hi;T('MATCH',266+w,cy+8,'#fff3e0');BG=C.row}
-  F(400,40,C.head);T(PF(m.ms,m.name),m.g!=null?850:955,cy+14,C.ink,'right');
-  if(m.g!=null){F(700,30,C.body);T('+'+m.g,955,cy+12,C.hi,'right')}
-  y+=rowH});
- BG=C.card;y+=24;F(700,26,C.body);T('FINAL STANDINGS',110,y,C.sub,'left');y+=16;
- const st=D.ranked.slice(0,6),cw=880/Math.min(st.length,3),rows=Math.ceil(st.length/3);
- st.forEach((p,i)=>{const col=i%3,row=Math.floor(i/3),x=100+col*cw,yy=y+row*70;const me=p===D.me;
-  rr(x+4,yy,cw-8,58,14);BG=me?C.gold:C.row;g.fillStyle=BG;g.fill();g.lineWidth=3;g.strokeStyle=C.ink;g.stroke();
-  F(700,28,C.body);const tc=C.ink;T(fit((i+1)+'. '+p.name,cw-120),x+22,yy+39,tc,'left');T(ptsN(p.lp),x+cw-22,yy+39,tc,'right')});
- BG=C.card;// footer: the brand and where to play
- F(400,40,C.head);T('flippergames.ca/league-night',W/2,H-110,C.hi);
- F(600,26,C.body);T('A pinball league in a deck of cards',W/2,H-72,C.sub);
- return c}
+ rr(55,55,W-110,H-110,36);g.fillStyle=C.card;g.fill();
+ // header: the teal sunburst behind the menu logo
+ g.save();rr(55,55,W-110,H-110,36);g.clip();g.fillStyle=C.teal;g.fillRect(55,55,W-110,255);
+ g.save();g.beginPath();g.rect(55,55,W-110,255);g.clip();g.translate(W/2,180);for(let i=0;i<28;i++){g.rotate(Math.PI/14);if(i%2){g.fillStyle='#249a95';g.beginPath();g.moveTo(0,0);g.lineTo(-70,-900);g.lineTo(70,-900);g.fill()}}g.restore();g.restore();
+ g.fillStyle=C.ink;g.fillRect(55,308,W-110,8);
+ // the reel logo: LEAGUE / NIGHT on cream reels in an ink box with a chrome rim
+ rr(82,88,386,184,30);g.fillStyle='#c9ccd6';g.fill();rr(90,96,370,168,24);g.fillStyle=C.ink;g.fill();
+ const reels=(w,y)=>{const tw=w.length===6?53:56,gap=5,x0=275-(w.length*tw+(w.length-1)*gap)/2;[...w].forEach((ch,i)=>{const x=x0+i*(tw+gap);rr(x,y,tw,64,6);const gr=g.createLinearGradient(0,y,0,y+64);gr.addColorStop(0,'#fff8e6');gr.addColorStop(.55,'#f6ecd6');gr.addColorStop(1,'#d9c9a6');g.fillStyle=gr;g.fill();
+  F(400,42,C.head);BG='#f6ecd6';T(ch,x+tw/2,y+48,i%2?C.hi:C.ink)});BG=C.card};
+ reels('LEAGUE',110);reels('NIGHT',184);
+ // the machine plate: a dot matrix panel with the machine's icon and name glowing in its colour
+ rr(492,72,500,216,22);g.fillStyle='#3a2418';g.fill();rr(498,78,488,204,18);g.fillStyle=C.plate;g.fill();
+ g.save();rr(498,78,488,204,18);g.clip();g.fillStyle='#1c1612';for(let y=84;y<282;y+=8)for(let x=504;x<986;x+=8)g.fillRect(x,y,2,2);g.restore();
+ const night=D.kind==='night',ns=night?(D.names||[]).slice(0,5):[D.name];
+ const ims=await Promise.all(ns.map(icon));const isz=ns.length>3?64:ns.length>1?72:84;
+ ims.forEach((im,i)=>{if(!im)return;const cx=742+(i-(ns.length-1)/2)*(ns.length>3?92:150);g.save();g.shadowColor=machColor(ns[i]);g.shadowBlur=18;g.drawImage(im,cx-isz/2,92+(84-isz)/2,isz,isz);g.drawImage(im,cx-isz/2,92+(84-isz)/2,isz,isz);g.restore()});
+ const pn=night?(ns.length+' MACHINES').toUpperCase():String(D.name).toUpperCase(),pc=night?'#e7b84a':machColor(D.name);
+ F(400,44,C.dmd);let psz=44;while(psz>26&&g.measureText(pn).width>450){psz-=2;F(400,psz,C.dmd)}
+ g.save();g.shadowColor=pc;g.shadowBlur=14;BG=C.plate;T(pn,742,228,pc);g.restore();
+ F(700,D.sub.length>30?25:28,C.body);T(fit(D.sub,470),742,266,'#ffe7b0');BG=C.card;
+ const you=n=>n+'  (you)';
+ // a list of challenge rows: rank disc, name, score; your row in gold
+ const row=(r,y,h)=>{const me=r.me&&!r.prac,bg=me?C.gold:C.row;rr(100,y,880,h,18);g.fillStyle=bg;g.fill();g.lineWidth=me?6:4;g.strokeStyle=C.ink;if(r.prac)g.setLineDash([14,10]);g.stroke();g.setLineDash([]);
+  const cy=y+h/2;if(r.rank){rr(122,cy-29,58,58,29);const pb=r.rank===1&&!me?C.gold:r.prac?C.row:C.card;g.fillStyle=me?C.row:pb;g.fill();g.lineWidth=3;g.strokeStyle=C.ink;g.stroke();F(800,30,C.body);BG=me?C.row:pb;T(String(r.rank),151,cy+11,C.ink)}
+  BG=bg;F(600,38,C.body);const nm=r.prac?r.name+'  (practice)':r.me?you(r.name):r.name;T(fit(nm,480),204,cy+13,C.ink,'left');
+  if(r.off){const w=Math.min(g.measureText(fit(nm,480)).width,480);F(600,22,C.body);T('not on the board yet',214+w,cy+10,C.sub,'left')}
+  F(400,40,C.head);T(PF(r.score,D.name),955,cy+14,C.ink,'right');BG=C.card};
+ // a machine's high score board: the results screen's amber display
+ const board=(title,rows,mine,y,n)=>{let show=rows.slice(0,n);const mi=rows.indexOf(mine);if(mine&&mi>=n)show=show.slice(0,n-1).concat([mine]);
+  const h=74+show.length*62+18;rr(100,y,880,h,28);g.fillStyle=C.hs;g.fill();g.lineWidth=6;g.strokeStyle=C.ink;g.stroke();
+  BG=C.hs;F(800,28,C.body);if(g.letterSpacing!==undefined)g.letterSpacing='5px';T(fit(title,800),540,y+54,C.or);if(g.letterSpacing!==undefined)g.letterSpacing='0px';
+  show.forEach((r,i)=>{const yy=y+74+i*62,idx=rows.indexOf(r),lab=idx?String(idx):'GC';let bg=C.hs;
+   if(idx===0){bg='#2a1a0c';rr(118,yy,844,54,12);g.fillStyle=bg;g.fill()}
+   if(r.me){bg='#3a2410';rr(118,yy,844,54,12);g.fillStyle=bg;g.fill();g.lineWidth=3;g.strokeStyle='#cdb27a';g.stroke()}
+   BG=bg;const cy=yy+39;F(700,32,C.body);T(lab,140,cy,C.or,'left');F(800,34,C.body);T(r.ini,212,cy,C.or,'left');
+   F(600,30,C.body);const nm=r.me?you(r.name):r.name;T(fit(nm,r.off?260:380),330,cy,C.or,'left');
+   if(r.off){const w=Math.min(g.measureText(fit(nm,260)).width,260);F(600,20,C.body);T('not on the board yet',340+w,cy-2,'#d8b98a','left')}
+   F(700,36,C.body);T(PF(r.score,D.name),940,cy,C.or,'right')});BG=C.card;return h};
+ const head=(t,y,col,mw)=>{const sz=fitF(t,400,104,C.head,mw||900);T(t,W/2,y,col||C.hi);return sz};
+ if(D.kind==='day'||D.kind==='week'){const wk=D.kind==='week';
+  head(D.prac?'PRACTICE TRY':D.rank?'#'+D.rank+(wk?' THIS WEEK':' TODAY'):wk?'THIS WEEK':'TODAY',415);
+  F(600,46,C.body);T(fit(D.me.name+'  \u00b7  '+(wk&&!D.prac?'best ':'')+PF(D.score,D.name),W-220),W/2,488,C.sub);
+  F(600,32,C.body);T(D.prac?'practice game, not on '+(wk?'this week\u2019s':'today\u2019s')+' board':D.mine.off?'not on the board yet':'of '+D.players+' player'+(D.players===1?'':'s')+(wk?' this week':' today'),W/2,535,C.sub);
+  const top=D.rows.slice(0,5),out=D.mine&&D.rows.indexOf(D.mine)>=5?D.mine:null;
+  const rh=out?80:96,bh=out?66:82;let y=610;F(700,28,C.body);T((wk?'THIS WEEK\u2019S':'TODAY\u2019S')+' TOP 5',110,y,C.sub,'left');T(wk?'BEST':'SCORE',970,y,C.sub,'right');y+=22;
+  top.forEach(r=>{row(r,y,bh);y+=rh});
+  if(out){g.fillStyle=C.sub;for(let i=0;i<3;i++){g.beginPath();g.arc(540,y+6+i*14,4,0,7);g.fill()}y+=50;row(out,y,bh)}}
+ else if(D.kind==='one'){
+  head(D.rank===1?'GRAND CHAMPION':D.rank?'#'+D.rank+' ON THE BOARD':'FINAL SCORE',410);
+  F(400,72,C.head);T(PF(D.score,D.name),W/2,490,C.ink);F(600,36,C.body);T(fit(D.me.name,W-260),W/2,540,C.sub);
+  const chip=[D.passed?'YOU PASSED '+String(D.passed).toUpperCase()+(D.more?' AND '+D.more+' MORE':''):'',D.pb?'NEW PERSONAL BEST':''].filter(Boolean).join('  \u00b7  ');
+  let y=580;if(chip){let cs=32;F(700,cs,C.body);while(cs>22&&g.measureText(chip).width>810){cs-=2;F(700,cs,C.body)}const cw=Math.min(g.measureText(chip).width+70,880);rr(W/2-cw/2,y,cw,54,27);g.fillStyle=C.hi;g.fill();g.lineWidth=3;g.strokeStyle=C.ink;g.stroke();BG=C.hi;T(fit(chip,cw-60),W/2,y+38,'#fff3e0');BG=C.card;y+=80}else y+=20;
+  board(String(D.name).toUpperCase()+' \u00b7 HIGH SCORES',D.rows,D.mine,y,5)}
+ else{const N=D.N;const ord=['1st','2nd','3rd','4th','5th','6th'][N.place-1]||N.place+'th';
+  head(N.place===1?'WON THE NIGHT':ord.toUpperCase()+' PLACE',398,N.place===1?C.hi:C.ink,820);
+  F(700,42,C.body);T(fit(N.me.name,W-300)+'  \u00b7  '+ptsN(N.me.lp)+'  \u00b7  '+N.me.wins+' win'+(N.me.wins===1?'':'s'),W/2,452,C.sub);
+  const rowH=N.mach.length>3?62:72;let y=500;F(700,26,C.body);T('MACHINE BY MACHINE',110,y,C.sub,'left');T('SCORE \u00b7 '+PTS.toUpperCase(),970,y,C.sub,'right');y+=16;
+  N.mach.forEach(m=>{BG=C.row;rr(100,y,880,rowH-8,18);g.fillStyle=C.row;g.fill();g.lineWidth=4;g.strokeStyle=C.ink;g.stroke();
+   const cy=y+(rowH-8)/2;if(m.pl){rr(122,cy-22,44,44,22);const pb=m.pl===1?C.gold:C.card;g.fillStyle=pb;g.fill();g.lineWidth=3;g.strokeStyle=C.ink;g.stroke();F(800,26,C.body);BG=pb;T(String(m.pl),144,cy+9,C.ink)}
+   BG=C.row;F(600,36,C.body);T(fit(m.name,m.m?330:400),186,cy+12,C.ink,'left');
+   if(m.m){const w=Math.min(g.measureText(fit(m.name,330)).width,330);rr(196+w,cy-16,104,34,17);g.fillStyle=C.hi;g.fill();F(800,20,C.body);BG=C.hi;T('MATCH',248+w,cy+8,'#fff3e0');BG=C.row}
+   F(400,36,C.head);T(PF(m.ms,m.name),m.g!=null?850:955,cy+13,C.ink,'right');
+   if(m.g!=null){F(700,30,C.body);T('+'+m.g,955,cy+11,C.hi,'right')}y+=rowH});
+  BG=C.card;y+=30;F(700,26,C.body);T('FINAL STANDINGS',110,y,C.sub,'left');y+=16;
+  const st=N.ranked.slice(0,6),cw=880/Math.min(st.length,3),rows=Math.ceil(st.length/3);
+  st.forEach((p,i)=>{const col=i%3,rw=Math.floor(i/3),x=100+col*cw,yy=y+rw*64;const me=p===N.me;
+   rr(x+4,yy,cw-8,54,14);BG=me?C.gold:C.row;g.fillStyle=BG;g.fill();g.lineWidth=3;g.strokeStyle=C.ink;g.stroke();
+   F(700,28,C.body);T(fit((i+1)+'. '+p.name,cw-120),x+22,yy+37,C.ink,'left');T(ptsN(p.lp),x+cw-22,yy+37,C.ink,'right')});
+  y+=rows*64+16;BG=C.card;
+  const room=Math.floor((1180-y-92)/62);if(D.best&&room>=2){const keep=D.name;D.name=D.best.m.name;board(String(D.best.m.name).toUpperCase()+' \u00b7 HIGH SCORES',D.best.rows,D.best.mine,y,Math.min(room,5));D.name=keep}}
+ BG=C.card;F(400,44,C.head);T('flippergames.ca/league-night',W/2,H-118,C.hi);
+ F(600,28,C.body);T('A pinball league in a deck of cards',W/2,H-78,C.sub);
+ c._kind=D.kind;return c}
 async function shareNight(){if(ui.sharing)return;ui.sharing=1;
  try{const c=await drawShare();const b=await new Promise(r=>c.toBlob(r,'image/png'));const f=new File([b],'league-night.png',{type:'image/png'});const text='My League Night! flippergames.ca/league-night';
   if(!isDesktop()&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text,title:'League Night'})}catch(e){}return}
@@ -2981,7 +3097,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),tonightStart:q=>tonightStart(q),boardTest:(w,i)=>{const defs=w==='classic'?M:w==='ed2'?ED2:TOUR_MACHINES;createGame([{name:'You',bot:false,color:PCOL[0]},{name:'Ace',bot:true,color:PCOL[1]}],{mdefs:defs,machines:[i],nm:1,anyTime:true});S.passTo=null;ui.modal=null;showModal();$('home').hidden=true;render();return defs.length},objHtml:()=>objectivesHtml(S.players.find(x=>!x.bot)),resetMbRows:()=>resetMbRows(S.players.find(x=>!x.bot)),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal(),tnEntry:k=>tnEntry(k)}}catch(e){}
+try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),tonightStart:q=>tonightStart(q),boardTest:(w,i)=>{const defs=w==='classic'?M:w==='ed2'?ED2:TOUR_MACHINES;createGame([{name:'You',bot:false,color:PCOL[0]},{name:'Ace',bot:true,color:PCOL[1]}],{mdefs:defs,machines:[i],nm:1,anyTime:true});S.passTo=null;ui.modal=null;showModal();$('home').hidden=true;render();return defs.length},objHtml:()=>objectivesHtml(S.players.find(x=>!x.bot)),resetMbRows:()=>resetMbRows(S.players.find(x=>!x.bot)),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),shareInfo:()=>shareInfo(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal(),tnEntry:k=>tnEntry(k)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();{const c=document.getElementById('em-cover');if(c)c.remove()}if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main');emOpening(()=>{})}}

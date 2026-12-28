@@ -20,6 +20,7 @@ export interface Objective {
   mb?: 1; jp?: 1; eb?: 1; el?: 1;
   bx?: number;    // ball-bonus multiplier objective (1 = 2x, 3 = 3x)
   slock?: number; // shared ball lock: this many locks start multiball
+  lock?: 1;       // v0.63: a ball lock step before a multiball; the row tags it LOCK 1, LOCK 2 by its place among the locks
   pw?: 'my' | 'kb' | 'pf'; // powers
   [k: string]: any;
 }

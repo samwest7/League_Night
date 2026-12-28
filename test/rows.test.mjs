@@ -201,3 +201,14 @@ test('a multiball earns the Multiball trophy (v0.61 had the line inside a commen
   assert.equal(p.mbTot, 1, 'one multiball counted');
   assert.ok(p.ach && p.ach.mb, 'the Multiball trophy is earned');
 });
+
+test('v0.63 lock steps: a lock leads to a multiball, and a Light Lock step between locks is allowed', () => {
+  const m = { name: 'T', obj: [
+    { id: 'a', n: 'Lock 1', lock: 1, r: ['SC'], p: 2 },
+    { id: 'b', n: 'Light Lock', after: 'a', r: ['SC'], p: 1 },
+    { id: 'c', n: 'Lock 2', lock: 1, after: 'b', r: ['SC'], p: 3 },
+    { id: 'mb', n: 'Start', after: 'c', mb: 1, r: ['SC'], p: 5 }] };
+  assert.deepEqual(G.checkMachine(m).err, []);
+  const bad = { name: 'U', obj: [{ id: 'x', n: 'Lock', lock: 1, r: ['SC'], p: 2 }, { id: 'y', n: 'Mode', after: 'x', r: ['SC'], p: 2 }] };
+  assert.ok(G.checkMachine(bad).err.some((e) => /doesn't lead to a multiball/.test(e)));
+});

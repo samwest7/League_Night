@@ -15,8 +15,8 @@ export const ED2: any[] = [
       { id: 'b2', n: 'Light the Lamp', bx: 1, r: ['DT', 'DT'], p: 1 },
       { id: 'b3', n: 'Fog Horn', bx: 3, after: 'b2', r: ['DT', 'CB'], p: 2 },
       // One lock path: up the left ramp into the lantern room (the scoop)
-      { id: 'l1', n: 'Lock the Lantern', r: ['LR', 'SC'], p: 2 },
-      { id: 'l2', n: 'Lock the Lens', after: 'l1', r: ['LR', 'SC'], p: 3 },
+      { id: 'l1', lock: 1, n: 'Lock the Lantern', r: ['LR', 'SC'], p: 2 },
+      { id: 'l2', lock: 1, n: 'Lock the Lens', after: 'l1', r: ['LR', 'SC'], p: 3 },
       { id: 'mb', n: 'Beacon Multiball', after: 'l2', mb: 1, r: ['SC', 'RR'], p: 5 },
       { id: 'jp', n: 'Beam Jackpot', jpOf: 'mb', jp: 1, r: ['RR', 'LO'], p: 8 },
       { id: 'sj', n: 'Super Beam', jpOf: 'mb', jp: 1, sj: 2, r: ['SC', 'CB'], p: 60 },
@@ -77,8 +77,8 @@ export const ED2: any[] = [
       { id: 'b2', n: 'Light the Floor', bx: 1, r: ['PB', 'SP'], p: 1 },
       { id: 'b3', n: 'Glitter Ball', bx: 3, after: 'b2', r: ['SP', 'DT'], p: 2 },
       // One lock path: the spinner lights the mirror ball (captive ball) lock
-      { id: 'l1', n: 'Lock the Mirror Ball', r: ['SP', 'CB'], p: 2 },
-      { id: 'l2', n: 'Lock the Disco Ball', after: 'l1', r: ['CB', 'SC'], p: 3 },
+      { id: 'l1', lock: 1, n: 'Lock the Mirror Ball', r: ['SP', 'CB'], p: 2 },
+      { id: 'l2', lock: 1, n: 'Lock the Disco Ball', after: 'l1', r: ['CB', 'SC'], p: 3 },
       { id: 'mb', n: 'Disco Multiball', after: 'l2', mb: 1, r: ['SC', 'RR'], p: 5 },
       { id: 'jp', n: 'Mirror Ball Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Disco', jpOf: 'mb', jp: 1, sj: 2, r: ['SC', 'CB'], p: 60 },
@@ -107,8 +107,8 @@ export const ED2: any[] = [
       { id: 'b2', n: 'Saddle Up', bx: 1, r: ['DT', 'DT'], p: 1 },
       { id: 'b3', n: 'Spurs', bx: 3, after: 'b2', r: ['DT', 'RO'], p: 2 },
       // One lock path: the left ramp corral. Fixes today's 5x Left Ramp multiball that almost never starts
-      { id: 'l1', n: "Round 'Em Up", r: ['LR', 'CB'], p: 2 },
-      { id: 'l2', n: 'Close the Corral', after: 'l1', r: ['LR', 'SC'], p: 3 },
+      { id: 'l1', lock: 1, n: "Round 'Em Up", r: ['LR', 'CB'], p: 2 },
+      { id: 'l2', lock: 1, n: 'Close the Corral', after: 'l1', r: ['LR', 'SC'], p: 3 },
       { id: 'mb', n: 'Cosmic Stampede', after: 'l2', mb: 1, r: ['LR', 'RR'], p: 5 },
       { id: 'jp', n: 'Stampede Jackpot', jpOf: 'mb', jp: 1, r: ['RR', 'LO'], p: 8 },
       { id: 'sj', n: 'Super Stampede', jpOf: 'mb', jp: 1, sj: 2, r: ['CB', 'SC'], p: 60 },

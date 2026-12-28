@@ -23,7 +23,8 @@ const CSS = `
 .fly .fera.new{background:#c9321f;color:#fff8e8}
 .fly .fgc{position:absolute;z-index:2;right:10px;top:9px;text-align:right;font:700 10px/1.25 Jost,sans-serif;color:#fff3d6;letter-spacing:.5px}
 .fly .fgc b{display:block;margin:2px 0 1px;font-weight:400}
-.fly .fflip{position:absolute;right:10px;bottom:10px;z-index:3;font:800 11px/1 Jost,sans-serif;color:#1d2340;background:#ffe08a;border:2px solid #1d2340;border-radius:99px;padding:6px 10px;cursor:pointer;min-height:30px}
+.fly .fhint{position:absolute;right:9px;bottom:8px;z-index:3;font:700 10.5px/1 Jost,sans-serif;letter-spacing:.3px;color:#fff3d6;background:#120806b3;border-radius:99px;padding:4px 8px;pointer-events:none}
+.fly.on{cursor:pointer}.fly.lk,.fly.rnd{cursor:default}
 .fly .fbd{flex:none;display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:9px 12px 11px;border:0;background:none;color:#1d2340;font:inherit;cursor:pointer;width:100%;border-radius:0;box-shadow:none;margin:0}
 .fly .fbd>span{display:block}
 .fly .fh{font:800 20px/1.1 Jost,sans-serif;color:#1d2340;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -54,7 +55,7 @@ const CSS = `
 .fly .fbl .fbn{font:600 12px/1.35 Jost,sans-serif;color:#e6dcc6;text-shadow:none;padding:8px 2px;border:0;display:block}
 .fly .fbm{display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 12px/1.2 Jost,sans-serif;padding-top:8px;margin-right:2px}
 .fly .fbm .fbfull{font:700 12px Jost,sans-serif;color:#ffe08a;text-decoration:underline;background:none;border:0;padding:6px 0;cursor:pointer;box-shadow:none;margin:0;white-space:nowrap}
-.fly .fback .fflip{position:static;align-self:flex-end;margin:6px 0 0}
+.fly .fback .fhb{position:static;align-self:flex-end;margin:6px 0 0;border:0;cursor:pointer;pointer-events:auto;box-shadow:none;color:#d9d0bd;background:#fff3d61a}
 /* the deck: one card in the middle, neighbours peeking either side */
 .fdeck{position:relative;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:6px 0 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch;box-sizing:border-box;align-items:center}
 .fdeck::-webkit-scrollbar{display:none}

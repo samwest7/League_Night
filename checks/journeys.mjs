@@ -345,7 +345,7 @@ const J_LIST = {
     const pg = await J.player({ signIn: 70 + ++userN });
     await post(pg, 233);
     await pg.evaluate(() => { localStorage.setItem('ln_hist', JSON.stringify({ 'Space Cowboy': [{ s: 233, pl: 1, n: 2, m: 'solo', t: Date.now() }] })); });
-    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach]'); await tap(pg, '.fpop .fly.on [data-h=qflip]'); await must(pg, '.fpop [data-h=mboard]', 'the Full board button on the back of the machine card');
+    await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach]'); await tap(pg, '.fpop .fly.on .fa'); await must(pg, '.fpop [data-h=mboard]', 'the Full board button on the back of the machine card');
     await pg.evaluate(() => window.__ln.openBoard('Space Cowboy'));
     await pg.waitForFunction(() => document.querySelector('.hsg') || document.querySelector('.hsd .hsm:not(.blink)'), null, { timeout: 8000 }).catch(() => {});
     const t = await pg.evaluate(() => (document.querySelector('.hsd') || {}).textContent || '');
@@ -759,8 +759,8 @@ const J_LIST = {
     // v0.60 Quick play: the deck, a machine card, its high scores on the back, a locked card
     await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck', 'Quick play'); await scan('quick play: random'); await J.shot(pg, 'Quick play');
     await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForTimeout(900); await scan('quick play: machine');
-    await tap(pg, '.fdeck .fly.on [data-h=qflip]'); await pg.waitForTimeout(1500); await scan('quick play: high scores'); await J.shot(pg, 'Quick play: high scores');
-    await tap(pg, '.fdeck .fly.on .fback [data-h=qflip]'); await pg.waitForTimeout(600);
+    await tap(pg, '.fdeck .fly.on .fbd'); await pg.waitForTimeout(1500); await scan('quick play: high scores'); await J.shot(pg, 'Quick play: high scores');
+    await tap(pg, '.fdeck .fly.on .fback .fhb'); await pg.waitForTimeout(600);
     if (await tap(pg, '.fdeck .fly.lk .fbd')) { await pg.waitForTimeout(1000); await scan('quick play: locked'); }
     await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight');
     await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(600); await scan('machines'); await J.shot(pg, 'Machines');
@@ -784,7 +784,7 @@ const J_LIST = {
       found = await pg.evaluate(() => !!document.querySelector('[data-h=mboard].mbc'));
       if (!found) { await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(500); }
     }
-    await tap(pg, '.fpop .fly.on [data-h=qflip]'); await pg.waitForTimeout(900); // v0.60: the high scores are on the back of the pop-up card
+    await tap(pg, '.fpop .fly.on .fa'); await pg.waitForTimeout(900); // v0.60: the high scores are on the back of the pop-up card
     const names = await pg.evaluate(() => [...document.querySelectorAll('[data-h=mboard]')].map((b) => b.dataset.k));
     // small scores, so a later guest's real score still makes these boards (bot-night's sign-in invitation)
     for (const nm of names) { await post(other, nm, 3); await post(pg, nm, 1); await post(pg, nm, 2); }
@@ -1248,7 +1248,7 @@ const J_LIST = {
     await tap(pg, '[data-h=cmachines]'); await must(pg, '[data-cmach=cowboy2]', 'Space Cowboy on the Machines screen');
     await pg.waitForFunction(() => /\d(st|nd|rd|th)/.test(document.querySelector('[data-cmach=cowboy2] .mrk')?.textContent || '') && /GC/.test(document.querySelector('[data-cmach=cowboy2] .mgc:not(.none)')?.textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the tile does not show GC and your place in the top 5'); });
     await tap(pg, '[data-cmach=cowboy2]'); await must(pg, '.fpop .fly.on[data-fk=cowboy2]', 'the machine pop-up');
-    await tap(pg, '.fpop .fly.on [data-h=qflip]'); await must(pg, '.fpop .fly.on.flipped .fback .fbt', 'the high scores on the back of the card');
+    await tap(pg, '.fpop .fly.on .fa'); await must(pg, '.fpop .fly.on.flipped .fback .fbt', 'the high scores on the back of the card');
     const rows = (sel) => pg.waitForFunction((q) => document.querySelectorAll(q).length >= 2, sel, { timeout: 8000 }).then(() => true).catch(() => false);
     if (!(await rows('.fpop .fly.on .fbl li:not(.ph):not(.fbn)'))) throw new Error('the back of the card does not show the top 5 rows');
     const back = await pg.evaluate(() => ({ gc: document.querySelector('.fpop .fly.on .fbl li.gc')?.textContent || '', me: document.querySelector('.fpop .fly.on .fbl li.me')?.textContent || '', best: document.querySelector('.fpop .fly.on .fbm span')?.textContent || '' }));
@@ -1259,10 +1259,10 @@ const J_LIST = {
     await J.shot(pg, 'Machine pop-up: friends');
     await tap(pg, '.fpop .fly.on .fbfull'); await must(pg, '#mbox .hsd, #mbox [data-a=mbtab]', 'Full board opens the high score board');
     await tap(pg, '#mbox [data-a=close]'); await pg.waitForTimeout(300);
-    await tap(pg, '.fpop .fly.on .fback [data-h=qflip]'); await pg.waitForFunction(() => !document.querySelector('.fpop .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('BACK does not flip the card back'); });
+    await tap(pg, '.fpop .fly.on .fback .fbl'); await pg.waitForFunction(() => !document.querySelector('.fpop .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('BACK does not flip the card back'); });
     // a guest: the board, and a note instead of friends
     const g = await J.player();
-    await tap(g, '[data-h=cmachines]'); await tap(g, '[data-cmach=cowboy2]'); await tap(g, '.fpop .fly.on [data-h=qflip]'); await must(g, '.fpop .fly.on .fbm', 'Your best for a guest');
+    await tap(g, '[data-h=cmachines]'); await tap(g, '[data-cmach=cowboy2]'); await tap(g, '.fpop .fly.on .fa'); await must(g, '.fpop .fly.on .fbm', 'Your best for a guest');
     await g.waitForFunction(() => document.querySelectorAll('.fpop .fly.on .fbl li:not(.ph):not(.fbn)').length >= 2, null, { timeout: 8000 }).catch(() => { throw new Error('a guest does not see the top 5'); });
     await tap(g, '.fpop .fly.on [data-v=friends]'); await must(g, '.fpop .fly.on .fbl .fbn', 'the sign-in note on Friends');
     await J.shot(g, 'Machine pop-up for a guest');
@@ -1951,7 +1951,7 @@ const J_LIST = {
     // Super cards side by side (no swiping); the start lights when every mode is done, the jackpots stay locked
     const wt = await pg.evaluate(() => { const t = document.querySelector('#objs .tile.wzrow.wzwait'); if (!t) return null; const m = document.getElementById('machine'); m.scrollTop += t.getBoundingClientRect().top - m.getBoundingClientRect().top - 150; const c = t.querySelector('.wzc'), tr = t.getBoundingClientRect();
       return { ready: t.classList.contains('ready'), id: t.dataset.id, req: t.querySelector('.wzreq .rh').textContent, chips: [...t.querySelectorAll('.wzreq .rl span')].map((s) => s.className + ':' + s.textContent), steps: [...t.querySelectorAll('.chm')].map((m) => m.dataset.sid + ':' + m.className.replace('chm ', '') + ':' + m.querySelector('.chn').textContent), fit: c.scrollWidth <= c.clientWidth + 1 && [...t.querySelectorAll('.chm')].every((m) => m.getBoundingClientRect().right <= tr.right) }; });
-    if (!wt || !wt.ready || wt.id !== 'wz' || wt.req !== '4/4' || wt.chips.length !== 4 || wt.chips.some((x) => !/^ok:\u2713/.test(x)) || JSON.stringify(wt.steps) !== JSON.stringify(['wz:cur rdy:Checkered Flag', 'wj:next lk:Jackpot', 'ws:next lk:Super']) || !wt.fit) throw new Error('the ready wizard should be the two-line row: 4/4, every mode ticked, the start lit, Jackpot and Super locked, all in the width: ' + JSON.stringify(wt));
+    if (!wt || !wt.ready || wt.id !== 'wz' || wt.req !== '4/4' || wt.chips.length !== 4 || wt.chips.some((x) => !/^ok:\u2713/.test(x)) || JSON.stringify(wt.steps) !== JSON.stringify(['wz:cur rdy mbst:Checkered Flag', 'wj:next lk:Jackpot', 'ws:next lk:Super']) || !wt.fit) throw new Error('the ready wizard should be the two-line row: 4/4, every mode ticked, the start lit, Jackpot and Super locked, all in the width: ' + JSON.stringify(wt));
     await pg.waitForTimeout(300); { const f = await pg.evaluate(AUDIT); const wb = f.filter((x) => /wz|chm|wzreq|rl/.test(x.sel)); if (wb.length) throw new Error('the wizard row has text under WCAG AA: ' + JSON.stringify(wb)); }
     await J.shot(pg, 'Speedway: wizard ready (two-line row)');
     await tap(pg, '#objs .tile.wzrow.wzwait.ready'); await pg.waitForTimeout(1900);
@@ -2012,17 +2012,18 @@ const J_LIST = {
     // a locked tour machine: a silhouette, and the coin button can't start it
     await tap(pg, '.fdeck .fly.lk .fbd'); await pg.waitForFunction(() => document.querySelector('.fdeck .fly.on.lk'), null, { timeout: 5000 }).catch(() => { throw new Error('the locked card did not come to the middle'); });
     await pg.waitForTimeout(300);
-    const lk = await pg.evaluate(() => ({ dis: document.querySelector('.q-dock .c-coinbtn').disabled, q: window.__ln.ui.tn.q, txt: document.querySelector('.fdeck .fly.on .fp').textContent, flip: !!document.querySelector('.fdeck .fly.on [data-h=qflip]') }));
+    const lk = await pg.evaluate(() => ({ dis: document.querySelector('.q-dock .c-coinbtn').disabled, q: window.__ln.ui.tn.q, txt: document.querySelector('.fdeck .fly.on .fp').textContent, flip: !!document.querySelector('.fdeck .fly.on .fhint') }));
     if (!lk.dis || lk.flip || !/on the City Tour/.test(lk.txt)) throw new Error('a locked card can be started or is missing its note: ' + JSON.stringify(lk));
+    await tap(pg, '.fdeck .fly.on.lk .fa'); await pg.waitForTimeout(300); if (await pg.evaluate(() => !!document.querySelector('.fdeck .fly.flipped'))) throw new Error('tapping a locked card flipped it'); // LN-125
     await tap(pg, '.q-dock .c-coinbtn'); await pg.waitForTimeout(400);
     if (await pg.evaluate(() => window.__ln.S.phase !== 'setup' || window.__ln.ui.tn.coin)) throw new Error('tapping the coin button on a locked card did something');
     await J.shot(pg, 'Quick play: locked tour machine');
     // back to All, centre the picked machine, flip it to its high scores and back
     await tap(pg, '[data-qera=all]'); await pg.waitForTimeout(300);
     await tap(pg, `.fdeck .fly[data-fk="${k}"] .fbd`); await pg.waitForFunction((k) => document.querySelector('.fdeck .fly.on')?.dataset.fk === k, k, { timeout: 5000 });
-    await tap(pg, '.fdeck .fly.on [data-h=qflip]'); await must(pg, '.fdeck .fly.on.flipped .fback .fbt [aria-selected=true]', 'the high scores on the back');
+    await tap(pg, '.fdeck .fly.on .fa'); await must(pg, '.fdeck .fly.on.flipped .fback .fbt [aria-selected=true]', 'the high scores on the back');
     await pg.waitForTimeout(700); await J.shot(pg, 'Quick play: high scores');
-    await tap(pg, '.fdeck .fly.on .fback [data-h=qflip]'); await pg.waitForFunction(() => !document.querySelector('.fdeck .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('BACK did not flip the card back'); });
+    await tap(pg, '.fdeck .fly.on .fback .fbl'); await pg.waitForFunction(() => !document.querySelector('.fdeck .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('BACK did not flip the card back'); });
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.q-dock .c-coinbtn.start', 'PRESS START in the dock');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('PRESS START in the dock did not start the night'); });
     const got = await pg.evaluate(() => ({ k: window.__ln.S.cm.key, n: window.__ln.S.cm.name, p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length }));

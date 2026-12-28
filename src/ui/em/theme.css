@@ -327,8 +327,8 @@ body.lk-em .tb.rc{background:#2972af;color:#fff6e0}
 body.lk-em .tb.lapt{background:#af5310;color:#fff6e0}
 body.lk-em .tb.rp{background:#27773e;color:#fff6e0}
 body.lk-em .tb.ot{background:#6a4fcf;color:#fff6e0}
-body.lk-em .tb.bx{background:#7a4fc4;color:#fff6e0}
-body.lk-em .tb.eb{background:#a95421;color:#fff6e0}body.lk-em .tb.cl{background:#1f6b5c;color:#fff6e0}
+body.lk-em .tb.bx{background:#e9b308;color:#2b1d05}
+body.lk-em .tb.eb{background:#b8322a;color:#fff6e0}body.lk-em .tb.cl{background:#1f6b5c;color:#fff6e0}
 body.lk-em .tb.go{background:#2b7444;color:#fff6e0}
 body.lk-em .tb.cost{background:#a33a2c;color:#fff6e0}
 body.lk-em .tb.dn{background:#357a4d;color:#fff6e0}
@@ -623,3 +623,22 @@ body.lk-em .tile.chain.sprow.ready .chs.sps{padding:4px 5px}
 .lanetop .bonus em{grid-area:x;margin:0;font-size:min(13px,calc(var(--bf,17px) - 3px));line-height:1.2}
 /* v0.61 (Sam's option A): cream commas between EM reel groups (static reels; the rolling reels draw .emr-c in reels.js) */
 body.lk-em .bs .reel .rc{flex:none;width:5px;margin:0 -1px;color:#fff3d6;font:800 15px/1 Jost,sans-serif;transform:translateY(5px);text-align:center}
+/* v0.63 (LN-115): the step that starts a multiball or Wizard Mode carries a tag and a grey line, so its card is wide enough to hold them */
+body.lk-em .chm.mbst{min-width:128px;flex-shrink:0}
+body.lk-em .mss{display:block;font:700 10.5px/1.1 Jost,sans-serif;color:#5e5348;letter-spacing:.1px;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.lk-em .tile.ready .mss,body.lk-em .chm.cur .mss{color:#4a3a22}
+
+/* v0.63 (Sam, Dec 28): real insert colours. Lock and Multiball tags green, Wizard Mode a rainbow: its tag, and its row strip
+   (a transparent left border over a rainbow background, so the round corners stay) */
+body.lk-em .tb.lkt,body.lk-em .tb.stg{background:#2b7444;color:#fff6e0}
+body.lk-em .tb.wzg{background:linear-gradient(90deg,#7048e8,#c2338f,#c2410c);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+/* the rainbow strip is its own layer inside the left edge (the row clips anything outside it), so the row keeps a plain
+   background behind its text */
+body.lk-em .tile.wzrow,body.lk-em .tile.wzt{border-left-width:0;padding-left:9px;position:relative}
+body.lk-em .tile.wzrow::before,body.lk-em .tile.wzt::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,#7048e8,#c2338f,#e8590c,#f2c230,#3f9d52,#1c7ed6);pointer-events:none}
+body.lk-em .tb.hut{background:transparent;color:#a3301f;box-shadow:inset 0 0 0 1.5px #b34231}
+body.lk-em .tile.ready .tb.hut,body.lk-em .chm.rdy .tb.hut{color:#7e1407;box-shadow:inset 0 0 0 1.5px #7e1407}
+/* v0.63 (Sam, Dec 28): a hurry-up that isn't lit looks disabled until its lighting shot is made */
+body.lk-em .tile.huoff{background:#e3d8c2;border-color:rgba(29,35,64,.4);box-shadow:none}
+body.lk-em .tile.huoff>.t{color:#5e5244}
+body.lk-em .tile.huoff .os,body.lk-em .tile.huoff .pts{opacity:.45;filter:grayscale(.8)}
