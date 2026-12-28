@@ -36,7 +36,7 @@ export const TOUR_MACHINES: any[] = [
     obj: [
       { id: 'm1', n: 'Fortress Walls', bx: 1, r: ['DT', 'DT', 'DT'], p: 6 },
       { id: 'x3', n: 'Full Broadside', bx: 3, after: 'm1', r: ['DT', 'DT', 'BT'], p: 4 },
-      { id: 'l1', n: 'Load the Cannon', r: ['LR', 'LR', 'SC'], p: 3 },
+      { id: 'l1', lock: 1, n: 'Load the Cannon', r: ['LR', 'LR', 'SC'], p: 3 },
       { id: 'mb', n: 'Cannon Barrage', r: ['SC', 'LR', 'BT'], p: 5, after: 'l1', mb: 1 },
       { id: 'jp', n: 'Barrage Jackpot', jpOf: 'mb', r: ['LO', 'RO'], p: 7, jp: 1 },
       { id: 'sj', n: 'Super Barrage', jpOf: 'mb', sj: 2, jp: 1, r: ['SC', 'BT', 'LR'], p: 53 },
@@ -60,8 +60,8 @@ export const TOUR_MACHINES: any[] = [
       { id: 'b3', n: 'Gale Force', bx: 3, after: 'b2', r: ['SP', 'MG'], p: 4 },
       { id: 'b4', n: 'Storm Surge', bx: 4, after: 'b3', r: ['SP', 'UF', 'MG'], p: 5 },
       { id: 'pf', n: '2\u00d7 Playfield', pw: 'pf', r: ['MG', 'DT'], p: 1 },
-      { id: 'l1', n: 'Hoist sail 1', r: ['SC', 'MG'], p: 2 },
-      { id: 'l2', n: 'Hoist sail 2', r: ['SC', 'UF'], p: 3, after: 'l1' },
+      { id: 'l1', lock: 1, n: 'Hoist sail 1', r: ['SC', 'MG'], p: 2 },
+      { id: 'l2', lock: 1, n: 'Hoist sail 2', r: ['SC', 'UF'], p: 3, after: 'l1' },
       { id: 'mb', n: 'Full Sail Multiball', r: ['RR', 'LR'], p: 5, after: 'l2', mb: 1 },
       { id: 'jp', n: 'Full Sail Jackpot', jpOf: 'mb', r: ['LR', 'RR'], p: 8, jp: 1 },
       { id: 'sj', n: 'Full Sail Super', jpOf: 'mb', sj: 2, jp: 1, r: ['UF', 'MG', 'SC'], p: 60 },
@@ -107,8 +107,8 @@ export const TOUR_MACHINES: any[] = [
     deck: deck({ LO: 5, RO: 5, LR: 5, RR: 4, SC: 5, SP: 5, MG: 5, CB: 4, PB: 5, NU: 5, RL: 3, LZ: 1 }, { PB: 2, SP: 1, MG: 1, LO: 1 }),
     obj: [
       // the magnet holds the ball at the foot of the hill; in neutral it rolls back 'uphill'
-      { id: 'l1', n: 'Park at the Bottom', r: ['MG', 'SC'], p: 2 },
-      { id: 'l2', n: 'Put It in Neutral', after: 'l1', r: ['MG', 'LR'], p: 3 },
+      { id: 'l1', lock: 1, n: 'Park at the Bottom', r: ['MG', 'SC'], p: 2 },
+      { id: 'l2', lock: 1, n: 'Put It in Neutral', after: 'l1', r: ['MG', 'LR'], p: 3 },
       { id: 'mb', n: 'Roll Uphill Multiball', after: 'l2', mb: 1, r: ['LR', 'RR', 'MG'], p: 5 },
       { id: 'jp', n: 'Hill Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['MG', 'MG', 'CB'], p: 60 },
@@ -179,7 +179,7 @@ export const TOUR_MACHINES: any[] = [
     blurb: 'Brutal 90s harbour game. Shots hide in the fog until you flip them, the foghorn lights the Partridge Island rescue, and Reversing Falls runs backwards.',
     deck: deck({ LO: 4, RO: 5, LR: 5, RR: 5, SC: 5, DT: 5, PB: 5, SP: 5, CB: 4, NU: 5, RL: 3, LZ: 1 }, { PB: 2, SP: 1, LO: 1, RO: 1, DT: 1 }),
     obj: [
-      { id: 'l1', n: 'Ship in the Fog', r: ['SC', 'LR', 'DT'], p: 2 },
+      { id: 'l1', lock: 1, n: 'Ship in the Fog', r: ['SC', 'LR', 'DT'], p: 2 },
       { id: 'mb', n: 'Harbour Lights Multiball', after: 'l1', mb: 1, r: ['RR', 'LO', 'CB'], p: 5 },
       { id: 'jp', n: 'Foghorn Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 10 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['CB', 'SC', 'RO'], p: 75 },
@@ -245,8 +245,8 @@ export const TOUR_MACHINES: any[] = [
     obj: [
       { id: 'm1', n: 'Changing of the Guard', skill: 1, r: ['LO', 'RO', 'LO', 'RO'], p: 8 }, // alternate orbits, like the sentries swapping posts
       { id: 'm2', n: 'Long Watch', ot: 1, r: ['ST', 'ST', 'SC'], p: 4 },
-      { id: 'l1', n: 'Muster the Guard', r: ['DT', 'DT', 'SC'], p: 3 },                 // drop bank = the ranks
-      { id: 'l2', n: 'Fall In', after: 'l1', r: ['BT', 'TL'], p: 4 },
+      { id: 'l1', lock: 1, n: 'Muster the Guard', r: ['DT', 'DT', 'SC'], p: 3 },                 // drop bank = the ranks
+      { id: 'l2', lock: 1, n: 'Fall In', after: 'l1', r: ['BT', 'TL'], p: 4 },
       { id: 'mb', n: 'Parade Multiball', after: 'l2', mb: 1, r: ['SC', 'BT', 'TL'], p: 6 },
       { id: 'jp', n: 'Parade Jackpot', jpOf: 'mb', jp: 1, r: ['LO', 'RO'], p: 10 },
       { id: 'm3', n: 'Cannon Salute 2×', bx: 1, r: ['DT', 'DT', 'BT'], p: 6 },
@@ -265,7 +265,7 @@ export const TOUR_MACHINES: any[] = [
       { id: 'b2', n: 'River Picnic 2\u00d7', bx: 1, r: ['LR', 'RR', 'SC'], p: 5 },
       { id: 'b3', n: 'Riverbank Feast 3\u00d7', bx: 3, after: 'b2', r: ['LR', 'RR', 'TY'], p: 4 },
       { id: 'm3', n: 'Spring Thaw', skill: 1, r: ['UF', 'UF', 'LO'], p: 7 },
-      { id: 'l1', n: 'Fill the Basket', lightHu: 'hu', r: ['SC', 'TY'], p: 2 },        // a full basket also starts the sap run,
+      { id: 'l1', lock: 1, n: 'Fill the Basket', lightHu: 'hu', r: ['SC', 'TY'], p: 2 },        // a full basket also starts the sap run,
       { id: 'mb', n: 'Fiddlehead Multiball', after: 'l1', mb: 1, r: ['LR', 'RR'], p: 5 },
       { id: 'jp', n: 'Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['UF', 'TY', 'SC'], p: 60 },
@@ -284,8 +284,8 @@ export const TOUR_MACHINES: any[] = [
     blurb: '90s dot-matrix music game. Tune up for the Jam Session, soundcheck to light the last-call encore, and play three sets to headline.',
     deck: deck({ LO: 5, RO: 5, LR: 5, RR: 5, SC: 5, SP: 5, CB: 4, PB: 4, DT: 5, NU: 5, RL: 3, LZ: 1 }, { PB: 2, SP: 1, LO: 1, RO: 1 }),
     obj: [
-      { id: 'l1', n: 'Tune Up', r: ['SC', 'CB'], p: 2 },
-      { id: 'l2', n: 'Check the Mics', after: 'l1', r: ['SC', 'DT'], p: 3 },
+      { id: 'l1', lock: 1, n: 'Tune Up', r: ['SC', 'CB'], p: 2 },
+      { id: 'l2', lock: 1, n: 'Check the Mics', after: 'l1', r: ['SC', 'DT'], p: 3 },
       { id: 'mb', n: 'Jam Session Multiball', after: 'l2', mb: 1, r: ['LR', 'RR', 'SC'], p: 5 },
       { id: 'jp', n: 'Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['CB', 'SC', 'LO'], p: 60 },
@@ -344,8 +344,8 @@ export const TOUR_MACHINES: any[] = [
     { PB: 2, SP: 1, LO: 1, UF: 1, TY: 1 }),
   obj: [
     // Multiball 1 row (repeatable path)
-    { id: 'l1', n: 'Chum the Water', r: ['BT', 'LR'], p: 2 },
-    { id: 'l2', n: 'Harpoon a Barrel', after: 'l1', r: ['UF', 'TY'], p: 3 },
+    { id: 'l1', lock: 1, n: 'Chum the Water', r: ['BT', 'LR'], p: 2 },
+    { id: 'l2', lock: 1, n: 'Harpoon a Barrel', after: 'l1', r: ['UF', 'TY'], p: 3 },
     { id: 'mb', n: 'Fin Sighting Multiball', after: 'l2', r: ['CR', 'LO'], p: 5, mb: 1 },
     { id: 'jp', n: 'Jackpot', jpOf: 'mb', r: ['LR', 'RR'], p: 8, jp: 1 },
     { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['TY', 'CB'], p: 60 },
@@ -387,8 +387,8 @@ export const TOUR_MACHINES: any[] = [
     { PB: 1, LO: 1, RO: 1, SP: 1 }), // seal pops are wild; the beach loops and the wind gauge spinner kick toward the outlanes
   obj: [
     // Stampede Multiball: spot a band, follow it, then both ramps start the stampede
-    { id: 'l1', n: 'Spot a Band', r: ['LO', 'TY'], p: 2 },
-    { id: 'l2', n: 'Follow the Band', after: 'l1', r: ['RO', 'TY'], p: 3 },
+    { id: 'l1', lock: 1, n: 'Spot a Band', r: ['LO', 'TY'], p: 2 },
+    { id: 'l2', lock: 1, n: 'Follow the Band', after: 'l1', r: ['RO', 'TY'], p: 3 },
     { id: 'mb', n: 'Stampede Multiball', after: 'l2', r: ['LR', 'RR'], p: 5, mb: 1 },
     { id: 'jp', n: 'Stampede Jackpot', jpOf: 'mb', r: ['TY', 'SC'], p: 7, jp: 1 },
     { id: 'sj', n: 'Super Stampede', jpOf: 'mb', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 53 },

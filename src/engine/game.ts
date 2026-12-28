@@ -27,8 +27,8 @@ const NAMES=['You','Ace','Rookie','Wizard'];
 const BOLD={Ace:.35,Rookie:.12,Wizard:.6};
 const DEF_M=[
 {name:'Haunted Lighthouse',obj:[
- {id:'l1',n:'Lock ball 1',r:['SC','LR'],p:2},
- {id:'l2',n:'Lock ball 2',r:['SC','LR','DT'],p:3,after:'l1'},
+ {id:'l1',lock:1,n:'Lock ball 1',r:['SC','LR'],p:2},
+ {id:'l2',lock:1,n:'Lock ball 2',r:['SC','LR','DT'],p:3,after:'l1'},
  {id:'mb',n:'Start multiball',r:['RR','LO','SC'],p:5,after:'l2',mb:1},
  {id:'jp',n:'Jackpot',r:['LR','RR'],p:15,jp:1},
  {id:'m1',n:'Lantern Mode',r:['LO','RO','LO','RO'],p:8,skill:1},
@@ -51,8 +51,8 @@ const DEF_M=[
  {id:'pf',n:'2\u00d7 Playfield',pw:'pf',r:['RR','LO','SP'],p:2},
  {id:'wz',n:"Davy Jones' Locker",r:['CB','SC','LR','RO'],p:50,needs:['mb','m1','m2']}]},
 {name:'Disco Inferno',obj:[
- {id:'l1',n:'Light the floor',r:['SP','PB'],p:2},
- {id:'l2',n:'Dance-off',r:['SP','LR','RO'],p:3,after:'l1'},
+ {id:'l1',lock:1,n:'Light the floor',r:['SP','PB'],p:2},
+ {id:'l2',lock:1,n:'Dance-off',r:['SP','LR','RO'],p:3,after:'l1'},
  {id:'mb',n:'Disco multiball',r:['SC','RR','LO'],p:5,after:'l2',mb:1},
  {id:'jp',n:'Mirror Ball Jackpot',r:['SP','CB'],p:15,jp:1},
  {id:'m1',n:'Strobe Mode',bx:1,r:['PB','DT','DT'],p:6},
@@ -97,7 +97,7 @@ const kind=o=>o.pw?'pw':o.jp?'jp':o.mb?'mbs':/^l\d/.test(o.id)?'chain':o.eb||o.e
 function machToCfg(m){const g=id=>m.obj.find(o=>o.id===id);const cp=(o,x?)=>Object.assign({n:o.n,r:o.r.slice(),p:o.p},x||{});
  return{name:m.name,locks:m.obj.filter(o=>/^l\d/.test(o.id)).map(cp),mb:cp(g('mb'),g('mb').slock?{slock:g('mb').slock}:null),jp:cp(g('jp')),modes:m.obj.filter(o=>/^m\d/.test(o.id)).map(o=>Object.assign(cp(o),{bx:!!o.bx},o.skill?{skill:1}:{})),el:cp(g('el')),eb:cp(g('eb')),x3:g('x3')?cp(g('x3')):null,powers:m.obj.filter(o=>o.pw).map(o=>Object.assign(cp(o),{pw:o.pw})),wz:cp(g('wz'))}}
 function cfgToMach(c){const obj=[];const cp=(o,x?)=>Object.assign({n:String(o.n||'Objective').slice(0,28),r:o.r.filter(t=>SH[t]).slice(0,5),p:Math.max(1,Math.min(100,+o.p||1))},x);
- c.locks.forEach((o,i)=>obj.push(cp(o,i?{id:'l'+(i+1),after:'l'+i}:{id:'l1'})));
+ c.locks.forEach((o,i)=>obj.push(cp(o,i?{id:'l'+(i+1),lock:1,after:'l'+i}:{id:'l1',lock:1})));
  obj.push(cp(c.mb,Object.assign(c.locks.length?{id:'mb',after:'l'+c.locks.length,mb:1}:{id:'mb',mb:1},c.mb.slock?{slock:Math.max(2,Math.min(5,c.mb.slock|0))}:{})));
  obj.push(cp(c.jp,{id:'jp',jp:1}));
  c.modes.forEach((o,i)=>obj.push(cp(o,Object.assign(o.bx?{id:'m'+(i+1),bx:1}:{id:'m'+(i+1)},o.skill?{skill:1}:{}))));
@@ -184,6 +184,7 @@ export function checkMachine(m:any){const err:string[]=[],warn:string[]=[],ob=m.
   if(o.jp&&o.after)err.push(`${m.name}: jackpot ${o.id} uses after (jackpots link with jpOf)`);
   for(const x of o.needs||[])if(x!=='mb'&&!by[x])err.push(`${m.name}: ${o.id} needs ${x}, which doesn't exist`);
   let c=o,n=0;while(c&&c.after&&n<50){c=by[c.after];n++;if(c===o){err.push(`${m.name}: ${o.id} is in a loop of after links`);break}}}
+ for(const o of ob)if(o.lock){let c=ob.find((x:any)=>x.after===o.id),n=0;while(c&&c.lock&&n<20){c=ob.find((x:any)=>x.after===c.id);n++}if(!c||!c.mb)err.push(`${m.name}: lock ${o.id} doesn't lead to a multiball`)}
  const kidN:any={};ob.forEach(o=>{if(o.after)kidN[o.after]=(kidN[o.after]||0)+1});for(const k in kidN)if(kidN[k]>1)err.push(`${m.name}: ${k} has ${kidN[k]} next steps (one parent per step, no branching)`);
  const seen:any={};for(const r of rowsOf(m)){for(const o of r.all){if(seen[o.id])err.push(`${m.name}: ${o.id} is in two rows`);seen[o.id]=1}if(r.all.length>5)warn.push(`${m.name}: row ${r.steps[0].n} has ${r.all.length} steps (more than five)`)}
  return {err,warn}}
