@@ -631,8 +631,11 @@ body.lk-em .tile.ready .mss,body.lk-em .chm.cur .mss{color:#4a3a22}
 /* v0.63 (Sam, Dec 28): real insert colours. Lock and Multiball tags green, Wizard Mode a rainbow: its tag, and its row strip
    (a transparent left border over a rainbow background, so the round corners stay) */
 body.lk-em .tb.lkt,body.lk-em .tb.stg{background:#2b7444;color:#fff6e0}
-body.lk-em .tb.wzg{background:linear-gradient(90deg,#7048e8,#c2338f,#e8590c);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25)}
-body.lk-em .tile.wzrow,body.lk-em .tile.wzt,body.lk-em .tile.chain.wzrow.ready{border-left-color:transparent;background:linear-gradient(var(--cream),var(--cream)) padding-box,linear-gradient(180deg,#7048e8,#c2338f,#e8590c,#f2c230,#3f9d52,#1c7ed6) border-box}
+body.lk-em .tb.wzg{background:linear-gradient(90deg,#7048e8,#c2338f,#c2410c);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+/* the rainbow strip is its own layer inside the left edge (the row clips anything outside it), so the row keeps a plain
+   background behind its text */
+body.lk-em .tile.wzrow,body.lk-em .tile.wzt{border-left-width:0;padding-left:9px;position:relative}
+body.lk-em .tile.wzrow::before,body.lk-em .tile.wzt::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,#7048e8,#c2338f,#e8590c,#f2c230,#3f9d52,#1c7ed6);pointer-events:none}
 body.lk-em .tb.hut{background:transparent;color:#a3301f;box-shadow:inset 0 0 0 1.5px #b34231}
 body.lk-em .tile.ready .tb.hut,body.lk-em .chm.rdy .tb.hut{color:#7e1407;box-shadow:inset 0 0 0 1.5px #7e1407}
 /* v0.63 (Sam, Dec 28): a hurry-up that isn't lit looks disabled until its lighting shot is made */
