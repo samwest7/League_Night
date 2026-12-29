@@ -21,6 +21,11 @@ const IGNORE = /net::ERR|Failed to load resource|ERR_CONNECTION|ERR_NAME|jsdeliv
 const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP flippergames.ca ${new URL(BASE).host}`] });
 const results = [];
 let userN = 0;
+// test sign-ins keep 4 digits. Every walkthrough that needs its own account takes it from here, so the two phone sizes
+// (which start in the same millisecond) and the walkthroughs running beside them never share one. A random start keeps
+// a reused test server from handing back last run's accounts.
+let ACC = 1000 + Math.floor(Math.random() * 8900);
+function acct(k = 1) { if (ACC + k > 9999) ACC = 1000; const n = ACC; ACC += k; return n; }
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
 async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, intro = false, before = null, server = false } = {}) {
@@ -257,7 +262,7 @@ const J_LIST = {
   },
   'match-initials': async (J) => {
     // a signed-in player finishes a machine: GAME OVER, the match (fixed to land on them), initials with flipper buttons, a credit, initials on the board
-    const pg = await J.player({ signIn: 1000 + (Date.now() % 1900) * 2 + ++userN }); // a fresh account even on a reused test server
+    const pg = await J.player({ signIn: acct() }); // a fresh account even on a reused test server
     await pg.evaluate(() => { window.__keepIni = 1; });
     await startNight(pg); await pg.waitForTimeout(800);
     const hi = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot));
@@ -315,7 +320,7 @@ const J_LIST = {
   // LN-142: a bot game on the site runs on the server. Quick Play for a signed-in player: the table is a server room, the
   // phone posts nothing itself, and the server's record puts the game on the profile and the machine's board.
   'server-night': async (J) => {
-    const pg = await J.player({ server: true, signIn: 3000 + (Date.now() % 1900) * 2 + ++userN });
+    const pg = await J.player({ server: true, signIn: acct() });
     const posts = []; pg.on('request', (r) => { if (r.url().includes('/api/results')) posts.push(r.url()); });
     await startNight(pg, { who: 'bots', bots: 1, n: 1 });
     await pg.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('the game never started on the server'); });
@@ -334,7 +339,7 @@ const J_LIST = {
   },
   // LN-143: a friend's status shows on home, Tonight and the Friends sheet within about 5 s, with Watch per their switches; Appear offline hides them
   'friend-status': async (J) => {
-    const a = await J.player({ server: true, signIn: 5200 + (Date.now() % 1900) * 2 + ++userN }), b = await J.player({ server: true, signIn: 5201 + (Date.now() % 1900) * 2 + ++userN });
+    const a = await J.player({ server: true, signIn: acct() }), b = await J.player({ server: true, signIn: acct() });
     const soc = (pg) => pg.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()));
     const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
     await b.goto('http://flippergames.ca' + link); await b.waitForTimeout(3000);
@@ -381,8 +386,8 @@ const J_LIST = {
   // LN-144: watching a friend's bot game: friends only, the Watching pill, the hand hidden until ball 1 ends,
   // the watcher eye on the player's seat, and back to the menu when the player stops sharing
   'friend-watch': async (J) => {
-    const base = 2000 + (Date.now() % 2400) * 3; // test sign-ins keep 4 digits
-    const a = await J.player({ server: true, signIn: base + ++userN }), b = await J.player({ server: true, signIn: base + ++userN }), c = await J.player({ server: true, signIn: base + ++userN });
+    const base = acct(3); // test sign-ins keep 4 digits
+    const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 }), c = await J.player({ server: true, signIn: base + 2 });
     const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
     await b.goto('http://flippergames.ca' + link);
     await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
@@ -413,8 +418,8 @@ const J_LIST = {
   },
   // LN-145: a friend adds a token during the host's ball 1; the host lets them in, says not now to another, and joining closes after ball 1
   'friend-join': async (J) => {
-    const base = 2000 + (Date.now() % 2400) * 3;
-    const a = await J.player({ server: true, signIn: base + ++userN }), b = await J.player({ server: true, signIn: base + ++userN }), c = await J.player({ server: true, signIn: base + ++userN });
+    const base = acct(3);
+    const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 }), c = await J.player({ server: true, signIn: base + 2 });
     const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
     for (const pg of [b, c]) {
       await pg.goto('http://flippergames.ca' + link);
@@ -456,7 +461,7 @@ const J_LIST = {
     await must(pg, '#modal .hsinv', 'the sign-in invitation', 15000);
     const hold = await pg.evaluate(() => JSON.parse(localStorage.getItem('ln_hold') || 'null'));
     if (!hold || !hold.m) throw new Error('the score was not held');
-    await pg.goto(`http://flippergames.ca/api/auth/dev?u=${5000 + (Date.now() % 1900) * 2 + ++userN}`); pg._ctx._ck = (await pg._ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+    await pg.goto(`http://flippergames.ca/api/auth/dev?u=${acct()}`); pg._ctx._ck = (await pg._ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
     await pg.goto('http://flippergames.ca/league-night/');
     await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
     await pg.waitForFunction(() => !localStorage.getItem('ln_hold') || localStorage.getItem('ln_hold') === 'null', null, { timeout: 8000 }).catch(() => { throw new Error('the held score was never sent'); });
@@ -467,7 +472,7 @@ const J_LIST = {
   },
   // no connection: the game plays on the phone at once, marked OFFLINE, and its score is sent when the phone is back online
   'server-offline': async (J) => {
-    const pg = await J.player({ server: true, signIn: 7000 + (Date.now() % 1900) * 2 + ++userN });
+    const pg = await J.player({ server: true, signIn: acct() });
     await pg._ctx.setOffline(true);
     await startNight(pg, { who: 'bots', bots: 1, n: 1 });
     await pg.waitForFunction(() => window.__ln.S.phase === 'play' && !window.__ln.NET.mode, null, { timeout: 3000 }).catch(() => { throw new Error('the offline game did not start on the phone right away'); });
@@ -626,7 +631,7 @@ const J_LIST = {
   // ---- the new menus (beta build): Tonight -> pick a machine -> coin -> press start
   'match-em': async (J) => {
     // the new look: GAME OVER, the match, initials on score reels, the board, then initials and credits on the profile
-    const pg = await J.player({ beta: true, signIn: 5000 + (Date.now() % 1900) * 2 + ++userN });
+    const pg = await J.player({ beta: true, signIn: acct() });
     await pg.evaluate(() => { window.__keepIni = 1; });
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
@@ -811,7 +816,7 @@ const J_LIST = {
   },
   // ---- locked newest machines: a plain player sees padlocks; the admin's switch and a tester link open them
   'testers-em': async (J) => {
-    const n = 3000 + (Date.now() % 1000) * 4 + ++userN * 2;
+    const n = acct(2);
     const ad = await J.player({ signIn: 1 }); // the admin (account 1 on a fresh test server)
     const pg = await J.player({ signIn: n });
     await must(pg, '.c-play', 'the new home screen');
@@ -1136,7 +1141,7 @@ const J_LIST = {
   // ---- sign-in from the daily (Sam, Dec 24: "it says sign in but there's no button"). Every sign-in note is a real button;
   // tapping it goes to Google with this page as the way back; back from Google, the guest's try is on the board under the account.
   'daily-signin': async (J) => {
-    const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4;
+    const n = acct(4);
     const pg = await J.player();
     const starts = [];
     // Google can't be reached from the checks: the real start route still runs (its redirect and kept return path are checked),
@@ -1189,7 +1194,7 @@ const J_LIST = {
   },
   // ---- a signed-in daily with the real speed and a trip to the menu and a reload part way: the server's replay matches the phone
   'daily-posted': async (J) => {
-    const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4 + 2;
+    const n = acct(4);
     const pg = await J.player({ signIn: n, settings: { tutDone: true, speed: 'normal' } });
     const fin = [];
     pg.on('response', async (r) => { if (/\/api\/daily\/finish/.test(r.url())) { try { fin.push(await r.json()); } catch {} } });
@@ -1346,7 +1351,7 @@ const J_LIST = {
   },
   // ---- trophies: the trophy case, pinning 3 to the profile card, a friend's view and compare, the share picture
   trophies: async (J) => {
-    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
+    const n = acct(3); // test accounts are 4 digits; both phone sizes start in the same second
     const a = await J.player({ signIn: n }), b = await J.player({ signIn: n + 1 });
     const post = (pg, path, body) => pg.evaluate(([u, x]) => fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), [path, body]);
     // a plays every free play machine (one over a million) and has a jackpot and a wizard on record
@@ -1397,7 +1402,7 @@ const J_LIST = {
     // LN-101 (Bekka's missing high scores): Quick Play on the same machine twice in a row is two games. Both scores are
     // posted, and the second game's end screen shows the new best on the board (before, the replay was taken for the
     // last game and never posted)
-    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3;
+    const n = acct(3);
     const pg = await J.player({ signIn: n, settings: { tutDone: true, speed: 'instant' } });
     const posts = [];
     pg.on('request', (r) => { if (r.method() !== 'POST' || !r.url().endsWith('/api/results')) return; try { const b = JSON.parse(r.postData() || '{}'); if (b.r && b.r.kind === 'machine') posts.push(b.r); } catch (e) {} });
@@ -1421,7 +1426,7 @@ const J_LIST = {
     await J.shot(pg, 'Quick Play replay: the second game posted and on the board');
   },
   'machine-top5': async (J) => {
-    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
+    const n = acct(3); // test accounts are 4 digits; both phone sizes start in the same second
     const o = await J.player({ signIn: n }), pg = await J.player({ signIn: n + 1 });
     const post = (p, sc) => p.evaluate((x) => fetch('/api/results', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: 'pmt5', r: { kind: 'machine', mode: 'solo', machine: 'Space Cowboy II', score: x, place: 1, players: 1 } }) }), sc);
     await post(o, 61); await post(pg, 47);
@@ -1456,7 +1461,7 @@ const J_LIST = {
   'open-doors': async (J) => {
     const k = 2 + (Math.floor(Date.now() / 60000) % 300) * 2 + (J.size === 'large' ? 1 : 0); // each size gets its own Thursday
     const D = new Date(Date.UTC(2027, 0, 7 + 7 * k)).toISOString().slice(0, 10);
-    const n = 6000 + (Math.floor(Date.now() / 1000) % 300) * 10 + ++userN * 4;
+    const n = acct(4);
     const setNow = async (pg, ms) => { await pg._ctx.addCookies([{ name: 'ln_now', value: String(Math.round(ms)), domain: 'flippergames.ca', path: '/' }]); };
     const reload = async (pg) => { await pg.reload(); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(1500); };
     const api = (pg, path, body) => pg.evaluate(([p, b]) => fetch(p, b ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : { credentials: 'same-origin' }).then((r) => r.json()), [path, body || null]);
@@ -1596,7 +1601,7 @@ const J_LIST = {
   // ---- v0.56 (Sam's approved mocks): Quick Play in one tap path, the inlane lamps on the lane's top edge, the Market without
   // dimming plus the slim scoreboard, a step chain as one tile that lights and scores, links copied on a computer, friend code copy
   'uxbatch-em': async (J) => {
-    const pg = await J.player({ signIn: 7000 + (Date.now() % 900) * 2 + ++userN });
+    const pg = await J.player({ signIn: acct() });
     // home: the CODE label fits its box on Join a game
     const code = await pg.evaluate(() => { const sv = document.querySelector('[data-h=cjoin] svg'); const t = sv && sv.querySelector('text'), r = sv && sv.querySelector('rect'); if (!t || !r) return 'no icon'; const a = t.getBBox(), b = r.getBBox(); return a.x >= b.x && a.x + a.width <= b.x + b.width && a.y >= b.y && a.y + a.height <= b.y + b.height + 0.5 ? '' : `text ${JSON.stringify([a.x, a.width])} outside ${JSON.stringify([b.x, b.width])}`; });
     if (code) throw new Error('the CODE label spills out of its box: ' + code);
@@ -1705,7 +1710,7 @@ const J_LIST = {
       await pg.waitForFunction(() => { document.getElementById('machine').dispatchEvent(new Event('scroll')); return !document.getElementById('players').classList.contains('fade'); }, null, { timeout: 4000, polling: 300 }).catch(() => { throw new Error('the scoreboard did not open again at the top'); });
     }
     // friends: the code is selectable and has Copy; Share link copies on a computer and opens the share sheet on a phone
-    const fr = await J.player({ signIn: 7000 + (Date.now() % 900) * 2 + ++userN });
+    const fr = await J.player({ signIn: acct() });
     await fr.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => { window.__shared = (window.__shared || 0) + 1; return Promise.resolve(); } }); });
     await tap(fr, '[data-h=friends]'); await must(fr, '#mbox .fcode [data-a=fcode]', 'the friend code Copy button');
     await fr.waitForFunction(() => /^[A-Z0-9-]{3,}$/.test((document.querySelector('#mbox .fcode b') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the friend code did not load'); });
