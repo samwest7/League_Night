@@ -26,7 +26,7 @@ jobs:
   # against a private test server. If any fail, nothing below runs and the live game is untouched.
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35 # v0.64 added seven server and friends walkthroughs; a full run with a retry or two passed 25 minutes
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

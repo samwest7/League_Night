@@ -18,7 +18,10 @@ const SIZES = { iphone: { width: 390, height: 844 }, small: { width: 375, height
 // Requests the checks can't reach in a sandbox (fonts, CDNs) are not the game's fault.
 const IGNORE = /net::ERR|Failed to load resource|ERR_CONNECTION|ERR_NAME|jsdelivr|googleapis|gstatic|favicon/i;
 
-const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP flippergames.ca ${new URL(BASE).host}`] });
+// Each page stands for its own phone, all of them on and showing the game. Without these flags Chrome treats the pages
+// it isn't painting as hidden and holds back their animation frames: a host page then never drew the join prompt, and
+// waits that poll on frames never finished (friend-join, CI Dec 29).
+const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP flippergames.ca ${new URL(BASE).host}`, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
 const results = [];
 let userN = 0;
 // test sign-ins keep 4 digits. Every walkthrough that needs its own account takes it from here, so the two phone sizes
