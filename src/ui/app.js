@@ -2140,7 +2140,7 @@ function devId(){const d=store.get('ln_pid','');return /^p[a-z0-9]+$/.test(d)?d:
 RC.v=APP_V;RC.dev=devId;RC.on=SITE;RC.scr=()=>ui.modal?'modal:'+ui.modal:$('home').hidden?'table':'home:'+(ui.home||'main');
 function track(t,d){if(!SITE||ui.mini)return;EVQ.push({t,d:d||{}});if(EVQ.length>=20)flushEv();else if(!EVT)EVT=setTimeout(flushEv,8000)}
 function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const body=JSON.stringify({dev:devId(),v:APP_V,events:EVQ.splice(0,40)});
- try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+ try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body}).catch(()=>{})}catch(e){}} // offline: dropped quietly
 // ---- every finished game's score per machine, kept on this device (works offline and in the artifact)
 function histAll(){return store.get('ln_hist',{})||{}}
 function histAdd(mn,e){const h=histAll();const l=h[mn]=h[mn]||[];l.unshift({...e,t:Date.now()});if(l.length>30)l.length=30;store.set('ln_hist',h)}
@@ -2363,7 +2363,7 @@ function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q
 // LN-142: the server has SOLO_WAIT_MS to answer; after that the same night starts on the phone as an offline game (no prompt),
 // and a late answer from the server is dropped. set = {ms: machine keys, o: table settings}; offline() starts the night on the phone.
 const SOLO_WAIT_MS=5000;
-const soloOnServer=()=>PLAY_BOTS_ONLINE&&SITE&&!!SRV_URL&&!!SET.tutDone&&!localStorage_has_cfg(); // the first game and the machine editor's custom machines stay on the phone
+const soloOnServer=()=>PLAY_BOTS_ONLINE&&SITE&&!!SRV_URL&&!!SET.tutDone&&!localStorage_has_cfg()&&!store.get('ln_localbots',0); // ln_localbots: the walkthrough checks that drive a phone game; the first game and the machine editor's custom machines stay on the phone
 const tableOpts=()=>({bank:!!SET.bank,anyTime:SET.anyTime!==false,modeBonus:SET.modeBonus!==false,keepBonus:!!SET.keepBonus});
 function goOffline(offline){offline();if(S.players){S.offline=1;render()}}
 function startServerSolo(bots,set,offline){offline=offline||(()=>newGame(['You'],bots));
@@ -2371,7 +2371,7 @@ function startServerSolo(bots,set,offline){offline=offline||(()=>newGame(['You']
  if(navigator.onLine===false){goOffline(offline);return true}
  NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  const tok=NET.soloTok=(NET.soloTok||0)+1;
- NET.soloWant=Object.assign({bots},set||{});NET.soloSet={bots,tn:!!(set&&set.ms)};NET.status='Setting up your table\u2026';
+ NET.soloWant=Object.assign({bots,dev:devId()},set||{});NET.soloSet={bots,tn:!!(set&&set.ms)};NET.status='Setting up your table\u2026';
  const fall=()=>{if(NET.soloTok!==tok)return;NET.soloTok++;NET.soloWant=null;NET.fail=false;netLeave();goOffline(offline)};
  const t=setTimeout(fall,SOLO_WAIT_MS);
  netConnect(genCode(),true,false,{solo:true,tok}).then(ok=>{clearTimeout(t);if(NET.soloTok!==tok)return;NET.soloWant=null;if(!ok)fall()});return true}
@@ -2730,7 +2730,7 @@ function hbData(){const home=!$('home').hidden;
 function hbGame(){if(!S.players||S.phase==='setup')return{};const p=viewer();let m='';try{m=mach().name}catch(e){}
  return{m,mi:S.mi,ball:p?Math.min(p.taken+1,3):0,sc:p?p.ms:0,n:S.players.length,bots:S.players.filter(x=>x.bot).length}}
 function hb(gone){if(ui.mini)return;if(!SITE)return;const body=JSON.stringify({dev:devId(),v:APP_V,d:gone?null:Object.assign(hbData(),{pwa:isStandalone()?1:0})});
- try{if(gone&&navigator.sendBeacon){navigator.sendBeacon('/api/hb',new Blob([body],{type:'application/json'}));return}fetch('/api/hb',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+ try{if(gone&&navigator.sendBeacon){navigator.sendBeacon('/api/hb',new Blob([body],{type:'application/json'}));return}fetch('/api/hb',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body}).catch(()=>{})}catch(e){}} // offline: dropped quietly
 setInterval(()=>{if(document.visibilityState==='visible')hb()},60000);setTimeout(()=>hb(),1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hb(true);else hb()});
 // watch a table from the dashboard: flippergames.ca/league-night/#watch=CODE

@@ -23,11 +23,12 @@ const results = [];
 let userN = 0;
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
-async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, intro = false, before = null } = {}) {
+async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, intro = false, before = null, server = false } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: !['desktop', 'wide'].includes(size), isMobile: !['desktop', 'wide'].includes(size) });
   // the site only switches on its online parts at flippergames.ca, so map that name to the test server
   // and carry the game's secure WebSocket over to the test server's plain one
   await ctx.routeWebSocket(/.*/, (ws) => {
+    if (ctx._blockWs) return; // a server that never answers: the socket opens and stays silent
     const u = ws.url().replace('wss://flippergames.ca', BASE.replace(/^http/, 'ws')).replace('ws://flippergames.ca', BASE.replace(/^http/, 'ws'));
     const srv = new WebSocket(u, { headers: { Origin: 'http://flippergames.ca', Cookie: ctx._ck || '' } });
     const q = [], link = { srv, frozen: false }; (ctx._links ||= []).push(link); // journeys can cut or freeze a phone's line
@@ -48,8 +49,10 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   if (signIn != null) { await pg.goto(`http://flippergames.ca/api/auth/dev?u=${signIn}`); ctx._ck = (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; '); }
   pg._path = beta ? '/league-night-beta/' : '/league-night/';
   await pg.goto('http://flippergames.ca' + pg._path);
-  // a clean profile with these settings; `before` writes anything else into localStorage before the game loads (an old ln_look, say)
-  await pg.evaluate(([s, b]) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); for (const [k, v] of Object.entries(b || {})) localStorage.setItem(k, v); }, [settings, before]);
+  // a clean profile with these settings. Since LN-142 a bot game on the site runs on the server; most walkthroughs drive a
+  // phone game (the offline fallback, and the first game), so they keep bot games on the phone unless `server` is set.
+  // `before` writes anything else into localStorage before the game loads (an old ln_look, say)
+  await pg.evaluate(([s, b]) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); for (const [k, v] of Object.entries(b || {})) localStorage.setItem(k, v); }, [settings, Object.assign(server ? {} : { ln_localbots: '1' }, before)]);
   await pg.reload();
   await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
   await pg.waitForTimeout(600);
@@ -308,6 +311,71 @@ const J_LIST = {
     const b = await pg.evaluate((m) => fetch('/api/mboard?m=' + encodeURIComponent(m), { credentials: 'same-origin' }).then((r) => r.json()), hold.m);
     if (!b.rank) throw new Error('after signing in, the held score is not on the ' + hold.m + ' board');
     await J.shot(pg, 'Signed in: held score posted');
+  },
+  // LN-142: a bot game on the site runs on the server. Quick Play for a signed-in player: the table is a server room, the
+  // phone posts nothing itself, and the server's record puts the game on the profile and the machine's board.
+  'server-night': async (J) => {
+    const pg = await J.player({ server: true, signIn: 3000 + (Date.now() % 1900) * 2 + ++userN });
+    const posts = []; pg.on('request', (r) => { if (r.url().includes('/api/results')) posts.push(r.url()); });
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('the game never started on the server'); });
+    await J.shot(pg, 'Quick Play on the server');
+    if (await pg.evaluate(() => !!window.__ln.S.offline)) throw new Error('the server game is marked offline');
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal.open', 'the results', 15000);
+    await J.shot(pg, 'Results');
+    let st = null;
+    for (let i = 0; i < 20 && !(st && st.machines && st.machines.length); i++) { await pg.waitForTimeout(300); st = await pg.evaluate(() => fetch('/api/me/stats', { credentials: 'same-origin' }).then((r) => r.json())); }
+    const mc = st && st.machines && st.machines[0];
+    if (!mc || mc.n !== 1) throw new Error('the server did not record the game once: ' + JSON.stringify(st && st.machines));
+    const b = await pg.evaluate((m) => fetch('/api/mboard?m=' + encodeURIComponent(m), { credentials: 'same-origin' }).then((r) => r.json()), mc.machine);
+    if (!b.rank) throw new Error('the game is not on the ' + mc.machine + ' board');
+    if (posts.length) throw new Error('the phone also posted the result (' + posts.length + ' posts), so it would count twice');
+  },
+  // a guest's server game that would make the board: held, then claimed under their account once they sign in
+  'server-guest-hold': async (J) => {
+    const pg = await J.player({ server: true });
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('the game never started on the server'); });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal .hsinv', 'the sign-in invitation', 15000);
+    const hold = await pg.evaluate(() => JSON.parse(localStorage.getItem('ln_hold') || 'null'));
+    if (!hold || !hold.m) throw new Error('the score was not held');
+    await pg.goto(`http://flippergames.ca/api/auth/dev?u=${5000 + (Date.now() % 1900) * 2 + ++userN}`); pg._ctx._ck = (await pg._ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+    await pg.goto('http://flippergames.ca/league-night/');
+    await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await pg.waitForFunction(() => !localStorage.getItem('ln_hold') || localStorage.getItem('ln_hold') === 'null', null, { timeout: 8000 }).catch(() => { throw new Error('the held score was never sent'); });
+    let b = {};
+    for (let i = 0; i < 10 && !b.rank; i++) { await pg.waitForTimeout(300); b = await pg.evaluate((m) => fetch('/api/mboard?m=' + encodeURIComponent(m), { credentials: 'same-origin' }).then((r) => r.json()), hold.m); }
+    if (!b.rank) throw new Error('after signing in, the held server score is not on the ' + hold.m + ' board');
+    await J.shot(pg, 'Signed in: held score posted');
+  },
+  // no connection: the game plays on the phone at once, marked OFFLINE, and its score is sent when the phone is back online
+  'server-offline': async (J) => {
+    const pg = await J.player({ server: true, signIn: 7000 + (Date.now() % 1900) * 2 + ++userN });
+    await pg._ctx.setOffline(true);
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && !window.__ln.NET.mode, null, { timeout: 3000 }).catch(() => { throw new Error('the offline game did not start on the phone right away'); });
+    await must(pg, '.rktag', 'a tag on the scoreboard'); 
+    if (!(await pg.evaluate(() => [...document.querySelectorAll('.rktag')].some((e) => /OFFLINE/.test(e.textContent))))) throw new Error('the scoreboard does not say OFFLINE');
+    await J.shot(pg, 'Offline game');
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    const q = await pg.evaluate(() => JSON.parse(localStorage.getItem('ln_postq') || '[]').length);
+    if (q < 2) throw new Error(`only ${q} results waiting to send (a machine and the night)`);
+    await pg._ctx.setOffline(false);
+    await pg.evaluate(() => window.dispatchEvent(new Event('online')));
+    await pg.waitForFunction(() => JSON.parse(localStorage.getItem('ln_postq') || '[]').length === 0, null, { timeout: 10000 }).catch(() => { throw new Error('the waiting results were never sent'); });
+    const st = await pg.evaluate(() => fetch('/api/me/stats', { credentials: 'same-origin' }).then((r) => r.json()));
+    if (!(st.machines && st.machines.length === 1 && st.machines[0].n === 1)) throw new Error('the offline game was not recorded once: ' + JSON.stringify(st.machines));
+  },
+  // a server that never answers: after a few seconds the game starts on the phone instead
+  'server-slow': async (J) => {
+    const pg = await J.player({ server: true });
+    pg._ctx._blockWs = true;
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && !window.__ln.NET.mode, null, { timeout: 9000 }).catch(() => { throw new Error('the game never fell back to the phone'); });
+    if (!(await pg.evaluate(() => [...document.querySelectorAll('.rktag')].some((e) => /OFFLINE/.test(e.textContent))))) throw new Error('the scoreboard does not say OFFLINE');
+    await playUntil(pg, async (st) => st !== 'setup', { limit: 50, moves: 3 });
   },
   'bot-night': async (J) => {
     const pg = await J.player({ settings: { tutDone: true, speed: 'normal' } });
@@ -2198,7 +2266,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

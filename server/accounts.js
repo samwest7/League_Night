@@ -77,10 +77,10 @@ export class Accounts extends DurableObject {
   // ---- games recorded by the game server (the only ones that count for leaderboards)
   async recordMachine(g) {
     const now = Date.now();
-    for (const p of g.players) if (p.uid) {
-      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked, matched) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)',
-        now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0, p.matched ? 1 : 0);
-      if (p.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', p.uid); // the room's own match draw: the server's record is the truth
+    for (const p of g.players) if (p.uid || p.dev) { // a guest in a server solo game is kept by device, so claimResult can move it to their account
+      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        now, p.uid || null, p.uid ? null : String(p.dev).slice(0, 40), g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0, p.matched ? 1 : 0);
+      if (p.matched && p.uid) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', p.uid); // the room's own match draw: the server's record is the truth
     }
     trophyTouch(this, String(g.machine).slice(0, 40));
     return true;

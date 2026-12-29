@@ -30,7 +30,9 @@ function soloSetup(x) {
   const ms = Array.isArray(x.ms) ? x.ms.filter((k) => typeof k === 'string' && k.length <= 40).slice(0, 5) : [];
   const o = {};
   if (x.o && typeof x.o === 'object') for (const k of ['bank', 'anyTime', 'modeBonus', 'keepBonus']) if (typeof x.o[k] === 'boolean') o[k] = x.o[k];
-  return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o };
+  // dev: the phone's device id, so a guest's score can be claimed once they sign in (as with a phone game's /api/results post)
+  const dev = typeof x.dev === 'string' && /^[\w-]{6,40}$/.test(x.dev) ? x.dev : null;
+  return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o, dev };
 }
 
 export class Room extends DurableObject {
@@ -411,7 +413,7 @@ export class Room extends DurableObject {
     if (!d.rec['m' + S.mi] && S.res) {
       d.rec['m' + S.mi] = 1;
       let machine = ''; this.withGame(() => { machine = boardOf(G.mach()); });
-      const players = S.players.map((p, i) => ({ p, m: S.match && S.match.mi === S.mi && S.match.p[i] })).filter((x) => !x.p.left).map(({ p, m }) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g, matched: !!(m && m.hit) }; });
+      const players = S.players.map((p, i) => ({ p, m: S.match && S.match.mi === S.mi && S.match.p[i] })).filter((x) => !x.p.left).map(({ p, m }) => { const r = S.res.find((x) => x.name === p.name) || {}; const uid = uidOf(p); return { uid, dev: !uid && !p.bot && mode === 'solo' && d.solo ? d.solo.dev || null : null, score: p.ms, place: r.place, lp: r.g, matched: !!(m && m.hit) }; });
       A.recordMachine({ machine, ranked, n, mode, players }).catch(() => {});
     }
     if (S.phase === 'over' && !d.rec.night) {
