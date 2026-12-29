@@ -395,11 +395,15 @@ export class Room extends DurableObject {
         // a tap made while looking at an older table: skip it if the ball has changed since, and skip a
         // risky one (flip / drain / end ball) if anything at all has changed, so a blind repeat can't tilt you
         if (typeof a.s === 'number' && a.s < (d.ballSn || 0)) { this.late = att.id; continue; } // made before the turn or ball changed: skip it (a quick take-then-flip on your own turn is fine)
+        // LN-146 flip on tap: a phone can queue up to 3 quick flips before the first answer comes back. Each one carries the
+        // warnings the phone could see when it was tapped (w). If a flip before it added a warning, the queue stops there:
+        // a blind flip never runs past a warning the player hasn't seen yet. Old phones send no w and flip as before.
+        if (a.f === 'flip' && typeof a.w === 'number' && G.S.warn > a.w) { if (G.canFlip()) this.qstop = att.id; continue; } // a tilt or a Death Save question needs no note
         d.lastAct = Date.now();
         if (pl && !pl.left && G.applyAction(pl, String(a.f), a.x)) { pl.miss = 0; d.sn = (d.sn || 0) + 1; }
       }
     });
-    if (changed) this.changed();
+    if (changed) this.changed(true);
   }
 
   cover() { // someone hands a dropped player's ball to a bot (after 2 minutes away)
@@ -483,7 +487,8 @@ export class Room extends DurableObject {
   }
 
   // Something changed: plan the next step, save, and tell every phone.
-  changed() {
+  // soon: a player's own tap. Its answer goes out on the next tick instead of waiting the usual 60 ms that batches bot steps and timers.
+  changed(soon) {
     this.jqTidy();
     this.record();
     this.live();
@@ -491,8 +496,9 @@ export class Room extends DurableObject {
     this.kick();
     const d = this.d; d.at = Date.now(); if (d.S) d.v = (d.v || 0) + 1; // numbered here, so the saved copy carries the number phones will see
     this.ctx.storage.put('d', d).catch((e) => console.error('room save failed', d.code, e && e.message));
-    if (this.sendT) return;
-    this.sendT = setTimeout(() => { this.sendT = null; this.broadcast(); }, 60);
+    if (this.sendT && !soon) return;
+    clearTimeout(this.sendT);
+    this.sendT = setTimeout(() => { this.sendT = null; this.broadcast(); }, soon ? 0 : 60);
   }
 
   // The server records results itself; only these count for leaderboards and leagues.
@@ -651,13 +657,14 @@ export class Room extends DurableObject {
 
   broadcast() {
     const pr = this.presence();
-    setTimeout(() => { this.late = null; }, 0);
+    setTimeout(() => { this.late = null; this.qstop = null; }, 0);
     for (const ws of this.ctx.getWebSockets()) {
       try {
         const a = ws.deserializeAttachment() || {};
         if (pr.v && this.d.S) pr.st = this.viewFor(a.id, a.admin, a.spec);
         pr.me = a.spec ? null : a.id || null; // the server's word on which seat is this phone's (signed in: the account)
         pr.late = this.late && this.late === a.id ? 1 : 0;
+        pr.qs = this.qstop && this.qstop === a.id ? 1 : 0; // LN-146: queued flips were held back after a warning
         ws.send(JSON.stringify({ t: 'host', p: pr }));
       } catch {}
     }

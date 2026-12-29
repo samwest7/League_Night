@@ -729,8 +729,9 @@ function showModal(){queueMicrotask(histSync);
  b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.64';
+const APP_V='0.64.1';
 const CHANGES=[
+ ['0.64.1','Dec 29',['Flips in games on the League Night server answer your tap straight away: the card lands face down with its sound, and turns over as soon as the server deals it.','You can tap up to 3 quick flips in a row. If one of them adds a warning, the rest wait so you can see it first.']],
  ['0.64','Dec 29',['Games against bots now run on the League Night server. If the server can\u2019t be reached, the game carries on on your phone with an OFFLINE tag and your scores post once you\u2019re back online.','Friends who are playing show on the home screen and Tonight with what they\u2019re playing and which ball they\u2019re on.','Settings has a Friends section: let friends watch your games, ask to join, join without asking, or appear offline.','Tap Watch on a friend\u2019s row to follow their game live. Their hand stays face down until ball 1, and an eye shows the player how many friends are watching.','While watching, Add a token asks to join before the player\u2019s ball 1 ends. They get 20 seconds to let you in or say not now.']],
  ['0.63','Dec 28',['On Quick Play and the Machines pop-up, tap a machine card to flip it to its high scores, and tap again to flip it back.','The step that starts a multiball shows a green MULTIBALL tag, and Wizard Mode a rainbow WIZARD tag, with “−2 warnings · +3 cards” under the name.','Lock steps show LOCK 1, LOCK 2, and a step you lock more than once counts up.','Objective rows take colours from real machines: green for multiball, yellow for bonus, red for extra ball.','The shot that lights a hurry-up has a LIGHTS HURRY-UP tag, and the hurry-up looks greyed out until it is lit.','Share my score makes a picture of the board you placed on, with your row, who you passed and any new personal best.']],
  ['0.62','Dec 28',['A high score from a replayed night now goes up on the machine\u2019s board.','Bank shot cards can be tapped again.','The Multiball trophy and the Multiball banner are back.','Your bookmark and home screen show the League Night icon, and phone notifications show the League Night ball instead of a white square.','The close button on the Machines pop-up has its cross in the middle of the circle.','On a three-machine night the end screen fits on a phone again. When you are lower down a machine\u2019s board, your place shows next to the board\u2019s title.']],
@@ -1307,7 +1308,7 @@ function playFx(){
  const f=S.fx;if(!f)return;S.fx=null;if(NET.mode==='host')NET.fx=Object.assign({},f,{n:++NET.fxn});spcCredit(f);const quiet=f.bot&&(SET.speed==='instant'||S.skip);if(quiet)return;
  ui.fxOther=!!(f.bot||NET.mode&&((f.pid||cur().pid)!==NET.myId));
  if(f.warn&&!(f.bot&&(SET.speed==='instant'||S.skip))){const o1=ui.fxOther;setTimeout(()=>{const o0=ui.fxOther;ui.fxOther=o1;try{warnFx(f.warn,f.bot)}finally{ui.fxOther=o0}},420)}
- if(f.t==='flip'){snd('flip');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz(S.warn>=2?[40,60,40]:8)}
+ if(f.t==='flip'){if(!(tapFlipped()&&!f.bot)){snd('flip');if(!f.bot&&(!NET.mode||cur().pid===NET.myId))buzz(S.warn>=2?[40,60,40]:8)}}
 
  else if(f.t==='rl'){snd('rl');rlAnim(f)}
  else if(f.t==='lzr'){snd('saved');rlAnim(f);if(!f.bot)buzz(30)}
@@ -1327,7 +1328,7 @@ function playFx(){
  else if(f.t==='tilt'){
   // a flip that tilts: first the card lands in the lane as usual (with the bonus still showing), then the tilt (v0.57, Sam)
   const lf=S.lastFlip,oth=ui.fxOther,go=()=>{if(oth)snd('tilt');else tiltFx(f)};
-  if(!f.bot&&lf&&lf.res==='tilt'&&!lf.asked&&lf.c&&S.players&&cur()){ui.tiltShow={k:S.cur+':'+S.mi+':'+(cur().taken||0),lane:[...(lf.lane||[]),lf.c],laneV:[...(lf.laneV||[]),Math.max(0,(lf.fv||0)-(lf.now||0))],pot:lf.lostPot||0,until:Date.now()+TILT_CARD_MS};snd('flip');render();
+  if(!f.bot&&lf&&lf.res==='tilt'&&!lf.asked&&lf.c&&S.players&&cur()){ui.tiltShow={k:S.cur+':'+S.mi+':'+(cur().taken||0),lane:[...(lf.lane||[]),lf.c],laneV:[...(lf.laneV||[]),Math.max(0,(lf.fv||0)-(lf.now||0))],pot:lf.lostPot||0,until:Date.now()+TILT_CARD_MS};if(!tapFlipped())snd('flip');render();
    setTimeout(()=>{ui.tiltShow=null;go();render()},TILT_CARD_MS)}
   else go()}}
 const TILT_CARD_MS=950;
@@ -1474,8 +1475,12 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queu
   ui.bKey=key;ui.bVal=bv}
  const ln=$('lane');ln.className=S.lane.length||tsh?'live':'';
  if(tsh){const k='ts:'+tsh.until;if(ln._ts!==k){ln._ts=k;H(ln).innerHTML=tsh.lane.map((c,i)=>cardHtml(c,i===tsh.lane.length-1?'new'+(WARN[c]?' newwarn':''):'','tabindex="-1" disabled',tsh.laneV[i])).join('');ln.scrollLeft=ln.scrollWidth}}else{ln._ts=null;
- const canTapFlip=myTurn&&canFlip()&&S.takes===0&&!S.drained&&!S.recap;ln.classList.toggle('tapflip',canTapFlip);
- H(ln).innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&S.newLane?('new'+(WARN[c]?' newwarn':'')+(cp.bot&&(SET.speed==='instant'||S.skip)?' quick':'')):'','tabindex="-1" disabled',S.laneV[i])).join('')+(canTapFlip?`<div class="flipghost" aria-hidden="true"><b>TAP</b>to flip<small>+${PK(gain(S.flips+1))}</small></div>`:''):canTapFlip?`<div class="flipghost wide" aria-hidden="true"><b>TAP TO FLIP</b>${S.flips?'':'your first card'}<small>+${PK(gain(S.flips+1))}</small></div>`:`<span class="hint">${S.tilted?'Tilted: the inlane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':(S.anyTime?'Flipped cards land here. Use them in objectives any time; a tilt loses their bonus.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.')}</span>`;
+ const np=pendFlips(),canTapFlip=myTurn&&canFlip()&&S.takes===0&&!S.drained&&!S.recap;ln.classList.toggle('tapflip',canTapFlip);
+ // LN-146: a guest's state can arrive again with the same newLane; the last card flips over once per flip, not on every update
+ const revK=S.mi+':'+S.cur+':'+(cp.taken||0)+':'+S.flips,rev=S.newLane&&ui.revK!==revK,rv2=rev&&myTurn&&tapFlipped()?' rv2':'';if(rev)ui.revK=revK;
+ const pendHtml=Array.from({length:np},(_,i)=>`<div class="cardx pendc${i===np-1&&Date.now()-(NET.tapFlipAt||0)<300?' pendin':''}" aria-hidden="true"></div>`).join('');
+ const ghost=canTapFlip&&np<FLIP_Q?`<div class="flipghost" aria-hidden="true"><b>TAP</b>to flip<small>+${PK(gain(S.flips+1+np))}</small></div>`:'';
+ H(ln).innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&rev?('new'+(WARN[c]?' newwarn':'')+rv2+(cp.bot&&(SET.speed==='instant'||S.skip)?' quick':'')):'','tabindex="-1" disabled',S.laneV[i])).join('')+pendHtml+ghost:np?pendHtml+ghost:canTapFlip?`<div class="flipghost wide" aria-hidden="true"><b>TAP TO FLIP</b>${S.flips?'':'your first card'}<small>+${PK(gain(S.flips+1))}</small></div>`:`<span class="hint">${S.tilted?'Tilted: the inlane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':(S.anyTime?'Flipped cards land here. Use them in objectives any time; a tilt loses their bonus.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.')}</span>`;
  if(S.newLane){S.newLane=false;ln.scrollLeft=ln.scrollWidth;const nc=ln.querySelector('.cardx.new');if(nc)setTimeout(()=>{if(nc.isConnected)nc.classList.add('settled')},950)}} // failsafe: the card always ends face up even if a browser stalls the flip
  // hand
  const isSel=(z,i)=>S.sel.some(x=>x.z===z&&x.i===i);
@@ -1504,7 +1509,7 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queu
   if(wj){wj.hidden=!canJ;if(canJ){wj.disabled=!!NET.asking;H(wj).innerHTML=NET.asking?`Token in<small>waiting for ${esc(watchName())}</small>`:'Add a token<small>join before ball 1 ends</small>'}}
   if(ws)ws.classList.toggle('half',canJ)}
  joinCard();sk.hidden=!botTurn||SET.speed==='instant'||S.skip||NET.skipping||NET.mode==='guest'&&!NET.soloGame||NET.spec;
- fb.disabled=!(myTurn&&canFlip())||S.takes>0;H(fb).innerHTML=`Flip<small>${S.drained?'flipping over':`next card +${PK(gain(S.flips+1))}`}</small>`;
+ {const np=pendFlips();fb.disabled=!(myTurn&&canFlip())||S.takes>0||np>=FLIP_Q;H(fb).innerHTML=`Flip<small>${S.drained?'flipping over':`next card +${PK(gain(S.flips+1+np))}`}</small>`}
  if(drawing){fb.hidden=true;H(mb).innerHTML=`\u2191 Draw ${S.takes} from the Market<small>or tap here for a blind Deck draw</small>`;mb.disabled=busy();mb.classList.add('pickb')}
  else if(myTurn&&(S.drained||S.tiltWait||S.anyTime)){H(mb).innerHTML=S.trim>0?`Discard ${S.trim}<small>hand limit 8</small>`:`End ball<small>${S.tilted?'next player':!S.drained&&S.flips===0&&canFlip()?'flip at least once':'bank '+PK(S.pot*S.mult)}</small>`;mb.disabled=S.trim>0||!!S.lzAsk||(!S.drained&&!S.tiltWait&&(B||S.takes>0||S.flips===0))}
  else{H(mb).innerHTML=`Stop flipping<small>&amp; play cards</small>`;mb.disabled=!myTurn||B||S.takes>0||S.flips===0}
@@ -1693,7 +1698,7 @@ function netOnPeers(ch){
  clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;NET.hp=pr;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;
  {const wl=Array.isArray(pr.wl)?pr.wl.map(x=>cleanName(String(x))).slice(0,20):[],was=(NET.wl||[]).join('|');if(wl.length>(NET.wl||[]).length&&!NET.spec&&S.phase==='play')toast(`${wl[wl.length-1]} is watching`);NET.wl=wl;if(was!==wl.join('|')&&S.phase!=='setup'&&!pr.st)queueMicrotask(render)} // LN-144: who's watching
  {const jk=JSON.stringify([pr.jq&&pr.jq.id,pr.jq&&pr.jq.n,pr.jo,pr.jids,pr.js]);if(jk!==NET.jk){NET.jk=jk;if(S.phase!=='setup')queueMicrotask(()=>{try{joinCard()}catch(e){reportErr('joinCard',e)}render()})}} // LN-145: a join ask or its seat changing redraws even when the table's state hasn't moved. The card is drawn straight away: a guest's render waits for the next animation frame, which a browser can hold back for a long time
-if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
+if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');if(pr.qs)toast('That card added a warning, so your next flip waited for you.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
  // "your turn" ping from the table after a quiet spell (v0.57): a buzz, a chime and a note, never a bot while this page shows the game
  {const tn=pr.tn;if(tn&&tn.pid===NET.myId&&NET.tnN!==undefined&&tn.n!==NET.tnN&&!NET.spec){buzz([200,100,200]);snd('warn');ui.tnUntil=Date.now()+9000;setTimeout(()=>{try{commUi()}catch(e){}},9100);try{commUi()}catch(e){reportErr('commUi',e)}}NET.tnN=tn?tn.n:null}
@@ -1718,15 +1723,24 @@ if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table c
 // actions: what a player can do (rules live in the engine's ACTIONS table)
 const DO=ACTIONS;
 function netApply(pl,a){return applyAction(pl,a.f,a.x)}
+// LN-146: flips this phone has sent that the server hasn't answered yet (each shows as a face-down card in the lane)
+const FLIP_Q=3;
+function pendFlips(){if(NET.mode!=='guest'||NET.spec||NET.connected===false||!NET.q||!NET.pending&&Date.now()-(NET.pendAt||0)>4000)return 0;return NET.q.filter(a=>a.f==='flip'&&a.w!=null).length}
+// the tap already played the flip sound and buzz: the server's answer for it doesn't play them again
+const tapFlipped=()=>NET.mode==='guest'&&Date.now()-(NET.tapFlipAt||0)<3000;
 // v0.58: on a daily a refused tap isn't logged (the server replays old phones' refused Return Lanes the old way)
 function act(f,...x){
  const oplan=f==='obj'?objPlan(x[0],x[1],x[2]):null;if(oplan){ui.objAnimUntil=Date.now()+oplan.dur+60;if(oplan.plan.some(m=>m.bank))ui.skipBankFx=Date.now();requestAnimationFrame(()=>playObjAnim(oplan))}
  if(ui.coachK&&S.tutSeen){S.tutSeen[S.cur+ui.coachK]=1;ui.coachK=null}
  if(NET.mode==='guest'){
   if(NET.spec)return;
+  // LN-146 flip on tap: a flip on your own turn shows at once as a face-down card (sound and buzz too); its face shows when the
+  // server answers. Up to FLIP_Q quick flips can wait in line; the server stops the line after a flip that adds a warning.
+  const tapFlip=f==='flip'&&myTurnNow()&&canFlip()&&S.takes===0&&!S.drained&&pendFlips()<FLIP_Q;
   if(NET.hostGone||NET.spec)return;{const sig=f+JSON.stringify(x||[]);if(sig===NET.lastSig&&Date.now()-NET.lastAt<180)return;
-   // the same tap again while the first is still on its way: don't queue a second one, just nudge the line
-   if(NET.pending&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if((NET.connected===false||NET.pending&&Date.now()-NET.pendAt>3000)&&NET.q.length){NET.room.resync&&NET.room.resync();ui.netHold=Date.now();render();return}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push({n:NET.seq,f,x,s:NET.sn});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
+   // the same tap again while the first is still on its way: don't queue a second one, just nudge the line (quick flips are the exception)
+   if(NET.pending&&!tapFlip&&NET.q.some(a=>a.f+JSON.stringify(a.x||[])===sig)){NET.room.resync&&NET.room.resync();return}NET.lastSig=sig;NET.lastAt=Date.now()}if((NET.connected===false||NET.pending&&Date.now()-NET.pendAt>3000)&&NET.q.length){NET.room.resync&&NET.room.resync();ui.netHold=Date.now();render();return}if(f==='recapok'&&NET.tutL){NET.tutL=false;SET.tutDone=true;saveSet()}NET.seq++;NET.q.push(tapFlip?{n:NET.seq,f,x,s:NET.sn,w:S.warn||0}:{n:NET.seq,f,x,s:NET.sn});NET.q=NET.q.slice(-12);NET.pending=true;NET.pendAt=Date.now();S.sel=[];
+  if(tapFlip){NET.tapFlipAt=Date.now();snd('flip');buzz(S.warn>=2?[40,60,40]:8)}
   NET.room.presence({q:NET.q}).catch(()=>{NET.pending=false});NET.retried=0;render();
   setTimeout(()=>{if(NET.pending&&NET.connected!==false&&Date.now()-NET.pendAt>=3500){NET.pending=false;render()}},3600);return}
  const p=f==='recapok'?S.players[S.recapP]:cur();if(!p)return;if(S.dlog&&S.phase==='play'){const ent=x.length?[f,JSON.parse(JSON.stringify(x))]:[f];if(applyAction(p,f,x)&&S.dlog.length<6000)S.dlog.push(ent)}else DO[f](p,...x);S.sel=[];render();if(S.dlog&&S.phase==='over')dailySubmit()}
