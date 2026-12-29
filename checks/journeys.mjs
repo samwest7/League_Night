@@ -434,7 +434,11 @@ const J_LIST = {
     await b.waitForFunction(() => window.__ln.NET.spec && window.__ln.NET.asking && !document.getElementById('joinCard')?.hidden, null, { timeout: 12000 }).catch(() => { throw new Error('Join never showed Asking'); });
     if (!/Asking Tester/.test(await b.evaluate(() => document.getElementById('joinCard').textContent))) throw new Error('the asking card does not name the host');
     await J.shot(b, 'Asking to join');
-    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 8000 }).catch(() => { throw new Error('the host never got the join prompt'); });
+    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 8000 }).catch(async () => { // say what each phone saw, so a failure in CI can be traced
+      const da = await a.evaluate(() => { const L = window.__ln, N = L.NET, jc = document.getElementById('joinCard'); return { mode: N.mode, spec: N.spec, me: N.myId, own: N.hp && N.hp.own, jq: N.hp && N.hp.jq, jo: N.hp && N.hp.jo, done: N.jqDone, phase: L.S.phase, cur: L.S.cur, pl: L.S.players.map((p) => [p.name, p.pid, p.bot, p.taken]), card: jc ? (jc.hidden ? 'hidden' : jc.textContent.slice(0, 60)) : 'none', modal: L.ui.modal }; });
+      const db = await b.evaluate(() => { const N = window.__ln.NET; return { spec: N.spec, sid: N.sid, wAsk: N.wAsk, asking: N.asking, jo: N.hp && N.hp.jo, jids: N.hp && N.hp.jids, toast: [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent).join(' | ') }; });
+      throw new Error('the host never got the join prompt: ' + JSON.stringify({ host: da, joiner: db }));
+    });
     await J.shot(a, 'Host: someone wants to join');
     await tap(a, '#joinCard [data-j=in]');
     await b.waitForFunction(() => !window.__ln.NET.spec && window.__ln.S.players.length === 3 && window.__ln.S.players.some((p) => p.pid === window.__ln.NET.myId), null, { timeout: 8000 }).catch(() => { throw new Error('let in, but the joiner never got a seat'); });
