@@ -420,44 +420,59 @@ const J_LIST = {
     await a.waitForFunction(() => !(window.__ln.NET.wl || []).length, null, { timeout: 8000 }).catch(() => { throw new Error('the eye stayed after the watcher left'); });
   },
   // LN-145: a friend adds a token during the host's ball 1; the host lets them in, says not now to another, and joining closes after ball 1
+  // Several phones in one browser: Chrome can hold back animation frames for the pages it isn't showing (CI, Dec 29), so each
+  // wait first brings its page to the front and polls on a timer, not on frames.
   'friend-join': async (J) => {
     const base = acct(3);
     const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 }), c = await J.player({ server: true, signIn: base + 2 });
     const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
     for (const pg of [b, c]) {
       await pg.goto('http://flippergames.ca' + link);
+      await pg.bringToFront(); // the page being waited on draws its frames
       await pg.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
       await pg.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
     }
     await startNight(a, { who: 'bots', bots: 1, n: 1 });
-    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
+    await a.bringToFront(); // the page being waited on draws its frames
+    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
     // b taps Join on the friend row: watching opens and the token goes in
+    await b.bringToFront(); // the page being waited on draws its frames
     await b.waitForSelector('#home .c-fr [data-h=fjoin]', { timeout: 15000 }).catch(() => { throw new Error('no Join on the friend row'); });
     await tap(b, '#home .c-fr [data-h=fjoin]');
-    await b.waitForFunction(() => window.__ln.NET.spec && window.__ln.NET.asking && !document.getElementById('joinCard')?.hidden, null, { timeout: 12000 }).catch(() => { throw new Error('Join never showed Asking'); });
+    await b.bringToFront(); // the page being waited on draws its frames
+    await b.waitForFunction(() => window.__ln.NET.spec && window.__ln.NET.asking && !document.getElementById('joinCard')?.hidden, null, { timeout: 12000, polling: 250 }).catch(() => { throw new Error('Join never showed Asking'); });
     if (!/Asking Tester/.test(await b.evaluate(() => document.getElementById('joinCard').textContent))) throw new Error('the asking card does not name the host');
     await J.shot(b, 'Asking to join');
-    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 8000 }).catch(async () => { // say what each phone saw, so a failure in CI can be traced
+    await a.bringToFront(); // the page being waited on draws its frames
+    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 8000, polling: 250 }).catch(async () => { // say what each phone saw, so a failure in CI can be traced
       const da = await a.evaluate(() => { const L = window.__ln, N = L.NET, jc = document.getElementById('joinCard'); return { mode: N.mode, spec: N.spec, me: N.myId, own: N.hp && N.hp.own, jq: N.hp && N.hp.jq, jo: N.hp && N.hp.jo, done: N.jqDone, phase: L.S.phase, cur: L.S.cur, pl: L.S.players.map((p) => [p.name, p.pid, p.bot, p.taken]), card: jc ? (jc.hidden ? 'hidden' : jc.textContent.slice(0, 60)) : 'none', modal: L.ui.modal, vis: document.visibilityState, frameWaiting: !!L.ui.rq }; });
       const db = await b.evaluate(() => { const N = window.__ln.NET; return { spec: N.spec, sid: N.sid, wAsk: N.wAsk, asking: N.asking, jo: N.hp && N.hp.jo, jids: N.hp && N.hp.jids, toast: [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent).join(' | ') }; });
       throw new Error('the host never got the join prompt: ' + JSON.stringify({ host: da, joiner: db }));
     });
     await J.shot(a, 'Host: someone wants to join');
     await tap(a, '#joinCard [data-j=in]');
-    await b.waitForFunction(() => !window.__ln.NET.spec && window.__ln.S.players.length === 3 && window.__ln.S.players.some((p) => p.pid === window.__ln.NET.myId), null, { timeout: 8000 }).catch(() => { throw new Error('let in, but the joiner never got a seat'); });
-    await a.waitForFunction(() => window.__ln.S.players.length === 3 && document.getElementById('joinCard').hidden, null, { timeout: 8000 }).catch(() => { throw new Error('the host\u2019s table did not add the seat'); });
+    await b.bringToFront(); // the page being waited on draws its frames
+    await b.waitForFunction(() => !window.__ln.NET.spec && window.__ln.S.players.length === 3 && window.__ln.S.players.some((p) => p.pid === window.__ln.NET.myId), null, { timeout: 8000, polling: 250 }).catch(() => { throw new Error('let in, but the joiner never got a seat'); });
+    await a.bringToFront(); // the page being waited on draws its frames
+    await a.waitForFunction(() => window.__ln.S.players.length === 3 && document.getElementById('joinCard').hidden, null, { timeout: 8000, polling: 250 }).catch(() => { throw new Error('the host\u2019s table did not add the seat'); });
     await J.shot(b, 'Joined: ball 1 comes in turn');
     // c asks too, and a says not now: c keeps watching
     await c.evaluate(() => { const ln = window.__ln; ln.socialLoad && ln.socialLoad(); });
+    await c.bringToFront(); // the page being waited on draws its frames
     await c.waitForSelector('#home .c-fr [data-h=fjoin]', { timeout: 15000 }).catch(() => { throw new Error('no Join for the second friend'); });
     await tap(c, '#home .c-fr [data-h=fjoin]');
-    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 12000 }).catch(() => { throw new Error('no prompt for the second ask'); });
+    await a.bringToFront(); // the page being waited on draws its frames
+    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 12000, polling: 250 }).catch(() => { throw new Error('no prompt for the second ask'); });
     await tap(a, '#joinCard [data-j=no]');
-    await c.waitForFunction(() => window.__ln.NET.spec && !window.__ln.NET.asking, null, { timeout: 8000 }).catch(() => { throw new Error('the second friend was not told not now'); });
+    await c.bringToFront(); // the page being waited on draws its frames
+    await c.waitForFunction(() => window.__ln.NET.spec && !window.__ln.NET.asking, null, { timeout: 8000, polling: 250 }).catch(() => { throw new Error('the second friend was not told not now'); });
     // a's ball 1 ends: joining closes for c, who keeps watching
+    await c.bringToFront(); // the page being waited on draws its frames
     await c.waitForSelector('#watchJoin:not([hidden])', { timeout: 5000 }).catch(() => { throw new Error('no Add a token for a watching friend'); });
+    await a.bringToFront();
     await playUntil(a, async () => a.evaluate(() => { const L = window.__ln, me = L.S.players.find((p) => p.pid === L.NET.myId); return !me || me.taken >= 1 || L.S.mi > 0; }), { limit: 600 });
-    await c.waitForFunction(() => window.__ln.NET.hp && !window.__ln.NET.hp.jo && document.getElementById('watchJoin').hidden, null, { timeout: 10000 }).catch(async () => { throw new Error('Add a token stayed after the host\u2019s ball 1: ' + JSON.stringify(await a.evaluate(() => { const S = window.__ln.S; return { cur: S.cur, t: S.players.map((p) => p.taken), flips: S.flips, phase: S.phase }; }))); });
+    await c.bringToFront(); // the page being waited on draws its frames
+    await c.waitForFunction(() => window.__ln.NET.hp && !window.__ln.NET.hp.jo && document.getElementById('watchJoin').hidden, null, { timeout: 10000, polling: 250 }).catch(async () => { throw new Error('Add a token stayed after the host\u2019s ball 1: ' + JSON.stringify(await a.evaluate(() => { const S = window.__ln.S; return { cur: S.cur, t: S.players.map((p) => p.taken), flips: S.flips, phase: S.phase }; }))); });
   },
   // a guest's server game that would make the board: held, then claimed under their account once they sign in
   'server-guest-hold': async (J) => {
