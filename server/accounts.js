@@ -817,10 +817,31 @@ export class Accounts extends DurableObject {
   async setFprefs(token, p) {
     const u = await this.whoami(token);
     if (!u) return null;
-    const f = fpOf(null);
+    const f = fpOf(null), was = u.fprefs;
     for (const k of Object.keys(f)) f[k] = typeof (p || {})[k] === 'boolean' ? p[k] : u.fprefs[k];
     this.sql.exec('UPDATE users SET fprefs = ? WHERE id = ?', JSON.stringify(f), u.id);
+    // LN-144: sharing turned off mid-game: the tables this player is at send their watchers back to the menu
+    if ((was.watch && !f.watch || !was.hide && f.hide) && this.env && this.env.ROOMS) {
+      for (const r of this.q('SELECT d FROM live WHERE uid = ?', u.id)) {
+        let code = null; try { code = JSON.parse(r.d || '{}').code; } catch {}
+        if (typeof code === 'string' && /^[A-Z0-9]{3,14}$/.test(code)) { try { await this.env.ROOMS.get(this.env.ROOMS.idFromName(code)).unshare(u.id); } catch {} }
+      }
+    }
     return Object.assign(u, { fprefs: f });
+  }
+
+  // LN-144: may this account watch the owner's own game (bots, daily, City Tour)? Friends only, as the owner's switches allow.
+  // Also gives the watcher's name for the watcher eye. same: the owner's other phone, not a watcher.
+  async canWatch(owner, watcher) {
+    const w = watcher ? this.q('SELECT name FROM users WHERE id = ?', watcher)[0] : null;
+    const nm = w ? w.name : 'A guest';
+    if (!owner) return { ok: false, nm };
+    if (owner === watcher) return { ok: true, same: true, nm };
+    const o = this.q('SELECT fprefs FROM users WHERE id = ?', owner)[0];
+    if (!o || !w) return { ok: false, nm };
+    const fp = fpOf(o.fprefs);
+    const ok = !fp.hide && fp.watch && this.areFriends(owner, watcher) && !this.blocked(owner, watcher);
+    return { ok, nm };
   }
 
   async rename(token, name) {

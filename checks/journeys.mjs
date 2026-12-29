@@ -378,6 +378,39 @@ const J_LIST = {
     const me = await a.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()));
     if (!me.user.fprefs.hide || me.user.fprefs.watch) throw new Error('the switches were not kept on the account: ' + JSON.stringify(me.user.fprefs));
   },
+  // LN-144: watching a friend's bot game: friends only, the Watching pill, the hand hidden until ball 1 ends,
+  // the watcher eye on the player's seat, and back to the menu when the player stops sharing
+  'friend-watch': async (J) => {
+    const base = 2000 + (Date.now() % 2400) * 3; // test sign-ins keep 4 digits
+    const a = await J.player({ server: true, signIn: base + ++userN }), b = await J.player({ server: true, signIn: base + ++userN }), c = await J.player({ server: true, signIn: base + ++userN });
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    await b.goto('http://flippergames.ca' + link);
+    await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
+    await b.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
+    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
+    const code = await a.evaluate(() => window.__ln.NET.code);
+    await b.waitForSelector('#home .c-fr [data-h=watch]', { timeout: 15000 }).catch(() => { throw new Error('no Watch on the friend row'); });
+    await tap(b, '#home .c-fr [data-h=watch]');
+    await b.waitForFunction(() => window.__ln.NET.spec && window.__ln.S.phase === 'play' && document.getElementById('home').hidden, null, { timeout: 12000 }).catch(() => { throw new Error('watching never opened the table'); });
+    await b.waitForFunction(() => /Watching Tester/.test(document.getElementById('oprog')?.textContent || ''), null, { timeout: 5000 }).catch(() => { throw new Error('no Watching pill: ' + document.getElementById('oprog')?.textContent); });
+    // a's hand stays hidden from the watcher during a's ball 1
+    const hid = await b.evaluate(() => { const S = window.__ln.S, p = S.players.find((x) => !x.bot); return p.taken === 0 ? p.hand.length > 0 && p.hand.every((c) => c === '?') : null; });
+    if (hid === false) throw new Error('the watcher can see the player\u2019s hand during ball 1');
+    await J.shot(b, 'Watching a friend');
+    // a sees the eye with b's name
+    await a.waitForSelector('#players .weye', { timeout: 8000 }).catch(() => { throw new Error('the player never sees the watcher eye'); });
+    const wl = await a.evaluate(() => window.__ln.NET.wl);
+    if (!wl || wl.length !== 1 || !/^Tester/.test(wl[0])) throw new Error('the watcher list reads ' + JSON.stringify(wl));
+    await J.shot(a, 'Your seat: someone is watching');
+    // someone who isn't a friend can't watch with the code
+    await c.evaluate((code) => window.__ln.watchTable(code, 'Them'), code);
+    await c.waitForFunction(() => !window.__ln.NET.spec && !document.getElementById('home').hidden, null, { timeout: 10000 }).catch(() => { throw new Error('a stranger could watch a bot game by code'); });
+    // a turns watching off: b goes back to the menu with a note
+    await a.evaluate(() => fetch('/api/me/fprefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ watch: false }) }).then((r) => r.json()));
+    await b.waitForFunction(() => !window.__ln.NET.spec && !document.getElementById('home').hidden, null, { timeout: 10000 }).catch(() => { throw new Error('the watcher stayed after sharing was turned off'); });
+    await a.waitForFunction(() => !(window.__ln.NET.wl || []).length, null, { timeout: 8000 }).catch(() => { throw new Error('the eye stayed after the watcher left'); });
+  },
   // a guest's server game that would make the board: held, then claimed under their account once they sign in
   'server-guest-hold': async (J) => {
     const pg = await J.player({ server: true });
@@ -2312,7 +2345,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
