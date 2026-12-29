@@ -229,7 +229,10 @@ async function onlinePair(J) {
   const n = 200 + ++userN * 2, a = await J.player({ signIn: n }), b = await J.player({ signIn: n + 1 });
   const code = await hostOnline(a);
   await b.evaluate((c) => { location.href = '/league-night/?join=' + c; }, code);
-  await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2 && window.__ln.NET.rdy, null, { timeout: 20000 });
+  await b.waitForFunction(() => window.__ln && (window.__ln.NET.lobby || []).length >= 2 && window.__ln.NET.rdy, null, { timeout: 20000 }).catch(async () => {
+    const db = await b.evaluate(() => { const N = window.__ln && window.__ln.NET; return N ? { lobby: N.lobby, rdy: N.rdy, mode: N.mode, status: N.status, fail: N.fail, failCode: N.failCode } : { page: 'no game object' }; }).catch((e) => ({ err: String(e) }));
+    throw new Error('the guest never saw the lobby: ' + JSON.stringify(db));
+  });
   await a.waitForFunction(() => (window.__ln.NET.lobby || []).length >= 2, null, { timeout: 10000 });
   return [a, b, code];
 }
@@ -637,7 +640,11 @@ const J_LIST = {
     await b.reload();
     await must(b, '[data-h=netrejoin]', 'the rejoin button after reloading', 15000);
     await tap(b, '[data-h=netrejoin]');
-    await b.waitForFunction(() => window.__ln && window.__ln.S.phase === 'play' && window.__ln.NET.code, null, { timeout: 20000 });
+    await b.waitForFunction(() => window.__ln && window.__ln.S.phase === 'play' && window.__ln.NET.code, null, { timeout: 20000 }).catch(async () => { // say what the phone saw, so a failure in CI can be traced
+      const db = await b.evaluate(() => { const L = window.__ln, N = L && L.NET; if (!N) return { page: 'no game object' }; return { phase: L.S.phase, code: N.code, mode: N.mode, connected: N.connected, dead: N.dead, fail: N.fail, failCode: N.failCode, status: N.status, home: L.ui.home, homeShown: !document.getElementById('home').hidden, modal: L.ui.modal, name: N.myName, toast: [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent).join(' | ') }; }).catch((e) => ({ err: String(e) }));
+      const da = await a.evaluate(() => { const L = window.__ln; return { phase: L.S.phase, cur: L.S.cur, pl: (L.S.players || []).map((p) => [p.name, p.pid, p.bot, p.away, p.taken]) }; }).catch((e) => ({ err: String(e) }));
+      throw new Error('the rejoined phone never got back to the table: ' + JSON.stringify({ rejoined: db, host: da }));
+    });
     await J.shot(b, 'Back after reconnecting');
     // taps must still count after the reload (the server remembers our old tap count)
     const before = await b.evaluate(() => window.__ln.NET.seq);
