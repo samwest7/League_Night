@@ -671,11 +671,11 @@ export class Accounts extends DurableObject {
   // ---- results (one row per player per machine, one per player per night)
   async addResult(uid, dev, r) {
     if (r.kind === 'machine') {
-      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp, r.matched ? 1 : 0);
+      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', r.ts || Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp, r.matched ? 1 : 0);
       if (uid && r.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', uid); // a match earns a credit
       if (uid) trophyTouch(this, r.machine);
     }
-    else if (r.kind === 'night') this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.lp, r.place, r.players, r.multiballs || 0, r.wizards || 0);
+    else if (r.kind === 'night') this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', r.ts || Date.now(), uid, dev, r.mode, r.lp, r.place, r.players, r.multiballs || 0, r.wizards || 0);
     return true;
   }
 

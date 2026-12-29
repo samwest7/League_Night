@@ -2,7 +2,7 @@
 // Durable Object's storage after every change, so a restart picks up where it left off.
 import { DurableObject } from 'cloudflare:workers';
 import * as G from '../src/engine/game.ts';
-import { ONLINE_DEFS, DAILY_DEFS } from '../src/engine/challenges.ts'; // v0.59: online tables and the daily play the reworked originals
+import { ONLINE_DEFS, DAILY_DEFS, soloDefs } from '../src/engine/challenges.ts'; // v0.59: online tables and the daily play the reworked originals
 import { safeName } from './names.js';
 
 const MAX_PLAYERS = 4;
@@ -23,6 +23,15 @@ const LOBBY_GRACE_MS = 90000;
 const NUDGE_MS = 30000; // ready-up: the last player without a coin gets a nudge after this long // a lobby seat (and the host role) is kept this long while a phone reconnects
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
+
+// LN-142: what a phone may ask of a solo game: 0-3 bots (0 only with chosen machines), up to 5 machines by key, and the
+// four table settings from the phone's Settings. Anything else is dropped.
+function soloSetup(x) {
+  const ms = Array.isArray(x.ms) ? x.ms.filter((k) => typeof k === 'string' && k.length <= 40).slice(0, 5) : [];
+  const o = {};
+  if (x.o && typeof x.o === 'object') for (const k of ['bank', 'anyTime', 'modeBonus', 'keepBonus']) if (typeof x.o[k] === 'boolean') o[k] = x.o[k];
+  return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o };
+}
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
@@ -76,7 +85,7 @@ export class Room extends DurableObject {
           if (!stale || ownerHere) { ws.send(JSON.stringify({ t: 'err', code: 'code_taken' })); ws.close(4000, 'code taken'); return; }
           if (p.slow && !att.uid) { ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return; }
           this.d = { code: d.code, owner: p.id, slow: p.slow && SLOW_HRS.includes(p.slow.hrs) && !p.solo && !p.daily ? { hrs: p.slow.hrs } : null, lobby: [], bots: 0, S: null, ak: d.ak || {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
-            solo: p.solo && typeof p.solo === 'object' ? { bots: Math.max(1, Math.min(3, p.solo.bots | 0)) } : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal',
+            solo: p.solo && typeof p.solo === 'object' ? soloSetup(p.solo) : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal',
             // ready-up (opt-in, new menus only): every person coins in before the host can start
             rdy: !!p.rdy && !p.pub && !p.solo && !p.daily };
         } else if (this.d.slow && !att.uid) {
@@ -234,9 +243,11 @@ export class Room extends DurableObject {
         this.withGame(() => { G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }], { seed: G.seedOf('d' + day), machines: [mi], nm: 1, mdefs: DAILY_DEFS, daily: { day, official } }); G.S.players[0].pid = att.id; }, true);
         d.dayWho = who;
       } else {
-        const nb = d.solo.bots;
+        const nb = d.solo.bots, defs = soloDefs(d.solo.ms), o = d.solo.o || {};
         this.withGame(() => {
-          G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }].concat(G.NAMES.slice(1, 1 + nb).map((n, i) => ({ name: n, bot: true, color: PCOL[i + 1] }))), { mdefs: ONLINE_DEFS });
+          // LN-142: a Tonight or Quick Play night brings its own machines (only those defs are kept with the game); a plain night is 3 at random
+          const at = defs.length ? { mdefs: defs, machines: defs.map((_, i) => i), nm: defs.length } : { mdefs: ONLINE_DEFS };
+          G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }].concat(G.NAMES.slice(1, 1 + nb).map((n, i) => ({ name: n, bot: true, color: PCOL[i + 1] }))), Object.assign(at, o));
           G.S.players[0].pid = att.id;
         }, true);
       }

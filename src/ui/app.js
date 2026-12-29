@@ -5,7 +5,7 @@ const uFor=mn=>{if(mn){const d=M.concat(TOUR_MACHINES).find(x=>x.name===mn);retu
 const PF=(n,mn)=>PF0(n,uFor(mn)),PK=(n,mn)=>PK0(n,uFor(mn));
 import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {ED2} from '../engine/originals2.ts';
-import {ONLINE_DEFS,DAILY_DEFS,WEEK_DEFS} from '../engine/challenges.ts';
+import {ONLINE_DEFS,DAILY_DEFS,WEEK_DEFS,defKey} from '../engine/challenges.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
 import {initWallTop5,wallTop5Html} from './walltop5.js';
@@ -1157,8 +1157,12 @@ function tonightStart(quick){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k
  for(let i=0;i<N;i++){const k=SL[i];const j=k?idx(k):-1;chosen.push(j>=0?j:(rest.shift()??-1))}
  const ms=chosen.filter(i=>i>=0);track('tonight',{n:N,who:quick?'bots':t.who,pick:SL.slice(0,N).filter(Boolean).join(',').slice(0,120)});
  clearTimeout(timer);const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
- createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:ms,nm:ms.length});
- S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut;S.tutSeen={};if(!t.coin)spcBankUse();t.coin=0;ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)}
+ if(!t.coin)spcBankUse();t.coin=0;
+ const local=()=>{createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:ms,nm:ms.length});
+  S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)};
+ // LN-142: one person (Quick Play, or a solo Tonight night) plays on the game server; pass & play stays on this phone
+ if(humans.length===1&&ms.length&&startServerSolo(bots,{ms:ms.map(i=>defKey(defs[i])),o:tableOpts()},local))return;
+ local()}
 function tonightOnline(){const t=tnGet();const el=$('netName');const nm=cleanName(el?el.value:NET.myName);if(!nm){toast('Enter your name first');el&&el.focus();return}
  NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  if(t.who==='quick'){fetch('/api/tables').then(r=>r.json()).then(j=>{const x=(j.tables||[]).filter(x=>x.humans+x.bots<4).sort((x,y)=>x.bots-y.bots||y.humans-x.humans)[0];if(x)joinTable(x.code);else joinTable(genCode(),{host:true,pub:true})}).catch(()=>toast('Can\u2019t reach the game server'));return}
@@ -1399,7 +1403,7 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);draw
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
    return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b>${ebLamp(p)}${p.mbLeft>0?'<em>MB</em>':''}</span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${emScore(PF(p.ms))}</span></button>`};
   const ballNo=cp.taken+1;
-  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>${slimBar(first)}`}
+  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':S.offline&&!NET.mode?'OFFLINE':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>${slimBar(first)}`}
  if($('machine').scrollTop<8&&Date.now()>=(ui.slimHold||0))slimSet(false);
  attachReels(m);
  document.body.dataset.era=m.era||'dmd';
@@ -1632,13 +1636,15 @@ function netLobbyPlayers(){
  return out.slice(0,4)}
 function netStatus(t){NET.status=t;if(!$('home').hidden&&(ui.home==='join'||ui.home==='lobby'))homeKeep(()=>showHome(ui.home))}
 async function netConnect(code,asHost,resume,opts){
- opts=opts||{};NET.pubWant=!!opts.pub;
+ opts=opts||{};NET.pubWant=!!opts.pub;const stale=()=>!!opts.tok&&NET.soloTok!==opts.tok; // LN-142: a solo join that gave up (offline game started, or Cancel)
  NET.status='Connecting\u2026';showHome('lobby');
  const room=await getRoomApi();
+ if(stale())return false;
  if(!room){NET.fail=true;NET.failCode='';netStatus('');return false}
  let r=null;for(let tries=0;tries<3&&!r;tries++){try{r=await room.join(roomName(code),asHost)}catch(e){
   if(opts.orHost&&e&&(e.code==='no_host'||e.code==='code_taken')){asHost=e.code==='no_host';continue}
-  if(asHost&&e&&e.code==='code_taken'){code=genCode();continue}NET.fail=true;NET.failCode=e&&e.code;netStatus('');return false}}
+  if(asHost&&e&&e.code==='code_taken'){code=genCode();continue}if(stale())return false;NET.fail=true;NET.failCode=e&&e.code;netStatus('');return false}}
+ if(stale()){if(r)r.leave().catch(()=>{});return false}
  if(!r){NET.fail=true;NET.failCode='code_taken';netStatus('');return false}
  NET.room=r;NET.code=code;NET.srv=!!SRV_URL;NET.connected=r.connected?r.connected():true;NET.dead=null;NET.downAt=0;ui.netHold=0;NET.mode=asHost&&!NET.srv?'host':'guest';NET.fail=false;wakeOn();
  if(NET.mode==='guest'&&!NET.spec)store.set('ln_guest',{code,ts:Date.now(),solo:!!(opts.solo||opts.daily)});
@@ -1949,7 +1955,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='fbopen'){ui.fbWhere=null;ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';render();showModal();return}
  if(a==='fbrate'||a==='fbcat'){const f=ui.fb;const t=$('fbtext');if(t)f.text=t.value;if(a==='fbrate')f.rating=+b.dataset.v;else f.cat=f.cat===b.dataset.v?'':b.dataset.v;render();showModal();return}
  if(a==='fbsend'){fbSend();return}
- if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});newGame(['You'],3);return}
+ if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(!startServerSolo(3))newGame(['You'],3);return}
  if(a==='bankgo'){const id=ui.bankId,bt=b.dataset.bt||null;ui.modal=null;showModal();const p=mine();if(p&&!busy()){if(bt)act('obj',id,ui.bankPref==='choose'?'bank':null,bt);else act('obj',id,ui.bankPref==='choose'?'bank':undefined)}return}
  if(a==='nudgego'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
  if(a==='ecend'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();if(mine())act('end');return}
@@ -2001,7 +2007,7 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
  else if(a==='next'){if(NET.srv&&NET.room)NET.room.cmd({t:'next'});else if(NET.mode!=='guest'&&S.phase==='between')startMachine()}
- else if(a==='again'&&NET.soloGame&&!S.daily){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots;netLeave();setS({phase:'setup'});if(!startServerSolo(nb))newGame(['You'],nb)}
+ else if(a==='again'&&NET.soloGame&&!S.daily){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots,tn=NET.soloSet&&NET.soloSet.tn;netLeave();setS({phase:'setup'});if(tn){showHome('play');return}if(!startServerSolo(nb))newGame(['You'],nb)} // a Tonight night goes back to the Tonight card, as on the phone
  else if(a==='again'&&NET.srv&&NET.room){if(NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame){NET.room.cmd({t:'again'});ui.againAsked=Date.now();toast('Asked the host for a rematch');render()}else{ui.modal=null;ui.againAsked=0;NET.room.cmd({t:'again'});showHome('lobby')}}
  else if(a==='again'){ui.modal=null;const wasNet=!!NET.mode;netLeave();setS({phase:'setup'});showHome(wasNet?'main':'play')}
  else if(a==='home'){clearTimeout(timer);ui.modal=null;if(NET.mode){netLeave(S.phase!=='over');setS({phase:'setup'});showHome('main');return}if(S.phase==='play'||S.phase==='between')store.set('ln_save',S);setS({phase:'setup'});showHome('main')}
@@ -2047,7 +2053,7 @@ $('home').addEventListener('click',e=>{
   if(a==='nethost'){if(ui.slowHrs&&SITE&&SRV_URL){if(!ACCT.signedIn){toast('Sign in on the home screen to host a take-your-time game');return}NET.slowWant=ui.slowHrs;if(PUSH.ok&&!PUSH.on)pushEnable()}netConnect(genCode(),true)}else{const c=($('netCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<3){toast('Enter the game code');$('netCode').focus();return}NET.code=c;netConnect(c,false)}}
  else if(a==='netshare')netShare();
  else if(a==='netstart'){if(NET.srv&&NET.room){NET.room.cmd({t:'start',bots:ui.netBots,nm:ui.netNm||3,ms:(ui.netMs||[]).slice(0,ui.netNm||3)})}else if(NET.mode==='host'&&netLobbyPlayers().length+ui.netBots>=2)netStart()}
- else if(a==='netback'){netLeave();NET.fail=false;showHome('online')}
+ else if(a==='netback'){const solo=!!NET.soloWant;NET.soloTok=(NET.soloTok||0)+1;netLeave();NET.fail=false;showHome(solo?'play':'online')}
  else if(a==='tuttoggle'){SET.tutDone=!SET.tutDone;saveSet();showHome('main')}
  else if(a==='daily')openDaily();
  else if(a==='odopen')openOD(b.dataset.slug); // the Open Doors card on the home screen
@@ -2251,9 +2257,14 @@ function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=
  const tab=ui.mbTab==='mine'?'mine':'board';const tabs=`<div class="seg mbtabs" role="tablist"><button role="tab" aria-selected="${tab==='board'}" class="${tab==='board'?'on':''}" data-a="mbtab" data-k="board">Board</button><button role="tab" aria-selected="${tab==='mine'}" class="${tab==='mine'?'on':''}" data-a="mbtab" data-k="mine">Your scores</button></div>`;
  return{k:'mboard'+(M2?1:0)+tab,h:`<div class="bh rhd"><small>HIGH SCORES${cls}</small>${esc(ttl)}<button data-a="close">Close</button></div><div class="bb">${tabs}${tab==='board'?disp:mine}</div>`}}
 // LN-101: the end screen's board waits for this post, so a new best shows there (ui.lastPost)
-function postResult(r){if(!SITE)return;try{ui.lastPost=fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})}).catch(()=>{})}catch(e){}}
+const PQ_KEY='ln_postq'; // LN-142: results that couldn't be sent (no signal) wait here and go once the signal is back
+const sendResult=r=>fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})}).then(x=>{if(!x.ok&&x.status>=500)throw new Error('server '+x.status);return x});
+function pqAdd(r){const q=store.get(PQ_KEY,[]);q.push(r);store.set(PQ_KEY,q.slice(-60))}
+function pqFlush(){if(!SITE||navigator.onLine===false)return;const q=store.get(PQ_KEY,[]);if(!q.length)return;store.set(PQ_KEY,[]);q.forEach(r=>{sendResult(r).catch(()=>pqAdd(r))})}
+try{addEventListener('online',()=>setTimeout(pqFlush,1500));setTimeout(pqFlush,5000)}catch(e){}
+function postResult(r){if(!SITE)return;r=Object.assign({at:Date.now()},r);if(navigator.onLine===false){pqAdd(r);return}try{ui.lastPost=sendResult(r).catch(()=>pqAdd(r))}catch(e){pqAdd(r)}}
 const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
-const PLAY_BOTS_ONLINE=false;
+const PLAY_BOTS_ONLINE=true; // LN-142 (Dec 29): games against bots run on the game server again, with an offline fallback
 const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?'pass':'solo';
 const MYCOL=store.get('ln_col',{});
 const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
@@ -2349,10 +2360,21 @@ async function acctReady(ms=4000){const t=Date.now();while(SITE&&!ACCT.checked&&
 function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='od'){openOD(q.get('slug')||'flippins');return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
-function startServerSolo(bots){if(!PLAY_BOTS_ONLINE||!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // games against bots run on the phone (no network hiccups); flip PLAY_BOTS_ONLINE to send them to the server again
+// LN-142: the server has SOLO_WAIT_MS to answer; after that the same night starts on the phone as an offline game (no prompt),
+// and a late answer from the server is dropped. set = {ms: machine keys, o: table settings}; offline() starts the night on the phone.
+const SOLO_WAIT_MS=5000;
+const soloOnServer=()=>PLAY_BOTS_ONLINE&&SITE&&!!SRV_URL&&!!SET.tutDone&&!localStorage_has_cfg(); // the first game and the machine editor's custom machines stay on the phone
+const tableOpts=()=>({bank:!!SET.bank,anyTime:SET.anyTime!==false,modeBonus:SET.modeBonus!==false,keepBonus:!!SET.keepBonus});
+function goOffline(offline){offline();if(S.players){S.offline=1;render()}}
+function startServerSolo(bots,set,offline){offline=offline||(()=>newGame(['You'],bots));
+ if(!soloOnServer())return false;
+ if(navigator.onLine===false){goOffline(offline);return true}
  NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
- NET.soloWant={bots};NET.status='Setting up your table\u2026';
- netConnect(genCode(),true,false,{solo:true}).then(ok=>{NET.soloWant=null;if(!ok){NET.fail=false;netLeave();toast('Can\u2019t reach the game server, so this game is offline');newGame(['You'],bots)}});return true}
+ const tok=NET.soloTok=(NET.soloTok||0)+1;
+ NET.soloWant=Object.assign({bots},set||{});NET.soloSet={bots,tn:!!(set&&set.ms)};NET.status='Setting up your table\u2026';
+ const fall=()=>{if(NET.soloTok!==tok)return;NET.soloTok++;NET.soloWant=null;NET.fail=false;netLeave();goOffline(offline)};
+ const t=setTimeout(fall,SOLO_WAIT_MS);
+ netConnect(genCode(),true,false,{solo:true,tok}).then(ok=>{clearTimeout(t);if(NET.soloTok!==tok)return;NET.soloWant=null;if(!ok)fall()});return true}
 function leaveNote(){if(!NET.mode||NET.spec||!S.players)return '';const hum=S.players.filter(p=>p.pid&&!p.left).length;
  return `<p class="lbnote" style="text-align:center">${hum<=1?'Leaving a game against bots costs nothing.':NET.ranked?'Leaving a ranked game counts as last place and lowers your rating.':'Casual game: leaving costs nothing, a bot takes your seat.'}</p>`}
 function ratingHtml(){const r=S.rating&&S.rating[NET.myId];if(!r)return NET.mode&&NET.ranked?'<p class="lbnote">Ranked game: rating updates in a moment\u2026</p>':'';return `<p class="rateln">Rating <b>${r.r}</b> <span class="${r.d>=0?'up':'dn'}">${r.d>=0?'+':''}${r.d}</span></p>`}

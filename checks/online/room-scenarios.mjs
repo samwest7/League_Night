@@ -254,4 +254,13 @@ async function idleRoom(vh) {
   const p = r.d.S.players.find((x) => x.pid === pid);
   out('T old phone plain limit', !(p.bot && p.idle), p.idle ? 'a phone that never reports is taken over after the idle limit' : 'not taken over');
 }
+// U. LN-142: a solo game brings its own machines by key and its table settings; an unknown key is dropped, and an empty list plays 3 at random
+{
+  const r = makeRoom(); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, solo: { bots: 0, ms: ['bogus', 'disco2', 'o:Haunted Lighthouse'], o: { bank: true, keepBonus: true, x: 1 } }, q: [] } }); await tick(50);
+  const S = r.d.S, names = S ? (S.mnames || []).join(', ') : '';
+  const okM = !!S && S.nm === 2 && names === 'Disco Inferno, Haunted Lighthouse' && S.players.length === 1 && S.bankOpt === true && S.keepBonus === true;
+  const r2 = makeRoom(); const b = await r2.connect(); await r2.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', own: 1, solo: { bots: 0 }, q: [] } }); await tick(50);
+  const S2 = r2.d.S, okR = !!S2 && S2.nm === 3 && S2.players.length === 2;
+  out('U solo machines', !(okM && okR), `chosen night ${S ? names + ', ' + S.players.length + ' player(s), bank ' + S.bankOpt : 'NOT started'}; plain night ${S2 ? S2.nm + ' machines, ' + S2.players.length + ' players' : 'NOT started'}`);
+}
 process.exit(0);
