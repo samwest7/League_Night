@@ -231,7 +231,17 @@ body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nt
 .weye{display:inline-flex;align-items:center;gap:3px;margin-left:6px;background:#fff7e6;color:#1d2240;border:2px solid #1d2240;border-radius:12px;padding:0 7px;font:700 12px Jost,sans-serif;line-height:18px;vertical-align:middle;letter-spacing:0}
 .cardx.cback{background:repeating-linear-gradient(135deg,#2a3a6a 0 8px,#22305a 8px 16px);border:2.5px solid #1a8f8f;box-shadow:none}
 .cbpill{position:absolute;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--paper,#fff7e6);color:var(--ink,#1d2240);border-radius:18px;padding:8px 18px;font:600 15px Jost,sans-serif;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.25)}
-#watchStop small{display:block}
+#watchStop small,#watchJoin small{display:block}
+#watchStop:not(.half){flex:1 1 100%}
+.jcard{position:fixed;left:12px;right:12px;z-index:60;max-width:520px;margin:0 auto;background:var(--paper,#fff7e6);color:var(--ink,#1d2240);border-radius:22px;padding:18px 18px 16px;box-shadow:0 6px 0 rgba(0,0,0,.25),0 10px 30px rgba(0,0,0,.35)}
+.jcard h3{margin:0 0 6px;font:600 24px Jost,sans-serif}
+.jcard p{margin:0 0 14px;font:400 16px/1.45 Jost,sans-serif;opacity:.8}
+.jcard .jbtns{display:flex;gap:12px}
+.jcard .jbtns button{flex:1;padding:14px;border-radius:16px;font:600 19px Jost,sans-serif;border:3px solid var(--ink,#1d2240);background:#fff;color:var(--ink,#1d2240)}
+.jcard .jbtns .pri{background:#c8361f;color:#fff;border-color:#8a2414}
+.jcard .jbar{margin-top:14px;height:8px;border-radius:4px;background:#e8dcc6;overflow:hidden}
+.jcard .jbar i{display:block;height:100%;background:#c8361f;animation:jqbar linear forwards}
+@keyframes jqbar{from{width:100%}to{width:0}}
 #oprog .wpill{color:var(--ink,#1d2240)}
 .bsc .weye{position:absolute;right:6px;bottom:6px;margin:0}
 .wpill{display:inline-flex;align-items:center;gap:6px;background:var(--paper,#fff7e6);color:var(--ink);border:2.5px solid var(--ink);border-radius:16px;padding:3px 12px;font:600 14px Jost,sans-serif;white-space:nowrap}

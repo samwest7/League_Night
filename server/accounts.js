@@ -292,8 +292,11 @@ export class Accounts extends DurableObject {
         const d = JSON.parse(r.d), fp = fpOf(r.fprefs), fr = !!r.fr, game = d.w === 'online' || d.w === 'solo';
         if (fp.hide) return null; // Appear offline
         // buttons only for friends, as each allows (league members show without them); the code is only sent with a button
-        const watch = fr && fp.watch && game && !!d.code, join = fr && fp.ask && d.w === 'lobby' && !!d.code && !((d.n | 0) >= 4);
-        return Object.assign({ id: r.id, name: r.name, rel: fr ? 'friend' : 'league', code: watch || join ? String(d.code) : '', watch, join, m: d.m, mi: d.mi, ball: d.ball }, liveSt(d));
+        const watch = fr && fp.watch && game && !!d.code;
+        // LN-145: joining a bot game goes through watching it, so it needs both switches. It can be joined while their ball 1 on the first machine is going and a seat is free or a bot can give one up
+        const sj = fr && fp.watch && (fp.ask || fp.free) && d.w === 'solo' && !!d.code && (d.mi | 0) === 0 && (d.ball | 0) <= 1 && !d.tour && !d.daily && ((d.n | 0) < 4 || (d.bots | 0) > 0);
+        const join = sj || (fr && fp.ask && d.w === 'lobby' && !!d.code && !((d.n | 0) >= 4));
+        return Object.assign({ id: r.id, name: r.name, rel: fr ? 'friend' : 'league', code: watch || join ? String(d.code) : '', watch, join, sj: sj ? 1 : 0, m: d.m, mi: d.mi, ball: d.ball }, liveSt(d));
       })
       .filter((x) => x && x.w !== 'menu');
     return { code: this.myCode(uid), friends, requests, sent, invites, leagues, blocked, live, banned: this.banned(uid), rating: me.rating, rgames: me.rgames, leaves: me.leaves };
@@ -840,8 +843,9 @@ export class Accounts extends DurableObject {
     const o = this.q('SELECT fprefs FROM users WHERE id = ?', owner)[0];
     if (!o || !w) return { ok: false, nm };
     const fp = fpOf(o.fprefs);
-    const ok = !fp.hide && fp.watch && this.areFriends(owner, watcher) && !this.blocked(owner, watcher);
-    return { ok, nm };
+    const fr = !fp.hide && this.areFriends(owner, watcher) && !this.blocked(owner, watcher);
+    // LN-145: ask = this friend may ask to join; free = they join without asking (turning free on also turns ask on)
+    return { ok: fr && fp.watch, nm, ask: fr && (fp.ask || fp.free), free: fr && fp.free };
   }
 
   async rename(token, name) {

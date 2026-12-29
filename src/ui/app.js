@@ -1496,7 +1496,13 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queu
  // actions
  const fb=$('flipBtn'),mb=$('mainBtn'),sk=$('skipBtn');mb.classList.remove('pickb');
  const botTurn=S.phase==='play'&&cp.bot;
- fb.hidden=mb.hidden=botTurn||NET.spec;{let ws=$('watchStop');if(NET.spec&&!ws){ws=document.createElement('button');ws.id='watchStop';ws.className='big sec wstop';ws.onclick=()=>{netLeave();setS({phase:'setup'});showHome('main')};fb.parentNode.insertBefore(ws,fb)}if(ws){ws.hidden=!NET.spec;if(NET.spec)H(ws).innerHTML='Stop<small>back to the menu</small>'}}sk.hidden=!botTurn||SET.speed==='instant'||S.skip||NET.skipping||NET.mode==='guest'&&!NET.soloGame||NET.spec;
+ fb.hidden=mb.hidden=botTurn||NET.spec;{let ws=$('watchStop');if(NET.spec&&!ws){ws=document.createElement('button');ws.id='watchStop';ws.className='big sec wstop';ws.onclick=()=>{netLeave();setS({phase:'setup'});showHome('main')};fb.parentNode.insertBefore(ws,fb)}if(ws){ws.hidden=!NET.spec;if(NET.spec)H(ws).innerHTML='Stop<small>back to the menu</small>'}
+  // LN-145: a watcher can add a token while the friend's ball 1 is going
+  let wj=$('watchJoin');const canJ=!!(NET.spec&&NET.wAsk&&NET.hp&&NET.hp.jo);
+  if(canJ&&!wj){wj=document.createElement('button');wj.id='watchJoin';wj.className='big go';wj.onclick=()=>{if(!NET.asking)askToken()};fb.parentNode.insertBefore(wj,fb)}
+  if(wj){wj.hidden=!canJ;if(canJ){wj.disabled=!!NET.asking;H(wj).innerHTML=NET.asking?`Token in<small>waiting for ${esc(watchName())}</small>`:'Add a token<small>join before ball 1 ends</small>'}}
+  if(ws)ws.classList.toggle('half',canJ)}
+ joinCard();sk.hidden=!botTurn||SET.speed==='instant'||S.skip||NET.skipping||NET.mode==='guest'&&!NET.soloGame||NET.spec;
  fb.disabled=!(myTurn&&canFlip())||S.takes>0;H(fb).innerHTML=`Flip<small>${S.drained?'flipping over':`next card +${PK(gain(S.flips+1))}`}</small>`;
  if(drawing){fb.hidden=true;H(mb).innerHTML=`\u2191 Draw ${S.takes} from the Market<small>or tap here for a blind Deck draw</small>`;mb.disabled=busy();mb.classList.add('pickb')}
  else if(myTurn&&(S.drained||S.tiltWait||S.anyTime)){H(mb).innerHTML=S.trim>0?`Discard ${S.trim}<small>hand limit 8</small>`:`End ball<small>${S.tilted?'next player':!S.drained&&S.flips===0&&canFlip()?'flip at least once':'bank '+PK(S.pot*S.mult)}</small>`;mb.disabled=S.trim>0||!!S.lzAsk||(!S.drained&&!S.tiltWait&&(B||S.takes>0||S.flips===0))}
@@ -1610,6 +1616,7 @@ function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)
   me.onmessage=e=>{if(ws!==me)return;lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
    if(m.t==='err'){fail(m.code||'error');return}
    if(m.t==='closed'){stop();try{me.close()}catch(_){}setTimeout(lobbyClosed,0);return}
+   if(m.t==='sid'||m.t==='jend'||m.t==='seated'){if(m.t==='seated'){myPr.id=m.id;delete myPr.spec}try{joinMsg(m)}catch(e){reportErr('net.join',e)}return}
    if(m.t==='emo'){emoH.forEach(h=>{try{h(m.p)}catch(e){reportErr('net.emo',e)}});return}
    if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;clearTimeout(joinT);resolve(api)}emit()}};
   me.onclose=()=>{if(ws!==me)return;ws=null;clearInterval(pingT);if(!opened&&!settled){fail('network');return}if(closed)return;conn(false);later()};
@@ -1682,7 +1689,7 @@ function netOnPeers(ch){
  // guest
  const h=peers.find(p=>!p.isMe&&p.presence&&p.presence.r==='h');
  if(!h){if(NET.hostSeen&&!NET.hostGoneT)NET.hostGoneT=setTimeout(()=>{toast('The host left the game');NET.hostGone=true;if(S.phase==='setup')netStatus('The host left.');else render()},20000);return}
- clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;
+ clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;NET.hp=pr;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;
  {const wl=Array.isArray(pr.wl)?pr.wl.map(x=>cleanName(String(x))).slice(0,20):[],was=(NET.wl||[]).join('|');if(wl.length>(NET.wl||[]).length&&!NET.spec&&S.phase==='play')toast(`${wl[wl.length-1]} is watching`);NET.wl=wl;if(was!==wl.join('|')&&S.phase!=='setup'&&!pr.st)queueMicrotask(render)} // LN-144: who's watching
 if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
@@ -1753,7 +1760,7 @@ function lobPickHtml(){const nm=ui.netNm||3,ms=(ui.netMs||[]).filter(i=>ONLINE_D
 function netStart(){
  const lob=netLobbyPlayers();const nb=Math.min(ui.netBots,4-lob.length);
  newGame(lob.map(p=>p.nm),nb);lob.forEach((p,i)=>{S.players[i].pid=p.id});NET.ack={};render()}
-function netLeave(keep){
+function netLeave(keep){{const jc=$("joinCard");if(jc)jc.hidden=true}NET.hp=null;NET.asking=false;NET.joined=false;NET.jqDone=null;
  const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}ui.netMs=null;Object.assign(NET,{rdy:false,lu:null,wait:null,nudge:null,popN:null,dead:null,downAt:0,connected:undefined,slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,tnN:undefined,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
  if(r)r.leave().catch(()=>{})}
 function netShare(){
@@ -1995,6 +2002,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='pushon'){pushEnable();return}
  if(a==='pushoff'){pushDisable();return}
  if(a==='watch'){watchTable(b.dataset.code,b.dataset.nm);return}
+ if(a==='fjoin'){watchTable(b.dataset.code,b.dataset.nm,true);return}
  if(a==='pubjoin2'){joinTable(b.dataset.code);return}
  if(a==='prof'){openProfile(+b.dataset.id);return}
  if(a==='fslow'){const to=+b.dataset.id;if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
@@ -2041,7 +2049,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='remp'){if(ui.passNames.length<=1)return;ui.passNames.pop();if(ui.passNames.length+ui.passBots<2)ui.passBots=2-ui.passNames.length;showHome('cpeople')}
  else if(a==='online'){ui.pubT=null;showHome('online');loadTables()}
  else if(a==='friends'){ui.modal='friends';showModal();socialLoad()}
- else if(a==='watch'){watchTable(b.dataset.code,b.dataset.nm)}
+ else if(a==='watch'){watchTable(b.dataset.code,b.dataset.nm)}else if(a==='fjoin'){watchTable(b.dataset.code,b.dataset.nm,true)}
  else if(a==='pubjoin2'){joinTable(b.dataset.code)}
  else if(a==='leagues'){ui.near=null;ui.modal='leagues';showModal()}
  else if(a==='invitef'){ui.modal='friends';showModal();socialLoad()}
@@ -2341,7 +2349,7 @@ function liveRow(x){const what=x.w==='online'?'online'+(x.m?' \u00b7 '+esc(x.m)+
  return `<div class="frow liverow"><span class="odot on"></span><span class="fname">${esc(x.name)}<small>${what}${x.rel==='league'?' \u00b7 league':''}</small></span>${frBtns(x,'fbtn')}</div>`}
 // LN-143: friends who are playing, one dotted row each on home and Tonight, and a status line each in the Friends sheet.
 // The server sends Watch and Join (and the table code) only for friends, as each friend's switches allow.
-function frBtns(x,cls){return `${x.watch&&x.code?`<button class="${cls}" data-h="watch" data-a="watch" data-code="${esc(x.code)}" data-nm="${esc(x.name||'')}">Watch</button>`:''}${x.join&&x.code?`<button class="${cls} gold" data-h="pubjoin2" data-a="pubjoin2" data-code="${esc(x.code)}">Join</button>`:''}`}
+function frBtns(x,cls){return `${x.watch&&x.code?`<button class="${cls}" data-h="watch" data-a="watch" data-code="${esc(x.code)}" data-nm="${esc(x.name||'')}">Watch</button>`:''}${x.join&&x.code?(x.sj?`<button class="${cls} gold" data-h="fjoin" data-a="fjoin" data-code="${esc(x.code)}" data-nm="${esc(x.name||'')}">Join</button>`:`<button class="${cls} gold" data-h="pubjoin2" data-a="pubjoin2" data-code="${esc(x.code)}">Join</button>`):''}`}
 function frLine(x){const b=x.ball?` · ball ${x.ball}`:'';
  if(x.w==='menu')return 'At the menu';if(x.w==='lobby')return 'In a lobby'+(x.n?` (${x.n} of 4)`:'');if(x.w==='watch')return 'Watching a table';
  if(x.tour)return `City Tour · ${esc(x.tour.c)}, night ${x.tour.nt}${b}`;
@@ -2768,9 +2776,33 @@ function hb(gone){if(ui.mini)return;if(!SITE)return;const body=JSON.stringify({d
 setInterval(()=>{if(document.visibilityState==='visible')hb()},60000);setTimeout(()=>hb(),1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hb(true);else hb()});
 // watch a table from the dashboard: flippergames.ca/league-night/#watch=CODE
-function watchTable(code,nm){if(NET.mode&&!confirm('Leave the game you\u2019re in to watch this table?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
- NET.spec=true;NET.watchNm=nm||'';NET.myName=NET.myName||'Watcher';NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;
+function watchTable(code,nm,join){if(NET.mode&&!confirm('Leave the game you\u2019re in to watch this table?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
+ NET.spec=true;NET.watchNm=nm||'';NET.sid=null;NET.wAsk=false;NET.asking=false;NET.autoJoin=!!join;NET.myName=NET.myName||'Watcher';NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;
  Promise.resolve(netConnect(String(code).toUpperCase(),false,false,{spec:true})).then(ok=>{if(!ok&&NET.failCode==='nowatch')watchEnd('nowatch')})}
+// LN-145: adding a token to a friend's game. The server says who this watcher is (sid) and whether the friend takes joiners,
+// then ends the ask (jend) or gives the seat (seated); the host answers a prompt over their table.
+function seatWords(js,you){if(!js)return '';const v=you?'take':'takes',t=js.take?`${v} ${esc(js.take)}\u2019s seat`:`${v} a new seat`;return you?`you ${t} and play ball 1 after ${esc(js.after)}`:`${t} and plays ball 1 after ${esc(js.after)}`}
+function askToken(){if(!NET.spec||!NET.room)return;if(!NET.sid){NET.autoJoin=true;return}NET.asking=true;NET.askJs=NET.hp&&NET.hp.js;NET.room.cmd({t:'jreq'});render()}
+function cancelToken(){NET.asking=false;if(NET.room)NET.room.cmd({t:'jcan'});render()}
+function joinMsg(m){const nm=watchName();
+ if(m.t==='sid'){NET.sid=m.id;NET.wAsk=!!m.ask;if(NET.autoJoin){NET.autoJoin=false;if(NET.wAsk)setTimeout(askToken,300);else toast(`${nm} isn\u2019t taking anyone into their games right now`)}render();return}
+ if(m.t==='jend'){NET.asking=false;toast(m.why==='late'?`${nm}\u2019s first ball ended, so the game can\u2019t take a token now. You can keep watching.`:m.why==='no'?`${nm} isn\u2019t letting anyone in right now. You can keep watching.`:`${nm} isn\u2019t taking anyone into their games right now`);render();return}
+ if(m.t==='seated'){const js=NET.askJs||(NET.hp&&NET.hp.js);NET.spec=false;NET.asking=false;NET.myId=m.id;NET.joined=true;NET.wAsk=false;
+  toast('You\u2019re in. '+(js?seatWords(js,true).replace(/^y/,'Y')+'.':'Your ball 1 comes up in turn.'));render()}}
+function hostAnswer(ok){const q=NET.hp&&NET.hp.jq;if(!q||!NET.room)return;NET.jqDone=q.id;NET.room.cmd({t:'jans',id:q.id,ok:!!ok});joinCard()}
+// the card over the hand: the host's prompt, or the watcher's "Asking Kim..."
+function joinCard(){let el=$('joinCard');const hp=NET.hp||{};const q=hp.jq;
+ const host=!!(NET.mode&&!NET.spec&&q&&hp.own===NET.myId&&NET.jqDone!==q.id&&S.phase==='play');
+ const ask=!!(NET.spec&&NET.asking);
+ if(!host&&!ask){if(el)el.hidden=true;return}
+ if(!el){el=document.createElement('div');el.id='joinCard';el.className='jcard';document.body.appendChild(el);
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.j==='in')hostAnswer(true);else if(b.dataset.j==='no')hostAnswer(false);else if(b.dataset.j==='cancel')cancelToken()})}
+ const acts=document.querySelector('#game .actions');el.style.bottom=(acts?Math.max(0,innerHeight-acts.getBoundingClientRect().top)+12:150)+'px';
+ const key=host?'h'+q.id:'a'+(hp.jids||[]).join();
+ if(el.dataset.k!==key){el.dataset.k=key;
+  if(host){const wl=(NET.wl||[]);el.innerHTML=`<h3>${esc(q.nm)} wants to join</h3><p>${esc(q.nm)} ${seatWords(hp.js,false)}.${wl.length?` Watching now: ${wl.map(esc).join(', ')}.`:''}</p><div class="jbtns"><button class="sec" data-j="no">Not now</button><button class="pri" data-j="in">Let in</button></div><div class="jbar"><i style="animation-duration:${Math.max(0,q.in|0)}ms"></i></div>`}
+  else{const nm=watchName(),first=!hp.jids||hp.jids[0]===NET.sid;el.innerHTML=`<h3>Asking ${esc(nm)}\u2026</h3><p>Your token is in. ${first?`If ${esc(nm)} lets you in, ${seatWords(hp.js||NET.askJs,true)}.`:`${esc(nm)} is answering someone else first.`}</p><div class="jbtns"><button class="sec wide" data-j="cancel">Cancel</button></div>`}}
+ el.hidden=false}
 // LN-144: the friend stopped sharing (or never shared): back to the menu with a note
 function watchEnd(why){const nm=NET.watchNm||'Your friend';netLeave(true);setS({phase:'setup'});showHome('main');
  toast(why==='unshared'?`${nm} stopped sharing this game`:`${nm} isn\u2019t sharing games right now`)}
