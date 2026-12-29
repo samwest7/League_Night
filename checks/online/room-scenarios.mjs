@@ -263,4 +263,35 @@ async function idleRoom(vh) {
   const S2 = r2.d.S, okR = !!S2 && S2.nm === 3 && S2.players.length === 2;
   out('U solo machines', !(okM && okR), `chosen night ${S ? names + ', ' + S.players.length + ' player(s), bank ' + S.bankOpt : 'NOT started'}; plain night ${S2 ? S2.nm + ' machines, ' + S2.players.length + ' players' : 'NOT started'}`);
 }
+// V. LN-146 flip on tap: up to 3 quick flips queue on the phone; the line stops after a flip that adds a warning,
+// an old phone's flips (no w) still all count, and the answer to a tap goes out on the next tick, not after 60 ms
+{
+  const G = await import(new URL('../../src/engine/game.ts', import.meta.url).href);
+  const setup = async () => {
+    const r = makeRoom({ CHECKS: '1' }); const a = await r.connect(); await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', own: 1, q: [] } });
+    const b = await r.connect(); await r.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', q: [] } });
+    await r.say(a, { t: 'start', bots: 0, nm: 1 }); await tick(80);
+    const S = r.d.S; S.cur = S.players.findIndex((x) => x.pid === 'pa'); S.takes = 0; S.warn = 0; S.drained = false; S.lzAsk = null; S.trim = 0; r.kick(); r.d.ak = {};
+    return { r, a, sn: r.d.sn };
+  };
+  const plain = Object.keys(G.SH).find((c) => !G.WARN[c] && c !== 'RL' && c !== 'LZ' && c !== 'NU'), warny = Object.keys(G.SH).find((c) => G.WARN[c] === 1);
+  const q3 = (sn, w) => [1, 2, 3].map((n) => (w == null ? { n, f: 'flip', s: sn } : { n, f: 'flip', s: sn, w }));
+  // three plain cards: all three quick flips count
+  let { r, a, sn } = await setup(); r.d.S.deck.push(plain, plain, plain); let f0 = r.d.S.flips;
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: q3(sn, 0) } });
+  const allThree = r.d.S.flips - f0 === 3 && r.d.ak.pa === 3;
+  // the first card adds a warning: the two flips tapped behind it wait, and the phone hears why
+  ({ r, a, sn } = await setup()); r.d.S.deck.push(plain, plain, warny); f0 = r.d.S.flips; a.got.length = 0;
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: q3(sn, 0) } });
+  const t0 = Date.now(); await tick(15); const ans = r.last(a), fast = !!ans && Date.now() - t0 < 55;
+  const stopped = r.d.S.flips - f0 === 1 && r.d.S.warn === 1 && r.d.ak.pa === 3 && !!ans && ans.p.qs === 1;
+  // a flip tapped after the phone saw that warning (w: 1) goes ahead
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: [{ n: 4, f: 'flip', s: r.d.sn, w: 1 }] } });
+  const seenOk = r.d.S.flips - f0 === 2;
+  // an old phone sends no w: every flip counts, as before
+  ({ r, a, sn } = await setup()); r.d.S.deck.push(plain, plain, warny); f0 = r.d.S.flips;
+  await r.say(a, { t: 'pr', p: { id: 'pa', nm: 'Ann', q: q3(sn) } });
+  const oldOk = r.d.S.flips - f0 === 3;
+  out('V flip on tap', !(allThree && stopped && seenOk && oldOk && fast), `3 plain quick flips ${allThree ? 'all counted' : 'NOT all counted'}; after a warning the line ${stopped ? 'stopped with a note' : 'DID NOT stop'}; a flip after seeing it ${seenOk ? 'counted' : 'DROPPED'}; old phone ${oldOk ? 'unchanged' : 'CHANGED'}; answer ${fast ? 'on the next tick' : 'LATE (60 ms batch)'}`);
+}
 process.exit(0);

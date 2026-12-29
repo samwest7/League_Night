@@ -206,6 +206,14 @@ body.netdown #app{filter:brightness(.72) saturate(.8);transition:filter .3s}
 .cardx.new::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 48%,transparent 62%);background-size:250% 100%;animation:shine .9s .55s ease-out both;pointer-events:none;z-index:3}
 .cardx.new.newwarn{animation:reveal .75s cubic-bezier(.2,.8,.25,1.15) both,warnflash .5s .7s ease-out 2}
 .cardx.new.quick,.cardx.new.quick::after,.cardx.new.quick::before{animation:none}
+/* LN-146 flip on tap: a flip on its way to the server shows at once as a face-down card; when the server answers, it turns over in place */
+.cardx.pendc{background:repeating-linear-gradient(45deg,#4a2a22 0 6px,#3a1f19 6px 12px);border:2px solid #e7b84a}
+.cardx.pendc.pendin{animation:pendin .22s cubic-bezier(.2,.8,.25,1.15) both}
+@keyframes pendin{0%{transform:translate(-30px,-20px) scale(.7);opacity:0}40%{opacity:1}100%{transform:none}}
+.cardx.new.rv2{-webkit-animation:reveal2 .34s ease-out both;animation:reveal2 .34s ease-out both}
+.cardx.new.rv2::after{animation:backoff .34s linear both}.cardx.new.rv2::before{animation:shine .7s .2s ease-out both}
+.cardx.new.newwarn.rv2{animation:reveal2 .34s ease-out both,warnflash .5s .32s ease-out 2}
+@keyframes reveal2{0%{transform:none}52%{transform:translateY(-6px) rotateY(90deg) scale(1.08)}100%{transform:none}}
 @keyframes reveal{0%{transform:translate(-40px,-26px) rotateY(180deg) scale(.6);opacity:0}15%{opacity:1}55%{transform:translate(0,-14px) rotateY(90deg) scale(1.18)}80%{transform:translateY(-4px) rotateY(0) scale(1.1)}100%{transform:none}}
 @keyframes backoff{0%,52%{opacity:1}53%,100%{opacity:0}}@keyframes shine{0%{background-position:150% 0}100%{background-position:-60% 0}}
 @keyframes warnflash{50%{box-shadow:0 0 0 4px #e0503c,0 0 22px rgba(224,80,60,.9)}}
