@@ -5,7 +5,7 @@ const uFor=mn=>{if(mn){const d=M.concat(TOUR_MACHINES).find(x=>x.name===mn);retu
 const PF=(n,mn)=>PF0(n,uFor(mn)),PK=(n,mn)=>PK0(n,uFor(mn));
 import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
 import {ED2} from '../engine/originals2.ts';
-import {ONLINE_DEFS,DAILY_DEFS,WEEK_DEFS} from '../engine/challenges.ts';
+import {ONLINE_DEFS,DAILY_DEFS,WEEK_DEFS,defKey} from '../engine/challenges.ts';
 import {runVideoMode} from './video.js';
 import {quipFor} from './quips.js';
 import {initWallTop5,wallTop5Html} from './walltop5.js';
@@ -691,7 +691,7 @@ function modalHtml(){
  if(m==='rules')return{k:m,h:`<div class="bh">How to play ${close}</div><div class="bb">${QUICK}<details><summary>Full rules</summary>${RULES}</details><div class="btns"><button data-a="tutor">Replay the guided first ball next game</button></div></div>`};
  if(m==='mboard')return boardHtml();
  if(m==='settings'){const tg=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${SET[k]?' on':''}" data-t="${k}">${SET[k]?'On':'Off'}</button></div>`;
-  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('reelScroll','EM reel scroll sound','Try it: a crisp chick-chick as each score reel advances, instead of the heavier thunk')}${tg('bigUI','Bigger on large screens','Scales the game up on tablets and computers (never so much that objectives scroll)')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('emCircles','Round shot circles','Try round shot circles with the new drawings on objectives, instead of the simple shot cubes')}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
+  return{k:m,h:`<div class="bh">Settings ${close}</div><div class="bb"><div class="setrow"><span>Bot speed<small>How fast bots play their balls</small></span></div><div class="seg" style="margin-bottom:6px">${['normal','fast','instant'].map(v=>`<button class="tog${SET.speed===v?' on':''}" data-sp="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>${tg('sound','Sound','Little arcade blips and chimes')}${tg('reelScroll','EM reel scroll sound','Try it: a crisp chick-chick as each score reel advances, instead of the heavier thunk')}${tg('bigUI','Bigger on large screens','Scales the game up on tablets and computers (never so much that objectives scroll)')}${tg('vib','Vibration','Buzz on tilts and big moments, where your phone allows')}${tg('letters','Shot letters','Adds LO, RR and so on to objective slots, handy for colour-blind players')}${tg('emCircles','Round shot circles','Try round shot circles with the new drawings on objectives, instead of the simple shot cubes')}${tg('anyTime','Score objectives any time','Tap a ready objective even while flipping. A tilt only costs your bonus. Off: you must Stop flipping first (new games)')}${tg('modeBonus','Modes pay part as bonus','Modes put about 40% of their value into your ball bonus, which a tilt can lose (new games)')}${tg('keepBonus','Used inlane cards keep bonus','Inlane cards you play into objectives still count toward your ball bonus (new games)')}${frSetHtml()}${ACCT.signedIn?`<div class="setrow"><span>Account<small>Signed in with Google as ${esc(ACCT.user.name)}. We store your Google account id and this name, nothing else. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></small></span><button class="tog" data-a="acctdelete">Delete</button></div>`:''}</div>`}}
  if(m==='daily')return{k:m,h:`<div class="bh">Challenges ${close}</div><div class="bb"><div class="chtabs"><button class="${ui.chTab!=='week'?'on':''}" data-a="chtab" data-v="day">Daily</button><button class="${ui.chTab==='week'?'on':''}" data-a="chtab" data-v="week">Weekly</button></div>${ui.chTab==='week'?weeklyModal():ui.dayView?pastDayModal():dailyModal()}</div>`};
  if(m==='friends')return{k:m,h:`<div class="bh">Friends ${close}</div><div class="bb">${friendsModal()}</div>`};
  {const tm=trophyModal(m);if(tm)return tm} // trophies
@@ -729,8 +729,9 @@ function showModal(){queueMicrotask(histSync);
  b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.63';
+const APP_V='0.64';
 const CHANGES=[
+ ['0.64','Dec 29',['Games against bots now run on the League Night server. If the server can\u2019t be reached, the game carries on on your phone with an OFFLINE tag and your scores post once you\u2019re back online.','Friends who are playing show on the home screen and Tonight with what they\u2019re playing and which ball they\u2019re on.','Settings has a Friends section: let friends watch your games, ask to join, join without asking, or appear offline.','Tap Watch on a friend\u2019s row to follow their game live. Their hand stays face down until ball 1, and an eye shows the player how many friends are watching.','While watching, Add a token asks to join before the player\u2019s ball 1 ends. They get 20 seconds to let you in or say not now.']],
  ['0.63','Dec 28',['On Quick Play and the Machines pop-up, tap a machine card to flip it to its high scores, and tap again to flip it back.','The step that starts a multiball shows a green MULTIBALL tag, and Wizard Mode a rainbow WIZARD tag, with “−2 warnings · +3 cards” under the name.','Lock steps show LOCK 1, LOCK 2, and a step you lock more than once counts up.','Objective rows take colours from real machines: green for multiball, yellow for bonus, red for extra ball.','The shot that lights a hurry-up has a LIGHTS HURRY-UP tag, and the hurry-up looks greyed out until it is lit.','Share my score makes a picture of the board you placed on, with your row, who you passed and any new personal best.']],
  ['0.62','Dec 28',['A high score from a replayed night now goes up on the machine\u2019s board.','Bank shot cards can be tapped again.','The Multiball trophy and the Multiball banner are back.','Your bookmark and home screen show the League Night icon, and phone notifications show the League Night ball instead of a white square.','The close button on the Machines pop-up has its cross in the middle of the circle.','On a three-machine night the end screen fits on a phone again. When you are lower down a machine\u2019s board, your place shows next to the board\u2019s title.']],
  ['0.61','Dec 26',['Electromechanical and solid-state machines have a Special instead of a wizard mode. It sits at the bottom of the board, shows which objectives light it, and its SPECIAL lamp flashes when it is lit. Collecting it scores its points and wins you a credit (with the knocker), then it lights again once you finish those objectives again.','A credit you win waits on the coin bar next time you play, as if a coin were already in.','Grand Champion scores on the machine cards show the whole number in the machine\u2019s own display: score reels, red LED digits, amber dot matrix or modern digits. No more 466n for 46.6M.','The bonus at the bottom shows BONUS small on top of the number, so big bonuses no longer slide under the warning lights.','The EB light in the scoreboard only shows once you actually have an extra ball.']],
@@ -873,7 +874,7 @@ function cHomeHtml(){
  const fb=SITE?SOC.requests.length+SOC.invites.length:0;
  const nm=ACCT.signedIn&&ACCT.user?ACCT.user.name:'';const ini=(nm||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
  const tsub=(()=>{const t=store.get('ln_tour',null);if(!t||t.fmt!==2||!Object.keys(t.c||{}).length)return 'A pinball road trip \u00b7 start in Halifax';if(t.done)return tourHomeSub();const k=t.at,c=tCity(k),s=(t.c||{})[k]||{};return esc(c.name)+(c.nights?' \u00b7 night '+Math.min((s.night|0)+1,c.nights)+' of '+c.nights:'')})();
- const L=(SOC.live||[])[0];
+ const L=frPlaying().length;
  return `<div class="em-home c-home">
  <div class="em-hero c-hero"><div class="c-tb"><button class="c-avatar" data-h="cprofile">${SITE?`<i>${esc(ini)}</i>${nm?esc(nm.split(' ')[0]):'Sign in'} \u25be`:'<i>\u2605</i>Profile \u25be'}</button><button class="c-iconbtn" data-h="cprofile" aria-label="Settings">${C_I.gear}</button></div>
   <div class="em-art"><div class="c-logo" role="img" aria-label="League Night"><div class="c-reels">${'LEAGUE'.split('').map(c=>`<span>${c}</span>`).join('')}</div><div class="c-reels">${'NIGHT'.split('').map(c=>`<span>${c}</span>`).join('')}</div></div></div></div>
@@ -892,7 +893,7 @@ function cHomeHtml(){
    ${SITE?`<button class="c-tile" data-h="friends">${C_I.friends}Friends${fb?`<span class="c-badge">${fb}</span>`:''}</button><button class="c-tile" data-h="leagues">${C_I.leagues}Leagues</button><button class="c-tile" data-h="trophycase">${C_I.trophy}Trophies</button>`:`<button class="c-tile" data-h="cprofile">${C_I.trophy}Stats</button>`}
   </div>
   ${SITE&&ACCT.checked&&!ACCT.signedIn?`<div class="c-sgnrow">${signInBtn()}<small>Optional: keeps your scores, trophies and friends on every phone</small></div>`:''}
-  ${L?`<div class="c-live"><i></i><span>${esc(L.name||L.n||'A friend')} is playing${L.machine?' '+esc(L.machine):''}</span>${L.code?`<button class="c-mini" data-h="watch" data-code="${esc(L.code)}">Watch</button>`:''}</div>`:(ui.pubN|0)?`<button class="c-live" data-h="cjoin"><i></i><span>${ui.pubN} public table${ui.pubN>1?'s':''} open</span><b class="c-mini">Join</b></button>`:''}
+  ${L?frRowsHtml():(ui.pubN|0)?`<button class="c-live" data-h="cjoin"><i></i><span>${ui.pubN} public table${ui.pubN>1?'s':''} open</span><b class="c-mini">Join</b></button>`:''}
   ${installHtml()}
   <p class="c-foot"><button class="em-lnk" data-h="rules">How to play</button><button class="em-lnk" data-h="fbhome">Send feedback</button><button class="em-lnk" data-h="changes">What\u2019s new</button></p>
   <p class="em-foot em-foot2">${TOUR_ON?'Test build':'Version'} ${APP_V}.${TOUR_ON&&location.hostname.endsWith('flippergames.ca')?' <a class="em-lnk" href="/league-night/">Open the main game</a>':''}</p>
@@ -908,7 +909,7 @@ function cTonightHtml(){const t=tnGet(),e=t.q?tnEntry(t.q):null,vs=`you vs ${t.b
    ${qCardHtml(e)}<p class="c-note">${e?`${esc(e.name)}, ${vs}.`:`One random machine, ${vs}.`}</p>${cb}</div>
   ${!SET.tutDone&&!e?'<p class="c-onteal">Tutorial is on: your first game is one machine with short tips.</p>':''}
   <div class="c-panel"><div class="c-ph"><b>PLAY WITH PEOPLE</b><small>1, 3 or 5 machines</small></div>
-   <div class="c-who">${ppl.map(([k,tt,s,ic])=>`<button class="c-wchip" data-cwho="${k}">${ic}<span><b>${tt}</b><small>${s}</small></span></button>`).join('')}</div></div></div>`}
+   <div class="c-who">${ppl.map(([k,tt,s,ic])=>`<button class="c-wchip" data-cwho="${k}">${ic}<span><b>${tt}</b><small>${s}</small></span></button>`).join('')}</div>${frRowsHtml()}</div></div>`}
 // Play with people: pass & play (one player plus bots is a solo night on 3 or 5 machines), friends online, quick match
 function cPeopleHtml(){const t=tnGet(),on=t.who==='online'||t.who==='quick',np=ui.passNames.length;
  let sub='',cb;
@@ -1157,8 +1158,12 @@ function tonightStart(quick){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k
  for(let i=0;i<N;i++){const k=SL[i];const j=k?idx(k):-1;chosen.push(j>=0?j:(rest.shift()??-1))}
  const ms=chosen.filter(i=>i>=0);track('tonight',{n:N,who:quick?'bots':t.who,pick:SL.slice(0,N).filter(Boolean).join(',').slice(0,120)});
  clearTimeout(timer);const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
- createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:ms,nm:ms.length});
- S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut;S.tutSeen={};if(!t.coin)spcBankUse();t.coin=0;ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)}
+ if(!t.coin)spcBankUse();t.coin=0;
+ const local=()=>{createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:ms,nm:ms.length});
+  S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)};
+ // LN-142: one person (Quick Play, or a solo Tonight night) plays on the game server; pass & play stays on this phone
+ if(humans.length===1&&ms.length&&startServerSolo(bots,{ms:ms.map(i=>defKey(defs[i])),o:tableOpts()},local))return;
+ local()}
 function tonightOnline(){const t=tnGet();const el=$('netName');const nm=cleanName(el?el.value:NET.myName);if(!nm){toast('Enter your name first');el&&el.focus();return}
  NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  if(t.who==='quick'){fetch('/api/tables').then(r=>r.json()).then(j=>{const x=(j.tables||[]).filter(x=>x.humans+x.bots<4).sort((x,y)=>x.bots-y.bots||y.humans-x.humans)[0];if(x)joinTable(x.code);else joinTable(genCode(),{host:true,pub:true})}).catch(()=>toast('Can\u2019t reach the game server'));return}
@@ -1209,7 +1214,7 @@ function cClick(e,b){
 const C_MAP={play:'tonight',bots:'tonight',pass:'tonight',pickm:'tonight',online:'join',testbench:'main',tourbench:'machines'};
 
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){queueMicrotask(histSync);if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls();initDecks()}
+function showHome(v){queueMicrotask(histSync);queueMicrotask(hbSoon);if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls();initDecks()}
 // While the opening plays in the home banner, a re-render (account, friends, live tables arriving) must not
 // replace the banner: that dropped the playfield for a few frames and flashed the bare teal banner (Sam, Dec 24).
 // Keep the live banner, swap everything around it, and re-render once when the opening is done.
@@ -1386,7 +1391,7 @@ function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return ''
  return ''}
 function drawNetPill(){let el=$('netpill');const h=netPill();if(!h){if(el)el.remove();document.body.classList.remove('netdown');return}if(!el){el=document.createElement('div');el.id='netpill';document.body.appendChild(el);el.addEventListener('click',e=>{if(!e.target.closest('[data-a="netretry"]'))return;if(NET.dead){if(NET.dead==='signin'||NET.dead==='slow_signin')location.href='/api/auth/google/start?return='+encodeURIComponent(location.pathname);else location.reload();return}NET.downAt=Date.now();NET.room&&NET.room.reconnect&&NET.room.reconnect();drawNetPill()})}if(el.innerHTML!==h)el.innerHTML=h;document.body.classList.toggle('netdown',NET.connected===false||!!NET.dead)}
 setInterval(()=>{if(NET.mode&&NET.srv&&(NET.connected===false||NET.pending||$('netpill')))drawNetPill()},1000);
-function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);drawNetPill();
+function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queueMicrotask(hbSoon);drawNetPill();
  if(NET.skipping&&S.phase==='play'){const c=S.players[S.cur];if(c&&!c.bot)NET.skipping=false}
  if(ui.ff){ffTrack();if(!ffOn()||S.phase!=='play')ffEnd()}
  if((S.colN||0)>(ui.colSeen??(S.colN||0))){toast(`Bonus collected! +${PK(S.colAmt||0)} banked, safe from a tilt`);snd('mult')}ui.colSeen=S.colN||0;
@@ -1397,18 +1402,18 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);draw
  const watching=S.phase==='play'&&!myTurn&&S.passTo==null&&cp!==me&&!(cp.bot&&(SET.speed==='instant'||S.skip));$('app').classList.toggle('watching',watching);document.querySelector('.actions').dataset.wait=watching?`Waiting for ${cp.name}\u2026`:'';
  H($('mtitle')).innerHTML=`<b>${esc(m.name)}</b><small>Machine ${S.mi+1}/${S.nm||3} \u00b7 ${cp.bot?esc(cp.name)+"'s ball":`${esc(me.name==='You'?'Your':me.name+"'s")} ball ${me.taken+1}`}</small>`;
  {const nP=S.players.length,first=((S.mi%nP)+nP)%nP;const cell=i=>{const pi=i<nP?(first+i)%nP:-1;const p=S.players[pi];if(!p)return `<div class="bsc empty b${i}"><span class="bn">PLAYER ${i+1}</span><span class="bs">&nbsp;</span></div>`;
-   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b>${ebLamp(p)}${p.mbLeft>0?'<em>MB</em>':''}</span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${emScore(PF(p.ms))}</span></button>`};
+   return `<button class="bsc b${i}${pi===S.cur&&S.phase==='play'?' on':''}${p.mbLeft>0?' mb':''}${p.pid&&p.pid===NET.myId||!NET.mode&&!p.bot&&solo()?' me':''}" data-pl="${pi}" aria-label="Player ${i+1}, ${esc(p.name)}${''}: ${PF(p.ms)} points"><span class="bn"><i style="background:${p.color}"></i>${esc(p.name)}<b class="dsb${p.dsUsed?' used':''}" title="${p.dsUsed?'Death Save used':'Death Save ready'}">${SKULL}</b>${ebLamp(p)}${p.mbLeft>0?'<em>MB</em>':''}${p.pid&&p.pid===NET.myId&&!NET.spec&&(NET.wl||[]).length?`<b class="weye" title="Who\u2019s watching">\u{1F441} ${NET.wl.length}</b>`:''}</span><span class="bs${(t=>t.length>=13?' xl':t.length>=9?' lg':'')(PF(p.ms))}">${emScore(PF(p.ms))}</span></button>`};
   const ballNo=cp.taken+1;
-  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>${slimBar(first)}`}
+  H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<div class="bmid"><div class="bart">${machArt(m.name)}</div><div class="bmn">${esc(m.name)}</div>${m.era?`<div class="byr">${m.year} \u00b7 ${({em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'})[m.era]}</div>`:''}<div class="bball">${S.ballsN===1?'ONE BALL':`BALL ${ballNo}`}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':S.offline&&!NET.mode?'OFFLINE':'CASUAL'}</i>`:''}</div><div class="bctl"><button class="bbtn" data-bb="map" aria-label="Machine map">MAP</button><button class="bbtn" data-bb="menu" aria-label="Menu">\u2630</button></div></div>${cell(1)}${cell(2)}${cell(3)}</div>${slimBar(first)}`}
  if($('machine').scrollTop<8&&Date.now()>=(ui.slimHold||0))slimSet(false);
  attachReels(m);
  document.body.dataset.era=m.era||'dmd';
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
  // your own board stays put on other players' turns (spectators still follow the player up)
- const showOther=watching&&(NET.spec||!S.players.includes(me));
+ const showOther=S.phase==='play'&&NET.spec||watching&&!S.players.includes(me);
  $('ohead').textContent=showOther?`${cp.name}'s objectives`:'Your objectives';
- $('oprog').textContent=`${nDone}/7 done \u00b7 full sets only`;
+ if(NET.spec)$('oprog').innerHTML=`<span class="wpill">\u{1F441} Watching ${esc(watchName())}</span>`;else $('oprog').textContent=`${nDone}/7 done \u00b7 full sets only`;
  if(showOther){const keepH=cp.hand;cp.hand=[];objsSet(objectivesHtml(cp));cp.hand=keepH}else objsSet(objectivesHtml(me));
  // steps + coach line
  let step=0;if(myTurn)step=S.takes>0?1:(S.drained||S.tiltWait||S.trim)?3:2;
@@ -1475,9 +1480,10 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);draw
  // hand
  const isSel=(z,i)=>S.sel.some(x=>x.z===z&&x.i===i);
  const usable=c=>m.obj.some(o=>avail(me,o)&&o.r.includes(c));
- const hideHand=S.passTo!=null||(!!NET.mode&&!S.players.some(p=>p.pid===NET.myId));
+ const specHid=NET.spec&&me.hand.length>0&&me.hand.every(c=>c==='?'); // LN-144: a watcher sees a hand once that player's ball 1 is over
+ const hideHand=S.passTo!=null||(!!NET.mode&&!NET.spec&&!S.players.some(p=>p.pid===NET.myId))||specHid;
  const hand=me.hand;let inMarked=false;
- const handHtml=hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&!cardUseWhy(cur(),{z:'h',i})?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty nocards">No cards in hand</span>';
+ const handHtml=specHid?`${hand.map(()=>'<div class="cardx cback" aria-hidden="true"></div>').join('')}<span class="cbpill">${esc(me.name)}\u2019s hand shows after ball 1</span>`:hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&!cardUseWhy(cur(),{z:'h',i})?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty nocards">No cards in hand</span>';
  const fullHand=handHtml+(drawing&&!hideHand?Array.from({length:S.takes},()=>'<div class="cardx hghost" aria-hidden="true"><span>+</span></div>').join(''):'');
  const hEl=$('hand');if(ui.handHtml!==fullHand||ui.handW!==hEl.clientWidth){const fresh=ui.handHtml==null||hEl.children.length===0;ui.handHtml=fullHand;ui.handW=hEl.clientWidth;
   hEl.classList.add('nolay');hEl.innerHTML=fullHand;layoutHand();void hEl.offsetWidth;hEl.classList.remove('nolay')}
@@ -1491,7 +1497,13 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);draw
  // actions
  const fb=$('flipBtn'),mb=$('mainBtn'),sk=$('skipBtn');mb.classList.remove('pickb');
  const botTurn=S.phase==='play'&&cp.bot;
- fb.hidden=mb.hidden=botTurn;sk.hidden=!botTurn||SET.speed==='instant'||S.skip||NET.skipping||NET.mode==='guest'&&!NET.soloGame||NET.spec;
+ fb.hidden=mb.hidden=botTurn||NET.spec;{let ws=$('watchStop');if(NET.spec&&!ws){ws=document.createElement('button');ws.id='watchStop';ws.className='big sec wstop';ws.onclick=()=>{netLeave();setS({phase:'setup'});showHome('main')};fb.parentNode.insertBefore(ws,fb)}if(ws){ws.hidden=!NET.spec;if(NET.spec)H(ws).innerHTML='Stop<small>back to the menu</small>'}
+  // LN-145: a watcher can add a token while the friend's ball 1 is going
+  let wj=$('watchJoin');const canJ=!!(NET.spec&&NET.wAsk&&NET.hp&&NET.hp.jo);
+  if(canJ&&!wj){wj=document.createElement('button');wj.id='watchJoin';wj.className='big go';wj.onclick=()=>{if(!NET.asking)askToken()};fb.parentNode.insertBefore(wj,fb)}
+  if(wj){wj.hidden=!canJ;if(canJ){wj.disabled=!!NET.asking;H(wj).innerHTML=NET.asking?`Token in<small>waiting for ${esc(watchName())}</small>`:'Add a token<small>join before ball 1 ends</small>'}}
+  if(ws)ws.classList.toggle('half',canJ)}
+ joinCard();sk.hidden=!botTurn||SET.speed==='instant'||S.skip||NET.skipping||NET.mode==='guest'&&!NET.soloGame||NET.spec;
  fb.disabled=!(myTurn&&canFlip())||S.takes>0;H(fb).innerHTML=`Flip<small>${S.drained?'flipping over':`next card +${PK(gain(S.flips+1))}`}</small>`;
  if(drawing){fb.hidden=true;H(mb).innerHTML=`\u2191 Draw ${S.takes} from the Market<small>or tap here for a blind Deck draw</small>`;mb.disabled=busy();mb.classList.add('pickb')}
  else if(myTurn&&(S.drained||S.tiltWait||S.anyTime)){H(mb).innerHTML=S.trim>0?`Discard ${S.trim}<small>hand limit 8</small>`:`End ball<small>${S.tilted?'next player':!S.drained&&S.flips===0&&canFlip()?'flip at least once':'bank '+PK(S.pot*S.mult)}</small>`;mb.disabled=S.trim>0||!!S.lzAsk||(!S.drained&&!S.tiltWait&&(B||S.takes>0||S.flips===0))}
@@ -1605,6 +1617,7 @@ function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)
   me.onmessage=e=>{if(ws!==me)return;lastMsgAt=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}
    if(m.t==='err'){fail(m.code||'error');return}
    if(m.t==='closed'){stop();try{me.close()}catch(_){}setTimeout(lobbyClosed,0);return}
+   if(m.t==='sid'||m.t==='jend'||m.t==='seated'){if(m.t==='seated'){myPr.id=m.id;delete myPr.spec}try{joinMsg(m)}catch(e){reportErr('net.join',e)}return}
    if(m.t==='emo'){emoH.forEach(h=>{try{h(m.p)}catch(e){reportErr('net.emo',e)}});return}
    if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;clearTimeout(joinT);resolve(api)}emit()}};
   me.onclose=()=>{if(ws!==me)return;ws=null;clearInterval(pingT);if(!opened&&!settled){fail('network');return}if(closed)return;conn(false);later()};
@@ -1632,13 +1645,15 @@ function netLobbyPlayers(){
  return out.slice(0,4)}
 function netStatus(t){NET.status=t;if(!$('home').hidden&&(ui.home==='join'||ui.home==='lobby'))homeKeep(()=>showHome(ui.home))}
 async function netConnect(code,asHost,resume,opts){
- opts=opts||{};NET.pubWant=!!opts.pub;
+ opts=opts||{};NET.pubWant=!!opts.pub;const stale=()=>!!opts.tok&&NET.soloTok!==opts.tok; // LN-142: a solo join that gave up (offline game started, or Cancel)
  NET.status='Connecting\u2026';showHome('lobby');
  const room=await getRoomApi();
+ if(stale())return false;
  if(!room){NET.fail=true;NET.failCode='';netStatus('');return false}
  let r=null;for(let tries=0;tries<3&&!r;tries++){try{r=await room.join(roomName(code),asHost)}catch(e){
   if(opts.orHost&&e&&(e.code==='no_host'||e.code==='code_taken')){asHost=e.code==='no_host';continue}
-  if(asHost&&e&&e.code==='code_taken'){code=genCode();continue}NET.fail=true;NET.failCode=e&&e.code;netStatus('');return false}}
+  if(asHost&&e&&e.code==='code_taken'){code=genCode();continue}if(stale())return false;NET.fail=true;NET.failCode=e&&e.code;netStatus('');return false}}
+ if(stale()){if(r)r.leave().catch(()=>{});return false}
  if(!r){NET.fail=true;NET.failCode='code_taken';netStatus('');return false}
  NET.room=r;NET.code=code;NET.srv=!!SRV_URL;NET.connected=r.connected?r.connected():true;NET.dead=null;NET.downAt=0;ui.netHold=0;NET.mode=asHost&&!NET.srv?'host':'guest';NET.fail=false;wakeOn();
  if(NET.mode==='guest'&&!NET.spec)store.set('ln_guest',{code,ts:Date.now(),solo:!!(opts.solo||opts.daily)});
@@ -1646,6 +1661,7 @@ async function netConnect(code,asHost,resume,opts){
  r.onPeers(netOnPeers,e=>{NET.status='Connection lost ('+(e&&e.code||'error')+').';toast('Online connection lost')});
  r.onConnection(c=>{const was=NET.connected;NET.connected=c;if(!c){if(!NET.downAt)NET.downAt=Date.now()}else{if(was===false&&NET.downAt&&Date.now()-NET.downAt>3000)toast('Back online');NET.downAt=0;NET.dead=null;ui.netHold=0}if(S.phase!=='setup')render();if(!c&&NET.mode==='guest'&&S.phase!=='setup')NET.status='Reconnecting\u2026'});
  if(r.onFail)r.onFail(code=>{NET.connected=false;NET.dead=code||'error';
+  if(NET.spec&&(code==='unshared'||code==='nowatch')){watchEnd(code);return}
   const msg=code==='no_host'?'This lobby has closed.':code==='signin'||code==='slow_signin'?'Sign in again to keep playing this game.':'Lost the game server.';
   if(S.phase==='setup'){netLeave(true);NET.fail=true;NET.failCode=code;toast(msg);showHome('online')}else{toast(msg);render()}});
  if(NET.mode==='host'){if(!resume)netHostPresence()}else{NET.q=[];NET.seq=0;r.presence({ln:1,r:'g',id:NET.myId,nm:NET.myName,q:[]}).catch(()=>{});
@@ -1674,7 +1690,10 @@ function netOnPeers(ch){
  // guest
  const h=peers.find(p=>!p.isMe&&p.presence&&p.presence.r==='h');
  if(!h){if(NET.hostSeen&&!NET.hostGoneT)NET.hostGoneT=setTimeout(()=>{toast('The host left the game');NET.hostGone=true;if(S.phase==='setup')netStatus('The host left.');else render()},20000);return}
- clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
+ clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;NET.hp=pr;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;
+ {const wl=Array.isArray(pr.wl)?pr.wl.map(x=>cleanName(String(x))).slice(0,20):[],was=(NET.wl||[]).join('|');if(wl.length>(NET.wl||[]).length&&!NET.spec&&S.phase==='play')toast(`${wl[wl.length-1]} is watching`);NET.wl=wl;if(was!==wl.join('|')&&S.phase!=='setup'&&!pr.st)queueMicrotask(render)} // LN-144: who's watching
+ {const jk=JSON.stringify([pr.jq&&pr.jq.id,pr.jq&&pr.jq.n,pr.jo,pr.jids,pr.js]);if(jk!==NET.jk){NET.jk=jk;if(S.phase!=='setup')queueMicrotask(()=>{try{joinCard()}catch(e){reportErr('joinCard',e)}render()})}} // LN-145: a join ask or its seat changing redraws even when the table's state hasn't moved. The card is drawn straight away: a guest's render waits for the next animation frame, which a browser can hold back for a long time
+if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
  // "your turn" ping from the table after a quiet spell (v0.57): a buzz, a chime and a note, never a bot while this page shows the game
  {const tn=pr.tn;if(tn&&tn.pid===NET.myId&&NET.tnN!==undefined&&tn.n!==NET.tnN&&!NET.spec){buzz([200,100,200]);snd('warn');ui.tnUntil=Date.now()+9000;setTimeout(()=>{try{commUi()}catch(e){}},9100);try{commUi()}catch(e){reportErr('commUi',e)}}NET.tnN=tn?tn.n:null}
@@ -1743,7 +1762,7 @@ function lobPickHtml(){const nm=ui.netNm||3,ms=(ui.netMs||[]).filter(i=>ONLINE_D
 function netStart(){
  const lob=netLobbyPlayers();const nb=Math.min(ui.netBots,4-lob.length);
  newGame(lob.map(p=>p.nm),nb);lob.forEach((p,i)=>{S.players[i].pid=p.id});NET.ack={};render()}
-function netLeave(keep){
+function netLeave(keep){{const jc=$("joinCard");if(jc)jc.hidden=true}NET.hp=null;NET.asking=false;NET.joined=false;NET.jqDone=null;
  const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}ui.netMs=null;Object.assign(NET,{rdy:false,lu:null,wait:null,nudge:null,popN:null,dead:null,downAt:0,connected:undefined,slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,tnN:undefined,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
  if(r)r.leave().catch(()=>{})}
 function netShare(){
@@ -1922,7 +1941,7 @@ $('selbar').addEventListener('click',e=>{const b=e.target.closest('[data-s]');co
  if(a==='cancel'){S.sel=[];render()}else if(a==='use'){if(!cardUseWhy(p,S.sel[0]))act('rl',S.sel[0]);else{S.sel=[];render()}}else act('disc',S.sel.slice())});
 $('lane').addEventListener('click',()=>{const p=mine();if(!p||!myTurnNow()||!canFlip())return;act('flip')});
 $('players').addEventListener('click',e=>{const bb=e.target.closest('[data-bb]');if(!bb)return;e.stopPropagation();(bb.dataset.bb==='map'?$('mapBtn'):$('menuBtn')).click()},true);
-$('players').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;ui.modal='board:'+b.dataset.pl;showModal()});
+$('players').addEventListener('click',e=>{if(e.target.closest('.weye')){const w=NET.wl||[];toast(w.length?'Watching: '+w.join(', '):'Nobody is watching');return}const b=e.target.closest('[data-pl]');if(!b)return;ui.modal='board:'+b.dataset.pl;showModal()});
 $('mapBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='map';showModal()});
 $('menuBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal='menu';showModal()});
 $('steps').addEventListener('click',e=>{if(e.target.closest('[data-cover]'))botCover()});
@@ -1932,6 +1951,8 @@ $('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(
 addEventListener('resize',()=>{layoutHand();renderCoach()});
 $('mbox').addEventListener('input',e=>{if(e.target.id==='fbtext'&&ui.fb){ui.fb.text=e.target.value;const sb=document.querySelector('#mbox [data-a=fbsend]');if(sb)sb.disabled=!(ui.fb.rating||ui.fb.text.trim())}});
 $('mbox').addEventListener('click',e=>{
+ const ft=e.target.closest('[data-ft]');if(ft){const k=ft.dataset.ft,f=frPrefs();f[k]=!f[k];if(k==='free'&&f.free)f.ask=true;if(ACCT.user)ACCT.user.fprefs=f;showModal();
+  acctPost('/api/me/fprefs',{[k]:f[k],...(k==='free'&&f.free?{ask:true}:{})}).then(j=>{if(j&&j.user){ACCT.user=j.user;if(ui.modal==='settings')showModal()}else toast('Couldn\u2019t save that. Try again in a moment.')}).catch(()=>toast('Couldn\u2019t save that. Try again in a moment.'));return}
  const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();if(t.dataset.t==='bigUI')fitZoom();showModal();if(S.phase!=='setup')render();return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();if(NET.srv&&NET.room)NET.room.cmd({t:'speed',v:SET.speed});showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
@@ -1949,7 +1970,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='fbopen'){ui.fbWhere=null;ui.fb=ui.fb||{rating:0,cat:'',text:''};ui.modal='feedback';render();showModal();return}
  if(a==='fbrate'||a==='fbcat'){const f=ui.fb;const t=$('fbtext');if(t)f.text=t.value;if(a==='fbrate')f.rating=+b.dataset.v;else f.cat=f.cat===b.dataset.v?'':b.dataset.v;render();showModal();return}
  if(a==='fbsend'){fbSend();return}
- if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});newGame(['You'],3);return}
+ if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(!startServerSolo(3))newGame(['You'],3);return}
  if(a==='bankgo'){const id=ui.bankId,bt=b.dataset.bt||null;ui.modal=null;showModal();const p=mine();if(p&&!busy()){if(bt)act('obj',id,ui.bankPref==='choose'?'bank':null,bt);else act('obj',id,ui.bankPref==='choose'?'bank':undefined)}return}
  if(a==='nudgego'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
  if(a==='ecend'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();if(mine())act('end');return}
@@ -1982,7 +2003,8 @@ $('mbox').addEventListener('click',e=>{
  if(a==='shareres'){shareNight();return}
  if(a==='pushon'){pushEnable();return}
  if(a==='pushoff'){pushDisable();return}
- if(a==='watch'){watchTable(b.dataset.code);return}
+ if(a==='watch'){watchTable(b.dataset.code,b.dataset.nm);return}
+ if(a==='fjoin'){watchTable(b.dataset.code,b.dataset.nm,true);return}
  if(a==='pubjoin2'){joinTable(b.dataset.code);return}
  if(a==='prof'){openProfile(+b.dataset.id);return}
  if(a==='fslow'){const to=+b.dataset.id;if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
@@ -2001,7 +2023,7 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
  else if(a==='next'){if(NET.srv&&NET.room)NET.room.cmd({t:'next'});else if(NET.mode!=='guest'&&S.phase==='between')startMachine()}
- else if(a==='again'&&NET.soloGame&&!S.daily){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots;netLeave();setS({phase:'setup'});if(!startServerSolo(nb))newGame(['You'],nb)}
+ else if(a==='again'&&NET.soloGame&&!S.daily){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots,tn=NET.soloSet&&NET.soloSet.tn;netLeave();setS({phase:'setup'});if(tn){showHome('play');return}if(!startServerSolo(nb))newGame(['You'],nb)} // a Tonight night goes back to the Tonight card, as on the phone
  else if(a==='again'&&NET.srv&&NET.room){if(NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame){NET.room.cmd({t:'again'});ui.againAsked=Date.now();toast('Asked the host for a rematch');render()}else{ui.modal=null;ui.againAsked=0;NET.room.cmd({t:'again'});showHome('lobby')}}
  else if(a==='again'){ui.modal=null;const wasNet=!!NET.mode;netLeave();setS({phase:'setup'});showHome(wasNet?'main':'play')}
  else if(a==='home'){clearTimeout(timer);ui.modal=null;if(NET.mode){netLeave(S.phase!=='over');setS({phase:'setup'});showHome('main');return}if(S.phase==='play'||S.phase==='between')store.set('ln_save',S);setS({phase:'setup'});showHome('main')}
@@ -2029,7 +2051,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='remp'){if(ui.passNames.length<=1)return;ui.passNames.pop();if(ui.passNames.length+ui.passBots<2)ui.passBots=2-ui.passNames.length;showHome('cpeople')}
  else if(a==='online'){ui.pubT=null;showHome('online');loadTables()}
  else if(a==='friends'){ui.modal='friends';showModal();socialLoad()}
- else if(a==='watch'){watchTable(b.dataset.code)}
+ else if(a==='watch'){watchTable(b.dataset.code,b.dataset.nm)}else if(a==='fjoin'){watchTable(b.dataset.code,b.dataset.nm,true)}
  else if(a==='pubjoin2'){joinTable(b.dataset.code)}
  else if(a==='leagues'){ui.near=null;ui.modal='leagues';showModal()}
  else if(a==='invitef'){ui.modal='friends';showModal();socialLoad()}
@@ -2047,7 +2069,7 @@ $('home').addEventListener('click',e=>{
   if(a==='nethost'){if(ui.slowHrs&&SITE&&SRV_URL){if(!ACCT.signedIn){toast('Sign in on the home screen to host a take-your-time game');return}NET.slowWant=ui.slowHrs;if(PUSH.ok&&!PUSH.on)pushEnable()}netConnect(genCode(),true)}else{const c=($('netCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<3){toast('Enter the game code');$('netCode').focus();return}NET.code=c;netConnect(c,false)}}
  else if(a==='netshare')netShare();
  else if(a==='netstart'){if(NET.srv&&NET.room){NET.room.cmd({t:'start',bots:ui.netBots,nm:ui.netNm||3,ms:(ui.netMs||[]).slice(0,ui.netNm||3)})}else if(NET.mode==='host'&&netLobbyPlayers().length+ui.netBots>=2)netStart()}
- else if(a==='netback'){netLeave();NET.fail=false;showHome('online')}
+ else if(a==='netback'){const solo=!!NET.soloWant;NET.soloTok=(NET.soloTok||0)+1;netLeave();NET.fail=false;showHome(solo?'play':'online')}
  else if(a==='tuttoggle'){SET.tutDone=!SET.tutDone;saveSet();showHome('main')}
  else if(a==='daily')openDaily();
  else if(a==='odopen')openOD(b.dataset.slug); // the Open Doors card on the home screen
@@ -2134,7 +2156,7 @@ function devId(){const d=store.get('ln_pid','');return /^p[a-z0-9]+$/.test(d)?d:
 RC.v=APP_V;RC.dev=devId;RC.on=SITE;RC.scr=()=>ui.modal?'modal:'+ui.modal:$('home').hidden?'table':'home:'+(ui.home||'main');
 function track(t,d){if(!SITE||ui.mini)return;EVQ.push({t,d:d||{}});if(EVQ.length>=20)flushEv();else if(!EVT)EVT=setTimeout(flushEv,8000)}
 function flushEv(beacon){clearTimeout(EVT);EVT=0;if(!EVQ.length)return;const body=JSON.stringify({dev:devId(),v:APP_V,events:EVQ.splice(0,40)});
- try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+ try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/ev',new Blob([body],{type:'application/json'}));return}fetch('/api/ev',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body}).catch(()=>{})}catch(e){}} // offline: dropped quietly
 // ---- every finished game's score per machine, kept on this device (works offline and in the artifact)
 function histAll(){return store.get('ln_hist',{})||{}}
 function histAdd(mn,e){const h=histAll();const l=h[mn]=h[mn]||[];l.unshift({...e,t:Date.now()});if(l.length>30)l.length=30;store.set('ln_hist',h)}
@@ -2251,9 +2273,14 @@ function boardHtml(){const mn=ui.mbName,l=histAll()[mn]||[],best=l.reduce((b,x)=
  const tab=ui.mbTab==='mine'?'mine':'board';const tabs=`<div class="seg mbtabs" role="tablist"><button role="tab" aria-selected="${tab==='board'}" class="${tab==='board'?'on':''}" data-a="mbtab" data-k="board">Board</button><button role="tab" aria-selected="${tab==='mine'}" class="${tab==='mine'?'on':''}" data-a="mbtab" data-k="mine">Your scores</button></div>`;
  return{k:'mboard'+(M2?1:0)+tab,h:`<div class="bh rhd"><small>HIGH SCORES${cls}</small>${esc(ttl)}<button data-a="close">Close</button></div><div class="bb">${tabs}${tab==='board'?disp:mine}</div>`}}
 // LN-101: the end screen's board waits for this post, so a new best shows there (ui.lastPost)
-function postResult(r){if(!SITE)return;try{ui.lastPost=fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})}).catch(()=>{})}catch(e){}}
+const PQ_KEY='ln_postq'; // LN-142: results that couldn't be sent (no signal) wait here and go once the signal is back
+const sendResult=r=>fetch('/api/results',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({dev:devId(),r})}).then(x=>{if(!x.ok&&x.status>=500)throw new Error('server '+x.status);return x});
+function pqAdd(r){const q=store.get(PQ_KEY,[]);q.push(r);store.set(PQ_KEY,q.slice(-60))}
+function pqFlush(){if(!SITE||navigator.onLine===false)return;const q=store.get(PQ_KEY,[]);if(!q.length)return;store.set(PQ_KEY,[]);q.forEach(r=>{sendResult(r).catch(()=>pqAdd(r))})}
+try{addEventListener('online',()=>setTimeout(pqFlush,1500));setTimeout(pqFlush,5000)}catch(e){}
+function postResult(r){if(!SITE)return;r=Object.assign({at:Date.now()},r);if(navigator.onLine===false){pqAdd(r);return}try{ui.lastPost=sendResult(r).catch(()=>pqAdd(r))}catch(e){pqAdd(r)}}
 const localHumans=()=>(S.players||[]).filter(p=>!p.bot&&(!NET.mode||p.pid===NET.myId));
-const PLAY_BOTS_ONLINE=false;
+const PLAY_BOTS_ONLINE=true; // LN-142 (Dec 29): games against bots run on the game server again, with an offline fallback
 const gameMode=()=>NET.mode?'online':(S.players||[]).filter(p=>!p.bot).length>1?'pass':'solo';
 const MYCOL=store.get('ln_col',{});
 const colInfo=k=>COLLECTIBLES.find(c=>c.k===k);
@@ -2308,7 +2335,8 @@ function socialLoad(){if(!SITE||!ACCT.signedIn)return Promise.resolve();
   for(const iv of SOC.invites){if(SOC.seenInv[iv.id])continue;SOC.seenInv[iv.id]=1;if(NET.mode&&NET.code===iv.room)continue;
    notify('\u2709',iv.name+' invited you','Join their table',()=>joinInvite(iv),'inv',9000)}
   for(const r of SOC.requests){const sk='r'+r.id;if(SOC.seenInv[sk])continue;SOC.seenInv[sk]=1;notify('\u{1F91D}',r.name+' wants to be friends','Tap to see the request',()=>{ui.modal='friends';showModal()},'freq',9000)}
-  if(!$('home').hidden&&ui.home==='main')showHome('main');if(['friends','leagues'].includes(ui.modal))showModal();
+  const fk=JSON.stringify([frPlaying(),SOC.friends.map(f=>[f.id,f.online,f.st])]),fch=fk!==ui.frKey;ui.frKey=fk;
+  if(!$('home').hidden&&(ui.home==='main'||ui.home==='tonight'&&fch))showHome(ui.home);if(['friends','leagues'].includes(ui.modal)&&(fch||ui.modal==='leagues'))showModal();
   leagueAutoAsk();friendPending()}).catch(e=>softErr(e,'social'))}
 setInterval(()=>{if(document.visibilityState==='visible')socialLoad()},45000);
 function joinInvite(iv){acctPost('/api/invite/drop',{id:iv.id}).catch(()=>{});SOC.invites=SOC.invites.filter(x=>x.id!==iv.id);joinTable(iv.room)}
@@ -2320,12 +2348,27 @@ function joinTable(code,opts){
 function friendPost(op,body){return acctPost('/api/friends',Object.assign({op},body)).then(j=>{if(j.error)toast(j.error);else if(j.sent)toast('Friend request sent');else if(j.friends)toast('You\u2019re now friends');return socialLoad().then(()=>j)})}
 // live now: friends and league members playing right now (signed in)
 function liveRow(x){const what=x.w==='online'?'online'+(x.m?' \u00b7 '+esc(x.m)+' ('+((x.mi|0)+1)+'/3)':''):x.w==='lobby'?'waiting for a table':x.w==='watch'?'watching a table':(x.w==='pass'?'pass & play':'solo')+(x.m?' \u00b7 '+esc(x.m)+' ('+((x.mi|0)+1)+'/3)':'');
- return `<div class="frow liverow"><span class="odot on"></span><span class="fname">${esc(x.name)}<small>${what}${x.rel==='league'?' \u00b7 league':''}</small></span>${x.code&&x.w!=='watch'?`<button class="fbtn" data-h="watch" data-a="watch" data-code="${esc(x.code)}">Watch</button>${x.w==='lobby'?`<button class="fbtn pri" data-h="pubjoin2" data-a="pubjoin2" data-code="${esc(x.code)}">Join</button>`:''}`:''}</div>`}
+ return `<div class="frow liverow"><span class="odot on"></span><span class="fname">${esc(x.name)}<small>${what}${x.rel==='league'?' \u00b7 league':''}</small></span>${frBtns(x,'fbtn')}</div>`}
+// LN-143: friends who are playing, one dotted row each on home and Tonight, and a status line each in the Friends sheet.
+// The server sends Watch and Join (and the table code) only for friends, as each friend's switches allow.
+function frBtns(x,cls){return `${x.watch&&x.code?`<button class="${cls}" data-h="watch" data-a="watch" data-code="${esc(x.code)}" data-nm="${esc(x.name||'')}">Watch</button>`:''}${x.join&&x.code?(x.sj?`<button class="${cls} gold" data-h="fjoin" data-a="fjoin" data-code="${esc(x.code)}" data-nm="${esc(x.name||'')}">Join</button>`:`<button class="${cls} gold" data-h="pubjoin2" data-a="pubjoin2" data-code="${esc(x.code)}">Join</button>`):''}`}
+function frLine(x){const b=x.ball?` · ball ${x.ball}`:'';
+ if(x.w==='menu')return 'At the menu';if(x.w==='lobby')return 'In a lobby'+(x.n?` (${x.n} of 4)`:'');if(x.w==='watch')return 'Watching a table';
+ if(x.tour)return `City Tour · ${esc(x.tour.c)}, night ${x.tour.nt}${b}`;
+ return `${x.m?esc(x.m):'Playing'}${b}${x.nm>1?` · machine ${(x.mi|0)+1} of ${x.nm}`:''}${x.w==='pass'?' · pass & play':''}`}
+function frPlaying(){return SITE&&ACCT.signedIn?(SOC.live||[]).filter(x=>['online','solo','pass','lobby'].includes(x.w)).slice(0,4):[]}
+function frRowsHtml(){const L=frPlaying();if(!L.length)return '';
+ return `<div class="c-frs">${L.map(x=>{const head=x.w==='lobby'?'is in a lobby':x.tour?'is on the City Tour':'is playing';
+  const sub=x.w==='lobby'?`${x.n||1} of 4 seats`:x.tour?`${esc(x.tour.c)} · night ${x.tour.nt}${x.ball?' · ball '+x.ball:''}`:`${x.m?esc(x.m):'a game'}${x.ball?` · ball ${x.ball} of 3`:''}`;
+  return `<div class="c-live c-fr"><i></i><span class="c-frt"><b>${esc(x.name)} ${head}</b><small>${sub}${x.rel==='league'?' · league':''}</small></span><span class="c-frb">${frBtns(x,'c-mini')}</span></div>`}).join('')}</div>`}
 function liveHtml(){if(!SITE||!ACCT.signedIn)return '';const L=(SOC.live||[]).slice(0,5);const pub=(ui.pubN|0);
  if(!L.length&&!pub)return '';
  return `<div class="livebox"><div class="lvh"><span class="lvdot"></span>Live now</div>${L.map(liveRow).join('')}${pub?`<button class="linkb" data-h="online">${pub} public table${pub>1?'s':''} open \u2192</button>`:''}</div>`}
 function pubCount(){if(!SITE||!SRV_URL)return;getJSON('/api/tables').then(j=>{if(!j)return;const n=(j.tables||[]).length;if(n!==ui.pubN){ui.pubN=n;if(!$('home').hidden&&ui.home==='main')showHome('main')}})}
-setInterval(()=>{if(document.visibilityState==='visible'&&!$('home').hidden&&ui.home==='main'){socialLoad();pubCount()}},20000);setTimeout(pubCount,1200);
+setInterval(()=>{if(document.visibilityState==='visible'&&!$('home').hidden&&ui.home==='main'){pubCount()}},20000);
+// friends' status (LN-143): every 4 s while home, Tonight or the Friends sheet shows and a friend is online, else every 20 s there
+let SOCAT=0;setInterval(()=>{if(document.visibilityState!=='visible'||!ACCT.signedIn)return;const on=!$('home').hidden&&['main','tonight'].includes(ui.home)||ui.modal==='friends';if(!on)return;
+ if(Date.now()-SOCAT>=(SOC.friends.some(f=>f.online)?4000:20000)){SOCAT=Date.now();socialLoad()}},2000);setTimeout(pubCount,1200);
 // friend links: flippergames.ca/league-night/?friend=CODE
 (()=>{try{const q=new URLSearchParams(location.search);const f=q.get('friend');if(f){store.set('ln_fpend',f.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8));store.set('ln_fpendk',String(q.get('k')||'').replace(/[^a-f0-9]/g,'').slice(0,12));history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}})();
 function friendPending(){const c=store.get('ln_fpend','');if(!c||!SITE)return;if(!ACCT.signedIn){if(!ui.fpendSaid){ui.fpendSaid=1;afterOpening(()=>toast('Friend link saved. Sign in from the menu to add them.'))}return}
@@ -2349,10 +2392,21 @@ async function acctReady(ms=4000){const t=Date.now();while(SITE&&!ACCT.checked&&
 function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='od'){openOD(q.get('slug')||'flippins');return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
-function startServerSolo(bots){if(!PLAY_BOTS_ONLINE||!SITE||!SRV_URL||navigator.onLine===false||!SET.tutDone)return false; // games against bots run on the phone (no network hiccups); flip PLAY_BOTS_ONLINE to send them to the server again
+// LN-142: the server has SOLO_WAIT_MS to answer; after that the same night starts on the phone as an offline game (no prompt),
+// and a late answer from the server is dropped. set = {ms: machine keys, o: table settings}; offline() starts the night on the phone.
+const SOLO_WAIT_MS=5000;
+const soloOnServer=()=>PLAY_BOTS_ONLINE&&SITE&&!!SRV_URL&&!!SET.tutDone&&!localStorage_has_cfg()&&!store.get('ln_localbots',0); // ln_localbots: the walkthrough checks that drive a phone game; the first game and the machine editor's custom machines stay on the phone
+const tableOpts=()=>({bank:!!SET.bank,anyTime:SET.anyTime!==false,modeBonus:SET.modeBonus!==false,keepBonus:!!SET.keepBonus});
+function goOffline(offline){offline();if(S.players){S.offline=1;render()}}
+function startServerSolo(bots,set,offline){offline=offline||(()=>newGame(['You'],bots));
+ if(!soloOnServer())return false;
+ if(navigator.onLine===false){goOffline(offline);return true}
  NET.myName=(ACCT.signedIn&&ACCT.user&&ACCT.user.name)||NET.myName||'You';NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
- NET.soloWant={bots};NET.status='Setting up your table\u2026';
- netConnect(genCode(),true,false,{solo:true}).then(ok=>{NET.soloWant=null;if(!ok){NET.fail=false;netLeave();toast('Can\u2019t reach the game server, so this game is offline');newGame(['You'],bots)}});return true}
+ const tok=NET.soloTok=(NET.soloTok||0)+1;
+ NET.soloWant=Object.assign({bots,dev:devId()},set||{});NET.soloSet={bots,tn:!!(set&&set.ms)};NET.status='Setting up your table\u2026';
+ const fall=()=>{if(NET.soloTok!==tok)return;NET.soloTok++;NET.soloWant=null;NET.fail=false;netLeave();goOffline(offline)};
+ const t=setTimeout(fall,SOLO_WAIT_MS);
+ netConnect(genCode(),true,false,{solo:true,tok}).then(ok=>{clearTimeout(t);if(NET.soloTok!==tok)return;NET.soloWant=null;if(!ok)fall()});return true}
 function leaveNote(){if(!NET.mode||NET.spec||!S.players)return '';const hum=S.players.filter(p=>p.pid&&!p.left).length;
  return `<p class="lbnote" style="text-align:center">${hum<=1?'Leaving a game against bots costs nothing.':NET.ranked?'Leaving a ranked game counts as last place and lowers your rating.':'Casual game: leaving costs nothing, a bot takes your seat.'}</p>`}
 function ratingHtml(){const r=S.rating&&S.rating[NET.myId];if(!r)return NET.mode&&NET.ranked?'<p class="lbnote">Ranked game: rating updates in a moment\u2026</p>':'';return `<p class="rateln">Rating <b>${r.r}</b> <span class="${r.d>=0?'up':'dn'}">${r.d>=0?'+':''}${r.d}</span></p>`}
@@ -2626,9 +2680,15 @@ function addFriendsHtml(){if(!SITE||!ACCT.signedIn||!NET.mode||!S.players)return
 function inviteBtn(){return SITE&&ACCT.signedIn&&NET.srv&&SOC.friends.length?'<button class="hb" data-h="invitef">Invite friends<small>'+SOC.friends.filter(f=>f.online).length+' online</small></button>':''}
 // friends
 function openProfile(id){ui.prof=null;ui.modal='profile';showModal();fetch('/api/profile?id='+id,{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.prof=j.error?{err:1}:j;if(ui.modal==='profile')showModal()}).catch(()=>{ui.prof={err:1};showModal()})}
+// LN-143: four switches for what friends can see and do, saved on the account
+const FP_DEF={watch:true,ask:true,free:false,hide:false};
+function frPrefs(){return Object.assign({},FP_DEF,ACCT.user&&ACCT.user.fprefs||{})}
+function frSetHtml(){if(!SITE||!ACCT.signedIn)return '';const f=frPrefs(),row=(k,l,d)=>`<div class="setrow"><span>${l}<small>${d}</small></span><button class="tog${f[k]?' on':''}" data-ft="${k}">${f[k]?'On':'Off'}</button></div>`;
+ return `<div class="sethd">Friends</div>${row('watch','Friends can watch my games','They see your table live, but can\u2019t play')}${row('ask','Friends can ask to join','You get a request and choose yes or no')}${row('free','Friends can join without asking','They take an open seat straight away')}${row('hide','Appear offline','Friends won\u2019t see that you\u2019re online or playing')}`}
+function frFbtns(f){const x=f.online&&(SOC.live||[]).find(l=>l.id===f.id);return x?frBtns(x,'fbtn'):''}
 function friendsModal(){
  if(!ACCT.signedIn)return `<p>Sign in to add friends, invite them to your table and see their scores.</p>${signInBtn()}`;
- const row=f=>`<div class="frow"><span class="odot${f.online?' on':''}"></span><button class="fname" data-a="prof" data-id="${f.id}">${esc(f.name)}</button>${NET.srv&&NET.mode&&S.phase==='setup'?`<button class="fbtn" data-a="finv" data-id="${f.id}">Invite</button>`:`<small>${f.online?'online':ago(f.seen)}</small>${SRV_URL?`<button class="fbtn" data-a="fslow" data-id="${f.id}" title="Start a take-your-time game">\u23F3 Game</button>`:''}`}</div>`;
+ const row=f=>{const fb=frFbtns(f);return `<div class="frow"><span class="odot${f.online?' on':''}"></span><button class="fname" data-a="prof" data-id="${f.id}">${esc(f.name)}<small>${f.online?(f.st?frLine(f.st):'online'):f.seen?ago(f.seen):'offline'}</small></button>${NET.srv&&NET.mode&&S.phase==='setup'?`<button class="fbtn" data-a="finv" data-id="${f.id}">Invite</button>`:`${fb}${SRV_URL&&!fb?`<button class="fbtn" data-a="fslow" data-id="${f.id}" title="Start a take-your-time game">\u23F3 Game</button>`:''}`}</div>`};
  return `${pushHtml()}<div class="fcode">Your friend code <b class="fcd">${esc(SOC.code||'\u2026')}</b> <button class="fbtn" data-a="fcode" aria-label="Copy your friend code">Copy</button><button class="fbtn" data-a="fcopy">Share link</button></div>
  <div class="joinrow"><input class="namein" id="fcodeIn" maxlength="8" placeholder="FRIEND CODE" autocapitalize="characters" autocomplete="off"><button class="hb" data-a="faddcode">Add</button></div>
  ${SOC.requests.length?`<h3 class="lbh">Requests</h3>${SOC.requests.map(r=>`<div class="frow"><button class="fname" data-a="prof" data-id="${r.id}">${esc(r.name)}</button><button class="fbtn pri" data-a="facc" data-id="${r.id}">Accept</button><button class="fbtn" data-a="fdec" data-id="${r.id}">No</button></div>`).join('')}`:''}
@@ -2687,7 +2747,7 @@ function showEmote(p){if(!S.players)return;const pl=S.players.find(x=>x.pid===p.
 function commUi(){miniReport();try{slowBar()}catch(e){reportErr('slowBar',e)}
  let eb=$('emoBtn');const on=NET.srv&&NET.mode&&!NET.spec&&S.phase&&S.phase!=='setup'&&$('home').hidden&&S.players&&S.players.filter(p=>p.pid&&!p.left).length>=2;
  let wb=$('watchBar');if(!wb&&NET.spec){wb=document.createElement('div');wb.id='watchBar';wb.className='idlebar watchbar';wb.onclick=e=>{if(e.target.closest('button')){netLeave();setS({phase:'setup'});showHome('main')}};document.body.appendChild(wb)}
- if(wb){wb.hidden=!NET.spec;if(NET.spec)wb.innerHTML=`<span>\u{1F441} Watching ${esc(NET.code)}</span><button>Stop</button>`}
+ if(wb){wb.hidden=!NET.spec||S.phase==='play'||S.phase==='between';if(NET.spec)wb.innerHTML=`<span>\u{1F441} Watching ${esc(NET.code)}</span><button>Stop</button>`}
  if(!eb&&on){eb=document.createElement('button');eb.id='emoBtn';eb.className='emobtn';eb.textContent='\u{1F600}';eb.setAttribute('aria-label','Emotes');
   eb.onclick=()=>{let pop=$('emoPop');if(pop){pop.remove();return}pop=document.createElement('div');pop.id='emoPop';pop.className='emopop';pop.innerHTML=EMO.map((e,i)=>`<button data-e="${i}">${e}</button>`).join('');
    pop.onclick=ev=>{const t=ev.target.closest('[data-e]');if(!t)return;NET.room&&NET.room.cmd({t:'emo',e:+t.dataset.e});pop.remove()};document.body.appendChild(pop)};document.body.appendChild(eb)}
@@ -2702,18 +2762,53 @@ setInterval(()=>{if(NET.srv&&NET.idleDl)try{commUi()}catch(e){reportErr('commUi'
 // ---- live presence for the site owner's dashboard: what this phone is doing, once a minute
 function hbData(){const home=!$('home').hidden;
  if(NET.spec)return{w:'watch',code:NET.code};
- if(NET.mode)return{w:S.phase==='setup'||home?'lobby':'online',code:NET.code,...hbGame()};
+ if(NET.mode&&NET.soloSet&&!(S.phase==='setup'||home))return{w:'solo',code:NET.code,...hbGame()}; // a bot game on the server (LN-142): friends can watch it
+ if(NET.mode)return S.phase==='setup'||home?{w:'lobby',code:NET.code,n:(NET.lobby||[]).length}:{w:'online',code:NET.code,...hbGame()};
  if(home||!S.players||S.phase==='setup'||S.phase==='over')return{w:'menu'};
  return{w:S.players.filter(p=>!p.bot).length>1?'pass':'solo',...hbGame()}}
 function hbGame(){if(!S.players||S.phase==='setup')return{};const p=viewer();let m='';try{m=mach().name}catch(e){}
- return{m,mi:S.mi,ball:p?Math.min(p.taken+1,3):0,sc:p?p.ms:0,n:S.players.length,bots:S.players.filter(x=>x.bot).length}}
+ let tour=null;if(S.tour){const c=tCity(S.tour.city);tour={c:c?c.name:'',nt:(S.tour.night|0)+1}}
+ return{m,mi:S.mi,nm:S.mnames?S.mnames.length:1,ball:p?Math.min(p.taken+1,3):0,sc:p?p.ms:0,n:S.players.length,bots:S.players.filter(x=>x.bot).length,...(tour?{tour}:{}),...(S.daily?{daily:1}:{})}}
+// LN-143: a friend's status should update within about 5 s, so a change (machine, ball, lobby, menu) sends a heartbeat soon after
+let HBK='',HBT=0,HBAT=0;
+function hbSoon(){if(!SITE||ui.mini)return;let k='';try{k=JSON.stringify(Object.assign(hbData(),{sc:0}))}catch(e){return}if(k===HBK)return;HBK=k;
+ if(HBT)return;const wait=Math.max(400,3000-(Date.now()-HBAT));HBT=setTimeout(()=>{HBT=0;HBAT=Date.now();hb()},wait)}
 function hb(gone){if(ui.mini)return;if(!SITE)return;const body=JSON.stringify({dev:devId(),v:APP_V,d:gone?null:Object.assign(hbData(),{pwa:isStandalone()?1:0})});
- try{if(gone&&navigator.sendBeacon){navigator.sendBeacon('/api/hb',new Blob([body],{type:'application/json'}));return}fetch('/api/hb',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body})}catch(e){}}
+ try{if(gone&&navigator.sendBeacon){navigator.sendBeacon('/api/hb',new Blob([body],{type:'application/json'}));return}fetch('/api/hb',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body}).catch(()=>{})}catch(e){}} // offline: dropped quietly
 setInterval(()=>{if(document.visibilityState==='visible')hb()},60000);setTimeout(()=>hb(),1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hb(true);else hb()});
 // watch a table from the dashboard: flippergames.ca/league-night/#watch=CODE
-function watchTable(code){if(NET.mode&&!confirm('Leave the game you\u2019re in to watch this table?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
- NET.spec=true;NET.myName=NET.myName||'Watcher';NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;netConnect(String(code).toUpperCase(),false,false,{spec:true})}
+function watchTable(code,nm,join){if(NET.mode&&!confirm('Leave the game you\u2019re in to watch this table?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
+ NET.spec=true;NET.watchNm=nm||'';NET.sid=null;NET.wAsk=false;NET.asking=false;NET.autoJoin=!!join;NET.myName=NET.myName||'Watcher';NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;
+ Promise.resolve(netConnect(String(code).toUpperCase(),false,false,{spec:true})).then(ok=>{if(!ok&&NET.failCode==='nowatch')watchEnd('nowatch')})}
+// LN-145: adding a token to a friend's game. The server says who this watcher is (sid) and whether the friend takes joiners,
+// then ends the ask (jend) or gives the seat (seated); the host answers a prompt over their table.
+function seatWords(js,you){if(!js)return '';const v=you?'take':'takes',t=js.take?`${v} ${esc(js.take)}\u2019s seat`:`${v} a new seat`;return you?`you ${t} and play ball 1 after ${esc(js.after)}`:`${t} and plays ball 1 after ${esc(js.after)}`}
+function askToken(){if(!NET.spec||!NET.room)return;if(!NET.sid){NET.autoJoin=true;return}NET.asking=true;NET.askJs=NET.hp&&NET.hp.js;NET.room.cmd({t:'jreq'});render()}
+function cancelToken(){NET.asking=false;if(NET.room)NET.room.cmd({t:'jcan'});render()}
+function joinMsg(m){const nm=watchName();
+ if(m.t==='sid'){NET.sid=m.id;NET.wAsk=!!m.ask;if(NET.autoJoin){NET.autoJoin=false;if(NET.wAsk)setTimeout(askToken,300);else toast(`${nm} isn\u2019t taking anyone into their games right now`)}render();return}
+ if(m.t==='jend'){NET.asking=false;toast(m.why==='late'?`${nm}\u2019s first ball ended, so the game can\u2019t take a token now. You can keep watching.`:m.why==='no'?`${nm} isn\u2019t letting anyone in right now. You can keep watching.`:`${nm} isn\u2019t taking anyone into their games right now`);render();return}
+ if(m.t==='seated'){const js=NET.askJs||(NET.hp&&NET.hp.js);NET.spec=false;NET.asking=false;NET.myId=m.id;NET.joined=true;NET.wAsk=false;
+  toast('You\u2019re in. '+(js?seatWords(js,true).replace(/^y/,'Y')+'.':'Your ball 1 comes up in turn.'));render()}}
+function hostAnswer(ok){const q=NET.hp&&NET.hp.jq;if(!q||!NET.room)return;NET.jqDone=q.id;NET.room.cmd({t:'jans',id:q.id,ok:!!ok});joinCard()}
+// the card over the hand: the host's prompt, or the watcher's "Asking Kim..."
+function joinCard(){let el=$('joinCard');const hp=NET.hp||{};const q=hp.jq;
+ const host=!!(NET.mode&&!NET.spec&&q&&hp.own===NET.myId&&NET.jqDone!==q.id&&S.phase==='play');
+ const ask=!!(NET.spec&&NET.asking);
+ if(!host&&!ask){if(el)el.hidden=true;return}
+ if(!el){el=document.createElement('div');el.id='joinCard';el.className='jcard';document.body.appendChild(el);
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.j==='in')hostAnswer(true);else if(b.dataset.j==='no')hostAnswer(false);else if(b.dataset.j==='cancel')cancelToken()})}
+ const acts=document.querySelector('#game .actions');el.style.bottom=(acts?Math.max(0,innerHeight-acts.getBoundingClientRect().top)+12:150)+'px';
+ const key=host?'h'+q.id:'a'+(hp.jids||[]).join();
+ if(el.dataset.k!==key){el.dataset.k=key;
+  if(host){const wl=(NET.wl||[]);el.innerHTML=`<h3>${esc(q.nm)} wants to join</h3><p>${esc(q.nm)} ${seatWords(hp.js,false)}.${wl.length?` Watching now: ${wl.map(esc).join(', ')}.`:''}</p><div class="jbtns"><button class="sec" data-j="no">Not now</button><button class="pri" data-j="in">Let in</button></div><div class="jbar"><i style="animation-duration:${Math.max(0,q.in|0)}ms"></i></div>`}
+  else{const nm=watchName(),first=!hp.jids||hp.jids[0]===NET.sid;el.innerHTML=`<h3>Asking ${esc(nm)}\u2026</h3><p>Your token is in. ${first?`If ${esc(nm)} lets you in, ${seatWords(hp.js||NET.askJs,true)}.`:`${esc(nm)} is answering someone else first.`}</p><div class="jbtns"><button class="sec wide" data-j="cancel">Cancel</button></div>`}}
+ el.hidden=false}
+// LN-144: the friend stopped sharing (or never shared): back to the menu with a note
+function watchEnd(why){const nm=NET.watchNm||'Your friend';netLeave(true);setS({phase:'setup'});showHome('main');
+ toast(why==='unshared'?`${nm} stopped sharing this game`:`${nm} isn\u2019t sharing games right now`)}
+function watchName(){if(NET.watchNm)return NET.watchNm;const h=(S.players||[]).find(p=>!p.bot);return h?h.name:NET.code}
 (()=>{const m=/#watch=([A-Za-z0-9]{3,14})/.exec(location.hash);if(!m||!SITE)return;
  // &mini=1: one tile in the admin "watch all tables" grid: no sound, no bars, reports the score to the grid
  if(/[&#]mini=1/.test(location.hash)){ui.mini=true;RC.on=false;SET.sound=false;document.body.classList.add('mini');SET.tutDone=true}
@@ -3097,7 +3192,7 @@ try{window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL
 function installHtml(){if(isStandalone())return '';if(INSTALL)return '<button class="instb" data-h="install">Install League Night<small>Adds it to your home screen, works offline</small></button>';
  if(isIOS()&&!SET.iosTipOff)return '<button class="instb" data-h="iostip">Add League Night to your home screen<small>Tap the Share button, then \u201cAdd to Home Screen\u201d. Tap here to hide this.</small></button>';return ''}
 // debugging / test hook (read-only views)
-try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),tonightStart:q=>tonightStart(q),boardTest:(w,i)=>{const defs=w==='classic'?M:w==='ed2'?ED2:TOUR_MACHINES;createGame([{name:'You',bot:false,color:PCOL[0]},{name:'Ace',bot:true,color:PCOL[1]}],{mdefs:defs,machines:[i],nm:1,anyTime:true});S.passTo=null;ui.modal=null;showModal();$('home').hidden=true;render();return defs.length},objHtml:()=>objectivesHtml(S.players.find(x=>!x.bot)),resetMbRows:()=>resetMbRows(S.players.find(x=>!x.bot)),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),shareInfo:()=>shareInfo(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal(),tnEntry:k=>tnEntry(k)}}catch(e){}
+try{window.__ln={cardHtml:(c)=>cardHtml(c,'','tabindex="-1" disabled'),audio:()=>audioState(),notice:n=>notice(n),warnFx:l=>warnFx(l,false),bonusFx:r=>bonusCountFx(r),turnFx:()=>turnFx(),beat:()=>beatStart(),audioCtx:()=>audioCtx(),tourTest:k=>startTourMachine(k),tonightStart:q=>tonightStart(q),boardTest:(w,i)=>{const defs=w==='classic'?M:w==='ed2'?ED2:TOUR_MACHINES;createGame([{name:'You',bot:false,color:PCOL[0]},{name:'Ace',bot:true,color:PCOL[1]}],{mdefs:defs,machines:[i],nm:1,anyTime:true});S.passTo=null;ui.modal=null;showModal();$('home').hidden=true;render();return defs.length},objHtml:()=>objectivesHtml(S.players.find(x=>!x.bot)),resetMbRows:()=>resetMbRows(S.players.find(x=>!x.bot)),openBoard,objPlan,vm:(k,t)=>runVideoMode(k,t,6,a=>{window.__vmA=a}),get NET(){return NET},get S(){return S},get SET(){return SET},get ui(){return ui},get REELS(){return REELS},newGame:(h,b)=>newGame(h,b),render:()=>render(),get M(){return M},act:(f,...x)=>act(f,...x),drawShare:()=>drawShare(),shareInfo:()=>shareInfo(),nightData:()=>nightData(),ready:()=>readyObjs(cur()).map(o=>o.id),setS:x=>setS(x),showModal:()=>showModal(),showHome:v=>showHome(v),watchTable:(c,n)=>watchTable(c,n),tnEntry:k=>tnEntry(k)}}catch(e){}
 function boot(d){
  if(d&&d.players&&d.phase&&d.phase!=='setup'){setS(d);$('home').hidden=true;render();{const c=document.getElementById('em-cover');if(c)c.remove()}if(S.phase==='play'&&cur().bot)schedule(botStep,800)}
  else{setS({phase:'setup'});showHome('main');emOpening(()=>{})}}

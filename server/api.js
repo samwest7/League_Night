@@ -241,7 +241,9 @@ export async function handleApi(req, env, url) {
     const kind = r.kind === 'night' ? 'night' : r.kind === 'machine' ? 'machine' : null;
     if (!kind) return json({ error: 'bad result' }, 400);
     await acct(env).addResult(uid, dev, { kind, mode: str(r.mode, 8), machine: str(r.machine), score: num(r.score, 0, 1e5), place: num(r.place, 1, 4),
-      players: num(r.players, 1, 4), lp: num(r.lp, 0, 30), multiballs: num(r.multiballs, 0, 50), wizards: num(r.wizards, 0, 10), matched: r.matched === 1 || r.matched === true });
+      players: num(r.players, 1, 4), lp: num(r.lp, 0, 30), multiballs: num(r.multiballs, 0, 50), wizards: num(r.wizards, 0, 10), matched: r.matched === 1 || r.matched === true,
+      // LN-142: a game played with no signal posts later and keeps the time it was played (up to a week back, never ahead)
+      ts: Number.isFinite(+r.at) ? Math.max(Date.now() - 7 * 864e5, Math.min(Date.now(), +r.at)) : Date.now() });
     return json({ ok: true });
   }
   if (p === '/api/claim') { // a guest's held high score, posted once they sign in

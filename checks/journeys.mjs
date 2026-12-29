@@ -18,16 +18,25 @@ const SIZES = { iphone: { width: 390, height: 844 }, small: { width: 375, height
 // Requests the checks can't reach in a sandbox (fonts, CDNs) are not the game's fault.
 const IGNORE = /net::ERR|Failed to load resource|ERR_CONNECTION|ERR_NAME|jsdelivr|googleapis|gstatic|favicon/i;
 
-const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP flippergames.ca ${new URL(BASE).host}`] });
+// Each page stands for its own phone, all of them on and showing the game. Without these flags Chrome treats the pages
+// it isn't painting as hidden and holds back their animation frames: a host page then never drew the join prompt, and
+// waits that poll on frames never finished (friend-join, CI Dec 29).
+const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP flippergames.ca ${new URL(BASE).host}`, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'] });
 const results = [];
 let userN = 0;
+// test sign-ins keep 4 digits. Every walkthrough that needs its own account takes it from here, so the two phone sizes
+// (which start in the same millisecond) and the walkthroughs running beside them never share one. A random start keeps
+// a reused test server from handing back last run's accounts.
+let ACC = 1000 + Math.floor(Math.random() * 8900);
+function acct(k = 1) { if (ACC + k > 9999) ACC = 1000; const n = ACC; ACC += k; return n; }
 
 // One player: a fresh browser profile, optionally signed in as a made-up test account.
-async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, intro = false, before = null } = {}) {
+async function player(size, { signIn = null, settings = { tutDone: true, speed: 'instant' }, beta = false, intro = false, before = null, server = false } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 1, hasTouch: !['desktop', 'wide'].includes(size), isMobile: !['desktop', 'wide'].includes(size) });
   // the site only switches on its online parts at flippergames.ca, so map that name to the test server
   // and carry the game's secure WebSocket over to the test server's plain one
   await ctx.routeWebSocket(/.*/, (ws) => {
+    if (ctx._blockWs) return; // a server that never answers: the socket opens and stays silent
     const u = ws.url().replace('wss://flippergames.ca', BASE.replace(/^http/, 'ws')).replace('ws://flippergames.ca', BASE.replace(/^http/, 'ws'));
     const srv = new WebSocket(u, { headers: { Origin: 'http://flippergames.ca', Cookie: ctx._ck || '' } });
     const q = [], link = { srv, frozen: false }; (ctx._links ||= []).push(link); // journeys can cut or freeze a phone's line
@@ -48,8 +57,10 @@ async function player(size, { signIn = null, settings = { tutDone: true, speed: 
   if (signIn != null) { await pg.goto(`http://flippergames.ca/api/auth/dev?u=${signIn}`); ctx._ck = (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; '); }
   pg._path = beta ? '/league-night-beta/' : '/league-night/';
   await pg.goto('http://flippergames.ca' + pg._path);
-  // a clean profile with these settings; `before` writes anything else into localStorage before the game loads (an old ln_look, say)
-  await pg.evaluate(([s, b]) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); for (const [k, v] of Object.entries(b || {})) localStorage.setItem(k, v); }, [settings, before]);
+  // a clean profile with these settings. Since LN-142 a bot game on the site runs on the server; most walkthroughs drive a
+  // phone game (the offline fallback, and the first game), so they keep bot games on the phone unless `server` is set.
+  // `before` writes anything else into localStorage before the game loads (an old ln_look, say)
+  await pg.evaluate(([s, b]) => { localStorage.clear(); if (s) localStorage.setItem('ln_settings', JSON.stringify(s)); for (const [k, v] of Object.entries(b || {})) localStorage.setItem(k, v); }, [settings, Object.assign(server ? {} : { ln_localbots: '1' }, before)]);
   await pg.reload();
   await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
   await pg.waitForTimeout(600);
@@ -254,7 +265,7 @@ const J_LIST = {
   },
   'match-initials': async (J) => {
     // a signed-in player finishes a machine: GAME OVER, the match (fixed to land on them), initials with flipper buttons, a credit, initials on the board
-    const pg = await J.player({ signIn: 1000 + (Date.now() % 1900) * 2 + ++userN }); // a fresh account even on a reused test server
+    const pg = await J.player({ signIn: acct() }); // a fresh account even on a reused test server
     await pg.evaluate(() => { window.__keepIni = 1; });
     await startNight(pg); await pg.waitForTimeout(800);
     const hi = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot));
@@ -308,6 +319,190 @@ const J_LIST = {
     const b = await pg.evaluate((m) => fetch('/api/mboard?m=' + encodeURIComponent(m), { credentials: 'same-origin' }).then((r) => r.json()), hold.m);
     if (!b.rank) throw new Error('after signing in, the held score is not on the ' + hold.m + ' board');
     await J.shot(pg, 'Signed in: held score posted');
+  },
+  // LN-142: a bot game on the site runs on the server. Quick Play for a signed-in player: the table is a server room, the
+  // phone posts nothing itself, and the server's record puts the game on the profile and the machine's board.
+  'server-night': async (J) => {
+    const pg = await J.player({ server: true, signIn: acct() });
+    const posts = []; pg.on('request', (r) => { if (r.url().includes('/api/results')) posts.push(r.url()); });
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('the game never started on the server'); });
+    await J.shot(pg, 'Quick Play on the server');
+    if (await pg.evaluate(() => !!window.__ln.S.offline)) throw new Error('the server game is marked offline');
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal.open', 'the results', 15000);
+    await J.shot(pg, 'Results');
+    let st = null;
+    for (let i = 0; i < 20 && !(st && st.machines && st.machines.length); i++) { await pg.waitForTimeout(300); st = await pg.evaluate(() => fetch('/api/me/stats', { credentials: 'same-origin' }).then((r) => r.json())); }
+    const mc = st && st.machines && st.machines[0];
+    if (!mc || mc.n !== 1) throw new Error('the server did not record the game once: ' + JSON.stringify(st && st.machines));
+    const b = await pg.evaluate((m) => fetch('/api/mboard?m=' + encodeURIComponent(m), { credentials: 'same-origin' }).then((r) => r.json()), mc.machine);
+    if (!b.rank) throw new Error('the game is not on the ' + mc.machine + ' board');
+    if (posts.length) throw new Error('the phone also posted the result (' + posts.length + ' posts), so it would count twice');
+  },
+  // LN-143: a friend's status shows on home, Tonight and the Friends sheet within about 5 s, with Watch per their switches; Appear offline hides them
+  'friend-status': async (J) => {
+    const a = await J.player({ server: true, signIn: acct() }), b = await J.player({ server: true, signIn: acct() });
+    const soc = (pg) => pg.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()));
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    await b.goto('http://flippergames.ca' + link); await b.waitForTimeout(3000);
+    if ((await soc(b)).friends.length !== 1) throw new Error('the friend link did not add the friend');
+    await b.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
+    // a's settings: the Friends section with Sam's defaults
+    await a.evaluate(() => { window.__ln.ui.modal = 'settings'; window.__ln.showModal(); });
+    await must(a, '#mbox [data-ft=watch].on', 'Friends can watch my games, on');
+    await must(a, '#mbox [data-ft=ask].on', 'Friends can ask to join, on');
+    if (await a.$('#mbox [data-ft=free].on') || await a.$('#mbox [data-ft=hide].on')) throw new Error('join without asking or appear offline starts on');
+    await (await a.$('#mbox [data-ft=watch]')).scrollIntoViewIfNeeded(); await J.shot(a, 'Settings: Friends');
+    await a.evaluate(() => { window.__ln.ui.modal = null; window.__ln.showModal(); });
+    // a starts a bot game on the server; b's home shows a's row within about 5 s of a's heartbeat
+    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
+    const t0 = Date.now(); let srv = 0;
+    for (let i = 0; i < 40 && !srv; i++) { const j = await soc(b); if ((j.live || []).some((x) => x.w === 'solo' && x.watch && x.code)) srv = Date.now() - t0; else await b.waitForTimeout(250); }
+    if (!srv) throw new Error('the server never showed a\u2019s game to the friend with Watch');
+    if (srv > 5500) throw new Error('a\u2019s status took ' + srv + ' ms to reach the server (about 5 s is the goal)');
+    await b.waitForSelector('#home .c-fr', { timeout: 6000 }).catch(() => { throw new Error('the friend row never showed on home'); });
+    const row = await b.$eval('#home .c-fr', (e) => e.textContent);
+    if (!/is playing/.test(row) || !/ball \d of 3/.test(row)) throw new Error('the home row reads: ' + row);
+    await must(b, '#home .c-fr [data-h=watch]', 'Watch on the home row');
+    if (await b.$('#home .c-fr [data-h=pubjoin2]')) throw new Error('Join shows on a bot game');
+    await J.shot(b, 'Home: a friend is playing');
+    await b.evaluate(() => window.__ln.showHome('tonight')); await must(b, '#home .c-fr', 'the friend row on Tonight', 6000);
+    await J.shot(b, 'Tonight: a friend is playing');
+    await b.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await b.waitForFunction(() => /ball \d/.test(document.querySelector('#mbox')?.textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the Friends sheet has no status line'); });
+    await J.shot(b, 'Friends: status line');
+    await b.evaluate(() => { window.__ln.ui.modal = null; window.__ln.showModal(); window.__ln.showHome('main'); });
+    // watching off: the row stays, without Watch
+    const fp = (pg, x) => pg.evaluate((x) => fetch('/api/me/fprefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), x);
+    const r1 = await fp(a, { watch: false }); if (!r1.user || r1.user.fprefs.watch !== false) throw new Error('watch off was not saved: ' + JSON.stringify(r1));
+    await b.waitForFunction(() => document.querySelector('#home .c-fr') && !document.querySelector('#home .c-fr [data-h=watch]'), null, { timeout: 9000 }).catch(() => { throw new Error('Watch still shows after a turned watching off'); });
+    if ((await soc(b)).live.some((x) => x.code)) throw new Error('the table code is still sent with watching off');
+    // appear offline: gone from home, offline in the list, and saved for next time
+    await fp(a, { hide: true });
+    await b.waitForFunction(() => !document.querySelector('#home .c-fr'), null, { timeout: 9000 }).catch(() => { throw new Error('a still shows as playing after Appear offline'); });
+    const j2 = await soc(b); if (j2.friends[0].online || j2.live.length) throw new Error('a still shows online after Appear offline');
+    const me = await a.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()));
+    if (!me.user.fprefs.hide || me.user.fprefs.watch) throw new Error('the switches were not kept on the account: ' + JSON.stringify(me.user.fprefs));
+  },
+  // LN-144: watching a friend's bot game: friends only, the Watching pill, the hand hidden until ball 1 ends,
+  // the watcher eye on the player's seat, and back to the menu when the player stops sharing
+  'friend-watch': async (J) => {
+    const base = acct(3); // test sign-ins keep 4 digits
+    const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 }), c = await J.player({ server: true, signIn: base + 2 });
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    await b.goto('http://flippergames.ca' + link);
+    await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
+    await b.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
+    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
+    const code = await a.evaluate(() => window.__ln.NET.code);
+    await b.waitForSelector('#home .c-fr [data-h=watch]', { timeout: 15000 }).catch(() => { throw new Error('no Watch on the friend row'); });
+    await tap(b, '#home .c-fr [data-h=watch]');
+    await b.waitForFunction(() => window.__ln.NET.spec && window.__ln.S.phase === 'play' && document.getElementById('home').hidden, null, { timeout: 12000 }).catch(() => { throw new Error('watching never opened the table'); });
+    await b.waitForFunction(() => /Watching Tester/.test(document.getElementById('oprog')?.textContent || ''), null, { timeout: 5000 }).catch(() => { throw new Error('no Watching pill: ' + document.getElementById('oprog')?.textContent); });
+    // a's hand stays hidden from the watcher during a's ball 1
+    const hid = await b.evaluate(() => { const S = window.__ln.S, p = S.players.find((x) => !x.bot); return p.taken === 0 ? p.hand.length > 0 && p.hand.every((c) => c === '?') : null; });
+    if (hid === false) throw new Error('the watcher can see the player\u2019s hand during ball 1');
+    await J.shot(b, 'Watching a friend');
+    // a sees the eye with b's name
+    await a.waitForSelector('#players .weye', { timeout: 8000 }).catch(() => { throw new Error('the player never sees the watcher eye'); });
+    const wl = await a.evaluate(() => window.__ln.NET.wl);
+    if (!wl || wl.length !== 1 || !/^Tester/.test(wl[0])) throw new Error('the watcher list reads ' + JSON.stringify(wl));
+    await J.shot(a, 'Your seat: someone is watching');
+    // someone who isn't a friend can't watch with the code
+    await c.evaluate((code) => window.__ln.watchTable(code, 'Them'), code);
+    await c.waitForFunction(() => !window.__ln.NET.spec && !document.getElementById('home').hidden, null, { timeout: 10000 }).catch(() => { throw new Error('a stranger could watch a bot game by code'); });
+    // a turns watching off: b goes back to the menu with a note
+    await a.evaluate(() => fetch('/api/me/fprefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ watch: false }) }).then((r) => r.json()));
+    await b.waitForFunction(() => !window.__ln.NET.spec && !document.getElementById('home').hidden, null, { timeout: 10000 }).catch(() => { throw new Error('the watcher stayed after sharing was turned off'); });
+    await a.waitForFunction(() => !(window.__ln.NET.wl || []).length, null, { timeout: 8000 }).catch(() => { throw new Error('the eye stayed after the watcher left'); });
+  },
+  // LN-145: a friend adds a token during the host's ball 1; the host lets them in, says not now to another, and joining closes after ball 1
+  'friend-join': async (J) => {
+    const base = acct(3);
+    const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 }), c = await J.player({ server: true, signIn: base + 2 });
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    for (const pg of [b, c]) {
+      await pg.goto('http://flippergames.ca' + link);
+      await pg.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
+      await pg.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
+    }
+    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
+    // b taps Join on the friend row: watching opens and the token goes in
+    await b.waitForSelector('#home .c-fr [data-h=fjoin]', { timeout: 15000 }).catch(() => { throw new Error('no Join on the friend row'); });
+    await tap(b, '#home .c-fr [data-h=fjoin]');
+    await b.waitForFunction(() => window.__ln.NET.spec && window.__ln.NET.asking && !document.getElementById('joinCard')?.hidden, null, { timeout: 12000 }).catch(() => { throw new Error('Join never showed Asking'); });
+    if (!/Asking Tester/.test(await b.evaluate(() => document.getElementById('joinCard').textContent))) throw new Error('the asking card does not name the host');
+    await J.shot(b, 'Asking to join');
+    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 8000 }).catch(async () => { // say what each phone saw, so a failure in CI can be traced
+      const da = await a.evaluate(() => { const L = window.__ln, N = L.NET, jc = document.getElementById('joinCard'); return { mode: N.mode, spec: N.spec, me: N.myId, own: N.hp && N.hp.own, jq: N.hp && N.hp.jq, jo: N.hp && N.hp.jo, done: N.jqDone, phase: L.S.phase, cur: L.S.cur, pl: L.S.players.map((p) => [p.name, p.pid, p.bot, p.taken]), card: jc ? (jc.hidden ? 'hidden' : jc.textContent.slice(0, 60)) : 'none', modal: L.ui.modal, vis: document.visibilityState, frameWaiting: !!L.ui.rq }; });
+      const db = await b.evaluate(() => { const N = window.__ln.NET; return { spec: N.spec, sid: N.sid, wAsk: N.wAsk, asking: N.asking, jo: N.hp && N.hp.jo, jids: N.hp && N.hp.jids, toast: [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent).join(' | ') }; });
+      throw new Error('the host never got the join prompt: ' + JSON.stringify({ host: da, joiner: db }));
+    });
+    await J.shot(a, 'Host: someone wants to join');
+    await tap(a, '#joinCard [data-j=in]');
+    await b.waitForFunction(() => !window.__ln.NET.spec && window.__ln.S.players.length === 3 && window.__ln.S.players.some((p) => p.pid === window.__ln.NET.myId), null, { timeout: 8000 }).catch(() => { throw new Error('let in, but the joiner never got a seat'); });
+    await a.waitForFunction(() => window.__ln.S.players.length === 3 && document.getElementById('joinCard').hidden, null, { timeout: 8000 }).catch(() => { throw new Error('the host\u2019s table did not add the seat'); });
+    await J.shot(b, 'Joined: ball 1 comes in turn');
+    // c asks too, and a says not now: c keeps watching
+    await c.evaluate(() => { const ln = window.__ln; ln.socialLoad && ln.socialLoad(); });
+    await c.waitForSelector('#home .c-fr [data-h=fjoin]', { timeout: 15000 }).catch(() => { throw new Error('no Join for the second friend'); });
+    await tap(c, '#home .c-fr [data-h=fjoin]');
+    await a.waitForFunction(() => !document.getElementById('joinCard')?.hidden && /wants to join/.test(document.getElementById('joinCard').textContent), null, { timeout: 12000 }).catch(() => { throw new Error('no prompt for the second ask'); });
+    await tap(a, '#joinCard [data-j=no]');
+    await c.waitForFunction(() => window.__ln.NET.spec && !window.__ln.NET.asking, null, { timeout: 8000 }).catch(() => { throw new Error('the second friend was not told not now'); });
+    // a's ball 1 ends: joining closes for c, who keeps watching
+    await c.waitForSelector('#watchJoin:not([hidden])', { timeout: 5000 }).catch(() => { throw new Error('no Add a token for a watching friend'); });
+    await playUntil(a, async () => a.evaluate(() => { const L = window.__ln, me = L.S.players.find((p) => p.pid === L.NET.myId); return !me || me.taken >= 1 || L.S.mi > 0; }), { limit: 600 });
+    await c.waitForFunction(() => window.__ln.NET.hp && !window.__ln.NET.hp.jo && document.getElementById('watchJoin').hidden, null, { timeout: 10000 }).catch(async () => { throw new Error('Add a token stayed after the host\u2019s ball 1: ' + JSON.stringify(await a.evaluate(() => { const S = window.__ln.S; return { cur: S.cur, t: S.players.map((p) => p.taken), flips: S.flips, phase: S.phase }; }))); });
+  },
+  // a guest's server game that would make the board: held, then claimed under their account once they sign in
+  'server-guest-hold': async (J) => {
+    const pg = await J.player({ server: true });
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('the game never started on the server'); });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal .hsinv', 'the sign-in invitation', 15000);
+    const hold = await pg.evaluate(() => JSON.parse(localStorage.getItem('ln_hold') || 'null'));
+    if (!hold || !hold.m) throw new Error('the score was not held');
+    await pg.goto(`http://flippergames.ca/api/auth/dev?u=${acct()}`); pg._ctx._ck = (await pg._ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
+    await pg.goto('http://flippergames.ca/league-night/');
+    await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 });
+    await pg.waitForFunction(() => !localStorage.getItem('ln_hold') || localStorage.getItem('ln_hold') === 'null', null, { timeout: 8000 }).catch(() => { throw new Error('the held score was never sent'); });
+    let b = {};
+    for (let i = 0; i < 10 && !b.rank; i++) { await pg.waitForTimeout(300); b = await pg.evaluate((m) => fetch('/api/mboard?m=' + encodeURIComponent(m), { credentials: 'same-origin' }).then((r) => r.json()), hold.m); }
+    if (!b.rank) throw new Error('after signing in, the held server score is not on the ' + hold.m + ' board');
+    await J.shot(pg, 'Signed in: held score posted');
+  },
+  // no connection: the game plays on the phone at once, marked OFFLINE, and its score is sent when the phone is back online
+  'server-offline': async (J) => {
+    const pg = await J.player({ server: true, signIn: acct() });
+    await pg._ctx.setOffline(true);
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && !window.__ln.NET.mode, null, { timeout: 3000 }).catch(() => { throw new Error('the offline game did not start on the phone right away'); });
+    await must(pg, '.rktag', 'a tag on the scoreboard'); 
+    if (!(await pg.evaluate(() => [...document.querySelectorAll('.rktag')].some((e) => /OFFLINE/.test(e.textContent))))) throw new Error('the scoreboard does not say OFFLINE');
+    await J.shot(pg, 'Offline game');
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    const q = await pg.evaluate(() => JSON.parse(localStorage.getItem('ln_postq') || '[]').length);
+    if (q < 2) throw new Error(`only ${q} results waiting to send (a machine and the night)`);
+    await pg._ctx.setOffline(false);
+    await pg.evaluate(() => window.dispatchEvent(new Event('online')));
+    await pg.waitForFunction(() => JSON.parse(localStorage.getItem('ln_postq') || '[]').length === 0, null, { timeout: 10000 }).catch(() => { throw new Error('the waiting results were never sent'); });
+    const st = await pg.evaluate(() => fetch('/api/me/stats', { credentials: 'same-origin' }).then((r) => r.json()));
+    if (!(st.machines && st.machines.length === 1 && st.machines[0].n === 1)) throw new Error('the offline game was not recorded once: ' + JSON.stringify(st.machines));
+  },
+  // a server that never answers: after a few seconds the game starts on the phone instead
+  'server-slow': async (J) => {
+    const pg = await J.player({ server: true });
+    pg._ctx._blockWs = true;
+    await startNight(pg, { who: 'bots', bots: 1, n: 1 });
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play' && !window.__ln.NET.mode, null, { timeout: 9000 }).catch(() => { throw new Error('the game never fell back to the phone'); });
+    if (!(await pg.evaluate(() => [...document.querySelectorAll('.rktag')].some((e) => /OFFLINE/.test(e.textContent))))) throw new Error('the scoreboard does not say OFFLINE');
+    await playUntil(pg, async (st) => st !== 'setup', { limit: 50, moves: 3 });
   },
   'bot-night': async (J) => {
     const pg = await J.player({ settings: { tutDone: true, speed: 'normal' } });
@@ -443,7 +638,7 @@ const J_LIST = {
   // ---- the new menus (beta build): Tonight -> pick a machine -> coin -> press start
   'match-em': async (J) => {
     // the new look: GAME OVER, the match, initials on score reels, the board, then initials and credits on the profile
-    const pg = await J.player({ beta: true, signIn: 5000 + (Date.now() % 1900) * 2 + ++userN });
+    const pg = await J.player({ beta: true, signIn: acct() });
     await pg.evaluate(() => { window.__keepIni = 1; });
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
@@ -628,7 +823,7 @@ const J_LIST = {
   },
   // ---- locked newest machines: a plain player sees padlocks; the admin's switch and a tester link open them
   'testers-em': async (J) => {
-    const n = 3000 + (Date.now() % 1000) * 4 + ++userN * 2;
+    const n = acct(2);
     const ad = await J.player({ signIn: 1 }); // the admin (account 1 on a fresh test server)
     const pg = await J.player({ signIn: n });
     await must(pg, '.c-play', 'the new home screen');
@@ -953,7 +1148,7 @@ const J_LIST = {
   // ---- sign-in from the daily (Sam, Dec 24: "it says sign in but there's no button"). Every sign-in note is a real button;
   // tapping it goes to Google with this page as the way back; back from Google, the guest's try is on the board under the account.
   'daily-signin': async (J) => {
-    const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4;
+    const n = acct(4);
     const pg = await J.player();
     const starts = [];
     // Google can't be reached from the checks: the real start route still runs (its redirect and kept return path are checked),
@@ -1006,7 +1201,7 @@ const J_LIST = {
   },
   // ---- a signed-in daily with the real speed and a trip to the menu and a reload part way: the server's replay matches the phone
   'daily-posted': async (J) => {
-    const n = 2000 + (Math.floor(Date.now() / 1000) % 300) * 20 + ++userN * 4 + 2;
+    const n = acct(4);
     const pg = await J.player({ signIn: n, settings: { tutDone: true, speed: 'normal' } });
     const fin = [];
     pg.on('response', async (r) => { if (/\/api\/daily\/finish/.test(r.url())) { try { fin.push(await r.json()); } catch {} } });
@@ -1163,7 +1358,7 @@ const J_LIST = {
   },
   // ---- trophies: the trophy case, pinning 3 to the profile card, a friend's view and compare, the share picture
   trophies: async (J) => {
-    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
+    const n = acct(3); // test accounts are 4 digits; both phone sizes start in the same second
     const a = await J.player({ signIn: n }), b = await J.player({ signIn: n + 1 });
     const post = (pg, path, body) => pg.evaluate(([u, x]) => fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), [path, body]);
     // a plays every free play machine (one over a million) and has a jackpot and a wizard on record
@@ -1214,7 +1409,7 @@ const J_LIST = {
     // LN-101 (Bekka's missing high scores): Quick Play on the same machine twice in a row is two games. Both scores are
     // posted, and the second game's end screen shows the new best on the board (before, the replay was taken for the
     // last game and never posted)
-    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3;
+    const n = acct(3);
     const pg = await J.player({ signIn: n, settings: { tutDone: true, speed: 'instant' } });
     const posts = [];
     pg.on('request', (r) => { if (r.method() !== 'POST' || !r.url().endsWith('/api/results')) return; try { const b = JSON.parse(r.postData() || '{}'); if (b.r && b.r.kind === 'machine') posts.push(b.r); } catch (e) {} });
@@ -1238,7 +1433,7 @@ const J_LIST = {
     await J.shot(pg, 'Quick Play replay: the second game posted and on the board');
   },
   'machine-top5': async (J) => {
-    const n = 1000 + (Math.floor(Date.now() / 1000) % 250) * 30 + ++userN * 3; // test accounts are 4 digits; both phone sizes start in the same second
+    const n = acct(3); // test accounts are 4 digits; both phone sizes start in the same second
     const o = await J.player({ signIn: n }), pg = await J.player({ signIn: n + 1 });
     const post = (p, sc) => p.evaluate((x) => fetch('/api/results', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: 'pmt5', r: { kind: 'machine', mode: 'solo', machine: 'Space Cowboy II', score: x, place: 1, players: 1 } }) }), sc);
     await post(o, 61); await post(pg, 47);
@@ -1273,7 +1468,7 @@ const J_LIST = {
   'open-doors': async (J) => {
     const k = 2 + (Math.floor(Date.now() / 60000) % 300) * 2 + (J.size === 'large' ? 1 : 0); // each size gets its own Thursday
     const D = new Date(Date.UTC(2027, 0, 7 + 7 * k)).toISOString().slice(0, 10);
-    const n = 6000 + (Math.floor(Date.now() / 1000) % 300) * 10 + ++userN * 4;
+    const n = acct(4);
     const setNow = async (pg, ms) => { await pg._ctx.addCookies([{ name: 'ln_now', value: String(Math.round(ms)), domain: 'flippergames.ca', path: '/' }]); };
     const reload = async (pg) => { await pg.reload(); await pg.waitForFunction(() => window.__ln && document.getElementById('home'), null, { timeout: 15000 }); await pg.waitForTimeout(1500); };
     const api = (pg, path, body) => pg.evaluate(([p, b]) => fetch(p, b ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : { credentials: 'same-origin' }).then((r) => r.json()), [path, body || null]);
@@ -1413,7 +1608,7 @@ const J_LIST = {
   // ---- v0.56 (Sam's approved mocks): Quick Play in one tap path, the inlane lamps on the lane's top edge, the Market without
   // dimming plus the slim scoreboard, a step chain as one tile that lights and scores, links copied on a computer, friend code copy
   'uxbatch-em': async (J) => {
-    const pg = await J.player({ signIn: 7000 + (Date.now() % 900) * 2 + ++userN });
+    const pg = await J.player({ signIn: acct() });
     // home: the CODE label fits its box on Join a game
     const code = await pg.evaluate(() => { const sv = document.querySelector('[data-h=cjoin] svg'); const t = sv && sv.querySelector('text'), r = sv && sv.querySelector('rect'); if (!t || !r) return 'no icon'; const a = t.getBBox(), b = r.getBBox(); return a.x >= b.x && a.x + a.width <= b.x + b.width && a.y >= b.y && a.y + a.height <= b.y + b.height + 0.5 ? '' : `text ${JSON.stringify([a.x, a.width])} outside ${JSON.stringify([b.x, b.width])}`; });
     if (code) throw new Error('the CODE label spills out of its box: ' + code);
@@ -1522,7 +1717,7 @@ const J_LIST = {
       await pg.waitForFunction(() => { document.getElementById('machine').dispatchEvent(new Event('scroll')); return !document.getElementById('players').classList.contains('fade'); }, null, { timeout: 4000, polling: 300 }).catch(() => { throw new Error('the scoreboard did not open again at the top'); });
     }
     // friends: the code is selectable and has Copy; Share link copies on a computer and opens the share sheet on a phone
-    const fr = await J.player({ signIn: 7000 + (Date.now() % 900) * 2 + ++userN });
+    const fr = await J.player({ signIn: acct() });
     await fr.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => { window.__shared = (window.__shared || 0) + 1; return Promise.resolve(); } }); });
     await tap(fr, '[data-h=friends]'); await must(fr, '#mbox .fcode [data-a=fcode]', 'the friend code Copy button');
     await fr.waitForFunction(() => /^[A-Z0-9-]{3,}$/.test((document.querySelector('#mbox .fcode b') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the friend code did not load'); });
@@ -2198,7 +2393,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch', 'friend-join'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

@@ -2,7 +2,7 @@
 // Durable Object's storage after every change, so a restart picks up where it left off.
 import { DurableObject } from 'cloudflare:workers';
 import * as G from '../src/engine/game.ts';
-import { ONLINE_DEFS, DAILY_DEFS } from '../src/engine/challenges.ts'; // v0.59: online tables and the daily play the reworked originals
+import { ONLINE_DEFS, DAILY_DEFS, soloDefs } from '../src/engine/challenges.ts'; // v0.59: online tables and the daily play the reworked originals
 import { safeName } from './names.js';
 
 const MAX_PLAYERS = 4;
@@ -18,11 +18,23 @@ const TURN_NUDGE_MS = 45000;
 const HIDE_MS = 45000;
 const SPEED = { normal: 700, fast: 260, instant: 60 }; // bot step delay for solo games
 const dayKey = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Halifax', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);            // with 2+ people at the table, a bot takes over an idle turn after this          // a dropped player's ball can be handed to a bot after this
+const JOIN_WAIT_MS = 20000; // LN-145: the host's "wants to join" prompt waits this long, then counts as Not now
 const SLOW_HRS = [1, 4, 12, 24]; // take-your-time games: hours each player gets for a turn
 const LOBBY_GRACE_MS = 90000;
 const NUDGE_MS = 30000; // ready-up: the last player without a coin gets a nudge after this long // a lobby seat (and the host role) is kept this long while a phone reconnects
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
+
+// LN-142: what a phone may ask of a solo game: 0-3 bots (0 only with chosen machines), up to 5 machines by key, and the
+// four table settings from the phone's Settings. Anything else is dropped.
+function soloSetup(x) {
+  const ms = Array.isArray(x.ms) ? x.ms.filter((k) => typeof k === 'string' && k.length <= 40).slice(0, 5) : [];
+  const o = {};
+  if (x.o && typeof x.o === 'object') for (const k of ['bank', 'anyTime', 'modeBonus', 'keepBonus']) if (typeof x.o[k] === 'boolean') o[k] = x.o[k];
+  // dev: the phone's device id, so a guest's score can be claimed once they sign in (as with a phone game's /api/results post)
+  const dev = typeof x.dev === 'string' && /^[\w-]{6,40}$/.test(x.dev) ? x.dev : null;
+  return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o, dev };
+}
 
 export class Room extends DurableObject {
   constructor(ctx, env) {
@@ -59,8 +71,19 @@ export class Room extends DurableObject {
       const p = m.p;
       if (p.spec && !att.id) { // a spectator: sees the table, never plays
         const admins = String(this.env.ADMIN_USER_IDS || '1').split(',').map((x) => 'u' + x.trim());
-        att.id = 's' + Math.random().toString(36).slice(2, 9); att.spec = true; att.admin = !!att.uid && admins.includes(att.uid); att.nm = 'Watcher';
+        att.admin = !!att.uid && admins.includes(att.uid); att.nm = 'Watcher';
+        // LN-144: a player's own game (bots, daily, City Tour) can be watched only by their friends, as their switches allow.
+        // Tables people joined by code stay watchable by code. The admin dashboard can watch anything, without showing up.
+        const d = this.d, own = !!d && (d.solo || d.daily) && /^u\d+$/.test(d.owner || '');
+        if (this.env.ACCOUNTS && !att.admin && (att.uid || own)) {
+          let r = { ok: false, nm: 'A guest' };
+          try { r = await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).canWatch(own ? +d.owner.slice(1) : 0, att.uid ? +att.uid.slice(1) : 0); } catch {}
+          if (own && !r.ok) { ws.send(JSON.stringify({ t: 'err', code: 'nowatch' })); ws.close(4005, 'not shared'); return; }
+          att.nm = safeName(r.nm || 'Watcher'); att.same = !!r.same; att.ask = !!(own && r.ask && att.uid && !r.same && d.solo);
+        }
+        att.id = 's' + Math.random().toString(36).slice(2, 9); att.spec = true;
         ws.serializeAttachment(att);
+        try { ws.send(JSON.stringify({ t: 'sid', id: att.id, ask: !!att.ask })); } catch {} // LN-145: so this phone knows its place in the join queue
         this.changed();
         return;
       }
@@ -76,7 +99,7 @@ export class Room extends DurableObject {
           if (!stale || ownerHere) { ws.send(JSON.stringify({ t: 'err', code: 'code_taken' })); ws.close(4000, 'code taken'); return; }
           if (p.slow && !att.uid) { ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return; }
           this.d = { code: d.code, owner: p.id, slow: p.slow && SLOW_HRS.includes(p.slow.hrs) && !p.solo && !p.daily ? { hrs: p.slow.hrs } : null, lobby: [], bots: 0, S: null, ak: d.ak || {}, v: d.v, fx: null, ts: null, fxN: d.fxN, tsN: d.tsN, awaySince: 0, at: Date.now(), pub: !!p.pub && !p.solo && !p.daily,
-            solo: p.solo && typeof p.solo === 'object' ? { bots: Math.max(1, Math.min(3, p.solo.bots | 0)) } : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal',
+            solo: p.solo && typeof p.solo === 'object' ? soloSetup(p.solo) : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal',
             // ready-up (opt-in, new menus only): every person coins in before the host can start
             rdy: !!p.rdy && !p.pub && !p.solo && !p.daily };
         } else if (this.d.slow && !att.uid) {
@@ -92,6 +115,9 @@ export class Room extends DurableObject {
       if (att.id && Array.isArray(p.q)) this.actions(att, p.q);
       return;
     }
+    if (att.spec && m.t === 'jreq') return this.askJoin(ws, att); // LN-145: add a token
+    if (att.spec && m.t === 'jcan') { const d = this.d; if (d && d.jq) { const was = d.jq[0] && d.jq[0].id === att.id; d.jq = d.jq.filter((x) => x.id !== att.id); if (was && d.jq[0]) d.jq[0].at = Date.now(); } return this.changed(); }
+    if (m.t === 'jans' && att.id && !att.spec) return this.answerJoin(att, m);
     if (!att.id || att.spec) return;
     if (m.t === 'emo') { // emotes: a short reaction shown to everyone at the table
       const now = Date.now();
@@ -192,6 +218,91 @@ export class Room extends DurableObject {
     if (d.owner && !online.has(d.owner) && !this.inGrace(d.owner)) { const nx = d.lobby.find((x) => online.has(x.id)); if (nx) d.owner = nx.id; }
   }
   onlineIds(except) { return new Set(this.ctx.getWebSockets().filter((w) => w !== except && w !== this.goneWs && w.readyState !== 2 && w.readyState !== 3).map((w) => w.deserializeAttachment() || {}).filter((a) => !a.spec).map((a) => a.id).filter(Boolean)); }
+  watchList() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1).map((w) => w.deserializeAttachment() || {}).filter((a) => a.spec && !a.admin && !a.same).map((a) => a.nm || 'Watcher').slice(0, 20); }
+  // LN-144: the owner turned watching off (or went offline): their own game sends its watchers back to the menu
+  async unshare(uid) {
+    await this.ready;
+    const d = this.d;
+    if (!d || !(d.solo || d.daily) || d.owner !== 'u' + uid) return 0;
+    const own = d.lobby.find((x) => x.id === d.owner);
+    let n = 0;
+    for (const w of this.ctx.getWebSockets()) {
+      const a = w.deserializeAttachment() || {};
+      if (!a.spec || a.admin || a.same) continue;
+      try { w.send(JSON.stringify({ t: 'err', code: 'unshared', nm: own ? own.nm : '' })); w.close(4006, 'not shared'); } catch {}
+      n++;
+    }
+    if (n) this.changed();
+    return n;
+  }
+  // ---- LN-145: joining a friend's game with a token, before the host's ball 1 ends
+  // The seat a joiner would take: a new one while there are fewer than 4, else the last bot that hasn't played. -1 = closed.
+  joinSeat() {
+    const d = this.d, S = d && d.S;
+    if (!S || !d.solo || d.tour || S.phase !== 'play' || S.mi !== 0) return -1;
+    const host = S.players.find((p) => p.pid === d.owner);
+    if (!host || host.taken >= 1 || host.left) return -1;
+    if (S.players.length < MAX_PLAYERS) return S.players.length;
+    for (let i = S.players.length - 1; i >= 0; i--) { const p = S.players[i]; if (p.bot && !p.pid && !p.taken && i !== S.cur) return i; }
+    return -1;
+  }
+  tell(id, msg) { for (const w of this.ctx.getWebSockets()) { if ((w.deserializeAttachment() || {}).id === id && w.readyState === 1) { try { w.send(JSON.stringify(msg)); } catch {} } } }
+  hostName() { const S = this.d.S, h = S && S.players.find((p) => p.pid === this.d.owner); return h ? h.name : ''; }
+  async askJoin(ws, att) {
+    const d = this.d;
+    const no = (why) => { try { ws.send(JSON.stringify({ t: 'jend', why, nm: this.hostName() })); } catch {} };
+    if (!d || !d.S || !att.uid || att.same || !/^u\d+$/.test(d.owner || '')) return no('noask');
+    if (this.joinSeat() < 0 || d.S.players.some((p) => p.pid === att.uid)) return no('late');
+    let r = {};
+    try { r = await this.acct().canWatch(+d.owner.slice(1), +att.uid.slice(1)); } catch {}
+    if (!r.ok || !r.ask) return no('noask');
+    if (this.joinSeat() < 0) return no('late');
+    d.jq = (d.jq || []).filter((x) => x.id !== att.id);
+    if (r.free) { this.seatJoiner({ id: att.id, uid: att.uid, nm: att.nm }, true); return; }
+    d.jq.push({ id: att.id, uid: att.uid, nm: att.nm, at: d.jq.length ? 0 : Date.now() });
+    this.changed();
+  }
+  answerJoin(att, m) {
+    const d = this.d, x = d && d.jq && d.jq[0];
+    if (!x || att.id !== d.owner || m.id !== x.id) return;
+    d.jq.shift(); if (d.jq[0]) d.jq[0].at = Date.now();
+    if (m.ok) this.seatJoiner(x, false);
+    else { this.tell(x.id, { t: 'jend', why: 'no', nm: this.hostName() }); this.changed(); }
+  }
+  seatJoiner(x, free) {
+    const d = this.d, i = this.joinSeat();
+    const ws = this.ctx.getWebSockets().find((w) => (w.deserializeAttachment() || {}).id === x.id && w.readyState === 1);
+    if (i < 0 || !ws) { this.tell(x.id, { t: 'jend', why: 'late', nm: this.hostName() }); return this.changed(); }
+    let name = x.nm;
+    this.withGame(() => {
+      const S = G.S;
+      const taken = new Set(S.players.filter((_, j) => j !== i).map((p) => p.name.toLowerCase()));
+      for (let k = 2; taken.has(name.toLowerCase()); k++) name = x.nm.slice(0, 12) + ' ' + k; // the results match players by name
+      if (i >= S.players.length) S.players.push({ name, color: PCOL[i], bot: false, skill: 0, lp: 0, wins: 0, hand: [], ms: 0, done: {}, ever: {}, mbLeft: 0, mbCount: 0, dsUsed: false, ebUsed: 0, ballsLeft: S.ballsN || G.BALLS, taken: 0 });
+      else { const p = S.players[i]; p.name = name; p.bot = false; delete p.bold; delete p.cap; p.skill = 0; }
+      S.players[i].pid = x.uid;
+      G.log(`${name} added a token and joined the game`);
+    });
+    const a = ws.deserializeAttachment() || {};
+    a.spec = false; a.id = x.uid; a.nm = name; delete a.same; delete a.ask;
+    ws.serializeAttachment(a);
+    try { ws.send(JSON.stringify({ t: 'seated', id: x.uid })); } catch {}
+    this.toast(name + ' joined');
+    d.sn = (d.sn || 0) + 1;
+    this.changed();
+  }
+  // asks that can no longer be answered: ball 1 ended, the asker left, or the host let 20 seconds pass
+  jqTidy() {
+    const d = this.d;
+    clearTimeout(this.jqT); this.jqT = null;
+    if (!d || !d.jq || !d.jq.length) return;
+    const open = this.joinSeat() >= 0, now = Date.now(), nm = this.hostName();
+    const here = new Set(this.ctx.getWebSockets().filter((w) => w.readyState === 1 && w !== this.goneWs).map((w) => (w.deserializeAttachment() || {}).id));
+    d.jq = d.jq.filter((x) => { if (!here.has(x.id)) return false; if (!open) { this.tell(x.id, { t: 'jend', why: 'late', nm }); return false; } return true; });
+    if (d.jq[0] && !d.jq[0].at) d.jq[0].at = now;
+    while (d.jq[0] && now - d.jq[0].at >= JOIN_WAIT_MS) { this.tell(d.jq.shift().id, { t: 'jend', why: 'no', nm }); if (d.jq[0]) d.jq[0].at = now; }
+    if (d.jq[0]) this.jqT = setTimeout(() => { this.jqT = null; this.changed(); }, Math.max(50, d.jq[0].at + JOIN_WAIT_MS - now + 30));
+  }
   watchers() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1 && (w.deserializeAttachment() || {}).spec).length; }
 
   start(att, bots, nm, ms) {
@@ -234,9 +345,11 @@ export class Room extends DurableObject {
         this.withGame(() => { G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }], { seed: G.seedOf('d' + day), machines: [mi], nm: 1, mdefs: DAILY_DEFS, daily: { day, official } }); G.S.players[0].pid = att.id; }, true);
         d.dayWho = who;
       } else {
-        const nb = d.solo.bots;
+        const nb = d.solo.bots, defs = soloDefs(d.solo.ms), o = d.solo.o || {};
         this.withGame(() => {
-          G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }].concat(G.NAMES.slice(1, 1 + nb).map((n, i) => ({ name: n, bot: true, color: PCOL[i + 1] }))), { mdefs: ONLINE_DEFS });
+          // LN-142: a Tonight or Quick Play night brings its own machines (only those defs are kept with the game); a plain night is 3 at random
+          const at = defs.length ? { mdefs: defs, machines: defs.map((_, i) => i), nm: defs.length } : { mdefs: ONLINE_DEFS };
+          G.createGame([{ name: att.nm, bot: false, color: PCOL[0] }].concat(G.NAMES.slice(1, 1 + nb).map((n, i) => ({ name: n, bot: true, color: PCOL[i + 1] }))), Object.assign(at, o));
           G.S.players[0].pid = att.id;
         }, true);
       }
@@ -371,6 +484,7 @@ export class Room extends DurableObject {
 
   // Something changed: plan the next step, save, and tell every phone.
   changed() {
+    this.jqTidy();
     this.record();
     this.live();
     if (this.d && this.d.slow) this.slowList();
@@ -400,7 +514,7 @@ export class Room extends DurableObject {
     if (!d.rec['m' + S.mi] && S.res) {
       d.rec['m' + S.mi] = 1;
       let machine = ''; this.withGame(() => { machine = boardOf(G.mach()); });
-      const players = S.players.map((p, i) => ({ p, m: S.match && S.match.mi === S.mi && S.match.p[i] })).filter((x) => !x.p.left).map(({ p, m }) => { const r = S.res.find((x) => x.name === p.name) || {}; return { uid: uidOf(p), score: p.ms, place: r.place, lp: r.g, matched: !!(m && m.hit) }; });
+      const players = S.players.map((p, i) => ({ p, m: S.match && S.match.mi === S.mi && S.match.p[i] })).filter((x) => !x.p.left).map(({ p, m }) => { const r = S.res.find((x) => x.name === p.name) || {}; const uid = uidOf(p); return { uid, dev: !uid && !p.bot && mode === 'solo' && d.solo ? d.solo.dev || null : null, score: p.ms, place: r.place, lp: r.g, matched: !!(m && m.hit) }; });
       A.recordMachine({ machine, ranked, n, mode, players }).catch(() => {});
     }
     if (S.phase === 'over' && !d.rec.night) {
@@ -502,6 +616,11 @@ export class Room extends DurableObject {
     const d = this.d;
     const owner = d.lobby.find((x) => x.id === d.owner);
     const base = { ln: 1, r: 'h', srv: 1, nm: owner ? owner.nm : 'Host', own: d.owner, code: d.code, ak: Object.assign({}, d.ak) };
+    base.wl = this.watchList(); // LN-144: everyone at the table sees who's watching
+    // LN-145: the front ask in the join queue (the host's prompt), who's waiting, and whether joining is still open
+    base.jq = d.jq && d.jq[0] ? { id: d.jq[0].id, nm: d.jq[0].nm, in: Math.max(0, d.jq[0].at + JOIN_WAIT_MS - Date.now()), n: d.jq.length } : null;
+    base.jids = d.jq && d.jq.length ? d.jq.map((x) => x.id) : null;
+    { const i = this.joinSeat(), P = d.S && d.S.players; base.jo = i >= 0 ? 1 : 0; base.js = i >= 0 && P ? { take: i < P.length ? P[i].name : null, after: (P[i - 1] || P[P.length - 1]).name, n: i + 1 } : null; }
     base.pub = !!d.pub; base.solo = !!(d.solo || d.daily); base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
     if (!d.S) {
       const online = this.onlineIds();
@@ -520,10 +639,11 @@ export class Room extends DurableObject {
   }
 
   // What one phone may see: its own hand, everyone's hand size, and the deck size (not its order).
-  viewFor(id, all) {
+  viewFor(id, all, spec) {
     const S = this.d.S;
     const v = Object.assign({}, S, { deck: [], deckN: S.deck.length, rs: undefined, mseed: undefined });
-    v.players = S.players.map((p) => (p.pid === id || all ? p : Object.assign({}, p, { hand: [], handN: p.hand.length })));
+    // LN-144: a watcher sees a player's hand once that player's ball 1 is over, so a watcher who could still join never saw it
+    v.players = S.players.map((p) => (p.pid === id || all || spec && (S.mi > 0 || p.taken >= 1) ? p : Object.assign({}, p, { hand: [], handN: p.hand.length })));
     const c = S.players[S.cur];
     if (!c || c.pid !== id) { v.handIn = null; v.lzAsk = S.lzAsk ? { w: S.lzAsk.w } : S.lzAsk; }
     return G.packS(v);
@@ -535,7 +655,7 @@ export class Room extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) {
       try {
         const a = ws.deserializeAttachment() || {};
-        if (pr.v && this.d.S) pr.st = this.viewFor(a.id, a.admin);
+        if (pr.v && this.d.S) pr.st = this.viewFor(a.id, a.admin, a.spec);
         pr.me = a.spec ? null : a.id || null; // the server's word on which seat is this phone's (signed in: the account)
         pr.late = this.late && this.late === a.id ? 1 : 0;
         ws.send(JSON.stringify({ t: 'host', p: pr }));

@@ -16,6 +16,22 @@ async function sha256(s) {
 }
 const clean = (s) => safeName(String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff<>]/g, '').trim().slice(0, 14), '');
 
+// Friends switches, with Sam's defaults (Dec 27): friends can watch and ask to join; nobody joins without asking; not hidden
+const FP_DEF = { watch: true, ask: true, free: false, hide: false };
+function fpOf(txt) { let o = {}; try { o = JSON.parse(txt || '{}') || {}; } catch {} const f = {}; for (const k of Object.keys(FP_DEF)) f[k] = typeof o[k] === 'boolean' ? o[k] : FP_DEF[k]; return f; }
+// What a friend's phone last said it was doing, as one plain status (the heartbeat's d)
+function liveSt(d) {
+  const st = { w: d.w };
+  if (d.m) st.m = String(d.m).slice(0, 40);
+  if (d.mi != null) st.mi = d.mi | 0;
+  if (d.nm) st.nm = d.nm | 0;
+  if (d.ball) st.ball = d.ball | 0;
+  if (d.n) st.n = d.n | 0;
+  if (d.tour && typeof d.tour === 'object') st.tour = { c: String(d.tour.c || '').slice(0, 30), nt: d.tour.nt | 0 };
+  if (d.daily) st.daily = 1;
+  return st;
+}
+
 export class Accounts extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -35,7 +51,7 @@ export class Accounts extends DurableObject {
       'ALTER TABLE users ADD COLUMN rgames INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN leaves INTEGER DEFAULT 0',
 
       'ALTER TABLE results ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE nights ADD COLUMN ranked INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN code TEXT',
-      'ALTER TABLE users ADD COLUMN initials TEXT', 'ALTER TABLE users ADD COLUMN credits INTEGER DEFAULT 0', 'ALTER TABLE results ADD COLUMN matched INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN tester INTEGER DEFAULT 0']) { try { this.sql.exec(q); } catch {} }
+      'ALTER TABLE users ADD COLUMN initials TEXT', 'ALTER TABLE users ADD COLUMN credits INTEGER DEFAULT 0', 'ALTER TABLE results ADD COLUMN matched INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN tester INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN fprefs TEXT']) { try { this.sql.exec(q); } catch {} }
     this.sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_code ON users(code)`);
     // testers: players who can play machines that are still locked (switched on by the admin, or by a private tester link)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS tester_codes (code TEXT PRIMARY KEY, created INTEGER, uses INTEGER DEFAULT 0, revoked INTEGER DEFAULT 0)`);
@@ -77,10 +93,10 @@ export class Accounts extends DurableObject {
   // ---- games recorded by the game server (the only ones that count for leaderboards)
   async recordMachine(g) {
     const now = Date.now();
-    for (const p of g.players) if (p.uid) {
-      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked, matched) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)',
-        now, p.uid, g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0, p.matched ? 1 : 0);
-      if (p.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', p.uid); // the room's own match draw: the server's record is the truth
+    for (const p of g.players) if (p.uid || p.dev) { // a guest in a server solo game is kept by device, so claimResult can move it to their account
+      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        now, p.uid || null, p.uid ? null : String(p.dev).slice(0, 40), g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0, p.matched ? 1 : 0);
+      if (p.matched && p.uid) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', p.uid); // the room's own match draw: the server's record is the truth
     }
     trophyTouch(this, String(g.machine).slice(0, 40));
     return true;
@@ -256,20 +272,33 @@ export class Accounts extends DurableObject {
   async social(uid, now) {
     this.sql.exec('UPDATE users SET seen = ? WHERE id = ?', now, uid);
     this.sql.exec('DELETE FROM invites WHERE ts < ?', now - 30 * 60e3);
-    const friends = this.q(`SELECT u.id, u.name, u.seen FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? ORDER BY u.seen DESC`, uid)
-      .map((f) => ({ id: f.id, name: f.name, online: now - f.seen < 150e3, seen: f.seen }));
+    // a friend's status (menu, lobby, a machine and ball, City Tour), unless they chose Appear offline
+    const stOf = {};
+    for (const r of this.q(`SELECT l.uid, l.d FROM live l JOIN friends f ON f.b = l.uid WHERE f.a = ? AND l.ts > ? ORDER BY l.ts`, uid, now - 150e3)) { try { stOf[r.uid] = liveSt(JSON.parse(r.d)); } catch {} }
+    const friends = this.q(`SELECT u.id, u.name, u.seen, u.fprefs FROM friends f JOIN users u ON u.id = f.b WHERE f.a = ? ORDER BY u.seen DESC`, uid)
+      .map((f) => { const hide = fpOf(f.fprefs).hide, online = !hide && now - f.seen < 150e3; return Object.assign({ id: f.id, name: f.name, online, seen: hide ? 0 : f.seen }, online && stOf[f.id] ? { st: stOf[f.id] } : {}); })
+      .sort((a, b) => (b.online - a.online) || (b.seen - a.seen));
     const requests = this.q('SELECT u.id, u.name FROM freq r JOIN users u ON u.id = r.src WHERE r.dst = ? ORDER BY r.ts', uid);
     const sent = this.q('SELECT u.id, u.name FROM freq r JOIN users u ON u.id = r.dst WHERE r.src = ? ORDER BY r.ts', uid);
     const invites = this.q(`SELECT i.id, i.room, i.ts, u.name FROM invites i JOIN users u ON u.id = i.src WHERE i.dst = ? AND i.ts > ? ORDER BY i.ts DESC LIMIT 5`, uid, now - 15 * 60e3);
     const me = this.q('SELECT ROUND(rating) rating, rgames, leaves FROM users WHERE id = ?', uid)[0] || {};
     const leagues = this.q('SELECT l.slug, l.name FROM lmembers m JOIN leagues l ON l.id = m.lid WHERE m.uid = ?', uid);
     const blocked = this.q('SELECT u.id, u.name FROM blocks b JOIN users u ON u.id = b.b WHERE b.a = ?', uid);
-    const live = this.q(`SELECT u.id, u.name, l.d, l.ts, (SELECT 1 FROM friends f WHERE f.a = ?1 AND f.b = u.id) fr
+    const live = this.q(`SELECT u.id, u.name, u.fprefs, l.d, l.ts, (SELECT 1 FROM friends f WHERE f.a = ?1 AND f.b = u.id) fr
       FROM live l JOIN users u ON u.id = l.uid WHERE l.ts > ?2 AND l.uid != ?1 AND u.banned = 0
       AND (l.uid IN (SELECT b FROM friends WHERE a = ?1) OR l.uid IN (SELECT y.uid FROM lmembers x JOIN lmembers y ON x.lid = y.lid WHERE x.uid = ?1))
       AND l.uid NOT IN (SELECT b FROM blocks WHERE a = ?1) ORDER BY l.ts DESC LIMIT 12`, uid, now - 150e3)
-      .map((r) => { const d = JSON.parse(r.d); return { id: r.id, name: r.name, rel: r.fr ? 'friend' : 'league', w: d.w, code: d.w === 'online' || d.w === 'lobby' ? d.code : '', m: d.m, mi: d.mi, ball: d.ball }; })
-      .filter((x) => x.w !== 'menu');
+      .map((r) => {
+        const d = JSON.parse(r.d), fp = fpOf(r.fprefs), fr = !!r.fr, game = d.w === 'online' || d.w === 'solo';
+        if (fp.hide) return null; // Appear offline
+        // buttons only for friends, as each allows (league members show without them); the code is only sent with a button
+        const watch = fr && fp.watch && game && !!d.code;
+        // LN-145: joining a bot game goes through watching it, so it needs both switches. It can be joined while their ball 1 on the first machine is going and a seat is free or a bot can give one up
+        const sj = fr && fp.watch && (fp.ask || fp.free) && d.w === 'solo' && !!d.code && (d.mi | 0) === 0 && (d.ball | 0) <= 1 && !d.tour && !d.daily && ((d.n | 0) < 4 || (d.bots | 0) > 0);
+        const join = sj || (fr && fp.ask && d.w === 'lobby' && !!d.code && !((d.n | 0) >= 4));
+        return Object.assign({ id: r.id, name: r.name, rel: fr ? 'friend' : 'league', code: watch || join ? String(d.code) : '', watch, join, sj: sj ? 1 : 0, m: d.m, mi: d.mi, ball: d.ball }, liveSt(d));
+      })
+      .filter((x) => x && x.w !== 'menu');
     return { code: this.myCode(uid), friends, requests, sent, invites, leagues, blocked, live, banned: this.banned(uid), rating: me.rating, rgames: me.rgames, leaves: me.leaves };
   }
   async friendOp(uid, op, arg) {
@@ -671,11 +700,11 @@ export class Accounts extends DurableObject {
   // ---- results (one row per player per machine, one per player per night)
   async addResult(uid, dev, r) {
     if (r.kind === 'machine') {
-      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp, r.matched ? 1 : 0);
+      this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', r.ts || Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp, r.matched ? 1 : 0);
       if (uid && r.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', uid); // a match earns a credit
       if (uid) trophyTouch(this, r.machine);
     }
-    else if (r.kind === 'night') this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', Date.now(), uid, dev, r.mode, r.lp, r.place, r.players, r.multiballs || 0, r.wizards || 0);
+    else if (r.kind === 'night') this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', r.ts || Date.now(), uid, dev, r.mode, r.lp, r.place, r.players, r.multiballs || 0, r.wizards || 0);
     return true;
   }
 
@@ -783,8 +812,40 @@ export class Accounts extends DurableObject {
 
   async whoami(token) {
     if (!token || token.length !== 64) return null;
-    const r = this.sql.exec('SELECT u.id, u.name, u.initials, u.credits, u.tester FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha256(token), Date.now()).toArray()[0];
-    return r ? { id: r.id, name: r.name, initials: r.initials || '', credits: r.credits || 0, tester: !!r.tester } : null;
+    const r = this.sql.exec('SELECT u.id, u.name, u.initials, u.credits, u.tester, u.fprefs FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', await sha256(token), Date.now()).toArray()[0];
+    return r ? { id: r.id, name: r.name, initials: r.initials || '', credits: r.credits || 0, tester: !!r.tester, fprefs: fpOf(r.fprefs) } : null;
+  }
+
+  // Friends switches (LN-143): watch, ask to join, join without asking, appear offline
+  async setFprefs(token, p) {
+    const u = await this.whoami(token);
+    if (!u) return null;
+    const f = fpOf(null), was = u.fprefs;
+    for (const k of Object.keys(f)) f[k] = typeof (p || {})[k] === 'boolean' ? p[k] : u.fprefs[k];
+    this.sql.exec('UPDATE users SET fprefs = ? WHERE id = ?', JSON.stringify(f), u.id);
+    // LN-144: sharing turned off mid-game: the tables this player is at send their watchers back to the menu
+    if ((was.watch && !f.watch || !was.hide && f.hide) && this.env && this.env.ROOMS) {
+      for (const r of this.q('SELECT d FROM live WHERE uid = ?', u.id)) {
+        let code = null; try { code = JSON.parse(r.d || '{}').code; } catch {}
+        if (typeof code === 'string' && /^[A-Z0-9]{3,14}$/.test(code)) { try { await this.env.ROOMS.get(this.env.ROOMS.idFromName(code)).unshare(u.id); } catch {} }
+      }
+    }
+    return Object.assign(u, { fprefs: f });
+  }
+
+  // LN-144: may this account watch the owner's own game (bots, daily, City Tour)? Friends only, as the owner's switches allow.
+  // Also gives the watcher's name for the watcher eye. same: the owner's other phone, not a watcher.
+  async canWatch(owner, watcher) {
+    const w = watcher ? this.q('SELECT name FROM users WHERE id = ?', watcher)[0] : null;
+    const nm = w ? w.name : 'A guest';
+    if (!owner) return { ok: false, nm };
+    if (owner === watcher) return { ok: true, same: true, nm };
+    const o = this.q('SELECT fprefs FROM users WHERE id = ?', owner)[0];
+    if (!o || !w) return { ok: false, nm };
+    const fp = fpOf(o.fprefs);
+    const fr = !fp.hide && this.areFriends(owner, watcher) && !this.blocked(owner, watcher);
+    // LN-145: ask = this friend may ask to join; free = they join without asking (turning free on also turns ask on)
+    return { ok: fr && fp.watch, nm, ask: fr && (fp.ask || fp.free), free: fr && fp.free };
   }
 
   async rename(token, name) {

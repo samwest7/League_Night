@@ -11,3 +11,14 @@ export const DAILY_DEFS: any[] = ED2;
 export const WEEK_DEFS: any[] = ED2.concat(TOUR_MACHINES);
 export const dailyDefs = (ed?: any): any[] => (ed === 2 ? DAILY_DEFS : M);
 export const weekDefsFor = (ed?: any): any[] => (ed === 2 ? WEEK_DEFS : M.concat(TOUR_MACHINES));
+// LN-142: games against bots run on the game server. The phone names its machines by key (the same keys the Tonight card
+// uses: a machine with its own deck by its key, a classic by 'o:' and its name), and the server builds the night from its
+// own copy of the same engine files, so a phone can't hand the server a machine of its own making.
+export const SOLO_DEFS: any[] = M.concat(TOUR_MACHINES, ED2);
+export const defKey = (d: any): string => (d && d.deck ? d.key : 'o:' + (d && d.name));
+export function soloDefs(keys: any): any[] {
+  if (!Array.isArray(keys)) return [];
+  const out: any[] = [];
+  for (const k of keys.slice(0, 5)) { const d = typeof k === 'string' && SOLO_DEFS.find((x) => defKey(x) === k); if (d && !out.includes(d)) out.push(d); }
+  return out;
+}
