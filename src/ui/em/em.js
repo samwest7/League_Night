@@ -227,6 +227,13 @@ body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nt
 .c-map{height:46px;border-radius:9px;border:2.5px solid var(--ink);background:#8fd0cc;overflow:hidden;flex:none;width:86px;display:block}
 .c-mini{font:700 13px Jost,sans-serif;background:var(--paper);color:var(--ink);border:2.5px solid var(--ink);border-radius:16px;padding:5px 12px;box-shadow:0 2px 0 var(--ink);cursor:pointer}
 .c-mini:disabled{opacity:.45;box-shadow:none}
+.c-frs{margin-top:6px}
+.c-live.c-fr{padding:9px 12px;margin-top:8px;font-size:14px}
+.c-frt{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.c-frt b{font-weight:600}
+.c-frt small{color:#6b5644;font-size:12.5px;font-weight:500}
+.c-frb{margin-left:auto;display:flex;gap:6px;flex:none}.c-live .c-frb .c-mini{margin-left:0}
+.c-mini.gold,.fbtn.gold{background:var(--gold,#f3b530);color:var(--ink)}
 /* screens on teal */
 body.lk-em #home .c-scr{min-height:100%;padding:14px 18px 26px;display:flex;flex-direction:column;gap:11px;max-width:460px;margin:0 auto}
 .c-scr.rays{background:repeating-conic-gradient(from 0deg at 50% 14%,#17777a 0deg 9deg,#1f8a8a 9deg 18deg)}

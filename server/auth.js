@@ -131,6 +131,11 @@ export async function handleAuth(req, env, url) {
     const u = t ? await acct(env).rename(t, body.name) : null;
     return u ? json({ signedIn: true, user: u }) : json({ error: 'not signed in' }, 401);
   }
+  if (p === '/api/me/fprefs') { // the four Friends switches
+    const body = await req.json().catch(() => ({}));
+    const u = t ? await acct(env).setFprefs(t, body) : null;
+    return u ? json({ signedIn: true, user: u }) : json({ error: 'not signed in' }, 401);
+  }
   if (p === '/api/me/initials') {
     const body = await req.json().catch(() => ({}));
     const u = t ? await acct(env).setInitials(t, body.initials) : null;

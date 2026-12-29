@@ -332,6 +332,52 @@ const J_LIST = {
     if (!b.rank) throw new Error('the game is not on the ' + mc.machine + ' board');
     if (posts.length) throw new Error('the phone also posted the result (' + posts.length + ' posts), so it would count twice');
   },
+  // LN-143: a friend's status shows on home, Tonight and the Friends sheet within about 5 s, with Watch per their switches; Appear offline hides them
+  'friend-status': async (J) => {
+    const a = await J.player({ server: true, signIn: 5200 + (Date.now() % 1900) * 2 + ++userN }), b = await J.player({ server: true, signIn: 5201 + (Date.now() % 1900) * 2 + ++userN });
+    const soc = (pg) => pg.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()));
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    await b.goto('http://flippergames.ca' + link); await b.waitForTimeout(3000);
+    if ((await soc(b)).friends.length !== 1) throw new Error('the friend link did not add the friend');
+    await b.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
+    // a's settings: the Friends section with Sam's defaults
+    await a.evaluate(() => { window.__ln.ui.modal = 'settings'; window.__ln.showModal(); });
+    await must(a, '#mbox [data-ft=watch].on', 'Friends can watch my games, on');
+    await must(a, '#mbox [data-ft=ask].on', 'Friends can ask to join, on');
+    if (await a.$('#mbox [data-ft=free].on') || await a.$('#mbox [data-ft=hide].on')) throw new Error('join without asking or appear offline starts on');
+    await (await a.$('#mbox [data-ft=watch]')).scrollIntoViewIfNeeded(); await J.shot(a, 'Settings: Friends');
+    await a.evaluate(() => { window.__ln.ui.modal = null; window.__ln.showModal(); });
+    // a starts a bot game on the server; b's home shows a's row within about 5 s of a's heartbeat
+    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
+    const t0 = Date.now(); let srv = 0;
+    for (let i = 0; i < 40 && !srv; i++) { const j = await soc(b); if ((j.live || []).some((x) => x.w === 'solo' && x.watch && x.code)) srv = Date.now() - t0; else await b.waitForTimeout(250); }
+    if (!srv) throw new Error('the server never showed a\u2019s game to the friend with Watch');
+    if (srv > 5500) throw new Error('a\u2019s status took ' + srv + ' ms to reach the server (about 5 s is the goal)');
+    await b.waitForSelector('#home .c-fr', { timeout: 6000 }).catch(() => { throw new Error('the friend row never showed on home'); });
+    const row = await b.$eval('#home .c-fr', (e) => e.textContent);
+    if (!/is playing/.test(row) || !/ball \d of 3/.test(row)) throw new Error('the home row reads: ' + row);
+    await must(b, '#home .c-fr [data-h=watch]', 'Watch on the home row');
+    if (await b.$('#home .c-fr [data-h=pubjoin2]')) throw new Error('Join shows on a bot game');
+    await J.shot(b, 'Home: a friend is playing');
+    await b.evaluate(() => window.__ln.showHome('tonight')); await must(b, '#home .c-fr', 'the friend row on Tonight', 6000);
+    await J.shot(b, 'Tonight: a friend is playing');
+    await b.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await b.waitForFunction(() => /ball \d/.test(document.querySelector('#mbox')?.textContent || ''), null, { timeout: 8000 }).catch(() => { throw new Error('the Friends sheet has no status line'); });
+    await J.shot(b, 'Friends: status line');
+    await b.evaluate(() => { window.__ln.ui.modal = null; window.__ln.showModal(); window.__ln.showHome('main'); });
+    // watching off: the row stays, without Watch
+    const fp = (pg, x) => pg.evaluate((x) => fetch('/api/me/fprefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), x);
+    const r1 = await fp(a, { watch: false }); if (!r1.user || r1.user.fprefs.watch !== false) throw new Error('watch off was not saved: ' + JSON.stringify(r1));
+    await b.waitForFunction(() => document.querySelector('#home .c-fr') && !document.querySelector('#home .c-fr [data-h=watch]'), null, { timeout: 9000 }).catch(() => { throw new Error('Watch still shows after a turned watching off'); });
+    if ((await soc(b)).live.some((x) => x.code)) throw new Error('the table code is still sent with watching off');
+    // appear offline: gone from home, offline in the list, and saved for next time
+    await fp(a, { hide: true });
+    await b.waitForFunction(() => !document.querySelector('#home .c-fr'), null, { timeout: 9000 }).catch(() => { throw new Error('a still shows as playing after Appear offline'); });
+    const j2 = await soc(b); if (j2.friends[0].online || j2.live.length) throw new Error('a still shows online after Appear offline');
+    const me = await a.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()));
+    if (!me.user.fprefs.hide || me.user.fprefs.watch) throw new Error('the switches were not kept on the account: ' + JSON.stringify(me.user.fprefs));
+  },
   // a guest's server game that would make the board: held, then claimed under their account once they sign in
   'server-guest-hold': async (J) => {
     const pg = await J.player({ server: true });
@@ -2266,7 +2312,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
