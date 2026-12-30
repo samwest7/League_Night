@@ -198,20 +198,28 @@ async function run1(name, size, fn) {
 
 
 // home -> Tonight -> insert coin -> press start (a local night; bots: opponents, n: machines).
-// Since v0.56 Quick Play is one machine vs 1-3 bots (bots picked on Pick machine · bots); 3 or 5 machines are Play with
-// people: Pass & play (one player plus bots is a solo night), Friends online, Quick match.
+// Since v0.66 (LN-209, Tonight is the table): + / − Machine set 1, 3 or 5 machines, and the seats hold you and the bots
+// (a bot's seat taps out, an open seat opens Fill a seat). More options opens a table with a code; Play strangers is ranked.
 async function startNight(pg, { who = 'bots', bots = 2, n = 3, play = true } = {}) {
   await must(pg, '.c-play', 'the home screen');
   await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
-  if (who === 'bots' && n === 1) {
-    if (bots !== 1) { await tap(pg, '[data-h=cqpick]'); await must(pg, '[data-cbots]', 'the bot count on Pick machine · bots'); await tap(pg, `[data-cbots="${bots}"]`); await pg.waitForTimeout(100); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight'); }
+  if (who === 'online' || who === 'quick') {
+    await tap(pg, `[data-h=${who === 'online' ? 'cmore' : 'cstrangers'}]`); await must(pg, '.c-coinbar', 'the setup screen');
+    if (who === 'online') { await tap(pg, `[data-cn="${n}"]`); await pg.waitForTimeout(100); }
   } else {
-    await tap(pg, `[data-cwho=${who === 'bots' ? 'pass' : who}]`); await must(pg, '.c-coinbar', 'the setup screen');
-    if (who === 'bots') { // one player plus bots on Pass & play
-      for (let i = 0; i < 3 && (await pg.evaluate(() => window.__ln.ui.passNames.length)) > 1; i++) { await tap(pg, '[data-h=remp]'); await pg.waitForTimeout(80); }
-      await tap(pg, `[data-pb="${bots}"]`); await pg.waitForTimeout(100);
+    for (let i = 0; i < 4; i++) {
+      const cur = await pg.evaluate(() => window.__ln.ui.tn.n); if (cur === n) break;
+      await tap(pg, `[data-cn="${cur < n ? { 1: 3, 3: 5 }[cur] : { 5: 3, 3: 1 }[cur]}"]`); await pg.waitForTimeout(100);
     }
-    if (who !== 'quick') { await tap(pg, `[data-cn="${n}"]`); await pg.waitForTimeout(100); }
+    for (let i = 0; i < 4 && (await pg.evaluate(() => window.__ln.ui.tn.ps.length)) > 0; i++) { await tap(pg, '[data-cseat=ps]'); await pg.waitForTimeout(80); }
+    for (let i = 0; i < 6; i++) {
+      const have = await pg.evaluate(() => window.__ln.ui.tn.bots); if (have === bots) break;
+      if (have > bots) await tap(pg, '[data-cseat=bot]');
+      else { await tap(pg, '[data-cseat=open]'); await must(pg, '[data-h=seatbot]', 'Fill a seat'); await tap(pg, '[data-h=seatbot]'); }
+      await pg.waitForTimeout(100);
+    }
+    const got = await pg.evaluate(() => ({ n: window.__ln.ui.tn.n, bots: window.__ln.ui.tn.bots }));
+    if (got.n !== n || got.bots !== bots) throw new Error(`Tonight did not set ${n} machines and ${bots} bots: ` + JSON.stringify(got));
   }
   if (!play) return;
   await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
@@ -525,6 +533,50 @@ const J_LIST = {
     const g = await b.evaluate(() => { const L = window.__ln; return { me: L.S.players.some((p) => p.pid === L.NET.myId), n: L.S.players.length, m: L.S.cm ? L.S.cm.name : null }; });
     if (!g.me || g.n !== 3) throw new Error('the next game does not seat both friends and the bot: ' + JSON.stringify(g));
     if (mach && g.m !== mach) throw new Error(`the next game is on ${g.m}, not the same machine (${mach})`);
+  },
+  // LN-209 Tonight is the table: Share a code from an open seat opens the party with Tonight's machine and bot, the host's coin
+  // in; a friend joins with the code and coins in; the host makes it a 3 machine night (any machine they have) and presses
+  // start; both play it with the bot
+  'tonight-party': async (J) => {
+    const base = acct(2);
+    const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 });
+    await a.bringToFront();
+    await must(a, '.c-play', 'the home screen'); await tap(a, '.c-play'); await must(a, '.c-seats', 'Tonight with its seats');
+    await tap(a, '[data-cseat=open]'); await must(a, '[data-h=seatcode]', 'Share a code in Fill a seat');
+    await J.shot(a, 'Tonight: fill a seat');
+    await tap(a, '[data-h=seatcode]');
+    await a.waitForFunction(() => { const N = window.__ln.NET; return N.code && N.pty && !document.getElementById('home').hidden && !!document.querySelector('#home .c-seats [data-cseat=pbot]'); }, null, { timeout: 15000, polling: 250 }).catch(async () => {
+      const d = await a.evaluate(() => { const N = window.__ln.NET; return { code: N.code, pty: N.pty, rdy: N.rdy, lobby: N.lobby, home: window.__ln.ui.home, status: N.status }; });
+      throw new Error('Share a code did not open the party from Tonight: ' + JSON.stringify(d));
+    });
+    const st = await a.evaluate(() => { const N = window.__ln.NET; return { code: N.code, ks: N.pty.plu.ks, bots: N.lobBots, ttl: document.querySelector('#home .c-ttl').textContent, rd: (N.lobby || []).map((p) => p.rd).join() }; });
+    if (st.ks.length !== 1 || st.bots !== 1 || st.ttl !== 'Tonight' || st.rd !== '1') throw new Error('the party did not open with Tonight\u2019s machine, bot and the host\u2019s coin: ' + JSON.stringify(st));
+    await J.shot(a, 'Party from Tonight: the host');
+    await b.bringToFront();
+    await b.evaluate((u) => { location.href = u; }, b._path + '?join=' + st.code);
+    await b.waitForFunction(() => window.__ln && window.__ln.NET.pty && !!document.querySelector('#home [data-h=crdy]'), null, { timeout: 20000, polling: 250 }).catch(async () => {
+      const d = await b.evaluate(() => { const N = window.__ln && window.__ln.NET; return N ? { pty: N.pty, rdy: N.rdy, spec: N.spec, home: window.__ln.ui.home, status: N.status } : 'no page'; });
+      throw new Error('the friend did not land in the party with a coin to put in: ' + JSON.stringify(d));
+    });
+    const gt = await b.evaluate(() => ({ ttl: document.querySelector('#home .c-ttl').textContent, open: [...document.querySelectorAll('#home .c-seat.open')].length, edit: !!document.querySelector('#home [data-h=pnm], #home [data-cseat=open]') }));
+    if (!/\u2019s table$/.test(gt.ttl) || gt.edit) throw new Error('the guest should see the host\u2019s table, read only: ' + JSON.stringify(gt));
+    await J.shot(b, 'Party from Tonight: the guest');
+    await tap(b, '#home [data-h=crdy]');
+    await a.bringToFront();
+    await a.waitForFunction(() => (window.__ln.NET.lobby || []).filter((p) => p.rd).length === 2, null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('the host never saw the friend\u2019s coin'); });
+    await tap(a, '#home [data-h=pnm][data-v="3"]');
+    await b.bringToFront();
+    await b.waitForFunction(() => window.__ln.NET.pty && window.__ln.NET.pty.plu.ks.length === 3 && document.querySelectorAll('#home .c-slots.n3 .c-slot').length === 3, null, { timeout: 8000, polling: 250 }).catch(() => { throw new Error('the guest never saw the 3 machine lineup'); });
+    if (!(await b.evaluate(() => (window.__ln.NET.lobby || []).every((p) => p.rd)))) throw new Error('the coins came out when the host changed the machines');
+    await a.bringToFront();
+    await a.waitForSelector('#home [data-h=netstart]', { timeout: 10000 }).catch(() => { throw new Error('no Press start for the host'); });
+    await tap(a, '#home [data-h=netstart]');
+    for (const p of [a, b]) {
+      await p.bringToFront();
+      await p.waitForFunction(() => window.__ln.S.phase === 'play' && document.getElementById('home').hidden, null, { timeout: 20000, polling: 250 }).catch(() => { throw new Error('the party\u2019s game never started'); });
+    }
+    const g = await b.evaluate(() => { const L = window.__ln; return { me: L.S.players.some((p) => p.pid === L.NET.myId), n: L.S.players.length, nm: L.S.nm }; });
+    if (!g.me || g.n !== 3 || g.nm !== 3) throw new Error('the game should seat both friends and the bot on 3 machines: ' + JSON.stringify(g));
   },
   // a guest's server game that would make the board: held, then claimed under their account once they sign in
   'server-guest-hold': async (J) => {
@@ -1021,7 +1073,8 @@ const J_LIST = {
     const home = async () => { await pg.evaluate(() => { window.__ln.ui.modal = null; }); await pg.goto('http://flippergames.ca' + pg._path); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-home'), null, { timeout: 15000 }); await pg.waitForTimeout(500); };
     await scan('home'); await J.shot(pg, 'Home');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await scan('tonight'); await J.shot(pg, 'Tonight');
-    for (const w of ['pass', 'online', 'quick']) { if (await tap(pg, `[data-cwho=${w}]`)) { await scan('setup ' + w); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight'); } }
+    for (const h of ['cmore', 'cstrangers']) { if (await tap(pg, `[data-h=${h}]`)) { await scan('setup ' + h); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight'); } }
+    if (await tap(pg, '[data-cseat=open]')) { await must(pg, '.c-sheet', 'Fill a seat'); await scan('fill a seat'); await J.shot(pg, 'Tonight: fill a seat'); await tap(pg, '[data-h=seatx]'); }
     // v0.60 Quick play: the deck, a machine card, its high scores on the back, a locked card
     await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck', 'Quick play'); await scan('quick play: random'); await J.shot(pg, 'Quick play');
     await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForTimeout(900); await scan('quick play: machine');
@@ -1316,8 +1369,8 @@ const J_LIST = {
   'ready-up-em': async (J) => {
     const n = 400 + ++userN * 2, a = await J.player({ signIn: n, beta: true }), b = await J.player({ signIn: n + 1, beta: true });
     await tap(a, '.c-play'); await must(a, '.c-coinbar', 'the Tonight card');
-    await tap(a, '[data-cwho=online]'); await a.waitForTimeout(200);
-    await J.shot(a, 'Tonight: friends online');
+    await tap(a, '[data-h=cmore]'); await a.waitForTimeout(200);
+    await J.shot(a, 'Tonight: more options');
     await tap(a, '[data-h=cgo]');
     await a.waitForFunction(() => window.__ln.NET.code && window.__ln.NET.rdy, null, { timeout: 10000 });
     const code = await a.evaluate(() => window.__ln.NET.code);
@@ -1691,21 +1744,26 @@ const J_LIST = {
     const back = async () => { await pg.goBack({ waitUntil: 'commit', timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(400); };
     const where = () => pg.evaluate(() => ({ home: window.__ln.ui.home, hid: document.getElementById('home').hidden, modal: document.getElementById('modal').classList.contains('open') ? window.__ln.ui.modal : null, url: location.pathname }));
     await tap(pg, '.c-play'); await must(pg, '.c-quick', 'Tonight'); await pg.waitForTimeout(150);
-    await tap(pg, '[data-cwho=pass]'); await must(pg, '[data-cn]', 'Pass & play setup'); await pg.waitForTimeout(150);
-    await back(); let w = await where(); if (w.home !== 'tonight' || w.url !== pg._path) throw new Error('Back from Pass & play did not return to Tonight: ' + JSON.stringify(w));
+    await tap(pg, '[data-h=cmore]'); await must(pg, '[data-cn]', 'More options'); await pg.waitForTimeout(150);
+    await back(); let w = await where(); if (w.home !== 'tonight' || w.url !== pg._path) throw new Error('Back from More options did not return to Tonight: ' + JSON.stringify(w));
     await back(); w = await where(); if (w.home !== 'main' || w.url !== pg._path) throw new Error('Back from Tonight did not return home: ' + JSON.stringify(w));
     await tap(pg, '.c-foot [data-h=rules]'); await must(pg, '#modal.open', 'How to play'); await pg.waitForTimeout(200);
     await back(); w = await where(); if (w.modal || w.home !== 'main' || w.url !== pg._path) throw new Error('Back did not close the pop-up: ' + JSON.stringify(w));
-    // Tonight: Quick Play (one random machine vs 1 bot, the coin inside the card) and Play with people
-    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Quick Play with the coin inside it');
-    const tn = await pg.evaluate(() => ({ cn: !!document.querySelector('.c-scr [data-cn]'), txt: document.querySelector('.c-quick').textContent, ppl: [...document.querySelectorAll('[data-cwho]')].map((b) => b.dataset.cwho), sub: document.querySelector('.c-play') ? '' : '' }));
-    if (tn.cn) throw new Error('Quick Play still has the 1 / 3 / 5 machines choice');
-    if (!/QUICK PLAY/.test(tn.txt) || !/One random machine, you vs 1 bot/.test(tn.txt) || !/Pick machine · bots/.test(tn.txt)) throw new Error('Quick Play text is off: ' + tn.txt.slice(0, 120));
-    if (tn.ppl.join() !== 'pass,online,quick') throw new Error('Play with people should offer pass, online, quick: ' + tn.ppl.join());
-    await J.shot(pg, 'Tonight: Quick Play and Play with people');
-    await tap(pg, '[data-cwho=pass]'); await must(pg, '[data-cn="3"]', 'Pass & play setup with 1, 3 or 5 machines');
-    await J.shot(pg, 'Pass & play setup');
-    await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight');
+    // LN-209 Tonight is the table: one random machine with the coin under it, then four seats (you and a bot), then the links
+    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight with the coin under the machines');
+    const tn = await pg.evaluate(() => ({ txt: document.querySelector('.c-quick').textContent, seats: [...document.querySelectorAll('.c-seats .c-seat')].map((x) => x.className.replace('c-seat', '').trim() || 'you'), links: [...document.querySelectorAll('.c-links [data-h]')].map((b) => b.dataset.h), cw: !!document.querySelector('[data-cwho]') }));
+    if (!/MACHINES/.test(tn.txt) || !/Random machine · you vs 1 bot/.test(tn.txt) || !/\+ Machine/.test(tn.txt)) throw new Error('Tonight machines text is off: ' + tn.txt.slice(0, 160));
+    if (tn.seats.length !== 4 || tn.seats.filter((x) => x === 'open').length !== 2) throw new Error('Tonight should show you, a bot and two open seats: ' + tn.seats.join());
+    if (tn.links.join() !== 'cstrangers,cmore' || tn.cw) throw new Error('Tonight should end with Play strangers and More options: ' + tn.links.join());
+    await J.shot(pg, 'Tonight: the table');
+    // + Machine makes it a 3 machine night; someone on this phone takes a seat; then back to one machine, just you and the bot
+    await tap(pg, '[data-cn="3"]'); await must(pg, '.c-quick .c-slots.n3', '3 machine slots');
+    await tap(pg, '[data-cseat=open]'); await must(pg, '#seatPn', 'Fill a seat with a name box');
+    await pg.fill('#seatPn', 'Jen'); await tap(pg, '[data-h=seatpass]'); await pg.waitForTimeout(150);
+    const ps = await pg.evaluate(() => ({ ps: window.__ln.ui.tn.ps.join(), sub: document.querySelector('.c-quick .c-credits em').textContent }));
+    if (ps.ps !== 'Jen' || !/you, Jen and 1 bot/.test(ps.sub)) throw new Error('someone on this phone did not take a seat: ' + JSON.stringify(ps));
+    await J.shot(pg, 'Tonight: 3 machines, Jen on this phone');
+    await tap(pg, '[data-cseat=ps]'); await tap(pg, '[data-cn="1"]'); await must(pg, '.c-quick .qmf', 'back to one machine');
     // one tap path: insert coin, press start (on Haunted Lighthouse: one multiball, a bonus ladder, an extra ball)
     await pg.evaluate(() => { window.__ln.ui.tn.q = 'lighthouse2'; });
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
@@ -2464,7 +2522,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch', 'friend-join', 'party'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch', 'friend-join', 'party', 'tonight-party'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

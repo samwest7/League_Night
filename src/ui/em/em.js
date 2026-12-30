@@ -298,6 +298,24 @@ body.lk-em #home:has(.c-scr){background:repeating-conic-gradient(from 0deg at 50
 .c-wchip{border:2.5px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);padding:7px 8px;display:flex;gap:7px;align-items:center;text-align:left;cursor:pointer;min-height:48px;font-family:Jost,sans-serif}
 .c-wchip svg{flex:none}.c-wchip b{display:block;font:700 14px/16px Jost,sans-serif}.c-wchip small{display:block;font:500 11px/13px Jost,sans-serif;color:var(--muted)}
 .c-wchip.on{background:var(--ink);color:var(--ivory)}.c-wchip.on small{color:#d9d2bd}
+/* LN-209 Tonight is the table: machines, credits, then four seats; an open seat opens Fill a seat */
+.c-mbtns{display:flex;gap:6px}.c-mbtns .c-mini{padding:4px 10px}
+.c-seats{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.c-seat{border:2.5px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);padding:7px 9px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-height:52px;font-family:Jost,sans-serif;cursor:pointer;position:relative}
+.c-seat b{font:700 14px/17px Jost,sans-serif;display:flex;align-items:center;gap:6px}.c-seat small{font:500 11.5px/14px Jost,sans-serif;color:var(--muted)}
+.c-seat .c-pdot{width:11px;height:11px;flex:none}
+.c-seat.open{border-style:dashed;background:transparent;justify-content:center;color:var(--muted)}.c-seat.open b{color:var(--ink)}
+.c-seat.coin{background:#fff3cf}.c-seat.coin small{color:var(--green,#3b8545);font-weight:700}
+.c-seat.inv small{color:var(--red)}
+.c-seat[disabled]{cursor:default}
+.c-sheet{border:2.5px solid var(--ink);border-radius:14px;background:var(--paper);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.c-sheet .c-ph b{font-size:13px}
+.c-srow{display:flex;align-items:center;gap:9px;border:0;border-top:1.5px dotted #1d234044;background:none;color:var(--ink);padding:7px 2px;text-align:left;font-family:Jost,sans-serif;cursor:pointer;width:100%}
+.c-srow:first-of-type{border-top:0}.c-srow b{display:block;font:700 14px/17px Jost,sans-serif}.c-srow small{display:block;font:500 11.5px/14px Jost,sans-serif;color:var(--muted)}
+.c-srow svg{flex:none}.c-srow .odot{flex:none}
+.c-links{display:flex;flex-direction:column;align-items:center;gap:4px}
+.c-links button{background:none;border:0;color:var(--ivory);font:600 14px Jost,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
+.c-kick2{font:600 12px Jost,sans-serif;color:var(--ivory);opacity:.9}
 .c-coinbar{background:var(--ink);border:3px solid var(--ink);border-radius:18px;padding:9px 10px 9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 #0b0e1c;position:relative}
 .c-plate{width:38px;height:52px;border-radius:7px;background:linear-gradient(#e6e9ee,#b9bfc8);border:2.5px solid #0b0e1c;position:relative;flex:none}
 .c-plate::before{content:'';position:absolute;left:50%;top:9px;width:5px;height:22px;margin-left:-2.5px;border-radius:3px;background:#0b0e1c}
@@ -333,6 +351,8 @@ body.lk-em #home:has(.c-scr){background:repeating-conic-gradient(from 0deg at 50
 .c-ribbon.shake{animation:cShake .5s 3}
 @keyframes cShake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .c-code{font:400 40px/1 'Alfa Slab One',serif;color:var(--gold);text-shadow:0 3px 0 var(--ink);letter-spacing:4px;text-align:center}
+.c-ph .c-code{font-size:24px;letter-spacing:3px;color:var(--red);text-shadow:none}
+.c-seat .c-cstat{margin-top:3px}
 .c-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .c-mc{background:var(--paper);border:2.5px solid var(--ink);border-radius:12px;padding:4px 4px 6px;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;box-shadow:0 3px 0 var(--ink);min-width:0}
 .c-mc svg{width:72px;height:auto}
