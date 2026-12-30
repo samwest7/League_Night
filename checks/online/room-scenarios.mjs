@@ -382,4 +382,29 @@ async function idleRoom(vh) {
   const S2 = r.d.S, second = !!S2 && (S2.mnames || []).join() === 'Sable Stampede' && S2.players.length === 2 && r.d.ranked === true;
   out('Z tonight party', !(opened && joined && played && again && guestNo && picked && second), `Tonight's invite ${opened ? 'opens a party lobby with the host\u2019s picks and coin' : 'WRONG ' + JSON.stringify(p0).slice(0, 260)}; friend ${joined ? 'lands with no coin' : 'WRONG ' + JSON.stringify(p1.lob)}; first game ${played ? 'plays Sam, Bekka and the bot on Fundy Fin plus 2 random' : 'WRONG ' + (S ? S.players.map((x) => x.pid).join() + ' ' + names.join() + ' bank ' + S.bankOpt : 'not started')}; Up next ${again ? 'keeps the lineup' : 'WRONG ' + JSON.stringify(up.pty)}; ${guestNo ? 'only the host picks' : 'A GUEST PICKED'}; Sable pick ${picked ? 'with a coin-return window' : 'WRONG ' + JSON.stringify(up2.pty) + ' bots ' + up2.bots}; second game ${second ? 'on Sable, ranked' : 'WRONG ' + (S2 ? (S2.mnames || []).join() + ' ' + r.d.ranked : 'not started')}`);
 }
+// AA. LN-205 Play next: a friend watching after ball 1 queues for the next game (only with their ask switch), can cancel,
+// drops out of the queue when they leave, and the host sees who's up next. When the host taps Next game, the queue takes
+// the free seats first with their coin in, so the friend plays the next game with no other taps.
+// AB. LN-206: the host leaving Up next hands the party to the next person, and the party carries on.
+{
+  const r = makeRoom({ GO_MS: '60' }); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Sam', own: 1, solo: { bots: 2 }, q: [] } }); await tick(30);
+  const spec = async (uid, nm, ask) => { const s = await r.connect(uid); s.serializeAttachment({ id: 's' + uid, nm, uid, spec: true, ask }); return s; };
+  const c = await spec('u3', 'Mike', true), x = await spec('u4', 'Jo', false), e = await spec('u5', 'Lee', true);
+  await r.say(x, { t: 'qnext' }); const noAsk = !r.d.nq;
+  await r.say(c, { t: 'qnext' }); await r.say(c, { t: 'qcan' }); const cancelled = !r.d.nq;
+  await r.say(e, { t: 'qnext' }); await r.say(c, { t: 'qnext' }); await tick(80);
+  const shown = (r.last(a).p.nq || []).map((q) => q.nm).join() === 'Lee,Mike';
+  await r.drop(e); await tick(80); const gone = (r.d.nq || []).map((q) => q.id).join() === 'u3' && (r.last(a).p.nq || []).map((q) => q.nm).join() === 'Mike';
+  r.d.S.phase = 'over'; r.changed(); await tick(80);
+  await r.say(a, { t: 'again' }); await tick(80);
+  const up = r.last(a).p, lob = up.lob || [];
+  const seated = !r.d.S && !!up.pty && lob.map((q) => q.id + ':' + q.rd).join() === 'u1:1,u3:1' && c.got.some((m) => m.t === 'seated' && m.id === 'u3' && m.pty) && c.att.spec === false && !r.d.nq && up.bots === 2 && up.pg === 1;
+  const watcherStays = x.att.spec === true;
+  out('AA play next', !(noAsk && cancelled && shown && gone && seated && watcherStays), `no ask switch ${noAsk ? 'cannot queue' : 'QUEUED'}; cancel ${cancelled ? 'works' : 'KEPT them'}; host ${shown ? 'sees Lee, Mike up next' : 'WRONG ' + JSON.stringify(r.last(a).p.nq)}; leaving ${gone ? 'drops Lee' : 'KEPT Lee'}; Next game ${seated ? 'seats Mike with his coin in' : 'WRONG ' + JSON.stringify(up).slice(0, 220)}; Jo ${watcherStays ? 'still watches' : 'MOVED'}`);
+  await r.say(a, { t: 'leave' }); await r.drop(a); await tick(80);
+  const p2 = r.last(c).p, passed = r.d.owner === 'u3' && p2.own === 'u3' && !!p2.pty && (p2.lob || []).map((q) => q.id).join() === 'u3';
+  await r.say(c, { t: 'start' }); await tick(150);
+  const plays = !!r.d.S && r.d.S.players.map((p) => p.pid || 'bot').join() === 'u3,bot,bot';
+  out('AB party host leaves', !(passed && plays), `host leaving ${passed ? 'hands the party to Mike' : 'WRONG ' + r.d.owner + ' ' + JSON.stringify(p2).slice(0, 200)}; Mike ${plays ? 'starts the next game with the bots' : 'CANNOT start: ' + (r.d.S ? r.d.S.players.map((p) => p.pid || 'bot').join() : 'no game')}`);
+}
 process.exit(0);

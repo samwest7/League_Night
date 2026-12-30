@@ -142,6 +142,7 @@ export class Room extends DurableObject {
     }
     if (att.spec && m.t === 'jreq') return this.askJoin(ws, att); // LN-145: add a token
     if (att.spec && m.t === 'sit') return this.sit(ws, att); // LN-204: a watcher takes a seat for the party's next game
+    if (att.spec && (m.t === 'qnext' || m.t === 'qcan')) return this.playNext(att, m.t === 'qnext'); // LN-205: Play next, or Cancel
     if (att.spec && m.t === 'jcan') { const d = this.d; if (d && d.jq) { const was = d.jq[0] && d.jq[0].id === att.id; d.jq = d.jq.filter((x) => x.id !== att.id); if (was && d.jq[0]) d.jq[0].at = Date.now(); } return this.changed(); }
     if (m.t === 'jans' && att.id && !att.spec) return this.answerJoin(att, m);
     if (!att.id || att.spec) return;
@@ -240,6 +241,7 @@ export class Room extends DurableObject {
   left(gone) {
     this.goneWs = gone;
     const d = this.d;
+    { const a = gone && gone.deserializeAttachment && gone.deserializeAttachment(); if (d && d.nq && a && a.spec && a.uid && !this.ctx.getWebSockets().some((w) => w !== gone && w.readyState === 1 && (w.deserializeAttachment() || {}).uid === a.uid)) d.nq = d.nq.filter((x) => x.id !== a.uid); } // LN-205: a watcher who leaves drops out of the queue
     if (d && !d.S && !d.slow) { // keep the seat (and the host role) for a short while; then hand the table to someone still here
       const online = this.onlineIds(gone), now = Date.now();
       for (const x of d.lobby) if (!online.has(x.id) && !x.offAt) x.offAt = now;
@@ -367,12 +369,37 @@ export class Room extends DurableObject {
     const people = S.players.filter((p) => p.pid && !p.left).sort((a, b) => (b.pid === d.owner) - (a.pid === d.owner));
     // a phone that is here keeps its coin in; one that has dropped keeps its place, without a coin, while it reconnects
     d.lobby = people.map((p) => ({ id: p.pid, nm: p.name, uid: uidOf(p.pid), ready: online.has(p.pid), offAt: online.has(p.pid) ? 0 : now }));
+    // LN-205: the Play next queue takes the free seats first, coin in, in the order they asked
+    for (const x of d.nq || []) {
+      if (d.lobby.length >= MAX_PLAYERS) break;
+      if (d.lobby.some((y) => y.id === x.id)) continue;
+      const w = this.ctx.getWebSockets().find((w) => { const a = w.deserializeAttachment() || {}; return w !== this.goneWs && w.readyState === 1 && a.spec && a.uid === x.id && !a.admin && !a.same; });
+      if (!w) continue;
+      const a = w.deserializeAttachment();
+      d.lobby.push({ id: x.id, nm: x.nm, uid: uidOf(x.id), ready: true, offAt: 0 });
+      a.spec = false; a.id = a.uid; delete a.ask; delete a.same; delete a.pty; w.serializeAttachment(a);
+      try { w.send(JSON.stringify({ t: 'seated', id: a.uid, pty: 1 })); } catch {}
+    }
+    d.nq = null;
     const bots = S.players.filter((p) => !p.pid).length;
     d.party = { since: (d.party && d.party.since) || now, n: ((d.party && d.party.n) || 0) + 1 };
     d.plu = { ks: keys, nm: keys.length || 1 }; // Same again: the last game's machines
     d.bots = Math.max(0, Math.min(bots, MAX_PLAYERS - d.lobby.length));
     d.rdy = true; d.S = null; d.fx = null; d.ts = null; d.againReq = null; d.wait = null; d.nudged = null; d.goAt = 0; d.chgUntil = 0; d.jq = null; d.lu = null;
     if (d.lobby.some((x) => x.offAt)) { clearTimeout(this.graceT); this.graceT = setTimeout(() => { this.graceT = null; this.tidyLobby(); this.changed(); }, LOBBY_GRACE_MS + 50); }
+    this.changed();
+  }
+  // LN-205: Play next. A friend watching (after ball 1, or any time) queues for the next game; when the host taps Next game,
+  // the queue is seated first, with their coin in, so they play the next game with no other taps. Only a friend whose
+  // switches let them ask to join (the same as Add a token) can queue, and only in a game that can become a party.
+  playNext(att, on) {
+    const d = this.d;
+    if (!d || !att.uid || att.admin || att.same) return;
+    if (on) {
+      if (!att.ask || !d.S || !d.solo || d.daily || d.slow || d.pub || (d.S.players || []).some((p) => p.pid === att.uid && !p.left)) return;
+      d.nq = (d.nq || []).filter((x) => x.id !== att.uid).concat([{ id: att.uid, nm: att.nm, at: Date.now() }]).slice(0, 8);
+    } else d.nq = (d.nq || []).filter((x) => x.id !== att.uid);
+    if (!d.nq.length) d.nq = null;
     this.changed();
   }
   // a watcher's Insert coin: their connection becomes a seat for the next game
@@ -752,7 +779,10 @@ export class Room extends DurableObject {
     base.pub = !!d.pub; base.solo = !!((d.solo && !(d.party && !d.S)) || d.daily);
     // LN-202: pty = this lobby is a party's Up next; pok = this game will become a party when the host taps Next game
     base.pty = d.party && !d.S ? { n: d.party.n, plu: d.plu || null, go: d.goAt ? Math.max(0, d.goAt - Date.now()) : 0 } : null;
-    base.pok = d.S && d.S.phase === 'over' && this.canParty() ? 1 : 0; base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
+    base.pok = d.S && d.S.phase === 'over' && this.canParty() ? 1 : 0;
+    base.pg = d.party ? 1 : 0; // LN-206: this table is a party (its games too), so friends see "in Sam's party"
+    base.nq = d.S && d.nq && d.nq.length ? d.nq.map((x) => ({ id: x.id, nm: x.nm })) : null; // LN-205: who's up next
+    base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
     if (!d.S) {
       const online = this.onlineIds();
       const lob = d.lobby.filter((x) => d.slow || online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm, off: !online.has(x.id) }));
