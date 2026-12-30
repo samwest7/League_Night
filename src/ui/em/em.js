@@ -314,8 +314,8 @@ body.lk-em #home:has(.c-scr){background:repeating-conic-gradient(from 0deg at 50
 .c-srow:first-of-type{border-top:0}.c-srow b{display:block;font:700 14px/17px Jost,sans-serif}.c-srow small{display:block;font:500 11.5px/14px Jost,sans-serif;color:var(--muted)}
 .c-srow svg{flex:none}.c-srow .odot{flex:none}
 .c-links{display:flex;flex-direction:column;align-items:center;gap:4px}
-.c-links button{background:none;border:0;color:var(--ivory);font:600 14px Jost,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
-.c-kick2{font:600 12px Jost,sans-serif;color:var(--ivory);opacity:.9}
+.c-links{flex-direction:row;justify-content:center;flex-wrap:wrap;gap:8px}.c-links button{background:var(--paper);border:2.5px solid var(--ink);border-radius:18px;box-shadow:0 3px 0 var(--ink);color:var(--ink);font:700 13.5px Jost,sans-serif;cursor:pointer;padding:6px 13px}
+
 .c-coinbar{background:var(--ink);border:3px solid var(--ink);border-radius:18px;padding:9px 10px 9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 #0b0e1c;position:relative}
 .c-plate{width:38px;height:52px;border-radius:7px;background:linear-gradient(#e6e9ee,#b9bfc8);border:2.5px solid #0b0e1c;position:relative;flex:none}
 .c-plate::before{content:'';position:absolute;left:50%;top:9px;width:5px;height:22px;margin-left:-2.5px;border-radius:3px;background:#0b0e1c}

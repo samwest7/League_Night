@@ -1370,6 +1370,7 @@ const J_LIST = {
     const n = 400 + ++userN * 2, a = await J.player({ signIn: n, beta: true }), b = await J.player({ signIn: n + 1, beta: true });
     await tap(a, '.c-play'); await must(a, '.c-coinbar', 'the Tonight card');
     await tap(a, '[data-h=cmore]'); await a.waitForTimeout(200);
+    await tap(a, '[data-cn="3"]'); await a.waitForTimeout(200); // a 3 machine night, so the host can change it to 1 below
     await J.shot(a, 'Tonight: more options');
     await tap(a, '[data-h=cgo]');
     await a.waitForFunction(() => window.__ln.NET.code && window.__ln.NET.rdy, null, { timeout: 10000 });
