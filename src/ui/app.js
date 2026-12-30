@@ -2498,7 +2498,7 @@ function frHomeHtml(){if(!SITE||!ACCT.signedIn)return '';const fb=SOC.requests.l
   if(f.seen&&now-f.seen<30*60000)row(4,f,`, on ${ago(f.seen)}`,'not in a game',inv(f),true)});
  live.forEach(x=>{if(!seen.has(x.id)&&['online','solo','pass','lobby'].includes(x.w))play(x,1.2)}); // league members playing
  const L=rows.sort((a,b)=>a.o-b.o).slice(0,5);
- return `<div class="c-frs">${L.length?L.map(r=>r.h).join(''):'<div class="c-live c-fr c-frdim"><i></i><span class="c-frt"><b>No friends on right now</b><small>Invite one from All friends</small></span></div>'}<button class="c-allfr" data-h="friends">All friends${badge}<span>\u203a</span></button></div>`}
+ return `<div class="c-frs">${L.length?L.map(r=>r.h).join(''):'<div class="c-live c-frnone c-frdim"><i></i><span class="c-frt"><b>No friends on right now</b><small>Invite one from All friends</small></span></div>'}<button class="c-allfr" data-h="friends">All friends${badge}<span>\u203a</span></button></div>`}
 function liveHtml(){if(!SITE||!ACCT.signedIn)return '';const L=(SOC.live||[]).slice(0,5);const pub=(ui.pubN|0);
  if(!L.length&&!pub)return '';
  return `<div class="livebox"><div class="lvh"><span class="lvdot"></span>Live now</div>${L.map(liveRow).join('')}${pub?`<button class="linkb" data-h="online">${pub} public table${pub>1?'s':''} open \u2192</button>`:''}</div>`}

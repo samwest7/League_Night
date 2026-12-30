@@ -373,7 +373,8 @@ const J_LIST = {
     for (let i = 0; i < 40 && !srv; i++) { const j = await soc(b); if ((j.live || []).some((x) => x.w === 'solo' && x.watch && x.code)) srv = Date.now() - t0; else await b.waitForTimeout(250); }
     if (!srv) throw new Error('the server never showed a\u2019s game to the friend with Watch');
     if (srv > 5500) throw new Error('a\u2019s status took ' + srv + ' ms to reach the server (about 5 s is the goal)');
-    await b.waitForSelector('#home .c-fr', { timeout: 6000 }).catch(() => { throw new Error('the friend row never showed on home'); });
+    // since v0.67 home lists friends at the menus too (LN-210), so wait for the row to say a is playing
+    await b.waitForFunction(() => /is playing/.test(document.querySelector('#home .c-fr')?.textContent || ''), null, { timeout: 6000 }).catch(async () => { throw new Error('the friend row never said playing on home: ' + (await b.evaluate(() => document.querySelector('#home .c-frs')?.textContent || 'no friends section'))); });
     const row = await b.$eval('#home .c-fr', (e) => e.textContent);
     if (!/is playing/.test(row) || !/ball \d of 3/.test(row)) throw new Error('the home row reads: ' + row);
     await must(b, '#home .c-fr [data-h=watch]', 'Watch on the home row');
@@ -388,7 +389,7 @@ const J_LIST = {
     // watching off: the row stays, without Watch
     const fp = (pg, x) => pg.evaluate((x) => fetch('/api/me/fprefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(x) }).then((r) => r.json()), x);
     const r1 = await fp(a, { watch: false }); if (!r1.user || r1.user.fprefs.watch !== false) throw new Error('watch off was not saved: ' + JSON.stringify(r1));
-    await b.waitForFunction(() => document.querySelector('#home .c-fr') && !document.querySelector('#home .c-fr [data-h=watch]'), null, { timeout: 9000 }).catch(() => { throw new Error('Watch still shows after a turned watching off'); });
+    await b.waitForFunction(() => /is playing/.test(document.querySelector('#home .c-fr')?.textContent || '') && !document.querySelector('#home .c-fr [data-h=watch]'), null, { timeout: 9000 }).catch(() => { throw new Error('Watch still shows after a turned watching off'); });
     if ((await soc(b)).live.some((x) => x.code)) throw new Error('the table code is still sent with watching off');
     // appear offline: gone from home, offline in the list, and saved for next time
     await fp(a, { hide: true });
