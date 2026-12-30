@@ -294,4 +294,25 @@ async function idleRoom(vh) {
   const oldOk = r.d.S.flips - f0 === 3;
   out('V flip on tap', !(allThree && stopped && seenOk && oldOk && fast), `3 plain quick flips ${allThree ? 'all counted' : 'NOT all counted'}; after a warning the line ${stopped ? 'stopped with a note' : 'DID NOT stop'}; a flip after seeing it ${seenOk ? 'counted' : 'DROPPED'}; old phone ${oldOk ? 'unchanged' : 'CHANGED'}; answer ${fast ? 'on the next tick' : 'LATE (60 ms batch)'}`);
 }
+// W. v0.64.2: the admin account watching a friend's own game watches as that friend: they show in the watch list, get the
+// join ask on ball 1, and their token seats them; a game that isn't shared with them is still watched quietly as the admin;
+// watching never changes the host's seat
+{
+  const acct = (fr) => ({ idFromName: () => 1, get: () => ({ canWatch: async (o, w) => ({ ok: fr, nm: 'Sam', ask: fr, free: fr }), notify: async () => {}, slowSet: async () => {}, liveGame: async () => {} }) });
+  const watch = async (fr) => {
+    const r = makeRoom({ ACCOUNTS: acct(fr), ADMIN_USER_IDS: '1' });
+    const b = await r.connect('u5'); await r.say(b, { t: 'pr', p: { id: 'u5', nm: 'Bekka', own: 1, solo: { bots: 1 }, vh: 0, q: [] } }); await tick(40);
+    const w = await r.connect('u1'); await r.say(w, { t: 'pr', p: { id: 'u1', spec: 1, q: [] } }); await tick(20);
+    return { r, b, w, sid: w.got.find((m) => m.t === 'sid') };
+  };
+  let { r, w, sid } = await watch(true);
+  const shows = r.watchList().includes('Sam'), asks = !!(sid && sid.ask);
+  const bekka0 = r.d.S.players.find((p) => p.pid === 'u5'), seatKept = !!bekka0 && !bekka0.bot && !bekka0.left;
+  await r.say(w, { t: 'jreq' }); await tick(20);
+  const seated = r.d.S.players.some((p) => p.pid === 'u1' && !p.bot) && !!w.got.find((m) => m.t === 'seated');
+  const bekka = r.d.S.players.find((p) => p.pid === 'u5'), stillHers = !!bekka && !bekka.bot && !bekka.left;
+  ({ r, w, sid } = await watch(false));
+  const quiet = !r.watchList().length && w.readyState === 1 && !(sid && sid.ask);
+  out('W admin watches a friend', !(shows && asks && seatKept && seated && stillHers && quiet), `as a friend: ${shows ? 'shows as watching' : 'HIDDEN'}, ${asks ? 'can add a token' : 'NO token button'}, ${seated ? 'token seats them' : 'token DID NOT seat them'}; host's seat ${seatKept && stillHers ? 'untouched' : 'CHANGED'}; not shared: ${quiet ? 'quiet admin watch' : 'NOT quiet'}`);
+}
 process.exit(0);

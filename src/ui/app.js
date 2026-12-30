@@ -729,8 +729,9 @@ function showModal(){queueMicrotask(histSync);
  b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.64.1';
+const APP_V='0.64.2';
 const CHANGES=[
+ ['0.64.2','Dec 30',['Coming back to the app no longer replays the last card flip or the card that just went into your hand.','The card you just took no longer slides into your hand again each time something else happens on your turn.','Watching a friend\u2019s game from an admin account now works like any friend: you show as watching, and you can add a token while it\u2019s still their ball 1.']],
  ['0.64.1','Dec 29',['Flips in games on the League Night server answer your tap straight away: the card lands face down with its sound, and turns over as soon as the server deals it.','You can tap up to 3 quick flips in a row. If one of them adds a warning, the rest wait so you can see it first.']],
  ['0.64','Dec 29',['Games against bots now run on the League Night server. If the server can\u2019t be reached, the game carries on on your phone with an OFFLINE tag and your scores post once you\u2019re back online.','Friends who are playing show on the home screen and Tonight with what they\u2019re playing and which ball they\u2019re on.','Settings has a Friends section: let friends watch your games, ask to join, join without asking, or appear offline.','Tap Watch on a friend\u2019s row to follow their game live. Their hand stays face down until ball 1, and an eye shows the player how many friends are watching.','While watching, Add a token asks to join before the player\u2019s ball 1 ends. They get 20 seconds to let you in or say not now.']],
  ['0.63','Dec 28',['On Quick Play and the Machines pop-up, tap a machine card to flip it to its high scores, and tap again to flip it back.','The step that starts a multiball shows a green MULTIBALL tag, and Wizard Mode a rainbow WIZARD tag, with “−2 warnings · +3 cards” under the name.','Lock steps show LOCK 1, LOCK 2, and a step you lock more than once counts up.','Objective rows take colours from real machines: green for multiball, yellow for bonus, red for extra ball.','The shot that lights a hurry-up has a LIGHTS HURRY-UP tag, and the hurry-up looks greyed out until it is lit.','Share my score makes a picture of the board you placed on, with your row, who you passed and any new personal best.']],
@@ -1142,7 +1143,9 @@ function cNudgeWatch(){const me=(NET.lobby||[]).find(p=>p.id===NET.myId);const o
   clearInterval(ui.cTitleT);const t0=document.title;let k=0;ui.cTitle0=t0;ui.cTitleT=setInterval(()=>{document.title=(k++%2)?t0:'\u{1FA99} Your coin!';if(k>40){clearInterval(ui.cTitleT);document.title=t0}},900)}
  if(!on&&ui.cTitleT){clearInterval(ui.cTitleT);ui.cTitleT=0;if(ui.cTitle0)document.title=ui.cTitle0}}
 // every online table hears whether this page is showing (v0.57): ready-up nudges, and a bot never takes the turn of a phone that shows the game
-document.addEventListener('visibilitychange',()=>{try{if(NET.srv&&NET.room)NET.room.cmd({t:'vis',h:document.visibilityState==='hidden'?1:0})}catch(e){}});
+document.addEventListener('visibilitychange',()=>{try{if(NET.srv&&NET.room)NET.room.cmd({t:'vis',h:document.visibilityState==='hidden'?1:0})}catch(e){}
+ // back from another app: the table is drawn as it stands; what happened meanwhile (or was already seen) doesn't animate again
+ if(document.visibilityState==='visible'&&NET.mode==='guest'&&S.phase==='play'){ui.quiet=1;S.fx=null;render()}});
 
 // start a local night from the Tonight card
 function tonightStart(quick){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?null:k);if(t.q&&mLocked(t.q))t.q=null;
@@ -1477,7 +1480,7 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queu
  if(tsh){const k='ts:'+tsh.until;if(ln._ts!==k){ln._ts=k;H(ln).innerHTML=tsh.lane.map((c,i)=>cardHtml(c,i===tsh.lane.length-1?'new'+(WARN[c]?' newwarn':''):'','tabindex="-1" disabled',tsh.laneV[i])).join('');ln.scrollLeft=ln.scrollWidth}}else{ln._ts=null;
  const np=pendFlips(),canTapFlip=myTurn&&canFlip()&&S.takes===0&&!S.drained&&!S.recap;ln.classList.toggle('tapflip',canTapFlip);
  // LN-146: a guest's state can arrive again with the same newLane; the last card flips over once per flip, not on every update
- const revK=S.mi+':'+S.cur+':'+(cp.taken||0)+':'+S.flips,rev=S.newLane&&ui.revK!==revK,rv2=rev&&myTurn&&tapFlipped()?' rv2':'';if(rev)ui.revK=revK;
+ const revK=S.mi+':'+S.cur+':'+(cp.taken||0)+':'+S.flips,rev=S.newLane&&ui.revK!==revK&&!ui.quiet,rv2=rev&&myTurn&&tapFlipped()?' rv2':'';if(rev||ui.quiet)ui.revK=revK;
  const pendHtml=Array.from({length:np},(_,i)=>`<div class="cardx pendc${i===np-1&&Date.now()-(NET.tapFlipAt||0)<300?' pendin':''}" aria-hidden="true"></div>`).join('');
  const ghost=canTapFlip&&np<FLIP_Q?`<div class="flipghost" aria-hidden="true"><b>TAP</b>to flip<small>+${PK(gain(S.flips+1+np))}</small></div>`:'';
  H(ln).innerHTML=S.lane.length?S.lane.map((c,i)=>cardHtml(c,i===S.lane.length-1&&rev?('new'+(WARN[c]?' newwarn':'')+rv2+(cp.bot&&(SET.speed==='instant'||S.skip)?' quick':'')):'','tabindex="-1" disabled',S.laneV[i])).join('')+pendHtml+ghost:np?pendHtml+ghost:canTapFlip?`<div class="flipghost wide" aria-hidden="true"><b>TAP TO FLIP</b>${S.flips?'':'your first card'}<small>+${PK(gain(S.flips+1))}</small></div>`:`<span class="hint">${S.tilted?'Tilted: the inlane was lost.':S.drained?'Lane empty.':cp.bot?esc(cp.name)+' is about to flip.':(S.anyTime?'Flipped cards land here. Use them in objectives any time; a tilt loses their bonus.':'Flipped cards land here. Usable once you stop flipping; a tilt loses them.')}</span>`;
@@ -1488,13 +1491,16 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queu
  const specHid=NET.spec&&me.hand.length>0&&me.hand.every(c=>c==='?'); // LN-144: a watcher sees a hand once that player's ball 1 is over
  const hideHand=S.passTo!=null||(!!NET.mode&&!NET.spec&&!S.players.some(p=>p.pid===NET.myId))||specHid;
  const hand=me.hand;let inMarked=false;
- const handHtml=specHid?`${hand.map(()=>'<div class="cardx cback" aria-hidden="true"></div>').join('')}<span class="cbpill">${esc(me.name)}\u2019s hand shows after ball 1</span>`:hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&!cardUseWhy(cur(),{z:'h',i})?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===S.handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty nocards">No cards in hand</span>';
+ // the card that just came into the hand slides in once. A guest gets the same handIn with every update until the next take
+ // (and again after coming back to the app), so it is marked only when it is new: another card, another turn, or the hand grew
+ const inB=S.handIn?S.mi+':'+S.cur+':'+(cp.taken||0)+':'+S.handIn:'',handIn=inB&&!ui.quiet&&(ui.handInB!==inB||hand.length>(ui.handInN|0))?S.handIn:null;ui.handInB=inB;ui.handInN=hand.length;
+ const handHtml=specHid?`${hand.map(()=>'<div class="cardx cback" aria-hidden="true"></div>').join('')}<span class="cbpill">${esc(me.name)}\u2019s hand shows after ball 1</span>`:hideHand?'<span class="empty">Hand hidden</span>':hand.length?hand.map((c,i)=>{let cls=isSel('h',i)?'sel':(myTurn&&(c==='RL'||c==='LZ')&&!cardUseWhy(cur(),{z:'h',i})?'ok suggest':myTurn&&usable(c)?'ok':'');if(!inMarked&&c===handIn){cls+=' in';inMarked=true}return cardHtml(c,cls,`data-i="${i}" aria-pressed="${isSel('h',i)}"`)}).join(''):'<span class="empty nocards">No cards in hand</span>';
  const fullHand=handHtml+(drawing&&!hideHand?Array.from({length:S.takes},()=>'<div class="cardx hghost" aria-hidden="true"><span>+</span></div>').join(''):'');
  const hEl=$('hand');if(ui.handHtml!==fullHand||ui.handW!==hEl.clientWidth){const fresh=ui.handHtml==null||hEl.children.length===0;ui.handHtml=fullHand;ui.handW=hEl.clientWidth;
   hEl.classList.add('nolay');hEl.innerHTML=fullHand;layoutHand();void hEl.offsetWidth;hEl.classList.remove('nolay')}
  hEl.querySelectorAll('.rlarrow').forEach(x=>x.remove());
  hEl.querySelectorAll('.cardx.suggest').forEach(c=>{const a=document.createElement('div');a.className='rlarrow';a.innerHTML=`<b>\u25bc</b><span>${c.querySelector('.wn.calm')&&c.querySelector('.wn.calm').textContent==='-2'?'\u22122 warn':'\u22121 warn'}</span>`;a.style.left=(parseFloat(c.style.left)||0)+31+'px';hEl.appendChild(a)});
- S.handIn=null;
+ S.handIn=null;ui.quiet=0;
  // selection bar
  const sb=$('selbar');
  if(myTurn&&S.sel.length&&!S.lzAsk){sb.hidden=false;const rl=selCards.length===1&&(selCards[0]==='RL'||selCards[0]==='LZ')&&!S.trim;
@@ -1708,11 +1714,12 @@ if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table c
  if(ack>NET.seq){const pend=NET.q.filter(a=>a.n<=NET.seq);NET.seq=ack;NET.q=[];for(const a of pend){NET.seq++;NET.q.push({...a,n:NET.seq})}if(NET.q.length)NET.room.presence({q:NET.q}).catch(()=>{})}
  NET.q=NET.q.filter(a=>a.n>ack);if(ack>=NET.seq)NET.pending=false;
  if(pr.st&&pr.v!==NET.v){
+  if(NET.v==null)ui.quiet=1; // the first table this phone sees (joining, watching, or the page reloaded on coming back): draw it as it stands, without replaying the last flip or take
   NET.v=pr.v;const keepSel=S.sel&&S.phase==='play'&&!NET.pending?S.sel:[];
   const ns=decS(pr.st);if(ns.deckN!=null)ns.deck=Array(ns.deckN).fill('?');(ns.players||[]).forEach(q=>{if(q.handN!=null)q.hand=Array(q.handN).fill('?')});const mineNow=ns.players&&ns.players[ns.cur]&&ns.players[ns.cur].pid===NET.myId;
   setS(Object.assign(ns,{log:[],sel:mineNow?keepSel.filter(x=>x.z==='h'?x.i<ns.players[ns.cur].hand.length:x.i<ns.lane.length):[],tut:!!NET.tutL,tips:!!NET.tipsL,tutSeen:NET.tutSeenL,skip:false,passTo:null}));
   if(!NET.introShown&&NET.tutL&&S.phase==='play'){NET.introShown=true;ui.intro=0;ui.modal='intro'}
-  if(pr.fx&&pr.fx.n!==NET.fxSeen){NET.fxSeen=pr.fx.n;if(NET.fxSeen0)S.fx=pr.fx}NET.fxSeen0=true;
+  if(pr.fx&&pr.fx.n!==NET.fxSeen){NET.fxSeen=pr.fx.n;if(NET.fxSeen0&&document.visibilityState!=='hidden')S.fx=pr.fx}NET.fxSeen0=true; // an effect that happened while the app was in the background isn't played when it comes back
   if(pr.ts&&pr.ts.n!==NET.tsSeen){if(NET.tsSeen!=null)toast(pr.ts.t);NET.tsSeen=pr.ts.n}
   $('home').hidden=true;ui.modal=ui.modal==='lobby'?null:ui.modal;render();return}
  if(!pr.st){NET.lobby=(Array.isArray(pr.lob)?pr.lob:[]).map(x=>({id:String(x.id),nm:cleanName(x.nm),rd:x.rd?1:0,off:!!x.off}));NET.rdy=!!pr.rdy;NET.lu=pr.lu||null;NET.wait=pr.wait||null;NET.nudge=pr.nudge||null;
