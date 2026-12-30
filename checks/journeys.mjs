@@ -477,6 +477,55 @@ const J_LIST = {
     await c.bringToFront(); // the page being waited on draws its frames
     await c.waitForFunction(() => window.__ln.NET.hp && !window.__ln.NET.hp.jo && document.getElementById('watchJoin').hidden, null, { timeout: 10000, polling: 250 }).catch(async () => { throw new Error('Add a token stayed after the host\u2019s ball 1: ' + JSON.stringify(await a.evaluate(() => { const S = window.__ln.S; return { cur: S.cur, t: S.players.map((p) => p.taken), flips: S.flips, phase: S.phase }; }))); });
   },
+  // LN-202/204: a friend watches a bots night; at the end the host taps Next game, everyone lands in the party,
+  // the watcher takes a seat with INSERT COIN, and the same machine plays again with both of them
+  'party': async (J) => {
+    const base = acct(3);
+    const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 });
+    const link = await a.evaluate(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => '/league-night/?friend=' + j.code + '&k=' + j.linkK));
+    await b.goto('http://flippergames.ca' + link);
+    await b.bringToFront();
+    await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
+    await b.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
+    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await a.bringToFront();
+    await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
+    const mach = await a.evaluate(() => window.__ln.S.cm ? window.__ln.S.cm.name : null);
+    await b.bringToFront();
+    await b.waitForSelector('#home .c-fr [data-h=watch]', { timeout: 15000 }).catch(() => { throw new Error('no Watch on the friend row'); });
+    await tap(b, '#home .c-fr [data-h=watch]');
+    await b.waitForFunction(() => window.__ln.NET.spec && window.__ln.S.phase === 'play', null, { timeout: 12000, polling: 250 }).catch(() => { throw new Error('watching never opened the table'); });
+    await a.bringToFront();
+    await playUntil(a, async (st) => st === 'over', { limit: 6000 });
+    for (let i = 0; i < 60 && !(await a.evaluate(() => { document.querySelector('#mbox [data-a=inilater]')?.click(); return !!document.querySelector('#modal.open #mbox [data-a=again]'); })); i++) await a.waitForTimeout(250);
+    const end = await a.evaluate(() => ({ pok: window.__ln.NET.pok, btn: document.querySelector('#mbox [data-a=again]')?.textContent, leave: document.querySelector('#mbox .rfoot [data-a=home]')?.textContent }));
+    if (!end.pok || !/Next game/.test(end.btn || '') || !/Leave/.test(end.leave || '')) throw new Error('the end screen does not offer the party: ' + JSON.stringify(end));
+    await J.shot(a, 'End screen: Next game');
+    await tap(a, '#mbox [data-a=again]');
+    await a.waitForFunction(() => window.__ln.NET.pty && !document.getElementById('home').hidden && !!document.querySelector('#home [data-h=netstart]'), null, { timeout: 10000, polling: 250 }).catch(async () => {
+      const da = await a.evaluate(() => { const N = window.__ln.NET; return { pty: N.pty, rdy: N.rdy, lobby: N.lobby, own: N.lobOwner, me: N.myId, home: window.__ln.ui.home, hidden: document.getElementById('home').hidden }; });
+      throw new Error('Next game did not open the party for the host: ' + JSON.stringify(da));
+    });
+    await J.shot(a, 'Party: the host');
+    await b.bringToFront();
+    await b.waitForSelector('#home [data-h=psit]', { timeout: 10000 }).catch(async () => {
+      const db = await b.evaluate(() => { const N = window.__ln.NET; return { pty: N.pty, spec: N.spec, rdy: N.rdy, home: window.__ln.ui.home, hidden: document.getElementById('home').hidden, phase: window.__ln.S.phase }; });
+      throw new Error('the watcher was not offered a seat in the party: ' + JSON.stringify(db));
+    });
+    await J.shot(b, 'Party: take a seat');
+    await tap(b, '#home [data-h=psit]');
+    await b.waitForFunction(() => !window.__ln.NET.spec && !!document.querySelector('#home [data-h=cunrdy]'), null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('taking a seat did not put the watcher in the next game'); });
+    await a.bringToFront();
+    await a.waitForFunction(() => (window.__ln.NET.lobby || []).filter((p) => p.rd).length === 2, null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('the host never saw the new seat'); });
+    await tap(a, '#home [data-h=netstart]');
+    for (const p of [a, b]) {
+      await p.bringToFront();
+      await p.waitForFunction(() => window.__ln.S.phase === 'play' && document.getElementById('home').hidden, null, { timeout: 20000, polling: 250 }).catch(() => { throw new Error('the party\u2019s next game never started'); });
+    }
+    const g = await b.evaluate(() => { const L = window.__ln; return { me: L.S.players.some((p) => p.pid === L.NET.myId), n: L.S.players.length, m: L.S.cm ? L.S.cm.name : null }; });
+    if (!g.me || g.n !== 3) throw new Error('the next game does not seat both friends and the bot: ' + JSON.stringify(g));
+    if (mach && g.m !== mach) throw new Error(`the next game is on ${g.m}, not the same machine (${mach})`);
+  },
   // a guest's server game that would make the board: held, then claimed under their account once they sign in
   'server-guest-hold': async (J) => {
     const pg = await J.player({ server: true });

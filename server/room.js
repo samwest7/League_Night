@@ -2,7 +2,7 @@
 // Durable Object's storage after every change, so a restart picks up where it left off.
 import { DurableObject } from 'cloudflare:workers';
 import * as G from '../src/engine/game.ts';
-import { ONLINE_DEFS, DAILY_DEFS, soloDefs } from '../src/engine/challenges.ts'; // v0.59: online tables and the daily play the reworked originals
+import { ONLINE_DEFS, DAILY_DEFS, soloDefs, defKey } from '../src/engine/challenges.ts'; // v0.59: online tables and the daily play the reworked originals
 import { safeName } from './names.js';
 
 const MAX_PLAYERS = 4;
@@ -22,6 +22,7 @@ const JOIN_WAIT_MS = 20000; // LN-145: the host's "wants to join" prompt waits t
 const SLOW_HRS = [1, 4, 12, 24]; // take-your-time games: hours each player gets for a turn
 const LOBBY_GRACE_MS = 90000;
 const NUDGE_MS = 30000; // ready-up: the last player without a coin gets a nudge after this long // a lobby seat (and the host role) is kept this long while a phone reconnects
+const GO_MS = 5000; // LN-202 party: the host's Press start counts down this long, so nobody is pulled into a game by surprise
 const IDLE_CLOSE_MS = 6 * 3600e3; // forget finished/abandoned rooms after 6 hours
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 14);
 
@@ -116,6 +117,7 @@ export class Room extends DurableObject {
       return;
     }
     if (att.spec && m.t === 'jreq') return this.askJoin(ws, att); // LN-145: add a token
+    if (att.spec && m.t === 'sit') return this.sit(ws, att); // LN-204: a watcher takes a seat for the party's next game
     if (att.spec && m.t === 'jcan') { const d = this.d; if (d && d.jq) { const was = d.jq[0] && d.jq[0].id === att.id; d.jq = d.jq.filter((x) => x.id !== att.id); if (was && d.jq[0]) d.jq[0].at = Date.now(); } return this.changed(); }
     if (m.t === 'jans' && att.id && !att.spec) return this.answerJoin(att, m);
     if (!att.id || att.spec) return;
@@ -139,6 +141,8 @@ export class Room extends DurableObject {
     if (m.t === 'start') return this.start(att, m.bots, m.nm, m.ms);
     if (m.t === 'ready' && this.d.rdy && !this.d.S) { // coin in (on) or coin return (off)
       const me = this.d.lobby.find((x) => x.id === att.id); if (!me) return;
+      if (m.on && !me.ready && this.d.party && this.partySeats().length >= MAX_PLAYERS) return this.changed(); // LN-204: all four seats are taken
+      if (!m.on && this.d.party && att.id === this.d.owner) return this.changed(); // the host picks the next game, so the host plays it
       me.ready = !!m.on; this.rdyTick(); return this.changed();
     }
     if (m.t === 'lineup' && this.d.rdy && !this.d.S && att.id === this.d.owner) { // the host's picks, shown to everyone; a change keeps coins in but opens a short coin-return window
@@ -161,6 +165,7 @@ export class Room extends DurableObject {
       // a rematch needs the host: anyone else's tap asks the host (unless the host has gone)
       const d = this.d, hostHere = d.owner && (this.onlineIds().has(d.owner) || this.inGrace(d.owner));
       if (att.id !== d.owner && hostHere) { const pl = (d.S.players || []).find((x) => x.pid === att.id); d.againReq = { id: att.id, nm: pl ? pl.name : 'A player' }; return this.changed(); }
+      if (this.canParty()) { if (att.id !== d.owner) d.owner = att.id; return this.toParty(); } // LN-202: a game with friends becomes a party, and everyone stays together
       d.S = null; d.fx = null; d.ts = null; d.againReq = null;
       if (d.rdy) { for (const x of d.lobby) x.ready = false; d.wait = null; d.nudged = null; } // everyone coins in again for the rematch
       return this.changed();
@@ -305,9 +310,89 @@ export class Room extends DurableObject {
   }
   watchers() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1 && (w.deserializeAttachment() || {}).spec).length; }
 
+  // ---- LN-202 / LN-204: a party keeps friends together between games
+  // A solo night (Tonight, Quick Play) that ends with two or more people seated, or friends watching, becomes a party when
+  // the host taps Next game: the room stays open as a ready-up lobby ("Up next"), the players keep their coin in, the host
+  // keeps the machines, and watchers can take a seat. A night alone with bots ends as today.
+  goMs() { const n = +this.env.GO_MS; return n > 0 ? n : GO_MS; }
+  partyWatchers() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1).map((w) => w.deserializeAttachment() || {}).filter((a) => a.spec && !a.admin && !a.same && a.uid); }
+  canParty() {
+    const d = this.d, S = d && d.S;
+    if (!S || S.phase !== 'over' || !d.solo || d.daily || d.slow || d.pub) return false;
+    return S.players.filter((p) => p.pid && !p.left).length >= 2 || this.partyWatchers().length > 0;
+  }
+  // seats with a coin in (people still reconnecting keep theirs for the usual 90 seconds)
+  partySeats() { const d = this.d, online = this.onlineIds(); return d.lobby.filter((x) => x.ready && (online.has(x.id) || this.inGrace(x.id))); }
+  toParty() {
+    const d = this.d, S = d.S, online = this.onlineIds(), now = Date.now();
+    const defs = S.mdefs || ONLINE_DEFS, keys = (S.order || []).map((i) => defs[i] && defKey(defs[i])).filter(Boolean).slice(0, 5);
+    const uidOf = (id) => (/^u\d+$/.test(id || '') ? +id.slice(1) : null);
+    // the host first, then the others in seat order: the host role passes down this list
+    const people = S.players.filter((p) => p.pid && !p.left).sort((a, b) => (b.pid === d.owner) - (a.pid === d.owner));
+    // a phone that is here keeps its coin in; one that has dropped keeps its place, without a coin, while it reconnects
+    d.lobby = people.map((p) => ({ id: p.pid, nm: p.name, uid: uidOf(p.pid), ready: online.has(p.pid), offAt: online.has(p.pid) ? 0 : now }));
+    const bots = S.players.filter((p) => !p.pid).length;
+    d.party = { since: (d.party && d.party.since) || now, n: ((d.party && d.party.n) || 0) + 1 };
+    d.plu = { ks: keys, nm: keys.length || 1 }; // Same again: the last game's machines
+    d.bots = Math.max(0, Math.min(bots, MAX_PLAYERS - d.lobby.length));
+    d.rdy = true; d.S = null; d.fx = null; d.ts = null; d.againReq = null; d.wait = null; d.nudged = null; d.goAt = 0; d.chgUntil = 0; d.jq = null; d.lu = null;
+    if (d.lobby.some((x) => x.offAt)) { clearTimeout(this.graceT); this.graceT = setTimeout(() => { this.graceT = null; this.tidyLobby(); this.changed(); }, LOBBY_GRACE_MS + 50); }
+    this.changed();
+  }
+  // a watcher's Insert coin: their connection becomes a seat for the next game
+  sit(ws, att) {
+    const d = this.d;
+    if (!d || !d.party || d.S || !att.uid || att.admin || att.same) return;
+    if (this.partySeats().length >= MAX_PLAYERS) return this.changed(); // all four seats are taken
+    let me = d.lobby.find((x) => x.id === att.uid);
+    if (!me) { me = { id: att.uid, nm: att.nm, uid: +att.uid.slice(1) }; d.lobby.push(me); }
+    me.ready = true; me.offAt = 0;
+    att.spec = false; att.id = att.uid; delete att.ask; delete att.same; delete att.pty;
+    ws.serializeAttachment(att);
+    try { ws.send(JSON.stringify({ t: 'seated', id: att.uid, pty: 1 })); } catch {}
+    this.changed();
+  }
+  // the host's Press start: a short countdown everyone sees (with coin return), then the game starts with whoever has a coin in
+  partyStart() {
+    const d = this.d;
+    if (d.goAt && Date.now() < d.goAt + 2000) return; // already counting down (a countdown cut off by a restart can start again)
+    const seated = this.partySeats().slice(0, MAX_PLAYERS);
+    if (!seated.length || seated.length + Math.min(d.bots, MAX_PLAYERS - seated.length) < 2) return;
+    d.goAt = Date.now() + this.goMs();
+    clearTimeout(this.goT); this.goT = setTimeout(() => { this.goT = null; this.partyGo(); }, this.goMs() + 30);
+    this.changed();
+  }
+  partyGo() {
+    const d = this.d;
+    if (!d || !d.party || d.S || !d.goAt) return;
+    if (d.chgUntil && Date.now() < d.chgUntil) { clearTimeout(this.goT); this.goT = setTimeout(() => { this.goT = null; this.partyGo(); }, d.chgUntil - Date.now() + 30); return; }
+    d.goAt = 0;
+    const seated = this.partySeats().slice(0, MAX_PLAYERS), nb = Math.max(0, Math.min(d.bots, MAX_PLAYERS - seated.length));
+    if (!seated.length || seated.length + nb < 2) return this.changed(); // people took their coins back: the host can press start again
+    const defs = soloDefs(d.plu && d.plu.ks), o = (d.solo && d.solo.o) || {};
+    this.withGame(() => {
+      const at = defs.length ? { mdefs: defs, machines: defs.map((_, i) => i), nm: defs.length } : { mdefs: ONLINE_DEFS };
+      G.createGame(seated.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true }))).map((x, i) => Object.assign(x, { color: PCOL[i] })), Object.assign(at, o));
+      seated.forEach((x, i) => { G.S.players[i].pid = x.id; });
+    }, true);
+    d.rec = {}; d.lastAct = Date.now(); d.sn = (d.sn || 0) + 1; d.ballSn = d.sn; d.chgUntil = 0;
+    d.ranked = nb === 0 && seated.length >= 2; // as today: two or more people and no bots
+    // anyone in the party without a coin sits this game out and watches it
+    const ids = new Set(seated.map((x) => x.id));
+    for (const w of this.ctx.getWebSockets()) {
+      const a = w.deserializeAttachment() || {};
+      if (a.spec || !a.id || ids.has(a.id) || w.readyState !== 1) continue;
+      a.spec = true; a.pty = 1; a.id = 's' + Math.random().toString(36).slice(2, 9);
+      w.serializeAttachment(a);
+      try { w.send(JSON.stringify({ t: 'unseated', id: a.id })); } catch {}
+    }
+    this.changed();
+  }
+
   start(att, bots, nm, ms) {
     const d = this.d;
     if (d.S || att.id !== d.owner) return;
+    if (d.party) return this.partyStart();
     const online = this.onlineIds();
     const lob = d.lobby.filter((x) => d.slow || online.has(x.id) || this.inGrace(x.id)).slice(0, MAX_PLAYERS); // a phone that is reconnecting keeps its seat
     const nb = Math.max(0, Math.min(Number.isInteger(bots) ? bots : d.bots, MAX_PLAYERS - lob.length));
@@ -370,7 +455,7 @@ export class Room extends DurableObject {
   }
   leave(att) {
     const d = this.d;
-    if (!d.S) { d.lobby = d.lobby.filter((x) => x.id !== att.id); if (d.owner === att.id) d.owner = (d.lobby[0] || {}).id || null; if (d.rdy) this.rdyTick(); return this.changed(); }
+    if (!d.S) { d.lobby = d.lobby.filter((x) => x.id !== att.id); if (d.owner === att.id) { const on = this.onlineIds(); d.owner = (d.lobby.find((x) => on.has(x.id)) || d.lobby[0] || {}).id || null; } if (d.rdy) this.rdyTick(); return this.changed(); }
     this.withGame(() => {
       const pl = G.S.players.find((x) => x.pid === att.id);
       if (!pl || pl.left) return;
@@ -592,6 +677,7 @@ export class Room extends DurableObject {
   }
   rdyTick() {
     const d = this.d; if (!d || !d.rdy || d.S) return;
+    if (d.party) { d.wait = null; d.nudged = null; clearTimeout(this.nudgeT); return; } // in a party, no coin means sitting the next game out: nobody is waiting on them
     const online = this.onlineIds();
     const seats = d.lobby.filter((x) => d.slow || online.has(x.id) || this.inGrace(x.id));
     const out = seats.filter((x) => !x.ready);
@@ -627,7 +713,10 @@ export class Room extends DurableObject {
     base.jq = d.jq && d.jq[0] ? { id: d.jq[0].id, nm: d.jq[0].nm, in: Math.max(0, d.jq[0].at + JOIN_WAIT_MS - Date.now()), n: d.jq.length } : null;
     base.jids = d.jq && d.jq.length ? d.jq.map((x) => x.id) : null;
     { const i = this.joinSeat(), P = d.S && d.S.players; base.jo = i >= 0 ? 1 : 0; base.js = i >= 0 && P ? { take: i < P.length ? P[i].name : null, after: (P[i - 1] || P[P.length - 1]).name, n: i + 1 } : null; }
-    base.pub = !!d.pub; base.solo = !!(d.solo || d.daily); base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
+    base.pub = !!d.pub; base.solo = !!((d.solo && !(d.party && !d.S)) || d.daily);
+    // LN-202: pty = this lobby is a party's Up next; pok = this game will become a party when the host taps Next game
+    base.pty = d.party && !d.S ? { n: d.party.n, plu: d.plu || null, go: d.goAt ? Math.max(0, d.goAt - Date.now()) : 0 } : null;
+    base.pok = d.S && d.S.phase === 'over' && this.canParty() ? 1 : 0; base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
     if (!d.S) {
       const online = this.onlineIds();
       const lob = d.lobby.filter((x) => d.slow || online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm, off: !online.has(x.id) }));

@@ -294,4 +294,33 @@ async function idleRoom(vh) {
   const oldOk = r.d.S.flips - f0 === 3;
   out('V flip on tap', !(allThree && stopped && seenOk && oldOk && fast), `3 plain quick flips ${allThree ? 'all counted' : 'NOT all counted'}; after a warning the line ${stopped ? 'stopped with a note' : 'DID NOT stop'}; a flip after seeing it ${seenOk ? 'counted' : 'DROPPED'}; old phone ${oldOk ? 'unchanged' : 'CHANGED'}; answer ${fast ? 'on the next tick' : 'LATE (60 ms batch)'}`);
 }
+// W. LN-202 / LN-204 party: a friend joins a solo night, the game ends, the host's Next game keeps everyone together in
+// Up next with their coin in and the same machines; a watcher takes a seat; a player who takes their coin back watches;
+// Press start counts down, then starts with whoever has a coin in. A night alone with bots ends as before.
+{
+  const r = makeRoom({ GO_MS: '60' }); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Sam', own: 1, solo: { bots: 1, ms: ['disco2'] }, q: [] } }); await tick(30);
+  const keys0 = (r.d.S.mnames || []).join();
+  // Bekka joins on ball 1 (as LN-145 seats a joiner), Mike watches
+  const b = await r.connect('u2'); r.d.S.players.push(Object.assign(structuredClone(r.d.S.players[1]), { name: 'Bekka', bot: false, pid: 'u2' })); await r.say(b, { t: 'pr', p: { id: 'u2', nm: 'Bekka', q: [] } });
+  const c = await r.connect('u3'); c.serializeAttachment({ id: 'sx1', nm: 'Mike', uid: 'u3', spec: true });
+  r.d.S.phase = 'over'; r.changed(); await tick(80);
+  const pok = r.last(a).p.pok === 1 && r.last(b).p.pok === 1;
+  await r.say(b, { t: 'again' }); const asked = !!r.d.S && r.d.againReq && r.d.againReq.id === 'u2';
+  await r.say(a, { t: 'again' }); await tick(80);
+  const up = r.last(b).p, lob = up.lob || [];
+  const together = !r.d.S && !!up.pty && up.solo === false && lob.length === 2 && lob.every((x) => x.rd === 1) && up.pty.plu && up.pty.plu.ks.length === 1 && up.bots === 1;
+  // Mike takes a seat; Bekka takes her coin back and will watch
+  await r.say(c, { t: 'sit' }); await r.say(b, { t: 'ready', on: 0 });
+  const seated = c.got.some((m) => m.t === 'seated' && m.id === 'u3') && r.partySeats().map((x) => x.id).join() === 'u1,u3';
+  await r.say(a, { t: 'start' }); await tick(5);
+  const counting = !r.d.S && r.d.goAt > 0 && r.presence().pty.go > 0;
+  await tick(150);
+  const S = r.d.S, pids = S ? S.players.map((p) => p.pid || 'bot').join() : '';
+  const started = !!S && pids === 'u1,u3,bot' && (S.mnames || []).join() === keys0 && !r.d.ranked;
+  const benched = b.got.some((m) => m.t === 'unseated') && b.att.spec === true;
+  // alone with bots: no party
+  const r2 = makeRoom(); const s2 = await r2.connect('u5'); await r2.say(s2, { t: 'pr', p: { id: 'u5', nm: 'Solo', own: 1, solo: { bots: 1 }, q: [] } }); await tick(30);
+  r2.d.S.phase = 'over'; r2.changed(); await tick(80); const alone = r2.last(s2).p.pok === 0;
+  out('W party', !(pok && asked && together && seated && counting && started && benched && alone), `end screen ${pok ? 'offers Next game' : 'NO party'}; guest tap ${asked ? 'asks the host' : 'DID NOT ask'}; Up next ${together ? 'keeps both with coins in and the machines' : 'WRONG ' + JSON.stringify(up).slice(0, 200)}; watcher ${seated ? 'took a seat' : 'NOT seated'}; start ${counting ? 'counts down' : 'NO countdown'}, then ${started ? 'plays Sam, Mike and the bot on the same machine' : 'WRONG: ' + pids}; Bekka ${benched ? 'watches' : 'NOT watching'}; alone with bots ${alone ? 'ends as before' : 'OFFERED a party'}`);
+}
 process.exit(0);

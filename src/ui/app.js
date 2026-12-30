@@ -648,7 +648,7 @@ function modalHtml(){
   const fullNudge=S.tutGame&&!NET.mode?'<div class="tqual">Nice first game! Ready for a full league night? 3 machines, 3 bots.</div><div class="btns"><button data-a="fullnight">Play a full night</button></div>':'';
   // one machine: no league points to total, so no Final standings (Sam, Dec 25)
   const nmN=S.nm||(S.mnames&&S.mnames.length)||3,multi=nmN>1;
-  return{k:'over',fr:1,h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${multi?st.replace('League standings',`Final standings \u00b7 ${nmN} machines`):''}<div class="rsub">${multi?'Last machine':'Final scores'} \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml(true)}${top5Html(mach(),multi?2:3)}${ratingHtml()}${addFriendsHtml()}${againNote()}${resSlim(true)}</div><div class="rfoot"><div class="btns"><button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):'Play again'}</button><button class="alt" data-a="home">Main menu</button></div></div>`}}
+  return{k:'over',fr:1,h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${multi?st.replace('League standings',`Final standings \u00b7 ${nmN} machines`):''}<div class="rsub">${multi?'Last machine':'Final scores'} \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml(true)}${top5Html(mach(),multi?2:3)}${ratingHtml()}${addFriendsHtml()}${againNote()}${resSlim(true)}</div><div class="rfoot"><div class="btns">${NET.pok&&NET.spec?'':`<button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&(!NET.soloGame||NET.pok)?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):NET.pok?'Next game':'Play again'}</button>`}<button class="alt" data-a="home">${NET.pok?'Leave':'Main menu'}</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  if(m==='bank'){const p=viewer();const o=objById(ui.bankId);if(!o||!myTurnNow()){ui.modal=null;return null}const ch=ui.bankPref==='choose';const {a,lost}=afterShot(p,o,ch?'bank':undefined);if(!a.ok||!a.bank){ui.modal=null;return null}
@@ -729,8 +729,9 @@ function showModal(){queueMicrotask(histSync);
  b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
 
 // ---- home screen
-const APP_V='0.64.1';
+const APP_V='0.65';
 const CHANGES=[
+ ['0.65','Dec 30',['After a game with friends, the host\u2019s Next game keeps everyone together: you all land in the party with your coins already in, on the same machines, and the host presses start.','Coin return in the party sits you out of the next game, and you watch it instead. Friends who were watching can insert a coin to take a free seat.','Hosting a table or inviting a friend opens the coin lobby, where everyone coins in before the host can start.']],
  ['0.64.1','Dec 29',['Flips in games on the League Night server answer your tap straight away: the card lands face down with its sound, and turns over as soon as the server deals it.','You can tap up to 3 quick flips in a row. If one of them adds a warning, the rest wait so you can see it first.']],
  ['0.64','Dec 29',['Games against bots now run on the League Night server. If the server can\u2019t be reached, the game carries on on your phone with an OFFLINE tag and your scores post once you\u2019re back online.','Friends who are playing show on the home screen and Tonight with what they\u2019re playing and which ball they\u2019re on.','Settings has a Friends section: let friends watch your games, ask to join, join without asking, or appear offline.','Tap Watch on a friend\u2019s row to follow their game live. Their hand stays face down until ball 1, and an eye shows the player how many friends are watching.','While watching, Add a token asks to join before the player\u2019s ball 1 ends. They get 20 seconds to let you in or say not now.']],
  ['0.63','Dec 28',['On Quick Play and the Machines pop-up, tap a machine card to flip it to its high scores, and tap again to flip it back.','The step that starts a multiball shows a green MULTIBALL tag, and Wizard Mode a rainbow WIZARD tag, with “−2 warnings · +3 cards” under the name.','Lock steps show LOCK 1, LOCK 2, and a step you lock more than once counts up.','Objective rows take colours from real machines: green for multiball, yellow for bonus, red for extra ball.','The shot that lights a hurry-up has a LIGHTS HURRY-UP tag, and the hurry-up looks greyed out until it is lit.','Share my score makes a picture of the board you placed on, with your row, who you passed and any new personal best.']],
@@ -800,7 +801,7 @@ const ART=`<svg class="art" viewBox="0 0 300 150" aria-hidden="true"><defs><radi
 <circle cx="150" cy="98" r="11" fill="url(#bl)"><animate attributeName="cy" values="98;84;98" dur="1.6s" repeatCount="indefinite"/></circle></svg>`;
 function homeHtml(){const h=ui.home;
  if(h==='tonight'){cLoadTops();return cTonightHtml()}if(h==='cpeople'){cLoadTops();return cPeopleHtml()}if(h==='cpick')return cPickHtml();if(h==='cquick'){cLoadTops();return cQuickHtml()}if(h==='join')return cJoinHtml();if(h==='machines'){cLoadTops();return cMachinesHtml()}if(h==='profile')return cProfileHtml();
- if(h==='lobby'&&NET.srv&&NET.rdy&&NET.mode==='guest'&&!NET.fail&&!NET.spec&&!NET.soloGame&&NET.hostSeen){cLoadTops();return cLobbyHtml()}
+ if(h==='lobby'&&NET.srv&&NET.rdy&&NET.mode==='guest'&&!NET.fail&&(!NET.spec||NET.pty)&&!NET.soloGame&&NET.hostSeen){cLoadTops();return NET.pty?cPartyHtml():cLobbyHtml()}
  if(h==='tour')return tourMapScreen();if(h==='tourcity')return tourCityHtml();if(h==='tourcs')return tourCsHtml();
  if(h==='editor')return editorHtml();
  if(h==='lobby')return lobbyHtml();
@@ -941,7 +942,8 @@ function cPut(k){const i=ui.cSlot|0;
  const t=tnGet();while(t.slots.length<t.n)t.slots.push(null);if(k){const j=t.slots.indexOf(k);if(j>=0&&j!==i)t.slots[j]=null}t.slots[i]=k||null;t.coin=0;tnSave();
  const nx=k?t.slots.findIndex((x,j)=>j<t.n&&!x&&j>i):-1;if(k&&nx>=0){ui.cSlot=nx;showHome('cpick')}else showHome('cpeople')}
 // the lobby's lineup as machine keys; -1/absent = random
-function cLobKeys(){const lu=NET.lu||{nm:ui.netNm||3,ms:ui.netMs||[]};const ms=(NET.lobOwner===NET.myId&&ui.netMs)?ui.netMs:lu.ms;return Array.from({length:lu.nm||3},(_,i)=>{const x=ms[i];return Number.isInteger(x)&&x>=0&&ONLINE_DEFS[x]?ONLINE_DEFS[x].key:null})}
+function cLobKeys(){if(NET.pty&&NET.pty.plu&&Array.isArray(NET.pty.plu.ks))return NET.pty.plu.ks.slice(0,5).map(k=>typeof k==='string'&&tnEntry(k)?k:null); // LN-204: a party plays the last game's machines
+ const lu=NET.lu||{nm:ui.netNm||3,ms:ui.netMs||[]};const ms=(NET.lobOwner===NET.myId&&ui.netMs)?ui.netMs:lu.ms;return Array.from({length:lu.nm||3},(_,i)=>{const x=ms[i];return Number.isInteger(x)&&x>=0&&ONLINE_DEFS[x]?ONLINE_DEFS[x].key:null})}
 function cLineup(){if(!(NET.srv&&NET.room&&NET.lobOwner===NET.myId))return;const nm=ui.netNm||(NET.lu&&NET.lu.nm)||3;const ms=(ui.netMs||[]).slice(0,nm);NET.lu={nm,ms};NET.room.cmd({t:'lineup',nm,ms,bots:ui.netBots|0})}
 
 function cJoinHtml(){const inv=SITE?SOC.invites:[];
@@ -1135,6 +1137,35 @@ function cLobbyHtml(){const lob=NET.lobby||[],me=lob.find(p=>p.id===NET.myId),ho
    ${humans<2?`<p class="c-note">Waiting for friends to join\u2026</p>`:''}
    ${host?`<div class="c-row"><span class="c-lbl">bots</span>${cSeg([0,1,2,3].map(n=>[n,String(n),n>maxB]),ui.netBots,'data-nb')}</div><p class="c-note">${ui.netBots?'Bots make this game casual (not ranked).':'Ranked with 2+ people and no bots.'} Changing machines or bots takes everyone\u2019s coin back out.</p>`:''}</div>
   ${cb}${NET.status?`<p class="c-onteal">${esc(NET.status)}</p>`:''}${host&&NET.slow?'<p class="c-onteal"><button class="em-lnk light" data-h="lobclose">Close this lobby</button> (Menu keeps it open)</p>':''}</div>`}
+// LN-204: the party between games. Everyone from the last game is here with their coin in; the host presses start and the same machines play again.
+// Anyone can coin out to sit a game out (they watch it), and a watcher can coin in to take a free seat.
+function cPartyHtml(){const lob=NET.lobby||[],me=lob.find(p=>p.id===NET.myId),host=!!me&&NET.lobOwner===NET.myId,keys=cLobKeys(),nm=keys.length;
+ const seats=lob.filter(p=>p.rd).length,bots=Math.max(0,Math.min(NET.lobBots||0,4-seats)),full=seats>=4,iIn=!!(me&&me.rd),watcher=!me;
+ const goS=NET.goUntil?Math.ceil((NET.goUntil-Date.now())/1000):0,going=goS>0,enough=seats+bots>=2,hn=esc(NET.hostName||'The host');
+ let ribbon;
+ if(going)ribbon=`<div class="c-ribbon shake">NEXT GAME STARTING \u00b7 ${goS}<small>${iIn?(host?'Same machines, same table.':'Press coin return now if you\u2019d rather sit this one out.'):full?'All four seats are taken, so you\u2019ll watch this one.':'Insert a coin now to play this one.'}</small></div>`;
+ else if(!iIn&&full)ribbon=`<div class="c-ribbon calm">ALL FOUR SEATS ARE TAKEN<small>You\u2019ll watch the next game. A seat may open up after it.</small></div>`;
+ else if(watcher)ribbon=`<div class="c-ribbon">TAKE A SEAT<small>Insert a coin to play the next game with everyone.</small></div>`;
+ else if(!iIn)ribbon=`<div class="c-ribbon">YOU\u2019RE SITTING OUT<small>Insert a coin to play the next game, or stay and watch it.</small></div>`;
+ else if(host)ribbon=enough?`<div class="c-ribbon ok">EVERYONE\u2019S HERE<small>Press start when you\u2019re ready. Same machines as last game.</small></div>`:`<div class="c-ribbon calm">WAITING FOR PLAYERS<small>Everyone else is sitting out right now.</small></div>`;
+ else ribbon=`<div class="c-ribbon ok">YOU\u2019RE IN<small>Waiting for ${hn} to start the next game.</small></div>`;
+ let cb;
+ if(!iIn)cb=full?cCoinbar({label:'SEATS TAKEN',h:'cnoop',quiet:true,dis:true,sub:'you\u2019ll watch this one'}):cCoinbar({label:'INSERT COIN',h:watcher?'psit':'crdy',pulse:true,sub:watcher?'take a seat':'play the next game'});
+ else if(host)cb=going?cCoinbar({credits:1,label:'STARTING\u2026',h:'cnoop',quiet:true,dis:true,sub:'in '+goS+' s'}):enough?cCoinbar({credits:1,label:'PRESS START',h:'netstart',start:true,pulse:true,sub:`${seats+bots} players`}):cCoinbar({credits:1,label:'WAITING\u2026',h:'cnoop',quiet:true,dis:true,sub:'need 2 players'});
+ else cb=cCoinbar({credits:1,label:'COIN RETURN',h:'cunrdy',pulse:going,quiet:!going,sub:'sit the next game out'});
+ const wl=NET.wl||[];
+ return `<div class="c-scr rays"><div class="c-top"><button class="c-back" data-h="pleave">\u2039 Leave</button><span class="c-kick">PARTY \u00b7 UP NEXT${bots?' \u00b7 CASUAL':seats>=2?' \u00b7 RANKED':''}</span></div>
+  <h1 class="c-ttl">${host?'Your party':hn+'\u2019s party'}</h1>
+  ${ribbon}
+  <div class="c-panel"><div class="c-ph"><b>MACHINES</b><small>same as last game</small></div>${cSlots(keys,nm,{ro:true})}</div>
+  <div class="c-panel"><div class="c-ph"><b>PLAYERS</b><small>${seats+bots} of 4</small></div>
+   ${lob.map((p,i)=>`<div class="c-prow"><span class="c-pdot" style="background:${PCOL[i]}"></span><span class="c-pn">${esc(p.nm)}${p.id===NET.myId?' <small>you</small>':''}${p.id===NET.lobOwner?' <small>host</small>':''}${p.off?' <small>reconnecting</small>':''}</span>${p.rd?'<span class="c-cstat rdy"><i></i>READY</span>':'<span class="c-cstat wait"><i></i>SITTING OUT</span>'}</div>`).join('')}
+   ${Array.from({length:bots},(_,i)=>`<div class="c-prow"><span class="c-pdot" style="background:${PCOL[lob.length+i]}"></span><span class="c-pn">${esc(NAMES[1+i])} <small>bot</small></span><span class="c-cstat rdy"><i></i>READY</span></div>`).join('')}
+   ${wl.length?`<p class="c-note">Watching: ${wl.map(esc).join(', ')}</p>`:''}</div>
+  ${cb}${NET.status?`<p class="c-onteal">${esc(NET.status)}</p>`:''}</div>`}
+function cGoTick(){clearTimeout(ui.goT);if(!NET.goUntil)return;if(S.phase==='setup'&&ui.home==='lobby'&&!$('home').hidden)homeKeep(()=>showHome('lobby'));if(NET.goUntil-Date.now()>0)ui.goT=setTimeout(cGoTick,1000-((NET.goUntil-Date.now())%1000)+20)}
+// the game started without this phone's coin: it watches the game from here
+function partyUnseated(m){NET.spec=true;NET.sid=m.id||null;NET.watchNm=NET.hostName||'';NET.asking=false;NET.wAsk=false;toast('You\u2019re sitting this one out and watching. You can take a seat after it.')}
 // the nudge: a buzz and a flashing tab title when the table has been waiting on you a while
 function cChgTick(){clearTimeout(ui.chgT);if(!NET.chgUntil)return;const left=NET.chgUntil-Date.now();if(S.phase==='setup'&&ui.home==='lobby')showHome('lobby');if(left>0)ui.chgT=setTimeout(cChgTick,(left%1000||1000)+20);else{NET.chgUntil=0;if(S.phase==='setup'&&ui.home==='lobby')showHome('lobby')}}
 function cNudgeWatch(){const me=(NET.lobby||[]).find(p=>p.id===NET.myId);const on=NET.rdy&&NET.nudge===NET.myId&&me&&!me.rd&&S.phase==='setup';
@@ -1199,6 +1230,8 @@ function cClick(e,b){
  if(a==='cgo'){const t=tnGet(),q=ui.home!=='cpeople';if(!q&&(t.who==='online'||t.who==='quick')){cCoinFx();tonightOnline()}else{cStartFx();tonightStart(q)}return true}
  if(a==='crdy'){if(NET.room){NET.room.cmd({t:'ready',on:1});const me=(NET.lobby||[]).find(p=>p.id===NET.myId);if(me)me.rd=1;ui.cWasReady=1}cCoinFx();showHome('lobby');return true}
  if(a==='cunrdy'){if(NET.room){NET.room.cmd({t:'ready',on:0});const me=(NET.lobby||[]).find(p=>p.id===NET.myId);if(me)me.rd=0;ui.cWasReady=0}showHome('lobby');return true}
+ if(a==='psit'){if(NET.room)NET.room.cmd({t:'sit'});cCoinFx();return true} // LN-204: a watcher coins in for the next game
+ if(a==='pleave'){if(NET.room&&!NET.spec)NET.room.cmd({t:'leave'});netLeave();showHome('main');return true}
  if(a==='cnoop')return true;
  if(a==='cpickput'){cPut(b.dataset.k);return true}
  if(a==='crandom'){const list=tnList(),used=(ui.cPickLob?cLobKeys():ui.cPickQ?[]:tnGet().slots).filter((x,j)=>x&&j!==(ui.cSlot|0));const pool=list.filter(e=>!used.includes(e.key));const pick=pool[Math.floor(Math.random()*pool.length)];if(pick){const w=document.querySelector('.barwall[data-wall="cpick"] .bwrow');if(w)w.classList.add('spin');setTimeout(()=>cPut(pick.key),w?650:0)}return true}
@@ -1383,7 +1416,8 @@ function fitTags(){document.querySelectorAll('#objs .tile.ftl').forEach(t=>{cons
  const cs=[...os.children];if(!cs.length)return;const last=cs[cs.length-1].getBoundingClientRect(),tr=[...k.children].map(x=>x.getBoundingClientRect());if(Math.min(...tr.map(r=>r.top))>=last.bottom-1||Math.min(...tr.map(r=>r.left))<last.right+6)ft.classList.add('kw')})}
 try{addEventListener('resize',()=>requestAnimationFrame(fitTags))}catch(e){}
 function fitScores(){fitTags();document.querySelectorAll('.bsc .bs').forEach(el=>{el.style.fontSize='';const er=el.querySelector('.emreel');if(er){er.style.transform='';el.style.width='';const box=el.parentElement,cs=getComputedStyle(box),es=getComputedStyle(el),pad=parseFloat(es.paddingLeft)+parseFloat(es.paddingRight)+parseFloat(es.borderLeftWidth)+parseFloat(es.borderRightWidth),max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-pad-2,w=er.getBoundingClientRect().width/ZF;if(max>30&&w>max){const k=max/w;er.style.transform=`scale(${k.toFixed(3)})`;er.style.transformOrigin='left center';el.style.width=Math.ceil(w*k+pad+1)+'px';el.style.boxSizing='border-box'}return} /* v0.61: the reel panel shrinks with the scaled reels (commas make reels wider), so it never runs past its box */const box=el.parentElement,cs=getComputedStyle(box),es=getComputedStyle(el);const max=box.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-parseFloat(es.paddingLeft)-parseFloat(es.paddingRight)-2;if(max<30)return;const rg=document.createRange();rg.selectNodeContents(el);const tw=()=>rg.getBoundingClientRect().width/ZF;let fs=parseFloat(getComputedStyle(el).fontSize),n=0;while(tw()>max&&fs>9&&n++<24){fs-=1;el.style.fontSize=fs+'px'}})}
-function againNote(){if(!NET.srv||!NET.againReq)return '';const r=NET.againReq;if(NET.lobOwner===NET.myId&&r.id!==NET.myId)return `<div class="againreq">\u{1F3B1} <b>${esc(r.nm)}</b> wants a rematch. Tap <b>Play again</b> to start one.</div>`;if(r.id===NET.myId)return '<div class="againreq">Waiting for the host to start the rematch\u2026</div>';return ''}
+function againNote(){if(NET.srv&&NET.pok&&!(NET.againReq&&NET.againReq.id===NET.myId)){const hn=esc(NET.hostName||'The host');if(NET.lobOwner===NET.myId)return NET.againReq?`<div class="againreq">\u{1F3B1} <b>${esc(NET.againReq.nm)}</b> wants a rematch. Tap <b>Next game</b> and everyone stays together.</div>`:'<div class="againreq">Tap <b>Next game</b> and everyone stays together for another one.</div>';return `<div class="againreq">${hn} is picking the next game. You\u2019ll stay together.</div>`} // LN-202
+ if(!NET.srv||!NET.againReq)return '';const r=NET.againReq;if(NET.lobOwner===NET.myId&&r.id!==NET.myId)return `<div class="againreq">\u{1F3B1} <b>${esc(r.nm)}</b> wants a rematch. Tap <b>Play again</b> to start one.</div>`;if(r.id===NET.myId)return '<div class="againreq">Waiting for the host to start the rematch\u2026</div>';return ''}
 function netPill(){if(!NET.srv||!NET.mode||NET.spec||S.phase==='setup')return '';
  if(NET.dead)return `<div class="netpill bad">Can\u2019t reach the game <button data-a="netretry">Try again</button></div>`;
  if(NET.connected===false){const sec=Math.round((Date.now()-(NET.downAt||Date.now()))/1000);
@@ -1623,6 +1657,7 @@ function serverRoomApi(){return{join:(name,asHost)=>new Promise((resolve,reject)
    if(m.t==='err'){fail(m.code||'error');return}
    if(m.t==='closed'){stop();try{me.close()}catch(_){}setTimeout(lobbyClosed,0);return}
    if(m.t==='sid'||m.t==='jend'||m.t==='seated'){if(m.t==='seated'){myPr.id=m.id;delete myPr.spec}try{joinMsg(m)}catch(e){reportErr('net.join',e)}return}
+   if(m.t==='unseated'){myPr.spec=1;delete myPr.id;try{partyUnseated(m)}catch(e){reportErr('net.unseat',e)}return} // LN-204: no coin in, so this phone watches the game
    if(m.t==='emo'){emoH.forEach(h=>{try{h(m.p)}catch(e){reportErr('net.emo',e)}});return}
    if(m.t==='host'){hostPr=m.p;if(!settled){settled=true;clearTimeout(joinT);resolve(api)}emit()}};
   me.onclose=()=>{if(ws!==me)return;ws=null;clearInterval(pingT);if(!opened&&!settled){fail('network');return}if(closed)return;conn(false);later()};
@@ -1698,7 +1733,8 @@ function netOnPeers(ch){
  clearTimeout(NET.hostGoneT);NET.hostGoneT=0;NET.hostGone=false;NET.hostSeen=true;const pr=h.presence;NET.hp=pr;if(pr.me&&!NET.spec&&pr.me!==NET.myId)NET.myId=pr.me;
  {const wl=Array.isArray(pr.wl)?pr.wl.map(x=>cleanName(String(x))).slice(0,20):[],was=(NET.wl||[]).join('|');if(wl.length>(NET.wl||[]).length&&!NET.spec&&S.phase==='play')toast(`${wl[wl.length-1]} is watching`);NET.wl=wl;if(was!==wl.join('|')&&S.phase!=='setup'&&!pr.st)queueMicrotask(render)} // LN-144: who's watching
  {const jk=JSON.stringify([pr.jq&&pr.jq.id,pr.jq&&pr.jq.n,pr.jo,pr.jids,pr.js]);if(jk!==NET.jk){NET.jk=jk;if(S.phase!=='setup')queueMicrotask(()=>{try{joinCard()}catch(e){reportErr('joinCard',e)}render()})}} // LN-145: a join ask or its seat changing redraws even when the table's state hasn't moved. The card is drawn straight away: a guest's render waits for the next animation frame, which a browser can hold back for a long time
-if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');if(pr.qs)toast('That card added a warning, so your next flip waited for you.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;
+if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');if(pr.qs)toast('That card added a warning, so your next flip waited for you.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;NET.pok=!!pr.pok;
+ {const was=NET.pty;NET.pty=pr.pty&&typeof pr.pty==='object'&&!pr.st?pr.pty:null;const go=NET.pty&&+NET.pty.go||0;if(go>0){const gu=Date.now()+go;if(!(Math.abs((NET.goUntil||0)-gu)<600)){NET.goUntil=gu;cGoTick()}}else NET.goUntil=0;if(NET.pty&&(!was||was.n!==NET.pty.n))NET.ptyNew=1} // LN-202/204: the party between games
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
  // "your turn" ping from the table after a quiet spell (v0.57): a buzz, a chime and a note, never a bot while this page shows the game
  {const tn=pr.tn;if(tn&&tn.pid===NET.myId&&NET.tnN!==undefined&&tn.n!==NET.tnN&&!NET.spec){buzz([200,100,200]);snd('warn');ui.tnUntil=Date.now()+9000;setTimeout(()=>{try{commUi()}catch(e){}},9100);try{commUi()}catch(e){reportErr('commUi',e)}}NET.tnN=tn?tn.n:null}
@@ -1717,7 +1753,7 @@ if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table c
   $('home').hidden=true;ui.modal=ui.modal==='lobby'?null:ui.modal;render();return}
  if(!pr.st){NET.lobby=(Array.isArray(pr.lob)?pr.lob:[]).map(x=>({id:String(x.id),nm:cleanName(x.nm),rd:x.rd?1:0,off:!!x.off}));NET.rdy=!!pr.rdy;NET.lu=pr.lu||null;NET.wait=pr.wait||null;NET.nudge=pr.nudge||null;
   if(NET.rdy){if(NET.lobOwner===NET.myId&&!ui.netMs&&NET.lu){ui.netMs=NET.lu.ms.slice();ui.netNm=NET.lu.nm}if(pr.chg>0){const nu=Date.now()+pr.chg;if(!(NET.chgUntil>nu-400)){NET.chgUntil=nu;cChgTick()}}else NET.chgUntil=0;NET.popN=pr.pop||0;const meL=NET.lobby.find(x=>x.id===NET.myId);ui.cWasReady=meL&&meL.rd?1:0;setTimeout(cNudgeWatch,0)}NET.hostName=cleanName(pr.nm);NET.lobBots=+pr.bots||0;
-  if(S.phase!=='setup'){setS({phase:'setup'});NET.v=null}netStatus('');}
+  if(S.phase!=='setup'){setS({phase:'setup'});NET.v=null;if(NET.pty){ui.modal=null;NET.ptyNew=0;homeKeep(()=>showHome('lobby'))}}else if(NET.ptyNew&&NET.pty){NET.ptyNew=0;if(ui.home!=='lobby')showHome('lobby')}netStatus('');}
  if(S.phase!=='setup'&&NET.lastConnDraw!==NET.connected){NET.lastConnDraw=NET.connected;render()}}
 // actions: what a player can do. Host/local applies; a guest sends.
 // actions: what a player can do (rules live in the engine's ACTIONS table)
@@ -1777,7 +1813,7 @@ function netStart(){
  const lob=netLobbyPlayers();const nb=Math.min(ui.netBots,4-lob.length);
  newGame(lob.map(p=>p.nm),nb);lob.forEach((p,i)=>{S.players[i].pid=p.id});NET.ack={};render()}
 function netLeave(keep){{const jc=$("joinCard");if(jc)jc.hidden=true}NET.hp=null;NET.asking=false;NET.joined=false;NET.jqDone=null;
- const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}ui.netMs=null;Object.assign(NET,{rdy:false,lu:null,wait:null,nudge:null,popN:null,dead:null,downAt:0,connected:undefined,slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,tnN:undefined,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:''});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
+ const r=NET.room;wakeOff();if(NET.mode==='host'&&!keep)try{localStorage.removeItem('ln_host')}catch(e){}if(NET.mode==='guest'&&!keep)try{localStorage.removeItem('ln_guest')}catch(e){}ui.netMs=null;Object.assign(NET,{rdy:false,lu:null,wait:null,nudge:null,popN:null,dead:null,downAt:0,connected:undefined,slow:null,slowWant:0,spec:false,soloGame:false,soloWant:null,dailyWant:false,ranked:false,idleDl:null,tnN:undefined,mode:null,room:null,code:'',v:null,hostSeen:false,hostGone:false,pending:false,q:[],ack:{},lobby:[],status:'',pty:null,pok:false,goUntil:0});clearTimeout(NET.awayT);clearTimeout(NET.hostGoneT);
  if(r)r.leave().catch(()=>{})}
 function netShare(){
  const link=SELF_HOSTED?`${NET_URL}#join=${NET.code}`:NET_URL;const txt=SELF_HOSTED?`Join my League Night pinball game! ${link} (code ${NET.code})`:`Join my League Night pinball game! Open ${link} , tap Play online, then enter code ${NET.code}`;
@@ -2023,7 +2059,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='prof'){openProfile(+b.dataset.id);return}
  if(a==='fslow'){const to=+b.dataset.id;if(NET.mode&&!confirm('Leave the game you\u2019re in?'))return;if(NET.mode)netLeave();ui.modal=null;showModal();
   ui.slowHrs=ui.slowHrs||12;NET.slowWant=ui.slowHrs;NET.myName=(ACCT.user&&ACCT.user.name)||NET.myName||'Player';if(PUSH.ok&&!PUSH.on)pushEnable();
-  netConnect(genCode(),true).then(ok=>{if(ok)acctPost('/api/invite',{to,room:NET.code}).then(j=>toast(j.error||'Invite sent. They can join any time.'))});return}
+  NET.rdyWant=1;netConnect(genCode(),true).then(ok=>{NET.rdyWant=0;if(ok)acctPost('/api/invite',{to,room:NET.code}).then(j=>toast(j.error||'Invite sent. They can join any time.'))});return}
  if(a==='finv'){acctPost('/api/invite',{to:+b.dataset.id,room:NET.code}).then(j=>toast(j.error||'Invite sent'));return}
  if(a==='lgnear'){findNear();return}
  if(a==='lgopen'){openLeague(b.dataset.slug);return}
@@ -2037,10 +2073,11 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
  else if(a==='next'){if(NET.srv&&NET.room)NET.room.cmd({t:'next'});else if(NET.mode!=='guest'&&S.phase==='between')startMachine()}
- else if(a==='again'&&NET.soloGame&&!S.daily){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots,tn=NET.soloSet&&NET.soloSet.tn;netLeave();setS({phase:'setup'});if(tn){showHome('play');return}if(!startServerSolo(nb))newGame(['You'],nb)} // a Tonight night goes back to the Tonight card, as on the phone
- else if(a==='again'&&NET.srv&&NET.room){if(NET.lobOwner&&NET.lobOwner!==NET.myId&&!NET.soloGame){NET.room.cmd({t:'again'});ui.againAsked=Date.now();toast('Asked the host for a rematch');render()}else{ui.modal=null;ui.againAsked=0;NET.room.cmd({t:'again'});showHome('lobby')}}
+ else if(a==='again'&&NET.pok&&NET.srv&&NET.room&&NET.lobOwner===NET.myId){NET.room.cmd({t:'again'})} // LN-202: the host starts the party; the table moves everyone to it
+ else if(a==='again'&&NET.soloGame&&!S.daily&&!NET.pok){ui.modal=null;const nb=S.players.filter(p=>p.bot&&!p.left).length||ui.homeBots,tn=NET.soloSet&&NET.soloSet.tn;netLeave();setS({phase:'setup'});if(tn){showHome('play');return}if(!startServerSolo(nb))newGame(['You'],nb)} // a Tonight night goes back to the Tonight card, as on the phone
+ else if(a==='again'&&NET.srv&&NET.room){if(NET.lobOwner&&NET.lobOwner!==NET.myId&&(!NET.soloGame||NET.pok)){NET.room.cmd({t:'again'});ui.againAsked=Date.now();toast('Asked the host for a rematch');render()}else{ui.modal=null;ui.againAsked=0;NET.room.cmd({t:'again'});showHome('lobby')}}
  else if(a==='again'){ui.modal=null;const wasNet=!!NET.mode;netLeave();setS({phase:'setup'});showHome(wasNet?'main':'play')}
- else if(a==='home'){clearTimeout(timer);ui.modal=null;if(NET.mode){netLeave(S.phase!=='over');setS({phase:'setup'});showHome('main');return}if(S.phase==='play'||S.phase==='between')store.set('ln_save',S);setS({phase:'setup'});showHome('main')}
+ else if(a==='home'){clearTimeout(timer);ui.modal=null;if(NET.mode){if(NET.pok&&NET.room&&!NET.spec)NET.room.cmd({t:'leave'});netLeave(S.phase!=='over');setS({phase:'setup'});showHome('main');return}if(S.phase==='play'||S.phase==='between')store.set('ln_save',S);setS({phase:'setup'});showHome('main')}
  else if(a==='map'||a==='rules'||a==='settings'||a==='stats'){ui.modal=a;showModal()}
  else if(a==='intronext'||a==='introback'){ui.intro=(ui.intro||0)+(a==='intronext'?1:-1);showModal()}
  else if(a==='introdone'){ui.modal=null;render()}
@@ -2080,7 +2117,7 @@ $('home').addEventListener('click',e=>{
  else if(a==='netrejoin'){const so=savedOnline();if(so.guest){if(so.guest.solo&&!NET.myName)NET.myName=(ACCT.user&&ACCT.user.name)||'You';if(!NET.myName){showHome('online');return}NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;NET.code=so.guest.code;netConnect(so.guest.code,false)}}
  else if(a==='editor'){ED.mi=0;ED.pick=null;showHome('editor');$('home').scrollTop=0}
  else if(a==='nethost'||a==='netjoin'){const nm=cleanName($('netName').value);if(!nm){toast('Enter your name first');$('netName').focus();return}NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
-  if(a==='nethost'){if(ui.slowHrs&&SITE&&SRV_URL){if(!ACCT.signedIn){toast('Sign in on the home screen to host a take-your-time game');return}NET.slowWant=ui.slowHrs;if(PUSH.ok&&!PUSH.on)pushEnable()}netConnect(genCode(),true)}else{const c=($('netCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<3){toast('Enter the game code');$('netCode').focus();return}NET.code=c;netConnect(c,false)}}
+  if(a==='nethost'){if(ui.slowHrs&&SITE&&SRV_URL){if(!ACCT.signedIn){toast('Sign in on the home screen to host a take-your-time game');return}NET.slowWant=ui.slowHrs;if(PUSH.ok&&!PUSH.on)pushEnable()}NET.rdyWant=1;netConnect(genCode(),true).then(()=>{NET.rdyWant=0})}else{const c=($('netCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<3){toast('Enter the game code');$('netCode').focus();return}NET.code=c;netConnect(c,false)}}
  else if(a==='netshare')netShare();
  else if(a==='netstart'){if(NET.srv&&NET.room){NET.room.cmd({t:'start',bots:ui.netBots,nm:ui.netNm||3,ms:(ui.netMs||[]).slice(0,ui.netNm||3)})}else if(NET.mode==='host'&&netLobbyPlayers().length+ui.netBots>=2)netStart()}
  else if(a==='netback'){const solo=!!NET.soloWant;NET.soloTok=(NET.soloTok||0)+1;netLeave();NET.fail=false;showHome(solo?'play':'online')}
@@ -2761,7 +2798,7 @@ function showEmote(p){if(!S.players)return;const pl=S.players.find(x=>x.pid===p.
 function commUi(){miniReport();try{slowBar()}catch(e){reportErr('slowBar',e)}
  let eb=$('emoBtn');const on=NET.srv&&NET.mode&&!NET.spec&&S.phase&&S.phase!=='setup'&&$('home').hidden&&S.players&&S.players.filter(p=>p.pid&&!p.left).length>=2;
  let wb=$('watchBar');if(!wb&&NET.spec){wb=document.createElement('div');wb.id='watchBar';wb.className='idlebar watchbar';wb.onclick=e=>{if(e.target.closest('button')){netLeave();setS({phase:'setup'});showHome('main')}};document.body.appendChild(wb)}
- if(wb){wb.hidden=!NET.spec||S.phase==='play'||S.phase==='between';if(NET.spec)wb.innerHTML=`<span>\u{1F441} Watching ${esc(NET.code)}</span><button>Stop</button>`}
+ if(wb){wb.hidden=!NET.spec||S.phase==='play'||S.phase==='between'||!!NET.pty&&S.phase==='setup';if(NET.spec)wb.innerHTML=`<span>\u{1F441} Watching ${esc(NET.code)}</span><button>Stop</button>`}
  if(!eb&&on){eb=document.createElement('button');eb.id='emoBtn';eb.className='emobtn';eb.textContent='\u{1F600}';eb.setAttribute('aria-label','Emotes');
   eb.onclick=()=>{let pop=$('emoPop');if(pop){pop.remove();return}pop=document.createElement('div');pop.id='emoPop';pop.className='emopop';pop.innerHTML=EMO.map((e,i)=>`<button data-e="${i}">${e}</button>`).join('');
    pop.onclick=ev=>{const t=ev.target.closest('[data-e]');if(!t)return;NET.room&&NET.room.cmd({t:'emo',e:+t.dataset.e});pop.remove()};document.body.appendChild(pop)};document.body.appendChild(eb)}
@@ -2803,6 +2840,7 @@ function cancelToken(){NET.asking=false;if(NET.room)NET.room.cmd({t:'jcan'});ren
 function joinMsg(m){const nm=watchName();
  if(m.t==='sid'){NET.sid=m.id;NET.wAsk=!!m.ask;if(NET.autoJoin){NET.autoJoin=false;if(NET.wAsk)setTimeout(askToken,300);else toast(`${nm} isn\u2019t taking anyone into their games right now`)}render();return}
  if(m.t==='jend'){NET.asking=false;toast(m.why==='late'?`${nm}\u2019s first ball ended, so the game can\u2019t take a token now. You can keep watching.`:m.why==='no'?`${nm} isn\u2019t letting anyone in right now. You can keep watching.`:`${nm} isn\u2019t taking anyone into their games right now`);render();return}
+ if(m.t==='seated'&&m.pty){NET.spec=false;NET.asking=false;NET.myId=m.id;NET.wAsk=false;toast('You\u2019re in the next game');showHome('lobby');return}
  if(m.t==='seated'){const js=NET.askJs||(NET.hp&&NET.hp.js);NET.spec=false;NET.asking=false;NET.myId=m.id;NET.joined=true;NET.wAsk=false;
   toast('You\u2019re in. '+(js?seatWords(js,true).replace(/^y/,'Y')+'.':'Your ball 1 comes up in turn.'));render()}}
 function hostAnswer(ok){const q=NET.hp&&NET.hp.jq;if(!q||!NET.room)return;NET.jqDone=q.id;NET.room.cmd({t:'jans',id:q.id,ok:!!ok});joinCard()}
