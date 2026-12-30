@@ -37,6 +37,20 @@ function soloSetup(x) {
   return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o, dev };
 }
 
+// LN-209: a party's lineup from the host: 1, 3 or 5 slots, each a machine key that exists or null (random), and 0-3 bots
+function partySetup(x) {
+  if (!x || typeof x !== 'object' || !Array.isArray(x.ks) || ![1, 3, 5].includes(x.ks.length)) return null;
+  const ks = x.ks.map((k) => (typeof k === 'string' && k.length <= 40 && soloDefs([k]).length === 1 ? k : null));
+  for (let i = 0; i < ks.length; i++) if (ks[i] && ks.indexOf(ks[i]) !== i) ks[i] = null; // never the same machine twice
+  return { ks, bots: Math.max(0, Math.min(3, x.bots | 0)) };
+}
+// random slots: one of the four online machines the lineup doesn't have yet, never repeated
+function fillKeys(ks) {
+  ks = Array.isArray(ks) ? ks.slice() : [];
+  const pool = ONLINE_DEFS.map(defKey).filter((k) => !ks.includes(k)).sort(() => Math.random() - 0.5);
+  return ks.map((k) => k || pool.shift()).filter(Boolean);
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -103,6 +117,12 @@ export class Room extends DurableObject {
             solo: p.solo && typeof p.solo === 'object' ? soloSetup(p.solo) : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal',
             // ready-up (opt-in, new menus only): every person coins in before the host can start
             rdy: !!p.rdy && !p.pub && !p.solo && !p.daily };
+          // LN-209: Tonight is the table. Inviting the first friend opens the room as a party lobby: the host's machines
+          // (any machine key, random slots as null) and bots, the host's coin in, friends coin in as they arrive.
+          const pt = partySetup(p.pty);
+          if (pt && !this.d.pub && !this.d.slow && !this.d.daily) {
+            Object.assign(this.d, { solo: soloSetup({ ms: [], o: p.pty.o, dev: p.pty.dev }), party: { since: Date.now(), n: 0 }, plu: { ks: pt.ks, nm: pt.ks.length }, bots: pt.bots, rdy: true, goAt: 0, chgUntil: 0 });
+          }
         } else if (this.d.slow && !att.uid) {
           ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return;
         } else if (!this.d.S && !this.d.slow && !this.d.lobby.some((x) => x.id === p.id) && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner) || this.inGrace(this.d.owner)))) {
@@ -110,7 +130,7 @@ export class Room extends DurableObject {
         }
         att.id = p.id; att.nm = safeName(clean(p.nm) || 'Player'); ws.serializeAttachment(att);
         this.joined(att);
-        if (!this.d.S && this.d.owner === att.id && (this.d.solo || this.d.daily)) this.autoStart(att); // solo and daily games start right away
+        if (!this.d.S && this.d.owner === att.id && (this.d.solo || this.d.daily) && !this.d.party) this.autoStart(att); // solo and daily games start right away
       }
       if ((p.vh === 0 || p.vh === 1) && att.vh !== p.vh) { att.vh = p.vh; att.hidden = !!p.vh; att.hidAt = p.vh ? Date.now() : 0; ws.serializeAttachment(att); if (this.d && this.d.S) this.kick(); }
       if (att.id && Array.isArray(p.q)) this.actions(att, p.q);
@@ -153,6 +173,14 @@ export class Room extends DurableObject {
       if (!same) this.popCoins();
       return this.changed();
     }
+    if (m.t === 'plu' && this.d.party && !this.d.S && att.id === this.d.owner) { // LN-203: Up next. Same again, or any machine the host has; bots 0 to 3
+      const d = this.d, pt = partySetup({ ks: m.ks, bots: Number.isInteger(m.bots) ? m.bots : d.bots });
+      if (!pt) return this.changed();
+      const same = JSON.stringify(pt.ks) === JSON.stringify((d.plu && d.plu.ks) || []) && pt.bots === d.bots;
+      d.plu = { ks: pt.ks, nm: pt.ks.length }; d.bots = pt.bots;
+      if (!same) this.popCoins();
+      return this.changed();
+    }
     if (m.t === 'vis') { // is this phone looking at the game? (for the nudges, and so a bot never takes over a phone that is showing the game)
       const h = m.h ? 1 : 0; if (att.vh === h) return;
       att.vh = h; att.hidden = !!h; att.hidAt = h ? Date.now() : 0; ws.serializeAttachment(att);
@@ -188,6 +216,7 @@ export class Room extends DurableObject {
       if (!d.owner || (!d.slow && !online.has(d.owner) && !this.inGrace(d.owner))) d.owner = att.id;
       if (!d.lobby.some((x) => x.id === att.id) && d.lobby.length < MAX_PLAYERS) d.lobby.push({ id: att.id, nm: att.nm, uid: att.uid ? +att.uid.slice(1) : null });
       if (d.pub && d.lobby.length >= MAX_PLAYERS) { this.start({ id: d.owner }, 0); return; }
+      if (d.party && att.id === d.owner) { const h = d.lobby.find((x) => x.id === att.id); if (h) h.ready = true; } // the host picks the game, so the host plays it
       if (d.rdy) this.rdyTick();
     } else {
       this.withGame(() => {
@@ -369,7 +398,7 @@ export class Room extends DurableObject {
     d.goAt = 0;
     const seated = this.partySeats().slice(0, MAX_PLAYERS), nb = Math.max(0, Math.min(d.bots, MAX_PLAYERS - seated.length));
     if (!seated.length || seated.length + nb < 2) return this.changed(); // people took their coins back: the host can press start again
-    const defs = soloDefs(d.plu && d.plu.ks), o = (d.solo && d.solo.o) || {};
+    const defs = soloDefs(fillKeys(d.plu && d.plu.ks)), o = (d.solo && d.solo.o) || {};
     this.withGame(() => {
       const at = defs.length ? { mdefs: defs, machines: defs.map((_, i) => i), nm: defs.length } : { mdefs: ONLINE_DEFS };
       G.createGame(seated.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true }))).map((x, i) => Object.assign(x, { color: PCOL[i] })), Object.assign(at, o));

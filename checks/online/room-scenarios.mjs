@@ -323,4 +323,28 @@ async function idleRoom(vh) {
   r2.d.S.phase = 'over'; r2.changed(); await tick(80); const alone = r2.last(s2).p.pok === 0;
   out('W party', !(pok && asked && together && seated && counting && started && benched && alone), `end screen ${pok ? 'offers Next game' : 'NO party'}; guest tap ${asked ? 'asks the host' : 'DID NOT ask'}; Up next ${together ? 'keeps both with coins in and the machines' : 'WRONG ' + JSON.stringify(up).slice(0, 200)}; watcher ${seated ? 'took a seat' : 'NOT seated'}; start ${counting ? 'counts down' : 'NO countdown'}, then ${started ? 'plays Sam, Mike and the bot on the same machine' : 'WRONG: ' + pids}; Bekka ${benched ? 'watches' : 'NOT watching'}; alone with bots ${alone ? 'ends as before' : 'OFFERED a party'}`);
 }
+// X. LN-209 / LN-203 Tonight is the table: inviting a friend opens the room as a party lobby with the host's machines (any
+// machine, random slots allowed) and bots, the host's coin in. The friend joins, coins in, and the host starts; after the
+// game the host picks a machine the friend hasn't unlocked from Up next, with a coin-return window, and both play it.
+{
+  const r = makeRoom({ GO_MS: '60', CHG_MS: '80' }); const a = await r.connect('u1');
+  await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Sam', own: 1, pty: { ks: ['fundyfin', null, 'bogus'], bots: 1, o: { bank: true } }, q: [] } }); await tick(90);
+  const p0 = r.last(a) ? r.last(a).p : {};
+  const opened = !r.d.S && !!p0.pty && p0.pty.n === 0 && JSON.stringify(p0.pty.plu.ks) === '["fundyfin",null,null]' && p0.bots === 1 && (p0.lob || []).length === 1 && p0.lob[0].rd === 1 && p0.solo === false;
+  const b = await r.connect('u2'); await r.say(b, { t: 'pr', p: { id: 'u2', nm: 'Bekka', q: [] } }); await tick(90);
+  const p1 = r.last(b) ? r.last(b).p : {}, me1 = (p1.lob || []).find((x) => x.id === 'u2'), joined = !!p1.pty && (p1.lob || []).length === 2 && !!me1 && !me1.rd;
+  await r.say(b, { t: 'ready', on: 1 }); await r.say(a, { t: 'start' }); await tick(200);
+  const S = r.d.S, names = S ? (S.mnames || []) : [];
+  const played = !!S && S.players.map((x) => x.pid || 'bot').join() === 'u1,u2,bot' && names.length === 3 && names[0] === 'Fundy Fin' && new Set(names).size === 3 && S.bankOpt === true;
+  if (S) { S.phase = 'over'; r.changed(); } await tick(90); await r.say(a, { t: 'again' }); await tick(90);
+  const up = r.last(b).p, ks = (up.pty && up.pty.plu && up.pty.plu.ks) || [];
+  const again = !r.d.S && !!up.pty && up.pty.n === 1 && ks.length === 3 && ks[0] === 'fundyfin' && ks.every(Boolean) && (up.lob || []).every((x) => x.rd === 1);
+  // only the host picks; the host picks one machine nobody has unlocked yet and drops the bot; everyone gets the coin-return window
+  await r.say(b, { t: 'plu', ks: ['sable'], bots: 0 }); const guestNo = r.d.plu.ks.length === 3;
+  await r.say(a, { t: 'plu', ks: ['sable'], bots: 0 }); await tick(90); const up2 = r.last(b).p;
+  const picked = up2.pty.plu.ks.join() === 'sable' && up2.bots === 0 && r.d.chgUntil > 0 && (up2.lob || []).every((x) => x.rd === 1);
+  await tick(100); await r.say(a, { t: 'start' }); await tick(200);
+  const S2 = r.d.S, second = !!S2 && (S2.mnames || []).join() === 'Sable Stampede' && S2.players.length === 2 && r.d.ranked === true;
+  out('X tonight party', !(opened && joined && played && again && guestNo && picked && second), `Tonight's invite ${opened ? 'opens a party lobby with the host\u2019s picks and coin' : 'WRONG ' + JSON.stringify(p0).slice(0, 260)}; friend ${joined ? 'lands with no coin' : 'WRONG ' + JSON.stringify(p1.lob)}; first game ${played ? 'plays Sam, Bekka and the bot on Fundy Fin plus 2 random' : 'WRONG ' + (S ? S.players.map((x) => x.pid).join() + ' ' + names.join() + ' bank ' + S.bankOpt : 'not started')}; Up next ${again ? 'keeps the lineup' : 'WRONG ' + JSON.stringify(up.pty)}; ${guestNo ? 'only the host picks' : 'A GUEST PICKED'}; Sable pick ${picked ? 'with a coin-return window' : 'WRONG ' + JSON.stringify(up2.pty) + ' bots ' + up2.bots}; second game ${second ? 'on Sable, ranked' : 'WRONG ' + (S2 ? (S2.mnames || []).join() + ' ' + r.d.ranked : 'not started')}`);
+}
 process.exit(0);
