@@ -90,11 +90,15 @@ export class Room extends DurableObject {
         // LN-144: a player's own game (bots, daily, City Tour) can be watched only by their friends, as their switches allow.
         // Tables people joined by code stay watchable by code. The admin dashboard can watch anything, without showing up.
         const d = this.d, own = !!d && (d.solo || d.daily) && /^u\d+$/.test(d.owner || '');
-        if (this.env.ACCOUNTS && !att.admin && (att.uid || own)) {
+        // The admin watching a friend's own game watches it as that friend: they show up, and they can add a token on ball 1.
+        if (this.env.ACCOUNTS && (att.uid || own) && (!att.admin || own)) {
           let r = { ok: false, nm: 'A guest' };
           try { r = await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).canWatch(own ? +d.owner.slice(1) : 0, att.uid ? +att.uid.slice(1) : 0); } catch {}
-          if (own && !r.ok) { ws.send(JSON.stringify({ t: 'err', code: 'nowatch' })); ws.close(4005, 'not shared'); return; }
-          att.nm = safeName(r.nm || 'Watcher'); att.same = !!r.same; att.ask = !!(own && r.ask && att.uid && !r.same && d.solo);
+          if (att.admin && r.ok && !r.same) att.admin = false;
+          if (!att.admin) {
+            if (own && !r.ok) { ws.send(JSON.stringify({ t: 'err', code: 'nowatch' })); ws.close(4005, 'not shared'); return; }
+            att.nm = safeName(r.nm || 'Watcher'); att.same = !!r.same; att.ask = !!(own && r.ask && att.uid && !r.same && d.solo);
+          }
         }
         att.id = 's' + Math.random().toString(36).slice(2, 9); att.spec = true;
         ws.serializeAttachment(att);
@@ -322,6 +326,9 @@ export class Room extends DurableObject {
     ws.serializeAttachment(a);
     try { ws.send(JSON.stringify({ t: 'seated', id: x.uid })); } catch {}
     this.toast(name + ' joined');
+    // the idle clock starts now: a solo game never ran it, so a host who'd stepped away from their own game (it waits for
+    // them) would otherwise be handed to a bot the moment a friend's token makes it a game of two
+    d.lastAct = Date.now();
     d.sn = (d.sn || 0) + 1;
     this.changed();
   }
