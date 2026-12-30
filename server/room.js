@@ -292,6 +292,9 @@ export class Room extends DurableObject {
     ws.serializeAttachment(a);
     try { ws.send(JSON.stringify({ t: 'seated', id: x.uid })); } catch {}
     this.toast(name + ' joined');
+    // the idle clock starts now: a solo game never ran it, so a host who'd stepped away from their own game (it waits for
+    // them) would otherwise be handed to a bot the moment a friend's token makes it a game of two
+    d.lastAct = Date.now();
     d.sn = (d.sn || 0) + 1;
     this.changed();
   }

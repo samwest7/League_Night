@@ -315,4 +315,18 @@ async function idleRoom(vh) {
   const quiet = !r.watchList().length && w.readyState === 1 && !(sid && sid.ask);
   out('W admin watches a friend', !(shows && asks && seatKept && seated && stillHers && quiet), `as a friend: ${shows ? 'shows as watching' : 'HIDDEN'}, ${asks ? 'can add a token' : 'NO token button'}, ${seated ? 'token seats them' : 'token DID NOT seat them'}; host's seat ${seatKept && stillHers ? 'untouched' : 'CHANGED'}; not shared: ${quiet ? 'quiet admin watch' : 'NOT quiet'}`);
 }
+// X. v0.64.2: a host away from their own solo game (app hidden, no tap for a while) keeps their seat when a friend's token
+// makes it a game of two: the idle clock starts when the friend sits down, not from the host's last tap
+{
+  const acct = { idFromName: () => 1, get: () => ({ canWatch: async () => ({ ok: true, nm: 'Sam', ask: true, free: true }), notify: async () => {}, slowSet: async () => {}, liveGame: async () => {} }) };
+  const r = makeRoom({ ACCOUNTS: acct, IDLE_MS: 400, TURN_NUDGE_MS: 150, HIDE_MS: 200 });
+  const b = await r.connect('u5'); await r.say(b, { t: 'pr', p: { id: 'u5', nm: 'Bekka', own: 1, solo: { bots: 1 }, vh: 0, q: [] } }); await tick(30);
+  r.d.speed = 'instant'; for (let i = 0; i < 60 && r.d.S.players[r.d.S.cur].bot; i++) await tick(50);
+  const onTurn = r.d.S.players[r.d.S.cur].pid === 'u5';
+  await r.say(b, { t: 'vis', h: 1 }); await tick(300); r.d.lastAct = Date.now() - 2000; // hidden longer than HIDE_MS, last tap long ago
+  const w = await r.connect('u1'); await r.say(w, { t: 'pr', p: { id: 'u1', spec: 1, q: [] } }); await r.say(w, { t: 'jreq' }); await tick(60);
+  const seated = r.d.S.players.some((p) => p.pid === 'u1'), bk = r.d.S.players.find((p) => p.pid === 'u5'), kept = !!bk && !bk.bot && !bk.idle;
+  await tick(600); const later = r.d.S.players.find((p) => p.pid === 'u5');
+  out('X idle starts when a friend joins', !(onTurn && seated && kept && later.idle), `${seated ? 'friend seated' : 'friend NOT seated'}; host ${kept ? 'kept their turn' : 'was HANDED TO A BOT at once'}; ${later.idle ? 'idle only after the full wait' : 'never went idle'}`);
+}
 process.exit(0);
