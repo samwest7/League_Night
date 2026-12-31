@@ -29,6 +29,7 @@ function liveSt(d) {
   if (d.n) st.n = d.n | 0;
   if (d.tour && typeof d.tour === 'object') st.tour = { c: String(d.tour.c || '').slice(0, 30), nt: d.tour.nt | 0 };
   if (d.daily) st.daily = 1;
+  if (d.pty && typeof d.pty === 'object') st.pty = { h: clean(d.pty.h) || 'A friend', me: d.pty.me ? 1 : 0 }; // LN-206: in a party (whose), between games when w is lobby
   return st;
 }
 
@@ -296,7 +297,10 @@ export class Accounts extends DurableObject {
         // LN-145: joining a bot game goes through watching it, so it needs both switches. It can be joined while their ball 1 on the first machine is going and a seat is free or a bot can give one up
         const sj = fr && fp.watch && (fp.ask || fp.free) && d.w === 'solo' && !!d.code && (d.mi | 0) === 0 && (d.ball | 0) <= 1 && !d.tour && !d.daily && ((d.n | 0) < 4 || (d.bots | 0) > 0);
         const join = sj || (fr && fp.ask && d.w === 'lobby' && !!d.code && !((d.n | 0) >= 4));
-        return Object.assign({ id: r.id, name: r.name, rel: fr ? 'friend' : 'league', code: watch || join ? String(d.code) : '', watch, join, sj: sj ? 1 : 0, m: d.m, mi: d.mi, ball: d.ball }, liveSt(d));
+        // LN-206: a party between games can be watched (and a watcher can coin in); LN-205: past ball 1, Play next queues for the next game
+        const pw = fr && fp.watch && d.w === 'lobby' && !!d.pty && !!d.code;
+        const pn = fr && fp.watch && (fp.ask || fp.free) && (d.w === 'solo' || (d.w === 'online' && !!d.pty)) && !!d.code && !sj && !d.tour && !d.daily;
+        return Object.assign({ id: r.id, name: r.name, rel: fr ? 'friend' : 'league', code: watch || join || pw || pn ? String(d.code) : '', watch: watch || pw, join, sj: sj ? 1 : 0, pn: pn ? 1 : 0, m: d.m, mi: d.mi, ball: d.ball }, liveSt(d));
       })
       .filter((x) => x && x.w !== 'menu');
     return { code: this.myCode(uid), friends, requests, sent, invites, leagues, blocked, live, banned: this.banned(uid), rating: me.rating, rgames: me.rgames, leaves: me.leaves };

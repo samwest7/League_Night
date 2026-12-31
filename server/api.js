@@ -253,7 +253,9 @@ export async function handleApi(req, env, url) {
   if (p === '/api/hb') { // "I'm here" every minute while the game is open
     if (!dev) return json({ ok: false });
     const d = body.d && typeof body.d === 'object' ? body.d : null;
-    const clip = d && { v: str(body.v, 10), w: str(d.w, 10), code: str(d.code, 14), m: str(d.m), mi: num(d.mi, 0, 3), ball: num(d.ball, 0, 9), sc: num(d.sc, 0, 1e5), n: num(d.n, 0, 4), bots: num(d.bots, 0, 4), pwa: d.pwa ? 1 : 0,
+    const clip = d && { v: str(body.v, 10), w: str(d.w, 10), code: str(d.code, 14), m: str(d.m), mi: num(d.mi, 0, 4), nm: num(d.nm, 0, 5), ball: num(d.ball, 0, 9), sc: num(d.sc, 0, 1e5), n: num(d.n, 0, 4), bots: num(d.bots, 0, 4), pwa: d.pwa ? 1 : 0,
+      ...(d.daily ? { daily: 1 } : {}), ...(d.tour && typeof d.tour === 'object' ? { tour: { c: str(d.tour.c, 30), nt: num(d.tour.nt, 0, 99) } } : {}),
+      ...(d.pty && typeof d.pty === 'object' ? { pty: { h: str(d.pty.h, 14), me: d.pty.me ? 1 : 0 } } : {}), // LN-206: in whose party
       dev: deviceOf(req.headers.get('User-Agent') || ''), city: [req.cf && req.cf.city, req.cf && (req.cf.regionCode || req.cf.country)].filter(Boolean).join(', ').slice(0, 40), net: await netTag(req, env) };
     await acct(env).heartbeat(dev, uid, clip);
     return json({ ok: true });

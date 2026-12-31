@@ -216,7 +216,7 @@ body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nt
 .c-half .c-card b{font-size:16px;line-height:19px}
 .c-badge{display:inline-block;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:var(--ivory);font:700 12px/16px Jost,sans-serif;text-align:center;border:2px solid var(--ink);padding:0 4px;vertical-align:2px}
 .c-badge.gold{background:var(--gold);color:var(--ink)}
-.c-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.c-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .c-tile{display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--paper);border:2.5px solid var(--ink);border-radius:14px;padding:7px 2px 6px;font:700 12px Jost,sans-serif;color:var(--ink);box-shadow:0 3px 0 var(--ink);cursor:pointer;position:relative}
 .c-tile .c-badge{position:absolute;top:-7px;right:-5px}
 .c-live{display:flex;align-items:center;gap:8px;border:2.5px dashed var(--ink);border-radius:14px;padding:6px 10px;font:600 13px Jost,sans-serif;background:none;color:var(--ink);width:100%;text-align:left}
@@ -228,6 +228,10 @@ body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nt
 .c-mini{font:700 13px Jost,sans-serif;background:var(--paper);color:var(--ink);border:2.5px solid var(--ink);border-radius:16px;padding:5px 12px;box-shadow:0 2px 0 var(--ink);cursor:pointer}
 .c-mini:disabled{opacity:.45;box-shadow:none}
 .c-frs{margin-top:6px}
+.c-frdim{border-style:dotted}.c-frdim>i{background:var(--paper)}.c-frdim .c-frt b{font-weight:500;color:#6b5644}
+.c-allfr{display:flex;width:fit-content;align-items:center;gap:6px;margin:8px 0 0 auto;background:none;border:0;padding:4px 2px;font:700 13.5px Jost,sans-serif;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.c-allfr>span:last-child{font-size:17px;text-decoration:none}
+.c-mini .c-badge{margin-left:4px;vertical-align:0}
+.wnext small{font-weight:500}
 .weye{display:inline-flex;align-items:center;gap:3px;margin-left:6px;background:#fff7e6;color:#1d2240;border:2px solid #1d2240;border-radius:12px;padding:0 7px;font:700 12px Jost,sans-serif;line-height:18px;vertical-align:middle;letter-spacing:0}
 .cardx.cback{background:repeating-linear-gradient(135deg,#2a3a6a 0 8px,#22305a 8px 16px);border:2.5px solid #1a8f8f;box-shadow:none}
 .cbpill{position:absolute;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--paper,#fff7e6);color:var(--ink,#1d2240);border-radius:18px;padding:8px 18px;font:600 15px Jost,sans-serif;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.25)}
