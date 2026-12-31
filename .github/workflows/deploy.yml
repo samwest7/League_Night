@@ -17,9 +17,13 @@ permissions:
   pages: write
   id-token: write
 
+# PR checks get their own queue per branch, so a push to a PR only cancels that PR's older run.
+# The live deploy (push to main or a manual run) stays in "pages" and is never cancelled partway:
+# a newer main push waits for the running deploy to finish. Each checks run starts its own
+# private test server (checks/run.sh), so PR checks and the deploy can safely run side by side.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('pr-checks-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Automatic checks (checks/README.md): rules tests, bot simulations and phone walkthroughs
