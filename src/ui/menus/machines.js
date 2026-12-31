@@ -150,6 +150,6 @@ function cProfileHtml(){
    <button class="c-li" data-h="fbhome"><span><b>Send feedback</b><small>Sam reads every one</small></span><span class="go">\u203a</span></button>
    <button class="c-li" data-h="changes"><span><b>What\u2019s new</b><small>version ${APP_V}</small></span><span class="go">\u203a</span></button>
    <button class="c-li" data-h="editor"><span><b>Machine editor</b><small>${localStorage_has_cfg()?'custom machines on':'for testers'}</small></span><span class="go">\u203a</span></button>
-  </div>${SITE&&ACCT.signedIn?pushHtml():''}${installHtml()}</div>`}
+  </div>${SITE&&ACCT.signedIn?pushHtml('h'):''}${installHtml()}</div>`}
 
 export {START_SUB,cMachinesHtml,cProfileHtml,cQuickHtml,cRefresh,deckGo,flyBackFill,flyFlip,huOff,huTag,initDecks,qCardHtml,qDockUpdate,startSub,startTags,startsMode};

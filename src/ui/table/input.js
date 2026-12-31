@@ -15,7 +15,7 @@ import {act,botCover,copyText,netLeave,netResumeHost,netShare,netStart,savedOnli
 import {ED,edChanged,edClick,edGet,edSave} from '../editor.js';
 import {ACCT,SITE,acctPost,signIn,track} from '../account.js';
 import {gameMode,iniAct,iniOpen,openBoard,openCollection} from '../results.js';
-import {PUSH,SOC,friendPost,joinTable,pushDisable,pushEnable,socialLoad,startServerSolo} from '../social/community.js';
+import {PUSH,SOC,friendPost,joinTable,pushDisable,pushEnable,pushGroupSet,pushOpenSettings,socialLoad,startServerSolo} from '../social/community.js';
 import {chGet,chRefresh,dailySaved,dailySubmit,openDaily,softErr,startDaily,startWeekly} from '../challenges.js';
 import {shareNight} from '../share.js';
 import {findNear,frPrefs,joinLeague,loadTables,openLeague,openProfile} from '../social/friends.js';
@@ -60,6 +60,7 @@ $('mbox').addEventListener('input',e=>{if(e.target.id==='fbtext'&&ui.fb){ui.fb.t
 $('mbox').addEventListener('click',e=>{
  const ft=e.target.closest('[data-ft]');if(ft){const k=ft.dataset.ft,f=frPrefs();f[k]=!f[k];if(k==='free'&&f.free)f.ask=true;if(ACCT.user)ACCT.user.fprefs=f;showModal();
   acctPost('/api/me/fprefs',{[k]:f[k],...(k==='free'&&f.free?{ask:true}:{})}).then(j=>{if(j&&j.user){ACCT.user=j.user;if(ui.modal==='settings')showModal()}else toast('Couldn\u2019t save that. Try again in a moment.')}).catch(()=>toast('Couldn\u2019t save that. Try again in a moment.'));return}
+ const ng=e.target.closest('[data-ng]');if(ng){pushGroupSet(ng.dataset.ng);return}
  const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();if(t.dataset.t==='bigUI')fitZoom();showModal();if(S.phase!=='setup')render();return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();if(NET.srv&&NET.room)NET.room.cmd({t:'speed',v:SET.speed});showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
@@ -110,6 +111,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='shareres'){shareNight();return}
  if(a==='pushon'){pushEnable();return}
  if(a==='pushoff'){pushDisable();return}
+ if(a==='pushset'){pushOpenSettings();return}
  if(a==='watch'){watchTable(b.dataset.code,b.dataset.nm);return}
  if(a==='fjoin'){watchTable(b.dataset.code,b.dataset.nm,true);return}
  if(a==='fnext'){watchTable(b.dataset.code,b.dataset.nm,'next');return} // LN-205
@@ -216,6 +218,9 @@ $('home').addEventListener('click',e=>{
  else if(a==='mboard'){openBoard(b.dataset.k);return}
  else if(a==='mhist'){openBoard(b.dataset.k);ui.mbTab='mine';showModal();return} // History on a machine panel: the board's Your scores tab
  else if(a==='mbtab'){ui.mbTab=b.dataset.k;showModal();return}
+ else if(a==='pushon')pushEnable();
+ else if(a==='pushoff')pushDisable();
+ else if(a==='pushset')pushOpenSettings();
  else if(a==='leaders'){ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard').then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};showModal()})}
  else if(a==='collection')openCollection();
  else if(a==='trophycase')openCase(); // trophies: the menu's Trophies tile opens the trophy case (Sam)

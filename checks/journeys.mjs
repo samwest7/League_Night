@@ -351,6 +351,71 @@ const J_LIST = {
     if (!b.rank) throw new Error('the game is not on the ' + mc.machine + ' board');
     if (posts.length) throw new Error('the phone also posted the result (' + posts.length + ' posts), so it would count twice');
   },
+  // LN-123: Settings has a Notifications section (phone switch + five groups saved to the account), Friends gets Choose which,
+  // and the leaderboard alert's link opens the Friends tab. The test browser has no push (http), so this phone gets a stand-in
+  // service worker and push subscription that never leave the page.
+  'notify-settings': async (J) => {
+    const a = await J.player({ server: true, signIn: acct() });
+    await a._ctx.addInitScript(() => {
+      const has = () => localStorage.getItem('ln_jsub') === '1';
+      const sub = { endpoint: 'https://push.invalid/ln-journey', toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'BJ', auth: 'au' } }; }, unsubscribe: async () => { localStorage.removeItem('ln_jsub'); return true; } };
+      const reg = { pushManager: { getSubscription: async () => (has() ? sub : null), subscribe: async () => { localStorage.setItem('ln_jsub', '1'); return sub; } } };
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => reg, ready: Promise.resolve(reg), register: async () => reg, addEventListener() {} } });
+      if (!('PushManager' in window)) window.PushManager = function () {};
+      const N = function () {}; N.permission = 'granted'; N.requestPermission = async () => 'granted'; window.Notification = N;
+    });
+    const settings = async () => { await a.evaluate(() => { window.__ln.ui.modal = 'settings'; window.__ln.showModal(); }); await must(a, '#mbox #setnotif', 'the Notifications section in Settings'); };
+    const prefs = () => a.evaluate(() => fetch('/api/push/prefs', { credentials: 'same-origin' }).then((r) => r.json()));
+    const text = (sel) => a.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
+    await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home')); await a.waitForTimeout(1500);
+    // off on this phone: the groups show Sam's defaults (all on but Leaderboard), dimmed
+    await settings();
+    await must(a, '#mbox [data-a=pushon]', 'the phone switch, off');
+    await must(a, '#mbox .setrow.dim [data-ng=slow].on', 'Slow games on, dimmed');
+    if (await a.$('#mbox [data-ng=lb].on')) throw new Error('the Leaderboard group starts on');
+    await (await a.$('#mbox #setnotif')).scrollIntoViewIfNeeded(); await J.shot(a, 'Settings: Notifications, off on this phone');
+    // turn on: the groups light up
+    await tap(a, '#mbox [data-a=pushon]');
+    await must(a, '#mbox [data-a=pushoff].on', 'the phone switch, on');
+    if (await a.$('#mbox .setrow.dim')) throw new Error('the groups are still dimmed with the phone switch on');
+    // a group switch saves to the account straight away
+    await tap(a, '#mbox [data-ng=slow]'); await tap(a, '#mbox [data-ng=lb]');
+    await a.waitForFunction(() => fetch('/api/push/prefs', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.groups && j.groups.slow === false && j.groups.lb === true), null, { timeout: 8000, polling: 500 }).catch(() => { throw new Error('the Slow games and Leaderboard switches were not saved'); });
+    await must(a, '#mbox [data-ng=lb].on', 'Leaderboard on');
+    await (await a.$('#mbox #setnotif')).scrollIntoViewIfNeeded(); await J.shot(a, 'Settings: Notifications, on');
+    // after a reload the choices come back from the account
+    await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home')); await a.waitForTimeout(1500);
+    await settings();
+    await must(a, '#mbox [data-ng=lb].on', 'Leaderboard still on after a reload');
+    if (await a.$('#mbox [data-ng=slow].on')) throw new Error('Slow games came back on after a reload');
+    // Friends: the on line has Choose which, which opens Settings at Notifications
+    await a.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await must(a, '#mbox [data-a=pushset]', 'Choose which on the Friends sheet');
+    if (!/Notifications are on\./.test(await text('#mbox .pushn'))) throw new Error('the Friends line does not say notifications are on');
+    await J.shot(a, 'Friends: Choose which');
+    await tap(a, '#mbox [data-a=pushset]');
+    await a.waitForFunction(() => window.__ln.ui.modal === 'settings' && document.querySelector('#mbox #setnotif'), null, { timeout: 5000 }).catch(() => { throw new Error('Choose which did not open Settings'); });
+    // every group off: the line says so
+    const all = await a.evaluate(() => fetch('/api/push/prefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups: { friends: false, slow: false, streak: false, od: false, lb: false } }) }).then((r) => r.json()));
+    if (!all.groups || Object.values(all.groups).some(Boolean)) throw new Error('turning every group off did not save');
+    await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home')); await a.waitForTimeout(1500);
+    await a.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await must(a, '#mbox [data-a=pushset]', 'Choose which with every group off');
+    if (!/all groups off/.test(await text('#mbox .pushn'))) throw new Error('the Friends line does not say all groups are off');
+    // turn off from Settings: the Friends sheet shows the new turn-on card
+    await settings(); await tap(a, '#mbox [data-a=pushoff]');
+    await must(a, '#mbox [data-a=pushon]', 'the phone switch, off again');
+    await a.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await must(a, '#mbox .pushc [data-a=pushon]', 'the turn-on card');
+    if (!/invites, your turn in slow games, your streak and Open Doors/.test(await text('#mbox .pushc'))) throw new Error('the turn-on card has the old wording');
+    await J.shot(a, 'Friends: turn-on card');
+    if ((await prefs()).groups.lb) throw new Error('prefs changed by turning off this phone');
+    // the leaderboard alert's link opens the leaderboard on the Friends tab
+    await a.goto('http://flippergames.ca/league-night/?open=lb&tab=friends');
+    await a.waitForFunction(() => window.__ln && window.__ln.ui.modal === 'leaders' && window.__ln.ui.lbTab === 'f', null, { timeout: 10000 }).catch(() => { throw new Error('the alert link did not open the leaderboard Friends tab'); });
+    await must(a, '#mbox .lbtabs button.on[data-v=f]', 'the Friends tab, selected');
+    await J.shot(a, 'Leaderboard alert link: Friends tab');
+  },
   // LN-143: a friend's status shows on home, Tonight and the Friends sheet within about 5 s, with Watch per their switches; Appear offline hides them
   'friend-status': async (J) => {
     const a = await J.player({ server: true, signIn: acct() }), b = await J.player({ server: true, signIn: acct() });
@@ -2681,7 +2746,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
