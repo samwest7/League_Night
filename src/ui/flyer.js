@@ -99,6 +99,12 @@ body.lk-em #home .c-scr.q-scr,#home .c-scr.q-scr{height:100%;min-height:0;box-si
 .qmf .qmg{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 11px Jost,sans-serif;color:#1d2340}
 .qmf .qmg b{font-weight:400}
 .qmf .qmc{font:700 12px Jost,sans-serif;color:#b3261e;text-decoration:underline;white-space:nowrap;margin-left:auto}
+.qmw{position:relative}.qmw .qmf .qmg{padding-right:84px;min-height:24px}
+.qrnd{position:absolute;right:9px;bottom:8px;display:flex;align-items:center;gap:5px;margin:0;padding:3px 9px 3px 4px;border:2px solid #1d2340;border-radius:9px;background:#fff;font:700 12px/16px Jost,sans-serif;color:#1d2340;cursor:pointer;box-shadow:0 2px 0 #1d2340;min-height:28px}
+.qrnd:active{transform:translateY(1px);box-shadow:0 1px 0 #1d2340}
+.qrnd.on{background:#ffc94a;pointer-events:none}
+.c-slot.rnd.glow{border-color:#e0a21b;box-shadow:0 0 0 3px #ffc94a,0 0 16px #ffc94a}.c-slot.rnd.glow .gl{background:repeating-linear-gradient(135deg,#2a1b3d 0 8px,#231633 8px 16px)}.c-slot.rnd.glow .gc{color:#8a5a00;font-weight:700}
+.qrnd .c-dice{border-width:2px;border-radius:5px;box-shadow:none}.qrnd .c-dice i{width:3.5px;height:3.5px;margin:1.75px}
 /* Machines: tiles with an art window, and the flyer as a pop-up */
 .c-grid .c-mc{padding:0;overflow:hidden;position:relative;gap:0}
 .c-mc .mw{display:flex;align-items:flex-end;justify-content:center;height:96px;width:100%;background:radial-gradient(circle at 50% 38%,var(--mc) 0,#120806 78%);border-bottom:2px solid #1d2340;position:relative}

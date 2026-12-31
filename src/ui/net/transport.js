@@ -9,6 +9,7 @@ import {render} from '../table/render.js';
 import {hostSave,lobbyClosed,netApply,netAwayCheck,netLeave,wakeOn} from './play.js';
 import {commUi,homeKeep,showEmote} from '../social/friends.js';
 import {joinCard,joinMsg,watchEnd} from '../presence.js';
+import {mReveal} from '../reveal.js';
 // ================= online play (live room, host runs the game) =================
 // ---- PeerJS transport: lets the game run anywhere (e.g. GitHub Pages) with plain links, no accounts.
 // It mimics the small part of Claude's room API the game uses. The host's phone is the hub.
@@ -189,7 +190,7 @@ function netOnPeers(ch){
  {const wl=Array.isArray(pr.wl)?pr.wl.map(x=>cleanName(String(x))).slice(0,20):[],was=(NET.wl||[]).join('|');if(wl.length>(NET.wl||[]).length&&!NET.spec&&S.phase==='play')toast(`${wl[wl.length-1]} is watching`);NET.wl=wl;const nq=Array.isArray(pr.nq)?pr.nq.map(x=>({id:String(x.id),nm:cleanName(String(x.nm||''))})):[],nqk=nq.map(x=>x.id).join('|'),nqw=(NET.nq||[]).map(x=>x.id).join('|');NET.nq=nq;NET.pg=!!pr.pg;NET.ps=Array.isArray(pr.ps)?pr.ps.map(x=>cleanName(String(x))).slice(0,8):[];if((was!==wl.join('|')||nqk!==nqw)&&S.phase!=='setup'&&!pr.st)queueMicrotask(render)} // LN-205: who's up next // LN-144: who's watching
  {const jk=JSON.stringify([pr.jq&&pr.jq.id,pr.jq&&pr.jq.n,pr.jo,pr.jids,pr.js]);if(jk!==NET.jk){NET.jk=jk;if(S.phase!=='setup')queueMicrotask(()=>{try{joinCard()}catch(e){reportErr('joinCard',e)}render()})}} // LN-145: a join ask or its seat changing redraws even when the table's state hasn't moved. The card is drawn straight away: a guest's render waits for the next animation frame, which a browser can hold back for a long time
 if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table changed, so it was skipped.');if(pr.qs)toast('That card added a warning, so your next flip waited for you.');NET.lobOwner=pr.own||null;NET.againReq=pr.againReq||null;if(pr.lob)ui.againAsked=0;NET.pub=!!pr.pub;NET.slow=pr.slow||null;NET.soloGame=!!pr.solo;NET.skipping=!!pr.skip;NET.pok=!!pr.pok;
- {const was=NET.pty;NET.pty=pr.pty&&typeof pr.pty==='object'&&!pr.st?pr.pty:null;const go=NET.pty&&+NET.pty.go||0;if(go>0){const gu=Date.now()+go;if(!(Math.abs((NET.goUntil||0)-gu)<600)){NET.goUntil=gu;cGoTick()}}else NET.goUntil=0;if(NET.pty&&(!was||was.n!==NET.pty.n))NET.ptyNew=1} // LN-202/204: the party between games
+ {const was=NET.pty;NET.pty=pr.pty&&typeof pr.pty==='object'&&!pr.st?pr.pty:null;const go=NET.pty&&+NET.pty.go||0;if(go>0){const gu=Date.now()+go;if(!(Math.abs((NET.goUntil||0)-gu)<600)){NET.goUntil=gu;cGoTick()}}else NET.goUntil=0;if(NET.pty&&(!was||was.n!==NET.pty.n))NET.ptyNew=1;if(NET.pty&&!pr.st){const ks=NET.pty.plu&&NET.pty.plu.ks;NET.rvl0=Array.isArray(ks)&&!ks[0]?1:0}} // LN-202/204: the party between games
  if(NET.autoRdy&&NET.pty&&NET.room&&!pr.st){const me=(Array.isArray(pr.lob)?pr.lob:[]).find(x=>String(x.id)===NET.myId);if(me){NET.autoRdy=false;if(!me.rd){NET.room.cmd({t:'ready',on:1});toast('You\u2019re back in the party with your coin in.')}}} // LN-207: Join from the party bar keeps their coin in
  if(pr.st){NET.ranked=!!pr.ranked;NET.idleDl=pr.idleIn==null?null:Date.now()+pr.idleIn}
  // "your turn" ping from the table after a quiet spell (v0.57): a buzz, a chime and a note, never a bot while this page shows the game
@@ -207,8 +208,11 @@ if(pr.sn!=null)NET.sn=pr.sn;if(pr.late)toast('That tap came in after the table c
   if(!NET.introShown&&NET.tutL&&S.phase==='play'){NET.introShown=true;ui.intro=0;ui.modal='intro'}
   if(pr.fx&&pr.fx.n!==NET.fxSeen){NET.fxSeen=pr.fx.n;if(NET.fxSeen0&&document.visibilityState!=='hidden')S.fx=pr.fx}NET.fxSeen0=true; // an effect that happened while the app was in the background isn't played when it comes back
   if(pr.ts&&pr.ts.n!==NET.tsSeen){if(NET.tsSeen!=null)toast(pr.ts.t);NET.tsSeen=pr.ts.n}
-  $('home').hidden=true;ui.modal=ui.modal==='lobby'?null:ui.modal;render();return}
- if(!pr.st){NET.lobby=(Array.isArray(pr.lob)?pr.lob:[]).map(x=>({id:String(x.id),nm:cleanName(x.nm),rd:x.rd?1:0,off:!!x.off}));NET.rdy=!!pr.rdy;NET.lu=pr.lu||null;NET.wait=pr.wait||null;NET.nudge=pr.nudge||null;
+  $('home').hidden=true;ui.modal=ui.modal==='lobby'?null:ui.modal;render();
+  // LN-121: the first table of a game whose first machine was random: spin through names and land on it
+  if(NET.rvl0){NET.rvl0=0;if(S.phase==='play'&&!(S.mi|0)&&!ui.modal&&!NET.spec)mReveal()}
+  return}
+ if(!pr.st){NET.lobby=(Array.isArray(pr.lob)?pr.lob:[]).map(x=>({id:String(x.id),nm:cleanName(x.nm),rd:x.rd?1:0,off:!!x.off}));NET.rdy=!!pr.rdy;NET.lu=pr.lu||null;if(NET.rdy&&!NET.pty)NET.rvl0=NET.lu&&Array.isArray(NET.lu.ms)&&NET.lu.ms[0]>=0?0:1;NET.wait=pr.wait||null;NET.nudge=pr.nudge||null;
   if(NET.rdy){if(NET.lobOwner===NET.myId&&!ui.netMs&&NET.lu){ui.netMs=NET.lu.ms.slice();ui.netNm=NET.lu.nm}if(pr.chg>0){const nu=Date.now()+pr.chg;if(!(NET.chgUntil>nu-400)){NET.chgUntil=nu;cChgTick()}}else NET.chgUntil=0;NET.popN=pr.pop||0;const meL=NET.lobby.find(x=>x.id===NET.myId);ui.cWasReady=meL&&meL.rd?1:0;setTimeout(cNudgeWatch,0)}NET.hostName=cleanName(pr.nm);NET.lobBots=+pr.bots||0;
   if(S.phase!=='setup'){setS({phase:'setup'});NET.v=null;if(NET.pty){ui.modal=null;NET.ptyNew=0;homeKeep(()=>showHome('lobby'))}}else if(NET.ptyNew&&NET.pty){NET.ptyNew=0;if(ui.home!=='lobby')showHome('lobby')}netStatus('');}
  if(S.phase!=='setup'&&NET.lastConnDraw!==NET.connected){NET.lastConnDraw=NET.connected;render()}}

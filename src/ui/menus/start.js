@@ -17,6 +17,7 @@ import {PUSH,joinTable,pushEnable,startServerSolo,tableOpts} from '../social/com
 import {loadTables} from '../social/friends.js';
 import {hbSoon} from '../presence.js';
 import {ALL_DEFS,freePlayList,initWalls,onIdx} from '../tour/barwall.js';
+import {mReveal} from '../reveal.js';
 // start a local night from the Tonight card: you, anyone on this phone and the bots, on 1, 3 or 5 machines
 function tonightStart(){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?null:k);if(t.q&&mLocked(t.q))t.q=null;
  const N=t.n,SL=N===1?[t.q]:t.slots;
@@ -32,9 +33,15 @@ function tonightStart(){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?nul
  clearTimeout(timer);const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
  if(!t.coin)spcBankUse();t.coin=0;
  const local=()=>{createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:ms,nm:ms.length});
-  S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();if(S.phase==='play'&&cur().bot)schedule(botStep,600)};
+  S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();NET.rvl0=0;
+  const go=()=>{if(S.phase==='play'&&cur().bot)schedule(botStep,600)};
+  // LN-121: a random first machine stays a mystery until now; the first bot waits for the reveal to close
+  if(!SL[0]&&S.phase==='play'&&!ui.modal)mReveal(go);else go()};
+ // the game server's first table does the same reveal (transport.js)
+ NET.rvl0=SL[0]?0:1;
+ const rk=[];{let n=0;for(let i=0;i<N;i++)if(chosen[i]>=0){if(!SL[i])rk.push(n);n++}} // LN-121: which machines were random
  // LN-142: one person plays on the game server; pass & play stays on this phone
- if(humans.length===1&&ms.length&&startServerSolo(bots,{ms:ms.map(i=>defKey(defs[i])),o:tableOpts()},local))return;
+ if(humans.length===1&&ms.length&&startServerSolo(bots,{ms:ms.map(i=>defKey(defs[i])),rk,o:tableOpts()},local))return;
  local()}
 // LN-209: inviting the first friend (or sharing a code) opens Tonight as your party on the game server: your machines, your
 // bots and your coin; friends coin in when they arrive. then() runs once the table is open (send the invite, share the code).
@@ -109,6 +116,7 @@ function cClick(e,b){
  if(a==='cjoin'){ui.pubT=null;showHome('join');loadTables();return true}
  if(a==='cmachines'){showHome('machines');return true}
  if(a==='cplaym'){if(mLocked(b.dataset.k)){toast('Unlock this machine in the City Tour');return true}const t=tnGet();t.q=b.dataset.k;t.coin=0;tnSave();showHome('tonight');return true}
+ if(a==='cqrnd'){const t=tnGet();t.q=null;t.coin=0;tnSave();showHome('tonight');return true}
  if(a==='cqpick'){ui.cSlot=0;ui.cPickQ=true;ui.cPickLob=false;ui.qCur=null;ui.qFlip=null;showHome('cquick');$('home').scrollTop=0;return true}
  if(a==='cpeople'){showHome('cpeople');return true}
  if(a==='ctonight'){tnGet().coin=0;showHome('tonight');return true}
