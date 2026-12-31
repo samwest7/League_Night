@@ -2096,6 +2096,57 @@ const J_LIST = {
     if (st - t0 < 700) throw new Error(`the tilt showed ${Math.round(st - t0)} ms after the flip, before the card had landed`);
     await J.shot(pg, 'Tilt after the card');
   },
+  // LN-122: the results sheet slides down to show the final board and scores (look only), and a tap on it brings it back
+  'end-peek-em': async (J) => {
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
+    await must(pg, '.c-play', 'the home screen');
+    await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 1); if (L.S.tut) L.S.tut = null; L.S.nm = 1; });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal.open #mbox .rgrab[data-a=respeek]', 'the results sheet with its slide-down handle', 15000);
+    await pg.waitForTimeout(450);
+    const at = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.top, r.bottom]; }, sel);
+    const g = await at('#mbox .rgrab');
+    await pg.touchscreen.tap(g[0], g[1]);
+    await pg.waitForTimeout(700); // past the slide
+    const down = await pg.evaluate(() => {
+      const m = document.getElementById('modal'), b = document.getElementById('mbox'), r = b.getBoundingClientRect();
+      const tile = document.querySelector('#objs .tile'), tr = tile && tile.getBoundingClientRect();
+      // the board shows, and a tap on it lands on nothing that does anything
+      const hit = tr ? document.elementFromPoint(tr.left + tr.width / 2, Math.min(tr.top + tr.height / 2, r.top - 4)) : null;
+      const mb = document.getElementById('menuBtn').getBoundingClientRect(), hitMenu = document.elementFromPoint(mb.left + mb.width / 2, mb.top + mb.height / 2);
+      return { peek: m.classList.contains('peek'), sheetTop: r.top, h: innerHeight, label: (b.querySelector('.rgrab') || {}).textContent || '',
+        tileSeen: !!tr && tr.top < r.top, hitLive: !!hit && !!hit.closest('button,[data-a],.tile,.cardx,#hand,#table'), menuLive: !!hitMenu && !!hitMenu.closest('#menuBtn'),
+        inert: ['#objs', '#table', '#players'].every((q) => document.querySelector(q).inert), backdrop: getComputedStyle(m).backgroundColor };
+    });
+    await J.shot(pg, 'Results slid down: the final board');
+    if (!down.peek) throw new Error('tapping the handle did not slide the results down');
+    if (down.sheetTop < down.h - 150) throw new Error(`the results sheet only slid to ${Math.round(down.sheetTop)} of ${down.h} px: the board stays covered`);
+    if (!/Back to results/.test(down.label)) throw new Error('the lowered sheet should say Back to results: ' + JSON.stringify(down.label));
+    if (!down.tileSeen) throw new Error('the board is not showing above the lowered sheet');
+    if (down.hitLive || down.menuLive || !down.inert) throw new Error('the board can still be tapped while the results are down: ' + JSON.stringify(down));
+    if (!/rgba\(0, 0, 0, 0\)|transparent/.test(down.backdrop)) throw new Error('the dark backdrop stays over the board: ' + down.backdrop);
+    // a tap on the lowered sheet brings the results back, with Play again / Main menu tappable again
+    const s2 = await at('#mbox .rgrab');
+    await pg.touchscreen.tap(s2[0], Math.min(s2[1], down.h - 8));
+    await pg.waitForTimeout(700);
+    const up = await pg.evaluate(() => { const m = document.getElementById('modal'), h = document.querySelector('#mbox .rfoot [data-a=home]'), r = h.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { peek: m.classList.contains('peek'), homeIn: r.bottom <= innerHeight && r.top >= 0, hit: !!e && !!e.closest('.rfoot'), inert: !!document.getElementById('objs').inert }; });
+    await J.shot(pg, 'Results back up');
+    if (up.peek || !up.homeIn || !up.hit || up.inert) throw new Error('tapping the lowered sheet did not bring the results back: ' + JSON.stringify(up));
+    // a swipe down on the header lowers it too
+    const hd = await at('#mbox>.bh');
+    await pg.evaluate(([x, y]) => { const t = document.querySelector('#mbox>.bh'), o = { bubbles: true, pointerId: 1, pointerType: 'touch', clientX: x };
+      t.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientY: y })); t.dispatchEvent(new PointerEvent('pointerup', { ...o, clientY: y + 80 })); }, hd);
+    await pg.waitForTimeout(600);
+    if (!(await pg.evaluate(() => document.getElementById('modal').classList.contains('peek')))) throw new Error('a swipe down on the results header did not lower the sheet');
+    // the next screen never opens lowered: Main menu from the raised sheet leaves nothing inert behind
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+    if (await pg.evaluate(() => document.getElementById('modal').classList.contains('peek'))) throw new Error('Escape did not bring the results back');
+    await tap(pg, '#mbox .rfoot [data-a=home]');
+    await must(pg, '.c-play', 'the home screen after Main menu', 8000);
+    const left = await pg.evaluate(() => ({ inert: ['#objs', '#table', '#players'].some((q) => document.querySelector(q).inert), cls: document.body.classList.contains('respeek') }));
+    if (left.inert || left.cls) throw new Error('the board stayed look-only after leaving the results: ' + JSON.stringify(left));
+  },
   'endnight-em': async (J) => {
     const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
     await must(pg, '.c-play', 'the home screen');
@@ -2746,7 +2797,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
