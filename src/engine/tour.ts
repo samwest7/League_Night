@@ -160,7 +160,7 @@ export const TOUR_MACHINES: any[] = [
   // ------------------------------------------------------------------ Saint John
   { key: 'steps', name: 'Uptown Steps', era: 'em', year: 1966, city: 'sj', bmax: 12, col: '#d9534f',
     blurb: 'Steep-hill EM from 1966. Climb Saint John from Market Slip to Fort Howe; every step up costs one more shot than the last.',
-    deck: deck({ TL: 8, ST: 8, SC: 7, PB: 7, DT: 7, SP: 7, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }),
+    deck: deck({ TL: 8, ST: 8, SC: 7, PB: 6, DT: 7, SP: 8, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }), // one pop card became a spinner: 6 two-warning cards, the top of the 3 to 6 range
     obj: [
       // the climb up King Street: each step needs one more shot
       { id: 's1', n: 'Market Slip', r: ['ST'], p: 2 },
@@ -207,6 +207,12 @@ export const TOUR_MACHINES: any[] = [
       { id: 'mb', n: 'Load a Container', slock: 3, mb: 1, r: ['TY', 'CB'], p: 3 },        // three locks stack the containers, then multiball
       { id: 'jp', n: 'Cargo Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['TY', 'MG', 'SC'], p: 60 },
+      // second multiball (design guide: moderns have two or three, later ones harder to start): the Fundy tide lifts the ships
+      { id: 't1', n: 'Watch the Tide', r: ['MG', 'DT', 'DT'], p: 3 },
+      { id: 't2', n: 'Tide Turns', after: 't1', r: ['CB', 'SC'], p: 4 },
+      { id: 'mb2', n: 'High Tide Multiball', after: 't2', mb: 1, r: ['LR', 'RR', 'MG'], p: 6 },
+      { id: 'jp2', n: 'High Tide Jackpot', jpOf: 'mb2', jp: 1, r: ['MG', 'CB'], p: 9 },
+      { id: 'sj2', n: 'High Tide Super', jpOf: 'mb2', sj: 3, jp: 1, r: ['LO', 'RO', 'SC'], p: 68 },
       { id: 'm1', n: 'Crane Operator', video: 'crane', r: ['MG', 'CB'], p: 6 },
       { id: 'b2', n: 'Customs Check 2\u00d7', bx: 1, skill: 1, r: ['DT', 'DT', 'TY'], p: 5 },
       { id: 'b3', n: 'Bonded Warehouse 3\u00d7', bx: 3, after: 'b2', r: ['DT', 'TY', 'MG'], p: 4 },
@@ -226,7 +232,7 @@ export const TOUR_MACHINES: any[] = [
   // ------------------------------------------------------------------ Fredericton (Flippins)
   { key: 'bridge', name: 'Covered Bridge', era: 'em', year: 1964, city: 'fct', bmax: 15, col: '#c98a4b',
     blurb: "Country-road EM from 1964. Cross the world's longest covered bridge, pay the toll to collect your bonus, and win the Special.",
-    deck: deck({ TL: 8, ST: 8, SC: 8, PB: 7, SP: 7, DT: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }),
+    deck: deck({ TL: 8, ST: 8, SC: 8, PB: 6, SP: 8, DT: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }), // one pop card became a spinner: 6 two-warning cards, the top of the 3 to 6 range
     obj: [
       { id: 'm1', n: 'Hartland Crossing', r: ['ST', 'ST', 'ST'], p: 6 },               // standups = the bridge spans
       { id: 'm2', n: 'Hay Wagon 2×', bx: 1, r: ['TL', 'TL', 'SC'], p: 5 },
@@ -269,6 +275,12 @@ export const TOUR_MACHINES: any[] = [
       { id: 'mb', n: 'Fiddlehead Multiball', after: 'l1', mb: 1, r: ['LR', 'RR'], p: 5 },
       { id: 'jp', n: 'Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['UF', 'TY', 'SC'], p: 60 },
+      // second multiball (design guide: moderns have two or three, later ones harder to start): the spring ice breakup floods the river
+      { id: 'f1', n: 'Ice Breakup', r: ['DT', 'DT', 'UF'], p: 3 },
+      { id: 'f2', n: 'River Rising', after: 'f1', r: ['SP', 'TY'], p: 4 },
+      { id: 'mb2', n: 'Spring Freshet Multiball', after: 'f2', mb: 1, r: ['UF', 'LO', 'RO'], p: 6 },
+      { id: 'jp2', n: 'Freshet Jackpot', jpOf: 'mb2', jp: 1, r: ['UF', 'TY'], p: 9 },
+      { id: 'sj2', n: 'Freshet Super', jpOf: 'mb2', sj: 3, jp: 1, r: ['LR', 'RR', 'SC'], p: 68 },
       // hurry-up: tap the maples
       { id: 'ss', n: 'Sap Bucket', rep: 1, lightHu: 'hu', r: ['SP', 'DT', 'PB'], p: 2 },
       { id: 'hu', n: 'Maple Sap Run', rep: 1, hup: { from: 25, drop: 3, flips: 6 }, r: ['UF'], p: 25 },
