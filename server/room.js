@@ -37,6 +37,20 @@ function soloSetup(x) {
   return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o, dev };
 }
 
+// LN-209: a party's lineup from the host: 1, 3 or 5 slots, each a machine key that exists or null (random), and 0-3 bots
+function partySetup(x) {
+  if (!x || typeof x !== 'object' || !Array.isArray(x.ks) || ![1, 3, 5].includes(x.ks.length)) return null;
+  const ks = x.ks.map((k) => (typeof k === 'string' && k.length <= 40 && soloDefs([k]).length === 1 ? k : null));
+  for (let i = 0; i < ks.length; i++) if (ks[i] && ks.indexOf(ks[i]) !== i) ks[i] = null; // never the same machine twice
+  return { ks, bots: Math.max(0, Math.min(3, x.bots | 0)) };
+}
+// random slots: one of the four online machines the lineup doesn't have yet, never repeated
+function fillKeys(ks) {
+  ks = Array.isArray(ks) ? ks.slice() : [];
+  const pool = ONLINE_DEFS.map(defKey).filter((k) => !ks.includes(k)).sort(() => Math.random() - 0.5);
+  return ks.map((k) => k || pool.shift()).filter(Boolean);
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -76,11 +90,15 @@ export class Room extends DurableObject {
         // LN-144: a player's own game (bots, daily, City Tour) can be watched only by their friends, as their switches allow.
         // Tables people joined by code stay watchable by code. The admin dashboard can watch anything, without showing up.
         const d = this.d, own = !!d && (d.solo || d.daily) && /^u\d+$/.test(d.owner || '');
-        if (this.env.ACCOUNTS && !att.admin && (att.uid || own)) {
+        // The admin watching a friend's own game watches it as that friend: they show up, and they can add a token on ball 1.
+        if (this.env.ACCOUNTS && (att.uid || own) && (!att.admin || own)) {
           let r = { ok: false, nm: 'A guest' };
           try { r = await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).canWatch(own ? +d.owner.slice(1) : 0, att.uid ? +att.uid.slice(1) : 0); } catch {}
-          if (own && !r.ok) { ws.send(JSON.stringify({ t: 'err', code: 'nowatch' })); ws.close(4005, 'not shared'); return; }
-          att.nm = safeName(r.nm || 'Watcher'); att.same = !!r.same; att.ask = !!(own && r.ask && att.uid && !r.same && d.solo);
+          if (att.admin && r.ok && !r.same) att.admin = false;
+          if (!att.admin) {
+            if (own && !r.ok) { ws.send(JSON.stringify({ t: 'err', code: 'nowatch' })); ws.close(4005, 'not shared'); return; }
+            att.nm = safeName(r.nm || 'Watcher'); att.same = !!r.same; att.ask = !!(own && r.ask && att.uid && !r.same && d.solo);
+          }
         }
         att.id = 's' + Math.random().toString(36).slice(2, 9); att.spec = true;
         ws.serializeAttachment(att);
@@ -103,6 +121,12 @@ export class Room extends DurableObject {
             solo: p.solo && typeof p.solo === 'object' ? soloSetup(p.solo) : null, daily: !!p.daily, speed: SPEED[p.speed] ? p.speed : 'normal',
             // ready-up (opt-in, new menus only): every person coins in before the host can start
             rdy: !!p.rdy && !p.pub && !p.solo && !p.daily };
+          // LN-209: Tonight is the table. Inviting the first friend opens the room as a party lobby: the host's machines
+          // (any machine key, random slots as null) and bots, the host's coin in, friends coin in as they arrive.
+          const pt = partySetup(p.pty);
+          if (pt && !this.d.pub && !this.d.slow && !this.d.daily) {
+            Object.assign(this.d, { solo: soloSetup({ ms: [], o: p.pty.o, dev: p.pty.dev }), party: { since: Date.now(), n: 0 }, plu: { ks: pt.ks, nm: pt.ks.length }, bots: pt.bots, rdy: true, goAt: 0, chgUntil: 0 });
+          }
         } else if (this.d.slow && !att.uid) {
           ws.send(JSON.stringify({ t: 'err', code: 'slow_signin' })); ws.close(4002, 'sign in'); return;
         } else if (!this.d.S && !this.d.slow && !this.d.lobby.some((x) => x.id === p.id) && !(this.d.owner && (this.d.owner === p.id || this.onlineIds().has(this.d.owner) || this.inGrace(this.d.owner)))) {
@@ -110,7 +134,7 @@ export class Room extends DurableObject {
         }
         att.id = p.id; att.nm = safeName(clean(p.nm) || 'Player'); ws.serializeAttachment(att);
         this.joined(att);
-        if (!this.d.S && this.d.owner === att.id && (this.d.solo || this.d.daily)) this.autoStart(att); // solo and daily games start right away
+        if (!this.d.S && this.d.owner === att.id && (this.d.solo || this.d.daily) && !this.d.party) this.autoStart(att); // solo and daily games start right away
       }
       if ((p.vh === 0 || p.vh === 1) && att.vh !== p.vh) { att.vh = p.vh; att.hidden = !!p.vh; att.hidAt = p.vh ? Date.now() : 0; ws.serializeAttachment(att); if (this.d && this.d.S) this.kick(); }
       if (att.id && Array.isArray(p.q)) this.actions(att, p.q);
@@ -118,6 +142,7 @@ export class Room extends DurableObject {
     }
     if (att.spec && m.t === 'jreq') return this.askJoin(ws, att); // LN-145: add a token
     if (att.spec && m.t === 'sit') return this.sit(ws, att); // LN-204: a watcher takes a seat for the party's next game
+    if (att.spec && (m.t === 'qnext' || m.t === 'qcan')) return this.playNext(att, m.t === 'qnext'); // LN-205: Play next, or Cancel
     if (att.spec && m.t === 'jcan') { const d = this.d; if (d && d.jq) { const was = d.jq[0] && d.jq[0].id === att.id; d.jq = d.jq.filter((x) => x.id !== att.id); if (was && d.jq[0]) d.jq[0].at = Date.now(); } return this.changed(); }
     if (m.t === 'jans' && att.id && !att.spec) return this.answerJoin(att, m);
     if (!att.id || att.spec) return;
@@ -150,6 +175,14 @@ export class Room extends DurableObject {
       const bots = Number.isInteger(m.bots) ? Math.max(0, Math.min(3, m.bots)) : this.d.bots;
       const lu = this.d.lu || { nm: 3, ms: [] }, same = lu.nm === nm && JSON.stringify(lu.ms) === JSON.stringify(ms) && this.d.bots === bots;
       this.d.lu = { nm, ms }; this.d.bots = bots;
+      if (!same) this.popCoins();
+      return this.changed();
+    }
+    if (m.t === 'plu' && this.d.party && !this.d.S && att.id === this.d.owner) { // LN-203: Up next. Same again, or any machine the host has; bots 0 to 3
+      const d = this.d, pt = partySetup({ ks: m.ks, bots: Number.isInteger(m.bots) ? m.bots : d.bots });
+      if (!pt) return this.changed();
+      const same = JSON.stringify(pt.ks) === JSON.stringify((d.plu && d.plu.ks) || []) && pt.bots === d.bots;
+      d.plu = { ks: pt.ks, nm: pt.ks.length }; d.bots = pt.bots;
       if (!same) this.popCoins();
       return this.changed();
     }
@@ -188,6 +221,7 @@ export class Room extends DurableObject {
       if (!d.owner || (!d.slow && !online.has(d.owner) && !this.inGrace(d.owner))) d.owner = att.id;
       if (!d.lobby.some((x) => x.id === att.id) && d.lobby.length < MAX_PLAYERS) d.lobby.push({ id: att.id, nm: att.nm, uid: att.uid ? +att.uid.slice(1) : null });
       if (d.pub && d.lobby.length >= MAX_PLAYERS) { this.start({ id: d.owner }, 0); return; }
+      if (d.party && att.id === d.owner) { const h = d.lobby.find((x) => x.id === att.id); if (h) h.ready = true; } // the host picks the game, so the host plays it
       if (d.rdy) this.rdyTick();
     } else {
       this.withGame(() => {
@@ -207,6 +241,7 @@ export class Room extends DurableObject {
   left(gone) {
     this.goneWs = gone;
     const d = this.d;
+    { const a = gone && gone.deserializeAttachment && gone.deserializeAttachment(); if (d && d.nq && a && a.spec && a.uid && !this.ctx.getWebSockets().some((w) => w !== gone && w.readyState === 1 && (w.deserializeAttachment() || {}).uid === a.uid)) d.nq = d.nq.filter((x) => x.id !== a.uid); } // LN-205: a watcher who leaves drops out of the queue
     if (d && !d.S && !d.slow) { // keep the seat (and the host role) for a short while; then hand the table to someone still here
       const online = this.onlineIds(gone), now = Date.now();
       for (const x of d.lobby) if (!online.has(x.id) && !x.offAt) x.offAt = now;
@@ -293,6 +328,9 @@ export class Room extends DurableObject {
     ws.serializeAttachment(a);
     try { ws.send(JSON.stringify({ t: 'seated', id: x.uid })); } catch {}
     this.toast(name + ' joined');
+    // the idle clock starts now: a solo game never ran it, so a host who'd stepped away from their own game (it waits for
+    // them) would otherwise be handed to a bot the moment a friend's token makes it a game of two
+    d.lastAct = Date.now();
     d.sn = (d.sn || 0) + 1;
     this.changed();
   }
@@ -331,12 +369,37 @@ export class Room extends DurableObject {
     const people = S.players.filter((p) => p.pid && !p.left).sort((a, b) => (b.pid === d.owner) - (a.pid === d.owner));
     // a phone that is here keeps its coin in; one that has dropped keeps its place, without a coin, while it reconnects
     d.lobby = people.map((p) => ({ id: p.pid, nm: p.name, uid: uidOf(p.pid), ready: online.has(p.pid), offAt: online.has(p.pid) ? 0 : now }));
+    // LN-205: the Play next queue takes the free seats first, coin in, in the order they asked
+    for (const x of d.nq || []) {
+      if (d.lobby.length >= MAX_PLAYERS) break;
+      if (d.lobby.some((y) => y.id === x.id)) continue;
+      const w = this.ctx.getWebSockets().find((w) => { const a = w.deserializeAttachment() || {}; return w !== this.goneWs && w.readyState === 1 && a.spec && a.uid === x.id && !a.admin && !a.same; });
+      if (!w) continue;
+      const a = w.deserializeAttachment();
+      d.lobby.push({ id: x.id, nm: x.nm, uid: uidOf(x.id), ready: true, offAt: 0 });
+      a.spec = false; a.id = a.uid; delete a.ask; delete a.same; delete a.pty; w.serializeAttachment(a);
+      try { w.send(JSON.stringify({ t: 'seated', id: a.uid, pty: 1 })); } catch {}
+    }
+    d.nq = null;
     const bots = S.players.filter((p) => !p.pid).length;
     d.party = { since: (d.party && d.party.since) || now, n: ((d.party && d.party.n) || 0) + 1 };
     d.plu = { ks: keys, nm: keys.length || 1 }; // Same again: the last game's machines
     d.bots = Math.max(0, Math.min(bots, MAX_PLAYERS - d.lobby.length));
     d.rdy = true; d.S = null; d.fx = null; d.ts = null; d.againReq = null; d.wait = null; d.nudged = null; d.goAt = 0; d.chgUntil = 0; d.jq = null; d.lu = null;
     if (d.lobby.some((x) => x.offAt)) { clearTimeout(this.graceT); this.graceT = setTimeout(() => { this.graceT = null; this.tidyLobby(); this.changed(); }, LOBBY_GRACE_MS + 50); }
+    this.changed();
+  }
+  // LN-205: Play next. A friend watching (after ball 1, or any time) queues for the next game; when the host taps Next game,
+  // the queue is seated first, with their coin in, so they play the next game with no other taps. Only a friend whose
+  // switches let them ask to join (the same as Add a token) can queue, and only in a game that can become a party.
+  playNext(att, on) {
+    const d = this.d;
+    if (!d || !att.uid || att.admin || att.same) return;
+    if (on) {
+      if (!att.ask || !d.S || !d.solo || d.daily || d.slow || d.pub || (d.S.players || []).some((p) => p.pid === att.uid && !p.left)) return;
+      d.nq = (d.nq || []).filter((x) => x.id !== att.uid).concat([{ id: att.uid, nm: att.nm, at: Date.now() }]).slice(0, 8);
+    } else d.nq = (d.nq || []).filter((x) => x.id !== att.uid);
+    if (!d.nq.length) d.nq = null;
     this.changed();
   }
   // a watcher's Insert coin: their connection becomes a seat for the next game
@@ -369,7 +432,7 @@ export class Room extends DurableObject {
     d.goAt = 0;
     const seated = this.partySeats().slice(0, MAX_PLAYERS), nb = Math.max(0, Math.min(d.bots, MAX_PLAYERS - seated.length));
     if (!seated.length || seated.length + nb < 2) return this.changed(); // people took their coins back: the host can press start again
-    const defs = soloDefs(d.plu && d.plu.ks), o = (d.solo && d.solo.o) || {};
+    const defs = soloDefs(fillKeys(d.plu && d.plu.ks)), o = (d.solo && d.solo.o) || {};
     this.withGame(() => {
       const at = defs.length ? { mdefs: defs, machines: defs.map((_, i) => i), nm: defs.length } : { mdefs: ONLINE_DEFS };
       G.createGame(seated.map((x) => ({ name: x.nm, bot: false })).concat(G.NAMES.slice(1, 1 + nb).map((n) => ({ name: n, bot: true }))).map((x, i) => Object.assign(x, { color: PCOL[i] })), Object.assign(at, o));
@@ -716,7 +779,10 @@ export class Room extends DurableObject {
     base.pub = !!d.pub; base.solo = !!((d.solo && !(d.party && !d.S)) || d.daily);
     // LN-202: pty = this lobby is a party's Up next; pok = this game will become a party when the host taps Next game
     base.pty = d.party && !d.S ? { n: d.party.n, plu: d.plu || null, go: d.goAt ? Math.max(0, d.goAt - Date.now()) : 0 } : null;
-    base.pok = d.S && d.S.phase === 'over' && this.canParty() ? 1 : 0; base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
+    base.pok = d.S && d.S.phase === 'over' && this.canParty() ? 1 : 0;
+    base.pg = d.party ? 1 : 0; // LN-206: this table is a party (its games too), so friends see "in Sam's party"
+    base.nq = d.S && d.nq && d.nq.length ? d.nq.map((x) => ({ id: x.id, nm: x.nm })) : null; // LN-205: who's up next
+    base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
     if (!d.S) {
       const online = this.onlineIds();
       const lob = d.lobby.filter((x) => d.slow || online.has(x.id)).map((x) => ({ id: x.id, nm: x.nm, off: !online.has(x.id) }));
