@@ -853,6 +853,32 @@ const J_LIST = {
     if (nm !== 3) throw new Error(`the picked night has ${nm} machines, not 3`);
     await J.shot(pg, 'Picked night starts');
   },
+  'random-reveal': async (J) => {
+    // LN-121: the dice on Tonight's machine card makes it random; nobody sees the machine until the start, then the card
+    // spins through names and lands on it. ln_rvl turns the reveal on for this walkthrough (the others skip it).
+    const pg = await J.player({ before: { ln_rvl: '1' } });
+    await startNight(pg, { n: 1, bots: 1, play: false });
+    await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck .fly', 'the Quick play deck');
+    const want = await pg.evaluate(() => document.querySelector('.fdeck .fly[data-fi="1"]').dataset.fk);
+    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForFunction((k) => window.__ln.ui.tn.q === k, want, { timeout: 5000 }).catch(() => { throw new Error('tapping a card did not pick it'); });
+    await tap(pg, '[data-h=ctonight]'); await must(pg, '[data-h=cqrnd]', 'the dice button on the picked machine');
+    await J.shot(pg, 'Picked machine with the dice');
+    await tap(pg, '[data-h=cqrnd]'); await pg.waitForFunction(() => window.__ln.ui.tn.q === null && document.querySelector('.qmf.rnd'), null, { timeout: 5000 }).catch(() => { throw new Error('the dice did not make the machine random'); });
+    if (await pg.evaluate(() => !!document.querySelector('[data-h=cqrnd]'))) throw new Error('the random card still shows the dice button');
+    await J.shot(pg, 'Random: the mystery card');
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
+    if (await pg.evaluate(() => window.__ln.S.phase === 'play')) throw new Error('a game was already showing before the start');
+    await tap(pg, '[data-h=cgo]'); await must(pg, '#rvl', 'the mystery machine reveal');
+    await J.shot(pg, 'Spinning through the wall');
+    await pg.waitForFunction(() => document.querySelector('#rvl.land'), null, { timeout: 5000 }).catch(() => { throw new Error('the reveal did not land'); });
+    const got = await pg.evaluate(() => ({ shown: document.querySelector('#rvl .qmt')?.textContent, real: window.__ln.S.cm && window.__ln.S.cm.name, up: document.querySelector('#rvl .rvu')?.textContent || '' }));
+    if (!got.real || got.shown !== got.real) throw new Error('the reveal landed on the wrong machine: ' + JSON.stringify(got));
+    if (!/up first/.test(got.up)) throw new Error('the reveal does not say who is up first: ' + got.up);
+    await J.shot(pg, 'Lands on tonight\u2019s machine');
+    await tap(pg, '#rvl'); await pg.waitForFunction(() => !document.getElementById('rvl'), null, { timeout: 3000 }).catch(() => { throw new Error('a tap did not skip the reveal'); });
+    if (!(await pg.evaluate(() => window.__ln.S.phase === 'play'))) throw new Error('the game is not on after the reveal');
+    await J.shot(pg, 'The game opens');
+  },
   'city-tour': async (J) => {
     // since v0.47 City Tour only opens on the private test build (/league-night-beta/)
     const pg = await J.player({ beta: true, settings: { tutDone: true, speed: 'instant' } });
@@ -2797,7 +2823,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

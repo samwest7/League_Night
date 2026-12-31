@@ -3,7 +3,7 @@ import {CITIES} from '../../engine/tour.ts';
 import {NAMES,S,isSpecial,mach,objById} from '../../engine/game.ts';
 import {$,PF,PK,SET,esc,ui} from '../state.js';
 import {APP_V} from '../version.js';
-import {NEW_MACH,cSeg,cTop,coinIn,crN,mLocked,tnEntries,tnEntry,tnGet,tnList,tnSave,tourOk} from './tonight.js';
+import {NEW_MACH,cDice,cSeg,cTop,coinIn,crN,mLocked,tnEntries,tnEntry,tnGet,tnList,tnSave,tourOk} from './tonight.js';
 import {localStorage_has_cfg,showHome} from './start.js';
 import {ACCT,SITE,acctHtml,devId} from '../account.js';
 import {histAll} from '../results.js';
@@ -114,9 +114,9 @@ function qDockUpdate(){const d=$('qdock');if(d)d.innerHTML=qDockHtml()}
 function qCentre(f){const k=f.dataset.fk||'',lk=f.classList.contains('lk');ui.qCur=k;ui.qLk=lk;if(!lk){const t=tnGet();t.q=k||null;tnSave()}qDockUpdate()}
 // ---- Tonight: the Quick Play machine as a small flyer
 function qCardHtml(e){
- if(!e)return `<button class="qmf rnd" data-h="cqpick" aria-label="Machine: random. Change the machine or bots"><span class="qma"><span class="fq" aria-hidden="true">?</span></span><span class="qmb"><span class="qme">Mystery</span><span class="qmt">Random machine</span><span class="qmd">A different machine from your wall every time.</span><span class="qmg"><span></span><span class="qmc">Change \u203a</span></span></span></button>`;
+ if(!e)return `<div class="qmw"><button class="qmf rnd" data-h="cqpick" aria-label="Machine: random. Change the machine or bots"><span class="qma"><span class="fq" aria-hidden="true">?</span></span><span class="qmb"><span class="qme">Mystery</span><span class="qmt">Random machine</span><span class="qmd">A different machine from your wall every time.</span><span class="qmg"><span></span><span class="qrnd on" aria-hidden="true">${cDice(5,16)}Random</span></span></span></button></div>`;
  const st=mStats(e);
- return `<button class="qmf" data-h="cqpick" style="--mc:${e.col}" aria-label="Machine: ${esc(e.name)}. Change the machine or bots"><span class="qma">${cabSvg(e)}</span><span class="qmb"><span class="qme">${esc((ERA_TAG[e.era]||'')+' \u00b7 '+e.year)}</span><span class="qmt">${esc(e.name)}</span><span class="qmd">${esc(e.blurb)}</span><span class="qmg">${st.gc?`<span>GC ${esc(st.gc.ini||'')} <b>${gcHtml(e,st.gc.s,{w:96,base:12,max:10,min:9})}</b></span>`:'<span></span>'}<span class="qmc">Change \u203a</span></span></span></button>`}
+ return `<div class="qmw"><button class="qmf" data-h="cqpick" style="--mc:${e.col}" aria-label="Machine: ${esc(e.name)}. Change the machine or bots"><span class="qma">${cabSvg(e)}</span><span class="qmb"><span class="qme">${esc((ERA_TAG[e.era]||'')+' \u00b7 '+e.year)}</span><span class="qmt">${esc(e.name)}</span><span class="qmd">${esc(e.blurb)}</span><span class="qmg">${st.gc?`<span>GC ${esc(st.gc.ini||'')} <b>${gcHtml(e,st.gc.s,{w:96,base:12,max:10,min:9})}</b></span>`:'<span></span>'}</span></span></button><button class="qrnd" data-h="cqrnd" aria-label="Make the machine random">${cDice(5,16)}Random</button></div>`}
 // ---- Machines: tiles with an art window; a tap opens the flyer as a pop-up you can swipe through
 function cMachinesList(){const rk=e=>NEW_MACH.has(e.key)?2:e.ed?1:0,L=tnEntries().filter(e=>!/^o:/.test(e.key)).sort((a,b)=>rk(b)-rk(a)),era=ui.cEra||'all';return L.filter(e=>era==='all'||e.era===era)}
 function cMachinesHtml(){const era=ui.cEra||'all',shown=cMachinesList(),free=new Set(freePlayList().map(e=>e.key));

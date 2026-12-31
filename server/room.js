@@ -34,7 +34,9 @@ function soloSetup(x) {
   if (x.o && typeof x.o === 'object') for (const k of ['bank', 'anyTime', 'modeBonus', 'keepBonus']) if (typeof x.o[k] === 'boolean') o[k] = x.o[k];
   // dev: the phone's device id, so a guest's score can be claimed once they sign in (as with a phone game's /api/results post)
   const dev = typeof x.dev === 'string' && /^[\w-]{6,40}$/.test(x.dev) ? x.dev : null;
-  return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o, dev };
+  // LN-121 rk: which of those machines the phone picked at random, so Same again keeps them random (and hidden) next game
+  const rk = Array.isArray(x.rk) ? [...new Set(x.rk.filter((i) => Number.isInteger(i) && i >= 0 && i < ms.length).map((i) => ms[i]))] : [];
+  return { bots: Math.max(ms.length && soloDefs(ms).length ? 0 : 1, Math.min(3, x.bots | 0)), ms, o, dev, rk };
 }
 
 // LN-209: a party's lineup from the host: 1, 3 or 5 slots, each a machine key that exists or null (random), and 0-3 bots
@@ -393,7 +395,9 @@ export class Room extends DurableObject {
     d.nq = null;
     const bots = S.players.filter((p) => !p.pid).length;
     d.party = { since: (d.party && d.party.since) || now, n: ((d.party && d.party.n) || 0) + 1 };
-    d.plu = { ks: keys, nm: keys.length || 1 }; // Same again: the last game's machines
+    // Same again: the last game's machines. LN-121: a slot that was random stays random, so nobody sees it before the start
+    const rnd = Array.isArray(d.rnd) ? d.rnd : (d.solo && Array.isArray(d.solo.rk) ? keys.map((k) => d.solo.rk.includes(k)) : []);
+    d.plu = { ks: keys.map((k, i) => (rnd[i] ? null : k)), nm: keys.length || 1 };
     d.bots = Math.max(0, Math.min(bots, MAX_PLAYERS - d.lobby.length));
     d.rdy = true; d.S = null; d.fx = null; d.ts = null; d.againReq = null; d.wait = null; d.nudged = null; d.goAt = 0; d.chgUntil = 0; d.jq = null; d.lu = null;
     if (d.lobby.some((x) => x.offAt)) { clearTimeout(this.graceT); this.graceT = setTimeout(() => { this.graceT = null; this.tidyLobby(); this.changed(); }, LOBBY_GRACE_MS + 50); }
@@ -442,6 +446,7 @@ export class Room extends DurableObject {
     d.goAt = 0;
     const seated = this.partySeats().slice(0, MAX_PLAYERS), nb = Math.max(0, Math.min(d.bots, MAX_PLAYERS - seated.length));
     if (!seated.length || seated.length + nb < 2) return this.changed(); // people took their coins back: the host can press start again
+    d.rnd = ((d.plu && d.plu.ks) || []).map((k) => !k); // LN-121: which slots were random, for Same again
     const defs = soloDefs(fillKeys(d.plu && d.plu.ks)), o = (d.solo && d.solo.o) || {};
     this.withGame(() => {
       const at = defs.length ? { mdefs: defs, machines: defs.map((_, i) => i), nm: defs.length } : { mdefs: ONLINE_DEFS };

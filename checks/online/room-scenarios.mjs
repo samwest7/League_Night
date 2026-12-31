@@ -261,7 +261,10 @@ async function idleRoom(vh) {
   const okM = !!S && S.nm === 2 && names === 'Disco Inferno, Haunted Lighthouse' && S.players.length === 1 && S.bankOpt === true && S.keepBonus === true;
   const r2 = makeRoom(); const b = await r2.connect(); await r2.say(b, { t: 'pr', p: { id: 'pb', nm: 'Bob', own: 1, solo: { bots: 0 }, q: [] } }); await tick(50);
   const S2 = r2.d.S, okR = !!S2 && S2.nm === 3 && S2.players.length === 2;
-  out('U solo machines', !(okM && okR), `chosen night ${S ? names + ', ' + S.players.length + ' player(s), bank ' + S.bankOpt : 'NOT started'}; plain night ${S2 ? S2.nm + ' machines, ' + S2.players.length + ' players' : 'NOT started'}`);
+  // LN-121: the phone says which machines it picked at random (by place); bad places are dropped
+  const r3 = makeRoom(); const c = await r3.connect(); await r3.say(c, { t: 'pr', p: { id: 'pc', nm: 'Cy', own: 1, solo: { bots: 1, ms: ['disco2', 'o:Haunted Lighthouse'], rk: [1, 7, 'x', 1] }, q: [] } }); await tick(50);
+  const okK = JSON.stringify(r3.d.solo && r3.d.solo.rk) === JSON.stringify(['o:Haunted Lighthouse']);
+  out('U solo machines', !(okM && okR && okK), `chosen night ${S ? names + ', ' + S.players.length + ' player(s), bank ' + S.bankOpt : 'NOT started'}; plain night ${S2 ? S2.nm + ' machines, ' + S2.players.length + ' players' : 'NOT started'}; random picks ${okK ? 'kept by key' : 'WRONG ' + JSON.stringify(r3.d.solo && r3.d.solo.rk)}`);
 }
 // V. LN-146 flip on tap: up to 3 quick flips queue on the phone; the line stops after a flip that adds a warning,
 // an old phone's flips (no w) still all count, and the answer to a tap goes out on the next tick, not after 60 ms
@@ -373,14 +376,14 @@ async function idleRoom(vh) {
   const played = !!S && S.players.map((x) => x.pid || 'bot').join() === 'u1,u2,bot' && names.length === 3 && names[0] === 'Fundy Fin' && new Set(names).size === 3 && S.bankOpt === true;
   if (S) { S.phase = 'over'; r.changed(); } await tick(90); await r.say(a, { t: 'again' }); await tick(90);
   const up = r.last(b).p, ks = (up.pty && up.pty.plu && up.pty.plu.ks) || [];
-  const again = !r.d.S && !!up.pty && up.pty.n === 1 && ks.length === 3 && ks[0] === 'fundyfin' && ks.every(Boolean) && (up.lob || []).every((x) => x.rd === 1);
+  const again = !r.d.S && !!up.pty && up.pty.n === 1 && ks.length === 3 && ks[0] === 'fundyfin' && ks[1] === null && ks[2] === null && (up.lob || []).every((x) => x.rd === 1);
   // only the host picks; the host picks one machine nobody has unlocked yet and drops the bot; everyone gets the coin-return window
   await r.say(b, { t: 'plu', ks: ['sable'], bots: 0 }); const guestNo = r.d.plu.ks.length === 3;
   await r.say(a, { t: 'plu', ks: ['sable'], bots: 0 }); await tick(90); const up2 = r.last(b).p;
   const picked = up2.pty.plu.ks.join() === 'sable' && up2.bots === 0 && r.d.chgUntil > 0 && (up2.lob || []).every((x) => x.rd === 1);
   await tick(100); await r.say(a, { t: 'start' }); await tick(200);
   const S2 = r.d.S, second = !!S2 && (S2.mnames || []).join() === 'Sable Stampede' && S2.players.length === 2 && r.d.ranked === true;
-  out('Z tonight party', !(opened && joined && played && again && guestNo && picked && second), `Tonight's invite ${opened ? 'opens a party lobby with the host\u2019s picks and coin' : 'WRONG ' + JSON.stringify(p0).slice(0, 260)}; friend ${joined ? 'lands with no coin' : 'WRONG ' + JSON.stringify(p1.lob)}; first game ${played ? 'plays Sam, Bekka and the bot on Fundy Fin plus 2 random' : 'WRONG ' + (S ? S.players.map((x) => x.pid).join() + ' ' + names.join() + ' bank ' + S.bankOpt : 'not started')}; Up next ${again ? 'keeps the lineup' : 'WRONG ' + JSON.stringify(up.pty)}; ${guestNo ? 'only the host picks' : 'A GUEST PICKED'}; Sable pick ${picked ? 'with a coin-return window' : 'WRONG ' + JSON.stringify(up2.pty) + ' bots ' + up2.bots}; second game ${second ? 'on Sable, ranked' : 'WRONG ' + (S2 ? (S2.mnames || []).join() + ' ' + r.d.ranked : 'not started')}`);
+  out('Z tonight party', !(opened && joined && played && again && guestNo && picked && second), `Tonight's invite ${opened ? 'opens a party lobby with the host\u2019s picks and coin' : 'WRONG ' + JSON.stringify(p0).slice(0, 260)}; friend ${joined ? 'lands with no coin' : 'WRONG ' + JSON.stringify(p1.lob)}; first game ${played ? 'plays Sam, Bekka and the bot on Fundy Fin plus 2 random' : 'WRONG ' + (S ? S.players.map((x) => x.pid).join() + ' ' + names.join() + ' bank ' + S.bankOpt : 'not started')}; Up next ${again ? 'keeps the lineup, random slots still random' : 'WRONG ' + JSON.stringify(up.pty)}; ${guestNo ? 'only the host picks' : 'A GUEST PICKED'}; Sable pick ${picked ? 'with a coin-return window' : 'WRONG ' + JSON.stringify(up2.pty) + ' bots ' + up2.bots}; second game ${second ? 'on Sable, ranked' : 'WRONG ' + (S2 ? (S2.mnames || []).join() + ' ' + r.d.ranked : 'not started')}`);
 }
 // AA. LN-205 Play next: a friend watching after ball 1 queues for the next game (only with their ask switch), can cancel,
 // drops out of the queue when they leave, and the host sees who's up next. When the host taps Next game, the queue takes
