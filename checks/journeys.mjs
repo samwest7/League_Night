@@ -579,7 +579,7 @@ const J_LIST = {
     const g = await b.evaluate(() => { const L = window.__ln; return { me: L.S.players.some((p) => p.pid === L.NET.myId), n: L.S.players.length, nm: L.S.nm }; });
     if (!g.me || g.n !== 3 || g.nm !== 3) throw new Error('the game should seat both friends and the bot on 3 machines: ' + JSON.stringify(g));
   },
-  // LN-210 / LN-205: a friend at the menus shows on home with Invite (no Friends tile, All friends instead). Watching after ball 1,
+  // LN-210 / LN-205: a friend at the menus shows on home with Invite, and Friends is the 4th tile (Sam, Dec 31). Watching after ball 1,
   // the friend taps Play next and sees "You're up next"; the host sees who's next by the eye. Next game seats them, coin in.
   'play-next': async (J) => {
     const base = acct(2);
@@ -597,8 +597,9 @@ const J_LIST = {
     await fresh(b, '#home .c-fr [data-h=fhinv]', 'the friend at the menus, with Invite,');
     const row = await b.$eval('#home .c-fr', (e) => e.textContent);
     if (!/is at the menus/.test(row)) throw new Error('the home row reads: ' + row);
-    await must(b, '#home .c-allfr[data-h=friends]', 'All friends on home');
-    if (await b.$('#home .c-tile[data-h=friends]')) throw new Error('the Friends tile is still on home');
+    await must(b, '#home .c-tiles .c-tile[data-h=friends]', 'the Friends tile beside Machines, Leagues and Trophies');
+    if ((await b.$$('#home .c-tiles .c-tile')).length !== 4) throw new Error('home should have 4 tiles in the row');
+    if (await b.$('#home .c-allfr')) throw new Error('the old All friends link is still on home');
     await J.shot(b, 'Home: a friend at the menus');
     // a starts a bot game; b watches
     await startNight(a, { who: 'bots', bots: 1, n: 1 });

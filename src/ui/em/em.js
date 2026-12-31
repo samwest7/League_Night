@@ -229,7 +229,6 @@ body.c-in .em-stack>*:nth-child(1){animation-delay:.45s}body.c-in .em-stack>*:nt
 .c-mini:disabled{opacity:.45;box-shadow:none}
 .c-frs{margin-top:6px}
 .c-frdim{border-style:dotted}.c-frdim>i{background:var(--paper)}.c-frdim .c-frt b{font-weight:500;color:#6b5644}
-.c-allfr{display:flex;width:fit-content;align-items:center;gap:6px;margin:8px 0 0 auto;background:none;border:0;padding:4px 2px;font:700 13.5px Jost,sans-serif;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.c-allfr>span:last-child{font-size:17px;text-decoration:none}
 .c-mini .c-badge{margin-left:4px;vertical-align:0}
 .wnext small{font-weight:500}
 .pwbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;max-width:calc(100% - 16px);background:#fff7e6;color:#1d2240;border:2.5px solid #1d2240;border-radius:14px;padding:5px 8px 5px 12px;font:500 13px Jost,sans-serif;box-shadow:0 3px 0 #1d2240}.pwbar[hidden]{display:none}.pwbar b{font-weight:700}.pwbar.go{background:#ffd84a}.pwbar button{border:2px solid #1d2240;border-radius:10px;background:#1d2240;color:#fff7e6;font:700 13px Jost,sans-serif;padding:3px 10px;cursor:pointer;white-space:nowrap}.pwbar button.alt{background:transparent;color:#1d2240}

@@ -731,7 +731,7 @@ function showModal(){queueMicrotask(histSync);
 // ---- home screen
 const APP_V='0.68.3';
 const CHANGES=[
- ['0.68.3','Dec 31',['On iPhone, a friend who joins your game should now hear their flips and every other sound: the sound starts on their first tap.','Shot cubes keep their size when a step has a lot of shots and a tag: the tags move to a second line instead of squashing the cubes.']],
+ ['0.68.3','Dec 31',['On iPhone, a friend who joins your game should now hear their flips and every other sound: the sound starts on their first tap.','Shot cubes keep their size when a step has a lot of shots and a tag: the tags move to a second line instead of squashing the cubes.','Friends is back as the fourth button beside Machines, Leagues and Trophies, with the request count on it. Friends who are on still show below.']],
  ['0.68.2','Dec 31',['Sable Stampede now has one multiball, the Stampede, plus its wizard. Its seal pop bumpers carry 2 warnings, and the wind gauge spinner is safe.','Harbour Ferry, Hub City Rail and Fundy Fin: the spinner now carries 2 warnings, so a ball at 1 warning can drain on one flip. To keep each machine as tough as before, the drop targets (Ferry, Rail) and the upper flipper (Fundy) are safe now.','Container Port and Fiddlehead Frenzy each get a second multiball, with its own jackpot and super: High Tide on Container Port and Spring Freshet on Fiddlehead Frenzy.','Uptown Steps and Covered Bridge: one pop bumper card became a spinner, so each has 6 cards with 2 warnings.']],
  ['0.68','Dec 31',['Play solo while you wait: between party games, a guest can play a solo night against bots. The party shows them as playing solo.','A party bar on your solo night says what the party is doing. When the next game starts, tap Join to take your seat, coin in, or Skip this one.','Your solo night waits as Resume, on Tonight and the end screen, right where you left it.']],
  ['0.67','Dec 30',['Friends on home: who\u2019s in your party, playing, in a party, at the menus, or on in the last half hour, with Invite. All friends opens the full list.','Play next: watching a friend after ball 1, or from their row, puts you up next. You\u2019re seated first, coin in, when they tap Next game.','Hosts see who\u2019s up next beside the watcher eye. Friends see when you\u2019re in a party picking the next game, and can join or watch.']],
@@ -902,7 +902,7 @@ function cHomeHtml(){
   </div>
   <div class="c-tiles">
    <button class="c-tile" data-h="cmachines">${C_I.machines}Machines</button>
-   ${SITE?`<button class="c-tile" data-h="leagues">${C_I.leagues}Leagues</button><button class="c-tile" data-h="trophycase">${C_I.trophy}Trophies</button>`:`<button class="c-tile" data-h="cprofile">${C_I.trophy}Stats</button>`}
+   ${SITE?`<button class="c-tile" data-h="friends">${C_I.friends}Friends${frBadgeN()?` <span class="c-badge">${frBadgeN()}</span>`:''}</button><button class="c-tile" data-h="leagues">${C_I.leagues}Leagues</button><button class="c-tile" data-h="trophycase">${C_I.trophy}Trophies</button>`:`<button class="c-tile" data-h="cprofile">${C_I.trophy}Stats</button>`}
   </div>
   ${SITE&&ACCT.checked&&!ACCT.signedIn?`<div class="c-sgnrow">${signInBtn()}<small>Sign in to add friends. It also keeps your scores and trophies on every phone.</small></div>`:''}
   ${frHomeHtml()}${(ui.pubN|0)?`<button class="c-live" data-h="cstrangers"><i></i><span>${ui.pubN} public table${ui.pubN>1?'s':''} open</span><b class="c-mini">Join</b></button>`:''}
@@ -2532,7 +2532,8 @@ function frRowsHtml(){const L=frPlaying();if(!L.length)return '';
   const sub=x.w==='lobby'?(x.pty?'picking the next game':`${x.n||1} of 4 seats`):x.tour?`${esc(x.tour.c)} · night ${x.tour.nt}${x.ball?' · ball '+x.ball:''}`:`${x.m?esc(x.m):'a game'}${x.ball?` · ball ${x.ball} of 3`:''}${frPty(x)}`;
   return `<div class="c-live c-fr"><i></i><span class="c-frt"><b>${esc(x.name)} ${head}</b><small>${sub}${x.rel==='league'?' · league':''}</small></span><span class="c-frb">${frBtns(x,'c-mini')}</span></div>`}).join('')}</div>`}
 // LN-210: friends on home, below the tiles. In your party, playing, in a party, at the menus, then on in the last 30 min (in grey),
-// five rows at most, then All friends (the Friends sheet, with the request badge). Appear offline hides a friend from all of it.
+// five rows at most. The Friends tile above (Sam, Dec 31: back as the 4th tile) opens the Friends sheet and carries the request badge. Appear offline hides a friend from all of it.
+function frBadgeN(){try{return SITE&&ACCT.signedIn?SOC.requests.length+SOC.invites.length:0}catch(e){return 0}} // safe before SOC is set up
 function frHomeHtml(){if(!SITE||!ACCT.signedIn)return '';const fb=SOC.requests.length+SOC.invites.length,badge=fb?` <span class="c-badge">${fb}</span>`:'';
  if(!SOC.friends.length)return `<div class="c-frs"><div class="c-live c-fr c-fadd"><span class="c-frt"><b>Friends</b><small>Add friends to see who\u2019s on and invite them</small></span><span class="c-frb"><button class="c-mini" data-h="friends">Add${badge}</button></span></div></div>`;
  const live=SOC.live||[],now=Date.now(),party=NET.srv&&NET.room&&NET.pty?new Set((NET.lobby||[]).map(x=>x.id)):new Set(),rows=[],seen=new Set();
@@ -2548,7 +2549,7 @@ function frHomeHtml(){if(!SITE||!ACCT.signedIn)return '';const fb=SOC.requests.l
   if(f.seen&&now-f.seen<30*60000)row(4,f,`, on ${ago(f.seen)}`,'not in a game',inv(f),true)});
  live.forEach(x=>{if(!seen.has(x.id)&&['online','solo','pass','lobby'].includes(x.w))play(x,1.2)}); // league members playing
  const L=rows.sort((a,b)=>a.o-b.o).slice(0,5);
- return `<div class="c-frs">${L.length?L.map(r=>r.h).join(''):'<div class="c-live c-frnone c-frdim"><i></i><span class="c-frt"><b>No friends on right now</b><small>Invite one from All friends</small></span></div>'}<button class="c-allfr" data-h="friends">All friends${badge}<span>\u203a</span></button></div>`}
+ return `<div class="c-frs">${L.length?L.map(r=>r.h).join(''):'<div class="c-live c-frnone c-frdim"><i></i><span class="c-frt"><b>No friends on right now</b><small>Invite one from Friends</small></span></div>'}</div>`}
 function liveHtml(){if(!SITE||!ACCT.signedIn)return '';const L=(SOC.live||[]).slice(0,5);const pub=(ui.pubN|0);
  if(!L.length&&!pub)return '';
  return `<div class="livebox"><div class="lvh"><span class="lvdot"></span>Live now</div>${L.map(liveRow).join('')}${pub?`<button class="linkb" data-h="online">${pub} public table${pub>1?'s':''} open \u2192</button>`:''}</div>`}
