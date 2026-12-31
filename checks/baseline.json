@@ -29,8 +29,8 @@
  },
  "Harbour Ferry": {
   "era": "em",
-  "avg": 611817,
-  "wizardPct": 9.7,
+  "avg": 588571,
+  "wizardPct": 8.2,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -50,8 +50,8 @@
  },
  "Hub City Rail": {
   "era": "em",
-  "avg": 772242,
-  "wizardPct": 8.8,
+  "avg": 772146,
+  "wizardPct": 10.2,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -71,8 +71,8 @@
  },
  "Uptown Steps": {
   "era": "em",
-  "avg": 770446,
-  "wizardPct": 9.7,
+  "avg": 773321,
+  "wizardPct": 9.5,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -85,15 +85,15 @@
  },
  "Container Port": {
   "era": "modern",
-  "avg": 910929,
+  "avg": 915304,
   "wizardPct": 0,
-  "multiballsPerGame": 0.69,
+  "multiballsPerGame": 0.76,
   "stuck": 0
  },
  "Covered Bridge": {
   "era": "em",
-  "avg": 768979,
-  "wizardPct": 10.5,
+  "avg": 827900,
+  "wizardPct": 12.2,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -106,9 +106,9 @@
  },
  "Fiddlehead Frenzy": {
   "era": "modern",
-  "avg": 969817,
-  "wizardPct": 0.2,
-  "multiballsPerGame": 0.41,
+  "avg": 932042,
+  "wizardPct": 0,
+  "multiballsPerGame": 0.46,
   "stuck": 0
  },
  "Blues on the River": {
@@ -127,16 +127,16 @@
  },
  "Fundy Fin": {
   "era": "modern",
-  "avg": 931888,
+  "avg": 897917,
   "wizardPct": 0,
-  "multiballsPerGame": 0.72,
+  "multiballsPerGame": 0.71,
   "stuck": 0
  },
  "Sable Stampede": {
   "era": "dmd",
-  "avg": 725804,
+  "avg": 715250,
   "wizardPct": 1.8,
-  "multiballsPerGame": 0.35,
+  "multiballsPerGame": 0.29,
   "stuck": 0
  },
  "Haunted Lighthouse II": {

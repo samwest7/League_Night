@@ -17,7 +17,7 @@ export const TOUR_MACHINES: any[] = [
   // ------------------------------------------------------------------ Halifax
   { key: 'ferry', name: 'Harbour Ferry', era: 'em', year: 1968, city: 'hfx', bmax: 10, col: '#5fb3c9',
     blurb: 'Gentle 1960s add-a-ball game about the oldest saltwater ferry crossing. Spell FERRY to light the Special.',
-    deck: deck({ TL: 7, ST: 8, SC: 7, PB: 8, SP: 7, DT: 7, NU: 4, RL: 3, LZ: 1 }, { PB: 1, SP: 1, DT: 1 }),
+    deck: deck({ TL: 7, ST: 8, SC: 7, PB: 9, SP: 6, DT: 7, NU: 4, RL: 3, LZ: 1 }, { PB: 1, SP: 2 }), // LN-112: the spinner's 6 cards carry 2 warnings (one spinner card became a pop); the drop bank is safe now, so the danger stays the same
     obj: [
       { id: 'm1', n: 'Top Lanes A-B-C', bx: 1, r: ['TL', 'TL', 'TL'], p: 3 },              // rollovers light 2× bonus
       { id: 'el', n: 'Drop the Nets', r: ['DT', 'DT', 'DT'], p: 3, el: 1 },               // drop bank lights the saucer for an extra ball
@@ -87,7 +87,7 @@ export const TOUR_MACHINES: any[] = [
   // ------------------------------------------------------------------ Moncton
   { key: 'rail', name: 'Hub City Rail', era: 'em', year: 1972, city: 'mct', bmax: 12, col: '#e0a64a',
     blurb: 'Railway-yard EM from 1972. Run the old line from Moncton to Halifax station by station, couple the cars for an extra ball, and the Express Line Special.',
-    deck: deck({ SC: 7, ST: 8, TL: 7, PB: 8, DT: 8, SP: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 1, DT: 1, SP: 1 }),
+    deck: deck({ SC: 7, ST: 8, TL: 7, PB: 8, DT: 8, SP: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 1, SP: 2 }), // LN-112: the spinner's 6 cards carry 2 warnings; the drop bank is safe now, so the danger stays the same
     obj: [
       // the timetable: each station on the old line, saucer = the platform, standups = mile posts
       { id: 't1', n: 'Depart Moncton', r: ['SC'], p: 2 },
@@ -160,7 +160,7 @@ export const TOUR_MACHINES: any[] = [
   // ------------------------------------------------------------------ Saint John
   { key: 'steps', name: 'Uptown Steps', era: 'em', year: 1966, city: 'sj', bmax: 12, col: '#d9534f',
     blurb: 'Steep-hill EM from 1966. Climb Saint John from Market Slip to Fort Howe; every step up costs one more shot than the last.',
-    deck: deck({ TL: 8, ST: 8, SC: 7, PB: 7, DT: 7, SP: 7, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }),
+    deck: deck({ TL: 8, ST: 8, SC: 7, PB: 6, DT: 7, SP: 8, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }), // one pop card became a spinner: 6 two-warning cards, the top of the 3 to 6 range
     obj: [
       // the climb up King Street: each step needs one more shot
       { id: 's1', n: 'Market Slip', r: ['ST'], p: 2 },
@@ -207,6 +207,12 @@ export const TOUR_MACHINES: any[] = [
       { id: 'mb', n: 'Load a Container', slock: 3, mb: 1, r: ['TY', 'CB'], p: 3 },        // three locks stack the containers, then multiball
       { id: 'jp', n: 'Cargo Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['TY', 'MG', 'SC'], p: 60 },
+      // second multiball (design guide: moderns have two or three, later ones harder to start): the Fundy tide lifts the ships
+      { id: 't1', n: 'Watch the Tide', r: ['MG', 'DT', 'DT'], p: 3 },
+      { id: 't2', n: 'Tide Turns', after: 't1', r: ['CB', 'SC'], p: 4 },
+      { id: 'mb2', n: 'High Tide Multiball', after: 't2', mb: 1, r: ['LR', 'RR', 'MG'], p: 6 },
+      { id: 'jp2', n: 'High Tide Jackpot', jpOf: 'mb2', jp: 1, r: ['MG', 'CB'], p: 9 },
+      { id: 'sj2', n: 'High Tide Super', jpOf: 'mb2', sj: 3, jp: 1, r: ['LO', 'RO', 'SC'], p: 68 },
       { id: 'm1', n: 'Crane Operator', video: 'crane', r: ['MG', 'CB'], p: 6 },
       { id: 'b2', n: 'Customs Check 2\u00d7', bx: 1, skill: 1, r: ['DT', 'DT', 'TY'], p: 5 },
       { id: 'b3', n: 'Bonded Warehouse 3\u00d7', bx: 3, after: 'b2', r: ['DT', 'TY', 'MG'], p: 4 },
@@ -226,7 +232,7 @@ export const TOUR_MACHINES: any[] = [
   // ------------------------------------------------------------------ Fredericton (Flippins)
   { key: 'bridge', name: 'Covered Bridge', era: 'em', year: 1964, city: 'fct', bmax: 15, col: '#c98a4b',
     blurb: "Country-road EM from 1964. Cross the world's longest covered bridge, pay the toll to collect your bonus, and win the Special.",
-    deck: deck({ TL: 8, ST: 8, SC: 8, PB: 7, SP: 7, DT: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }),
+    deck: deck({ TL: 8, ST: 8, SC: 8, PB: 6, SP: 8, DT: 6, NU: 4, RL: 3, LZ: 1 }, { PB: 2, SP: 1 }), // one pop card became a spinner: 6 two-warning cards, the top of the 3 to 6 range
     obj: [
       { id: 'm1', n: 'Hartland Crossing', r: ['ST', 'ST', 'ST'], p: 6 },               // standups = the bridge spans
       { id: 'm2', n: 'Hay Wagon 2×', bx: 1, r: ['TL', 'TL', 'SC'], p: 5 },
@@ -269,6 +275,12 @@ export const TOUR_MACHINES: any[] = [
       { id: 'mb', n: 'Fiddlehead Multiball', after: 'l1', mb: 1, r: ['LR', 'RR'], p: 5 },
       { id: 'jp', n: 'Jackpot', jpOf: 'mb', jp: 1, r: ['LR', 'RR'], p: 8 },
       { id: 'sj', n: 'Super Jackpot', jpOf: 'mb', sj: 2, jp: 1, r: ['UF', 'TY', 'SC'], p: 60 },
+      // second multiball (design guide: moderns have two or three, later ones harder to start): the spring ice breakup floods the river
+      { id: 'f1', n: 'Ice Breakup', r: ['DT', 'DT', 'UF'], p: 3 },
+      { id: 'f2', n: 'River Rising', after: 'f1', r: ['SP', 'TY'], p: 4 },
+      { id: 'mb2', n: 'Spring Freshet Multiball', after: 'f2', mb: 1, r: ['UF', 'LO', 'RO'], p: 6 },
+      { id: 'jp2', n: 'Freshet Jackpot', jpOf: 'mb2', jp: 1, r: ['UF', 'TY'], p: 9 },
+      { id: 'sj2', n: 'Freshet Super', jpOf: 'mb2', sj: 3, jp: 1, r: ['LR', 'RR', 'SC'], p: 68 },
       // hurry-up: tap the maples
       { id: 'ss', n: 'Sap Bucket', rep: 1, lightHu: 'hu', r: ['SP', 'DT', 'PB'], p: 2 },
       { id: 'hu', n: 'Maple Sap Run', rep: 1, hup: { from: 25, drop: 3, flips: 6 }, r: ['UF'], p: 25 },
@@ -341,7 +353,7 @@ export const TOUR_MACHINES: any[] = [
   blurb: 'Something big came in with the tide. Chum the water, harpoon barrels to the fin, close the beaches and win three multiballs before the showdown.',
   deck: deck(
     { LO: 5, LR: 5, CR: 5, SP: 4, RR: 5, CB: 5, TY: 5, BT: 4, ST: 5, UF: 4, PB: 1, NU: 2, RL: 1, LZ: 1 },
-    { PB: 2, SP: 1, LO: 1, UF: 1, TY: 1 }),
+    { PB: 2, SP: 2, LO: 1, TY: 1 }), // LN-112: the spinner joins the pops at 2 warnings (5 cards of 52); the upper flipper is safe now, so the danger stays the same
   obj: [
     // Multiball 1 row (repeatable path)
     { id: 'l1', lock: 1, n: 'Chum the Water', r: ['BT', 'LR'], p: 2 },
@@ -377,14 +389,15 @@ export const TOUR_MACHINES: any[] = [
     { id: 'wz', n: 'Showdown at Sea', once: 1, r: ['LO', 'LR', 'CR', 'SP', 'RR'], p: 20, needs: ['mb3', 'fw', 'h4'] },
     { id: 'wj', n: 'Wizard Jackpot', jpOf: 'wz', jp: 1, r: ['LO', 'CR'], p: 20 },
     { id: 'ws', n: 'Wizard Super', jpOf: 'wz', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 160 }] },
-  // Sable Stampede (Dec 24): the Sable Island bonus stop machine, dot matrix, wizard under 5% (Sam)
+  // Sable Stampede (Dec 24): the Sable Island bonus stop machine, dot matrix, wizard under 5% (Sam).
+  // LN-111: dot matrix machines get one multiball plus the wizard, so Storm Multiball is gone.
   {
   key: 'sable', name: 'Sable Stampede', era: 'dmd', year: 1993, home: 'sable' /* the Sable Island bonus stop */, col: '#d9a441',
   blurb: 'Wild horses, shifting dunes and a lone weather station far out at sea. Follow the herd to start the Stampede, chart the old wrecks the sand gives back, and run Wild and Free.',
   // 52 cards. Standups (S-A-B-L-E) and the sandbar drop bank lead; the galloping horse toy is the star shot.
   deck: deck(
     { ST: 6, DT: 6, TY: 4, SC: 4, SP: 4, PB: 3, TL: 3, LO: 3, RO: 3, LR: 3, RR: 3, BT: 2, CB: 1, NU: 3, RL: 3, LZ: 1 },
-    { PB: 1, LO: 1, RO: 1, SP: 1 }), // seal pops are wild; the beach loops and the wind gauge spinner kick toward the outlanes
+    { PB: 2, LO: 1, RO: 1 }), // seal pops are wild (2 warnings, LN-111); the beach loops kick toward the outlanes. The wind gauge spinner is safe now, so the danger stays about the same
   obj: [
     // Stampede Multiball: spot a band, follow it, then both ramps start the stampede
     { id: 'l1', lock: 1, n: 'Spot a Band', r: ['LO', 'TY'], p: 2 },
@@ -392,9 +405,6 @@ export const TOUR_MACHINES: any[] = [
     { id: 'mb', n: 'Stampede Multiball', after: 'l2', r: ['LR', 'RR'], p: 5, mb: 1 },
     { id: 'jp', n: 'Stampede Jackpot', jpOf: 'mb', r: ['TY', 'SC'], p: 7, jp: 1 },
     { id: 'sj', n: 'Super Stampede', jpOf: 'mb', sj: 2, jp: 1, r: ['TY', 'LR', 'RR'], p: 53 },
-    // Storm Multiball: one chain tile
-    { id: 's1', n: "Nor'easter Rolls In", r: ['SP', 'SP', 'TL'], p: 3 },
-    { id: 's2', n: 'Storm Multiball', after: 's1', r: ['RR', 'SC', 'SP'], p: 6, mb: 1 },
     // The four island modes (all needed for the wizard, with a multiball)
     { id: 'm1', n: 'Count the Herd', r: ['BT', 'LR', 'BT'], p: 7 },                 // horse census at the station
     { id: 'm2', n: 'Shifting Dunes', r: ['DT', 'DT', 'DT', 'ST'], p: 8 },            // the wind knocks the dune (drop bank) down; a standup marks what it uncovered
