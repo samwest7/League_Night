@@ -407,4 +407,23 @@ async function idleRoom(vh) {
   const plays = !!r.d.S && r.d.S.players.map((p) => p.pid || 'bot').join() === 'u3,bot,bot';
   out('AB party host leaves', !(passed && plays), `host leaving ${passed ? 'hands the party to Mike' : 'WRONG ' + r.d.owner + ' ' + JSON.stringify(p2).slice(0, 200)}; Mike ${plays ? 'starts the next game with the bots' : 'CANNOT start: ' + (r.d.S ? r.d.S.players.map((p) => p.pid || 'bot').join() : 'no game')}`);
 }
+// AC. LN-207 Solo while you wait: a guest on the end screen goes solo. They leave their seat but stay in the party as
+// "playing solo" through a light link (not a watcher, no watch check), which hears the party open Up next. Coming back as a
+// player puts them in Up next. Someone who isn't in the party can't open the link, and the host can't go solo.
+{
+  const r = makeRoom(); const a = await r.connect('u1'); await r.say(a, { t: 'pr', p: { id: 'u1', nm: 'Sam', own: 1, solo: { bots: 1 }, q: [] } }); await tick(30);
+  const b = await r.connect('u2'); r.d.S.players.push(Object.assign(structuredClone(r.d.S.players[1]), { name: 'Bekka', bot: false, pid: 'u2' })); await r.say(b, { t: 'pr', p: { id: 'u2', nm: 'Bekka', q: [] } });
+  r.d.S.phase = 'over'; r.changed(); await tick(80);
+  await r.say(a, { t: 'psolo' }); const hostNo = !r.d.away;
+  await r.say(b, { t: 'psolo' }); await r.drop(b);
+  const l = await r.connect('u2'); await r.say(l, { t: 'pr', p: { ln: 1, r: 'g', spec: 1, psolo: 1, nm: 'Bekka' } }); await tick(80);
+  const linked = l.att.psolo === true && l.readyState === 1 && !l.got.some((m) => m.t === 'err');
+  const p1 = r.last(a).p, listed = (p1.ps || []).join() === 'Bekka' && !(p1.wl || []).includes('Bekka') && p1.pok === 1;
+  const x = await r.connect('u9'); await r.say(x, { t: 'pr', p: { ln: 1, r: 'g', spec: 1, psolo: 1, nm: 'Lurker' } }); const stranger = x.readyState === 3 && x.got.some((m) => m.t === 'err');
+  await r.say(a, { t: 'again' }); await tick(80);
+  const up = r.last(l).p, hears = !!up.pty && (up.lob || []).map((q) => q.id).join() === 'u1' && (up.ps || []).join() === 'Bekka';
+  const c = await r.connect('u2'); await r.say(c, { t: 'pr', p: { id: 'u2', nm: 'Bekka', q: [] } }); await tick(80);
+  const back = r.d.lobby.some((q) => q.id === 'u2') && !r.d.away && !r.last(a).p.ps;
+  out('AC solo while you wait', !(hostNo && linked && listed && stranger && hears && back), `host ${hostNo ? 'cannot go solo' : 'WENT SOLO'}; link ${linked ? 'opens for Bekka' : 'REFUSED'}; Bekka ${listed ? 'shows as playing solo, not watching' : 'WRONG ' + JSON.stringify(p1).slice(0, 160)}; stranger ${stranger ? 'refused' : 'LET IN'}; link ${hears ? 'hears Up next' : 'WRONG ' + JSON.stringify(up).slice(0, 160)}; coming back ${back ? 'puts Bekka in Up next' : 'WRONG ' + JSON.stringify(r.d.lobby) + JSON.stringify(r.d.away)}`);
+}
 process.exit(0);
