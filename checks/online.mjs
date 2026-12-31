@@ -21,6 +21,6 @@ const run = (name, args, need) => {
 };
 run('room scenarios', ['checks/online/room-scenarios.mjs'], /ok +G lobby[\s\S]*ok +N old-client[\s\S]*ok +Q no locked[\s\S]*ok +R visible[\s\S]*ok +S hidden[\s\S]*ok +T old[\s\S]*ok +U solo[\s\S]*ok +V flip on tap[\s\S]*ok +W admin watches a friend[\s\S]*ok +X idle starts when a friend joins[\s\S]*ok +Y party[\s\S]*ok +Z tonight party[\s\S]*ok +AA play next[\s\S]*ok +AB party host leaves[\s\S]*ok +AC solo while you wait/);
 run('room plays a full night', ['checks/online/room-night.mjs'], /night finished/);
-run('phone connection code', ['checks/online/transport.mjs', 'src/ui/app.js'], /ok +3 /);
+run('phone connection code', ['checks/online/transport.mjs', 'src/ui/net/transport.js'], /ok +3 /);
 fs.rmSync(dir, { recursive: true, force: true });
 process.exit(bad ? 1 : 0);

@@ -9,7 +9,7 @@ const journeys = read('journeys.json', []);
 const unit = fs.existsSync(`${R}/unit.txt`) ? fs.readFileSync(`${R}/unit.txt`, 'utf8') : '';
 const unitPass = (unit.match(/# pass (\d+)/) || [])[1] || '?', unitFail = +((unit.match(/# fail (\d+)/) || [])[1] || 0);
 const failedTests = [...unit.matchAll(/^not ok \d+ - (.*)$/gm)].map((m) => m[1]);
-const ver = (fs.readFileSync('src/ui/app.js', 'utf8').match(/const APP_V='([^']+)'/) || [])[1] || '?';
+const ver = (fs.readFileSync('src/ui/version.js', 'utf8').match(/const APP_V='([^']+)'/) || [])[1] || '?';
 const commit = (process.env.GITHUB_SHA || '').slice(0, 7);
 const base = (() => { try { return JSON.parse(fs.readFileSync('checks/baseline.json', 'utf8')); } catch { return {}; } })();
 
