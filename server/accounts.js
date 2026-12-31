@@ -5,6 +5,8 @@ import { safeName } from './names.js';
 import { makeVapid, sendPush } from './push.js';
 import { trophySchema, trophyTouch, trophyCase, pinsOf, trophyPin, trophyCompare } from './trophies.js';
 import { odSchema, odState, odTonight, odStart, odRun, odFinish, odCron, odAdmin, odAdminSet } from './opendoors.js';
+import { notifySchema, groupsOf, setGroups, groupOn, lbAlert } from './notify.js';
+import { weekStart } from './api.js';
 
 const SESSION_DAYS = 365;
 const rnd = (n) => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => A[b % A.length]).join(''); };
@@ -87,6 +89,7 @@ export class Accounts extends DurableObject {
     trophySchema(this.sql); // trophies: server/trophies.js
     this.ensureSchedule();
     odSchema(this.sql); // Open Doors league nights: server/opendoors.js
+    notifySchema(this.sql); // notification groups (LN-123): server/notify.js
   }
   q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
   ensureSchedule() { this.sql.exec("UPDATE leagues SET night_dow = 4, night_min = 1140 WHERE slug = 'flippins' AND night_dow IS NULL"); }
@@ -98,6 +101,7 @@ export class Accounts extends DurableObject {
       this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, ranked, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         now, p.uid || null, p.uid ? null : String(p.dev).slice(0, 40), g.mode || 'online', String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, p.place | 0, g.n | 0, +p.lp || 0, g.ranked ? 1 : 0, p.matched ? 1 : 0);
       if (p.matched && p.uid) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', p.uid); // the room's own match draw: the server's record is the truth
+      if (p.uid) this.ctx.waitUntil(this.lbPassed(p.uid, String(g.machine).slice(0, 40), Math.round((+p.score || 0) * 4) / 4, now).catch(() => {}));
     }
     trophyTouch(this, String(g.machine).slice(0, 40));
     return true;
@@ -243,7 +247,7 @@ export class Accounts extends DurableObject {
       const yest = new Date(new Date(today + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10);
       for (const r of this.q(`SELECT DISTINCT x.uid FROM dailies x WHERE x.day = ? AND x.done = 1 AND x.uid IS NOT NULL AND x.uid NOT IN (SELECT uid FROM dailies WHERE day = ? AND uid IS NOT NULL)`, yest, today)) {
         const st = this.streakOf('u' + r.uid, today);
-        if (st >= 2) sent += await this.notify(r.uid, { title: `Keep your ${st}-day streak`, body: 'Today\u2019s daily challenge is waiting.', url: '/league-night/?open=daily', tag: 'daily' });
+        if (st >= 2) sent += await this.notify(r.uid, { title: `Keep your ${st}-day streak`, body: 'Today\u2019s daily challenge is waiting.', url: '/league-night/?open=daily', tag: 'daily' }, 'streak');
       }
     }
     return { sent };
@@ -318,13 +322,13 @@ export class Accounts extends DurableObject {
         this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', uid, id, now);
         this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', id, uid, now);
         this.sql.exec('DELETE FROM freq WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', id, uid, uid, id);
-        this.ctx.waitUntil(this.notify(id, { title: 'New friend', body: this.nameOf(uid) + ' added you with your friend link', url: '/league-night/?open=friends', tag: 'facc' }));
+        this.ctx.waitUntil(this.notify(id, { title: 'New friend', body: this.nameOf(uid) + ' added you with your friend link', url: '/league-night/?open=friends', tag: 'facc' }, 'friends'));
         return { ok: true, friends: true, name: this.nameOf(id) };
       }
       if (this.q('SELECT 1 FROM freq WHERE src = ? AND dst = ?', id, uid)[0]) op = 'accept'; // they asked first
       else {
         this.sql.exec('INSERT OR IGNORE INTO freq (src, dst, ts) VALUES (?, ?, ?)', uid, id, Date.now());
-        this.ctx.waitUntil(this.notify(id, { title: 'Friend request', body: this.nameOf(uid) + ' wants to be friends on League Night', url: '/league-night/?open=friends', tag: 'freq' }));
+        this.ctx.waitUntil(this.notify(id, { title: 'Friend request', body: this.nameOf(uid) + ' wants to be friends on League Night', url: '/league-night/?open=friends', tag: 'freq' }, 'friends'));
         return { ok: true, sent: true };
       }
     }
@@ -334,7 +338,7 @@ export class Accounts extends DurableObject {
       this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', uid, id, now);
       this.sql.exec('INSERT OR IGNORE INTO friends (a, b, ts) VALUES (?, ?, ?)', id, uid, now);
       this.sql.exec('DELETE FROM freq WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)', id, uid, uid, id);
-      this.ctx.waitUntil(this.notify(id, { title: 'New friend', body: this.nameOf(uid) + ' accepted your friend request', url: '/league-night/?open=friends', tag: 'facc' }));
+      this.ctx.waitUntil(this.notify(id, { title: 'New friend', body: this.nameOf(uid) + ' accepted your friend request', url: '/league-night/?open=friends', tag: 'facc' }, 'friends'));
       return { ok: true, friends: true };
     }
     if (op === 'decline') { this.sql.exec('DELETE FROM freq WHERE src = ? AND dst = ?', id, uid); return { ok: true }; }
@@ -355,7 +359,7 @@ export class Accounts extends DurableObject {
     if (this.banned(uid)) return { error: 'Your account can\u2019t send invites right now.' };
     this.sql.exec('DELETE FROM invites WHERE src = ? AND dst = ?', uid, to);
     this.sql.exec('INSERT INTO invites (src, dst, room, ts) VALUES (?, ?, ?, ?)', uid, to, room, Date.now());
-    this.ctx.waitUntil(this.notify(to, { title: this.nameOf(uid) + ' invited you', body: 'Tap to join their League Night table', url: '/league-night/?join=' + room, tag: 'inv-' + room }));
+    this.ctx.waitUntil(this.notify(to, { title: this.nameOf(uid) + ' invited you', body: 'Tap to join their League Night table', url: '/league-night/?join=' + room, tag: 'inv-' + room }, 'friends'));
     return { ok: true };
   }
   async report(uid, id, reason) {
@@ -426,8 +430,14 @@ export class Accounts extends DurableObject {
     return { ok: true };
   }
   async pushUnsub(uid, endpoint) { this.sql.exec('DELETE FROM pushsubs WHERE endpoint = ? AND uid = ?', endpoint, uid); return { ok: true }; }
-  async pushStatus(uid) { return { n: this.q('SELECT COUNT(*) n FROM pushsubs WHERE uid = ?', uid)[0].n }; }
-  async notify(uid, data) {
+  async pushStatus(uid) { return { n: this.q('SELECT COUNT(*) n FROM pushsubs WHERE uid = ?', uid)[0].n, groups: groupsOf(this, uid) }; }
+  async pushGroups(uid) { return { groups: groupsOf(this, uid) }; }
+  async pushSetGroups(uid, p) { return { ok: true, groups: setGroups(this, uid, p) }; }
+  // LN-194: a new best this week can pass friends on that machine; each hears it once a day at most, if they turned it on
+  async lbPassed(uid, machine, score, now = Date.now()) { return lbAlert(this, uid, machine, score, weekStart(now), now); }
+  // grp: the player's group switch this alert obeys (server/notify.js); no group = always sent (the admin test)
+  async notify(uid, data, grp) {
+    if (!groupOn(this, uid, grp)) return 0;
     const subs = this.q('SELECT endpoint, p256dh, auth FROM pushsubs WHERE uid = ?', uid);
     if (!subs.length) return 0;
     const v = await this.vapid();
@@ -707,6 +717,7 @@ export class Accounts extends DurableObject {
       this.sql.exec('INSERT INTO results (ts, uid, dev, mode, machine, score, place, players, lp, matched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', r.ts || Date.now(), uid, dev, r.mode, r.machine, r.score, r.place, r.players, r.lp, r.matched ? 1 : 0);
       if (uid && r.matched) this.sql.exec('UPDATE users SET credits = COALESCE(credits, 0) + 1 WHERE id = ?', uid); // a match earns a credit
       if (uid) trophyTouch(this, r.machine);
+      if (uid && (r.ts || Date.now()) >= weekStart()) this.ctx.waitUntil(this.lbPassed(uid, r.machine, r.score).catch(() => {})); // a game posted late from last week passes nobody
     }
     else if (r.kind === 'night') this.sql.exec('INSERT INTO nights (ts, uid, dev, mode, lp, place, players, multiballs, wizards) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', r.ts || Date.now(), uid, dev, r.mode, r.lp, r.place, r.players, r.multiballs || 0, r.wizards || 0);
     return true;
@@ -890,7 +901,7 @@ export class Accounts extends DurableObject {
     if (!u) return false;
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', u.id);
     for (const t of ['DELETE FROM collect WHERE uid = ?', 'DELETE FROM trophies WHERE uid = ?', 'DELETE FROM trophy_pins WHERE uid = ?', 'DELETE FROM lmembers WHERE uid = ?', 'DELETE FROM friends WHERE a = ?1 OR b = ?1', 'DELETE FROM freq WHERE src = ?1 OR dst = ?1',
-      'DELETE FROM invites WHERE src = ?1 OR dst = ?1', 'DELETE FROM blocks WHERE a = ?1 OR b = ?1', 'DELETE FROM pushsubs WHERE uid = ?', 'UPDATE dailies SET uid = NULL, name = \'(deleted)\' WHERE uid = ?', 'UPDATE results SET uid = NULL WHERE uid = ?', 'UPDATE nights SET uid = NULL WHERE uid = ?', 'UPDATE events SET uid = NULL WHERE uid = ?']) this.sql.exec(t, u.id);
+      'DELETE FROM invites WHERE src = ?1 OR dst = ?1', 'DELETE FROM blocks WHERE a = ?1 OR b = ?1', 'DELETE FROM pushsubs WHERE uid = ?', 'DELETE FROM npref WHERE uid = ?', 'DELETE FROM nsent WHERE uid = ?', 'UPDATE dailies SET uid = NULL, name = \'(deleted)\' WHERE uid = ?', 'UPDATE results SET uid = NULL WHERE uid = ?', 'UPDATE nights SET uid = NULL WHERE uid = ?', 'UPDATE events SET uid = NULL WHERE uid = ?']) this.sql.exec(t, u.id);
     this.sql.exec('DELETE FROM users WHERE id = ?', u.id);
     return true;
   }
