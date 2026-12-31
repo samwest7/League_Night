@@ -561,7 +561,11 @@ const J_LIST = {
     await b.bringToFront();
     await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
     await b.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
-    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await startNight(a, { who: 'bots', bots: 1, n: 1, play: false });
+    // LN-121: a random first machine stays random on Same again (Sam, Dec 31: "new random"), so only a picked one must repeat
+    const picked = await a.evaluate(() => !!window.__ln.ui.tn.q);
+    await tap(a, '[data-h=ccoin]'); await must(a, '.c-coinbtn.start', 'PRESS START after the coin');
+    await tap(a, '[data-h=cgo]');
     await a.bringToFront();
     await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
     const mach = await a.evaluate(() => window.__ln.S.cm ? window.__ln.S.cm.name : null);
@@ -598,7 +602,8 @@ const J_LIST = {
     }
     const g = await b.evaluate(() => { const L = window.__ln; return { me: L.S.players.some((p) => p.pid === L.NET.myId), n: L.S.players.length, m: L.S.cm ? L.S.cm.name : null }; });
     if (!g.me || g.n !== 3) throw new Error('the next game does not seat both friends and the bot: ' + JSON.stringify(g));
-    if (mach && g.m !== mach) throw new Error(`the next game is on ${g.m}, not the same machine (${mach})`);
+    if (!g.m) throw new Error('the party\u2019s next game has no machine');
+    if (picked && mach && g.m !== mach) throw new Error(`the next game is on ${g.m}, not the same machine (${mach})`);
   },
   // LN-209 Tonight is the table: Share a code from an open seat opens the party with Tonight's machine and bot, the host's coin
   // in; a friend joins with the code and coins in; the host makes it a 3 machine night (any machine they have) and presses
