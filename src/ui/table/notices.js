@@ -1,11 +1,12 @@
 import './engine-hooks.js'; // load order: runs after the file before it in the old app.js
 import {E,NAMES,S,SH,alloc,allocWith,avail,bankOpts,busy,canFlip,createGame,cur,mach,need,objById,unitOf} from '../../engine/game.ts';
 import {TOUR_MACHINES} from '../../engine/tour.ts';
+import {BOARDWALK,TUT_BOT,rigStart} from '../../engine/tutorial.ts';
 import {quipFor} from '../quips.js';
 import {reportErr} from '../report.js';
 import {$,NET,PCOL,PF,PK,SET,STATS,esc,ffQuiet,myTurnNow,saveSet,saveStats,snd,solo,store,timer,ui} from '../state.js';
 import {eraBox,notice} from './engine-hooks.js';
-import {TUT_MACHINE,cardHtml} from './board.js';
+import {cardHtml} from './board.js';
 import {showModal} from '../modals.js';
 import {showHome} from '../menus/start.js';
 import {H,REELS,bannerRoom,boardFull,emScore,pfNum,render} from './render.js';
@@ -29,7 +30,7 @@ function rivalSay(p,ev,chance){if(!S.tour||NET.mode||Math.random()>(chance??1))r
   q.innerHTML=`${faceSvg(key,'qf')}<span><b>${esc(pl.name)}</b>${esc(line)}</span>`;document.body.appendChild(q);setTimeout(()=>{q.classList.add('out');setTimeout(()=>q.remove(),300)},2900)},250)}
 const _endMachine=E.endMachine;
 E.endMachine=function(){setTimeout(()=>{if(S.phase==='over')try{localStorage.removeItem('ln_host');localStorage.removeItem('ln_guest')}catch(e){}},0);_endMachine();
- if(solo()){const me=S.players.find(p=>!p.bot);STATS.best=Math.max(STATS.best,me.ms);
+ if(solo()&&!S.tutGame){const me=S.players.find(p=>!p.bot);STATS.best=Math.max(STATS.best,me.ms);
   if(S.phase==='over'){STATS.nights++;const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];if(!w.bot)STATS.wins++}saveStats()}
  if(S.tour&&S.tour.city){S.players.forEach(p=>{p.tt=(p.tt||0)+p.ms;p.mres=p.mres||[];const had=p.mres.reduce((a,x)=>a+x.lp,0);p.mres.push({ms:p.ms,u:unitOf(S.cm),lp:p.lp-had})});if(S.phase==='over')tourRecord()}
  if(S.phase==='over')store.set('ln_save',null)};
@@ -189,10 +190,11 @@ function machArt(n){n=String(n).toLowerCase();const S0='<svg viewBox="0 0 48 48"
  const k=S.cm&&S.cm.name&&String(S.cm.name).toLowerCase()===n&&S.cm.key;if(k&&A[k])return S0+A[k]+'</svg>';
  return S0+'<circle cx="24" cy="15" r="6"/><path d="M8 36l12-4M40 36l-12-4"/><path d="M10 42h28" opacity=".6"/></svg>'}
 function newGame(humans,bots){
- clearTimeout(timer);const tutGame=!SET.tutDone&&humans.length===1;if(tutGame)bots=2;
- const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
- createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),Object.assign({bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus},tutGame?{machines:[TUT_MACHINE],nm:1}:{mdefs:freeDefs()})); // free play: the reworked originals (the tutorial keeps the classic; custom editor machines win)
+ clearTimeout(timer);const tutGame=!SET.tutDone&&humans.length===1;if(tutGame)bots=1;
+ const all=humans.map(n=>({name:n,bot:false})).concat(tutGame?[{name:TUT_BOT,bot:true}]:NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
+ createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),Object.assign({bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus},tutGame?{mdefs:[BOARDWALK],machines:[0],nm:1,anyTime:true}:{mdefs:freeDefs()})); // free play: the reworked originals (the tutorial keeps the classic; custom editor machines win)
  S.tut=!SET.tutDone;S.tips=S.tut;S.tutSeen={};S.tutGame=tutGame?1:0;
+ if(tutGame){rigStart();SET.tutTries=(SET.tutTries||0)+1;saveSet()} // LN-151: the scripted first game on Boardwalk against Rookie
  ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro';render()}}
 
 // ---- taps that survive re-renders: if the element pressed is replaced before the click lands

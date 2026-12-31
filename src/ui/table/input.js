@@ -54,7 +54,7 @@ $('menuBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal=
 $('steps').addEventListener('click',e=>{if(e.target.closest('[data-cover]'))botCover()});
 $('recapc').addEventListener('click',()=>{$('recapc').hidden=true});
 $('pass').addEventListener('click',e=>{if(!e.target.closest('[data-pass]'))return;S.passTo=null;render()});
-$('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='skip'){S.tut=false;S.tips=false;NET.tipsL=false;NET.tutL=false;SET.tutDone=true;saveSet()}else{const k=coachKey();if(k)S.tutSeen[S.cur+k]=1}render()});
+$('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='skip'){if(S.rig&&S.rig.on){track('tut',{s:'skip',b:cur().taken});S.rig.on=0;S.noBank=0}S.tut=false;S.tips=false;NET.tipsL=false;NET.tutL=false;SET.tutDone=true;saveSet()}else{const k=coachKey();if(k)S.tutSeen[S.cur+k]=1}render()});
 addEventListener('resize',()=>{layoutHand();renderCoach()});
 $('mbox').addEventListener('input',e=>{if(e.target.id==='fbtext'&&ui.fb){ui.fb.text=e.target.value;const sb=document.querySelector('#mbox [data-a=fbsend]');if(sb)sb.disabled=!(ui.fb.rating||ui.fb.text.trim())}});
 $('mbox').addEventListener('click',e=>{
@@ -79,6 +79,7 @@ $('mbox').addEventListener('click',e=>{
  if(a==='fbrate'||a==='fbcat'){const f=ui.fb;const t=$('fbtext');if(t)f.text=t.value;if(a==='fbrate')f.rating=+b.dataset.v;else f.cat=f.cat===b.dataset.v?'':b.dataset.v;render();showModal();return}
  if(a==='fbsend'){fbSend();return}
  if(a==='fullnight'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(!startServerSolo(3))newGame(['You'],3);return}
+ if(a==='tuttour'){ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});tourOpen();return} // LN-154: after the first game
  if(a==='bankgo'){const id=ui.bankId,bt=b.dataset.bt||null;ui.modal=null;showModal();const p=mine();if(p&&!busy()){if(bt)act('obj',id,ui.bankPref==='choose'?'bank':null,bt);else act('obj',id,ui.bankPref==='choose'?'bank':undefined)}return}
  if(a==='nudgego'){const id=ui.bankId;ui.modal=null;showModal();const p=mine();if(p&&!busy())act('obj',id);return}
  if(a==='ecend'){ui.ecKey=null;ui.ecAfter=0;clearTimeout(ui.ecT);ui.modal=null;showModal();if(mine())act('end');return}
@@ -131,7 +132,7 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='mbtab'){ui.mbTab=b.dataset.k;showModal()}
  else if(/^ini/.test(a)){iniAct(a)}
  else if(a==='recapok'){act('recapok')}
- else if(a==='lzuse'&&S.lzAsk){act('lzuse')}
+ else if(a==='lzuse'&&S.lzAsk){if(S.rig&&S.rig.on)track('tut',{s:'dsave'});act('lzuse')}
  else if(a==='lzno'&&S.lzAsk){act('lzno')}
  else if(a==='next'){if(NET.srv&&NET.room)NET.room.cmd({t:'next'});else if(NET.mode!=='guest'&&S.phase==='between')startMachine()}
  else if(a==='psolo'){pwGo()}
@@ -145,6 +146,7 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='intronext'||a==='introback'){ui.intro=(ui.intro||0)+(a==='intronext'?1:-1);showModal()}
  else if(a==='introdone'){ui.modal=null;render()}
   else if(a==='introrules'){ui.modal='rules';showModal()}
+ else if(a==='introskip'&&S.rig){track('tut',{s:'introskip'});SET.tutDone=true;saveSet();ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(!startServerSolo(3))newGame(['You'],3)} // LN-151: they know how to play, so a full night
  else if(a==='introskip'){ui.modal=null;S.tut=false;S.tips=false;NET.tipsL=false;if(NET.mode==='guest')NET.tutL=false;SET.tutDone=true;saveSet();render()}
  else if(a==='tutor'){SET.tutDone=false;saveSet();ui.modal=null;showModal();toast('The tutorial will run next game.')}});
 $('home').addEventListener('input',e=>{const i=e.target.dataset.pn;if(i!=null)ui.passNames[+i]=e.target.value;

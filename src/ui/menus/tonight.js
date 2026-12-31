@@ -102,7 +102,7 @@ function cHomeHtml(){
   ${resume}
   ${SITE?odHomeHtml():''}
   <button class="c-play" data-h="play">Play<small>${playSub}</small></button>
-  ${tourOk()?`<button class="c-card gold" data-h="tour">${cFogMap()}<span><b>City Tour</b><small>${tsub}</small></span><span class="go">\u203a</span></button>`:`<div class="c-card gold c-soon" aria-disabled="true">${cFogMap()}<span><b>City Tour</b><small>A pinball road trip across the Maritimes</small></span><span class="c-soonb">Coming soon</span></div>`}
+  ${tourOk()?`<button class="c-card gold" data-h="tour">${cFogMap()}<span><b>City Tour${SET.tutDone&&!tourProg()?' <span class="c-badge gold">Start here</span>':''}</b><small>${tsub}</small></span><span class="go">\u203a</span></button>`:`<div class="c-card gold c-soon" aria-disabled="true">${cFogMap()}<span><b>City Tour</b><small>A pinball road trip across the Maritimes</small></span><span class="c-soonb">Coming soon</span></div>`}
   <div class="c-half">
    <button class="c-card" data-h="cjoin">${C_I.key}<b>Join a game${joinBadge?` <span class="c-badge">${joinBadge}</span>`:''}</b><small>code \u00b7 invites${slowN?` \u00b7 your turn in ${slowN}`:''}</small></button>
    ${SITE&&SRV_URL?`<button class="c-card" data-h="daily">${C_I.cal}<b>Daily${D&&D.streak?` <span class="c-badge gold">${D.streak}</span>`:''}</b><small>${dSub}</small></button>`:`<button class="c-card" data-h="rules">${C_I.cal}<b>How to play</b><small>rules and tips</small></button>`}

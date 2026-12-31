@@ -1,4 +1,5 @@
 import './coach.js'; // load order: runs after the file before it in the old app.js
+import {TUT_LESSONS,rigOn} from '../../engine/tutorial.ts';
 import {COST2,S,SH,WARN,alloc,avail,busy,canFlip,canPlay,cardUseWhy,cur,gain,mach,objById,setS} from '../../engine/game.ts';
 import {audioCtx,audioOut,withAudio} from '../audio.js';
 import {reportErr} from '../report.js';
@@ -145,7 +146,7 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queu
  // your own board stays put on other players' turns (spectators still follow the player up)
  const showOther=S.phase==='play'&&NET.spec||watching&&!S.players.includes(me);
  $('ohead').textContent=showOther?`${cp.name}'s objectives`:'Your objectives';
- if(NET.spec)$('oprog').innerHTML=`<span class="wpill">\u{1F441} Watching ${esc(watchName())}</span>`;else $('oprog').textContent=`${nDone}/7 done \u00b7 full sets only`;
+ if(NET.spec)$('oprog').innerHTML=`<span class="wpill">\u{1F441} Watching ${esc(watchName())}</span>`;else $('oprog').textContent=rigOn()?`Ball ${Math.min(me.taken,2)+1} of 3 \u00b7 ${TUT_LESSONS[Math.min(me.taken,2)]}`:`${nDone}/7 done \u00b7 full sets only`; // LN-151: the lesson for this ball
  if(showOther){const keepH=cp.hand;cp.hand=[];objsSet(objectivesHtml(cp));cp.hand=keepH}else objsSet(objectivesHtml(me));
  // steps + coach line
  let step=0;if(myTurn)step=S.takes>0?1:(S.drained||S.tiltWait||S.trim)?3:2;

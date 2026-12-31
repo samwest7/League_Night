@@ -210,7 +210,7 @@ function alloc(p,o){
  let bank=null;const bankAt=[],nuAts=[];
  const useNu=()=>{while(cover.includes(false)){const e=pool.findIndex((x,j)=>!used.has(j)&&x.c==='NU');if(e<0)break;used.add(e);pick.push(pool[e]);const k=cover.indexOf(false);cover[k]=true;nuAts.push(k)}};
  const bankFirst=S.payPref==='bank';if(!bankFirst)useNu();
- while(cover.includes(false)){
+ while(cover.includes(false)&&!S.noBank){ // noBank: the first-game tutorial teaches no bank shots (LN-151)
   let bestT=null,bestCost=1e9;
   for(const t of curShots()){const ix=[];pool.forEach((x,j)=>{if(!used.has(j)&&x.c===t)ix.push(j)});if(ix.length>=3){const cst=t===S.bankT?-1:ix.slice(0,3).reduce((a,j)=>a+(pool[j].v||0),0);if(cst<bestCost){bestCost=cst;bestT=ix.slice(0,3)}}} // bankT: the player picked which 3 cards (v0.58)
   if(!bestT)break;bestT.forEach(j=>{used.add(j);pick.push(pool[j])});bank=bestT.map(j=>pool[j].c);const bi=cover.indexOf(false);cover[bi]=true;bankAt.push(bi)}
@@ -403,6 +403,7 @@ function fitsBoth(p,a,b){const x=alloc(p,a);if(!x.ok)return false;const keep=[p.
 function feeds(o){for(const x of mach().obj){if(x.needs&&x.needs.includes(o.id))return true;if(x.after===o.id&&(x.mb||x.slock))return true}return false}
 function botStep(){
  if(S.phase!=='play')return;const p=cur();if(!p.bot)return;
+ if(E.botTurn&&E.botTurn(p))return; // the first-game tutorial plays Rookie's scripted turns (LN-151)
  const again=(ms?)=>{E.render();E.schedule(botStep,ms||700)};
  if(S.lzAsk){useLazarus(p,S.lzAsk.c,S.lzAsk.w);return again()}
  if(S.takes>0){let bi=-1,bv=-1;S.row.forEach((c,i)=>{if(COST2[c]&&S.takes<2)return;const v=need(p,c)-(COST2[c]?2.5:0);if(v>bv){bv=v;bi=i}});if(bi>=0&&bv>=2.5)E.takeRow(p,bi);else if(!E.takeDeck(p))S.takes=0;return again()}

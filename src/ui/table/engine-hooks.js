@@ -71,7 +71,7 @@ function stackFirstBall(p){let best=null;for(const o of mach().obj){if(!avail(p,
  if(!best)return;const want=best.miss;
  for(let n=want.length-1;n>=0;n--){const x=want[n];let idx=-1;for(let i=0;i<S.deck.length;i++)if(S.deck[i]===x){idx=i;break}if(idx<0)continue;S.deck.splice(idx,1);S.deck.push(x)}}
 // Tutorial: the first 3 flips of your very first ball never show a warning card, so the lesson lands before the danger.
-{const _f=E.flip;E.flip=function(p){if(S.tut&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips===0)stackFirstBall(p);if(S.tut&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips<3&&S.deck.length){const top=S.deck.length-1;if(WARN[S.deck[top]]){for(let i=top-1;i>=0;i--)if(!WARN[S.deck[i]]&&S.deck[i]!=='NU'){[S.deck[i],S.deck[top]]=[S.deck[top],S.deck[i]];break}}}return _f(p)}}
+{const _f=E.flip;E.flip=function(p){if(S.tut&&!S.rig&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips===0)stackFirstBall(p);if(S.tut&&!S.rig&&!p.bot&&!NET.mode&&S.mi===0&&!p.taken&&S.flips<3&&S.deck.length){const top=S.deck.length-1;if(WARN[S.deck[top]]){for(let i=top-1;i>=0;i--)if(!WARN[S.deck[i]]&&S.deck[i]!=='NU'){[S.deck[i],S.deck[top]]=[S.deck[top],S.deck[i]];break}}}return _f(p)}}
 const _complete=E.complete;
 E.complete=function(p,o){const r=_complete(p,o);if(r&&!p.bot&&solo()){if(o.mb)STATS.multiballs++;if(o.needs&&isSpecial(o))STATS.specials=(STATS.specials||0)+1;else if(o.needs)STATS.wizards++;saveStats()}return r};
 // Video modes (modern tour machines, local games only): you play a mini-game; rivals get a simulated result.
@@ -86,7 +86,7 @@ E.tilt=function(p){_tilt(p);
  if(!p.bot&&NET.mode!=='guest')setTimeout(()=>{if(S.phase==='play'&&S.tiltWait&&cur()===p&&!S.trim&&!readyObjs(p).length){if(S.dlog)S.dlog.push(['~e']);endBall(p);render();if(S.dlog&&S.phase==='over')dailySubmit()}},2500)}; // 2.5 s: the tilting card, then the tilt, before the ball ends (v0.57)
 const _finishBall=E.finishBall;
 E.finishBall=function(p){
- if(!p.bot&&S.tut&&(!NET.mode||p.pid===NET.myId)){S.tutP=S.tutP||{};S.tutP[S.cur]=1;const left=S.players.some((q,i)=>!q.bot&&!S.tutP[i]&&(!NET.mode||q.pid===NET.myId));if(!left){S.tut=false;SET.tutDone=true;saveSet()}}
+ if(!p.bot&&S.tut&&!S.rig&&(!NET.mode||p.pid===NET.myId)){S.tutP=S.tutP||{};S.tutP[S.cur]=1;const left=S.players.some((q,i)=>!q.bot&&!S.tutP[i]&&(!NET.mode||q.pid===NET.myId));if(!left){S.tut=false;SET.tutDone=true;saveSet()}}
  const tilted=!!(S.ballRec&&S.ballRec.tilt);const me=S.players.find(q=>!q.bot);const preMe=me?me.ms:0,preP=p.ms;
  _finishBall(p);if(p.bot&&S.botNote){toast(S.botNote);S.botNote=null}
  if(S.tour&&!NET.mode&&me){if(tilted){if(p.bot)rivalSay(p,'tilt',.7);else rivalSay(null,'youtilt',.6)}
