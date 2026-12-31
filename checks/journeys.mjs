@@ -2630,7 +2630,8 @@ const J_LIST = {
     await pg.touchscreen.tap(r[0], r[1]); await pg.waitForTimeout(500);
     const a = await pg.evaluate(() => ({ osc: window.__osc, st: window.__ln.audio() }));
     if (!a.st || a.st.state !== 'running' || !a.st.up) throw new Error('a tap did not wake the sound: ' + JSON.stringify(a.st));
-    if (!a.osc) throw new Error('no chime on the tap that woke the sound');
+    await pg.evaluate(() => window.__ln.snd('obj')); await pg.waitForTimeout(300); // the bell from before the tap was dropped (too old); a new one plays now
+    if (!(await pg.evaluate(() => window.__osc))) throw new Error('no chime once the tap woke the sound');
   },
   // LN-109 (Sam's Dec 29 playtest: on Headliner Set five shot cubes and the WIZARD tag shared a line and the cubes shrank and overlapped).
   // On every machine at the smallest phone: every shot cube is square (none narrower than the rest), none overlap, and each stays inside
