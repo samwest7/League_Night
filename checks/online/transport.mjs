@@ -1,6 +1,6 @@
-// Phone connection code (serverRoomApi in src/ui/app.js) against a fake WebSocket: one socket after a drop,
+// Phone connection code (serverRoomApi in src/ui/net/transport.js) against a fake WebSocket: one socket after a drop,
 // a refused reconnect stops and tells the page, a failed join stays dead.
-// Run by checks/online.mjs: node checks/online/transport.mjs src/ui/app.js
+// Run by checks/online.mjs: node checks/online/transport.mjs src/ui/net/transport.js
 import fs from 'node:fs';
 const src = fs.readFileSync(process.argv[2], 'utf8');
 const start = Math.max(0, src.indexOf('function serverRoomApi(){'));
