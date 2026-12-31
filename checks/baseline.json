@@ -29,8 +29,8 @@
  },
  "Harbour Ferry": {
   "era": "em",
-  "avg": 611817,
-  "wizardPct": 9.7,
+  "avg": 588571,
+  "wizardPct": 8.2,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -50,8 +50,8 @@
  },
  "Hub City Rail": {
   "era": "em",
-  "avg": 772242,
-  "wizardPct": 8.8,
+  "avg": 772146,
+  "wizardPct": 10.2,
   "multiballsPerGame": 0,
   "stuck": 0
  },
@@ -127,16 +127,16 @@
  },
  "Fundy Fin": {
   "era": "modern",
-  "avg": 931888,
+  "avg": 893071,
   "wizardPct": 0,
-  "multiballsPerGame": 0.72,
+  "multiballsPerGame": 0.67,
   "stuck": 0
  },
  "Sable Stampede": {
   "era": "dmd",
-  "avg": 725804,
-  "wizardPct": 1.8,
-  "multiballsPerGame": 0.35,
+  "avg": 708517,
+  "wizardPct": 1.5,
+  "multiballsPerGame": 0.27,
   "stuck": 0
  },
  "Haunted Lighthouse II": {
