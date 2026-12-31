@@ -16,6 +16,7 @@ import {resSlim} from './share.js';
 import {addFriendsHtml,frSetHtml,friendsModal,leagueModal,leaguesModal,profileModal} from './social/friends.js';
 import {tourOverModal} from './tour/barwall.js';
 import {isIOS,isStandalone} from './app.js';
+import {peekSync} from './endpeek.js';
 // ---- modals
 let lastKey='';
 function modalHtml(){
@@ -121,12 +122,13 @@ function afterOpening(fn){if(!openingOn())return fn();document.addEventListener(
 function showModal(){queueMicrotask(histSync);
  if(ui.modal&&openingOn()){if(!ui.modalWait){ui.modalWait=1;afterOpening(()=>{ui.modalWait=0;showModal()})}return}
  const mm=$('modal'),b=$('mbox');const r=modalHtml();
- if(!r){mm.classList.remove('open');lastKey='';return}
+ if(!r){mm.classList.remove('open');lastKey='';peekSync(null);return}
  const isRes=/^(between|over|tour)/.test(r.k);
  if(isRes&&!mm.classList.contains('open')&&ui.resHold>Date.now()){clearTimeout(ui.resHoldT);ui.resHoldT=setTimeout(showModal,ui.resHold-Date.now()+30);return}
  if(isRes){const rc=$('recapc');if(rc)rc.hidden=true;document.querySelectorAll('.bcnt').forEach(e=>e.remove())}
  const fr=!!r.fr;b.classList.toggle('mk',fr);b.classList.toggle('cpt',fr);mm.classList.toggle('mkm',fr);
  if(b._h!==r.h){const ob=b.querySelector('.bb'),keep=r.k===lastKey&&ob?ob.scrollTop:0;b._h=r.h;b.innerHTML=r.h;const nb=b.querySelector('.bb');if(keep&&nb)nb.scrollTop=keep}
- b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}}
+ b.classList.add('res');mm.classList.toggle('sheet',['lz','bank','endconfirm'].includes(r.k));mm.classList.add('open');if(r.k!==lastKey){mm.scrollTop=0;const nb=b.querySelector('.bb');if(nb)nb.scrollTop=0;lastKey=r.k}
+ peekSync(r)} // LN-122: the results sheet's slide-down handle
 
 export {afterOpening,showModal};
