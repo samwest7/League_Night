@@ -84,6 +84,12 @@ export class Room extends DurableObject {
     if (m.t === 'ping') { ws.send('{"t":"pong"}'); return; }
     if (m.t === 'pr' && m.p && typeof m.p === 'object') {
       const p = m.p;
+      if (p.spec && !att.id && p.psolo) { // LN-207: a party guest playing solo while they wait keeps this light link to the party
+        const w = att.uid && this.d && (this.d.away || []).find((x) => x.uid === att.uid);
+        if (!w) { ws.send(JSON.stringify({ t: 'err', code: 'nowatch' })); ws.close(4005, 'not in the party'); return; }
+        att.id = 's' + Math.random().toString(36).slice(2, 9); att.spec = true; att.psolo = true; att.nm = w.nm; w.off = 0;
+        ws.serializeAttachment(att); this.changed(); return;
+      }
       if (p.spec && !att.id) { // a spectator: sees the table, never plays
         const admins = String(this.env.ADMIN_USER_IDS || '1').split(',').map((x) => 'u' + x.trim());
         att.admin = !!att.uid && admins.includes(att.uid); att.nm = 'Watcher';
@@ -107,6 +113,7 @@ export class Room extends DurableObject {
         return;
       }
       if (att.spec) return;
+      if (att.uid && !att.id && this.d && this.d.away) { this.d.away = this.d.away.filter((x) => x.uid !== att.uid); if (!this.d.away.length) this.d.away = null; }
       // account ids (u123) only for the signed-in player they belong to
       if (typeof p.id === 'string' && /^u\d+$/.test(p.id) && p.id !== att.uid) { ws.send(JSON.stringify({ t: 'err', code: 'signin' })); ws.close(4004, 'sign in'); return; }
       if (att.uid && typeof p.id === 'string' && !att.id) p.id = att.uid; // signed in: always play as the account, even if the page hasn't learned it yet
@@ -162,6 +169,7 @@ export class Room extends DurableObject {
     if (m.t === 'speed' && SPEED[m.v]) { this.d.speed = m.v; return this.changed(); }
     if (m.t === 'skip' && this.d.S && this.humans() <= 1) { this.d.skipAll = true; return this.changed(); } // fast-forward bots until it's a person's turn
     if (m.t === 'close' && !this.d.S && att.id === this.d.owner) return this.closeLobby(); // the host closes a lobby that never started
+    if (m.t === 'psolo' && !att.spec) return this.goSolo(att);
     if (m.t === 'leave') return this.leave(att);
     if (m.t === 'start') return this.start(att, m.bots, m.nm, m.ms);
     if (m.t === 'ready' && this.d.rdy && !this.d.S) { // coin in (on) or coin return (off)
@@ -242,6 +250,7 @@ export class Room extends DurableObject {
     this.goneWs = gone;
     const d = this.d;
     { const a = gone && gone.deserializeAttachment && gone.deserializeAttachment(); if (d && d.nq && a && a.spec && a.uid && !this.ctx.getWebSockets().some((w) => w !== gone && w.readyState === 1 && (w.deserializeAttachment() || {}).uid === a.uid)) d.nq = d.nq.filter((x) => x.id !== a.uid); } // LN-205: a watcher who leaves drops out of the queue
+    { const a = gone && gone.deserializeAttachment && gone.deserializeAttachment(); if (d && d.away && a && a.psolo) { const w = d.away.find((x) => x.uid === a.uid); if (w) w.off = Date.now(); d.away = d.away.filter((x) => !x.off || Date.now() - x.off < 600e3); if (!d.away.length) d.away = null; } }
     if (d && !d.S && !d.slow) { // keep the seat (and the host role) for a short while; then hand the table to someone still here
       const online = this.onlineIds(gone), now = Date.now();
       for (const x of d.lobby) if (!online.has(x.id) && !x.offAt) x.offAt = now;
@@ -258,7 +267,7 @@ export class Room extends DurableObject {
     if (d.owner && !online.has(d.owner) && !this.inGrace(d.owner)) { const nx = d.lobby.find((x) => online.has(x.id)); if (nx) d.owner = nx.id; }
   }
   onlineIds(except) { return new Set(this.ctx.getWebSockets().filter((w) => w !== except && w !== this.goneWs && w.readyState !== 2 && w.readyState !== 3).map((w) => w.deserializeAttachment() || {}).filter((a) => !a.spec).map((a) => a.id).filter(Boolean)); }
-  watchList() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1).map((w) => w.deserializeAttachment() || {}).filter((a) => a.spec && !a.admin && !a.same).map((a) => a.nm || 'Watcher').slice(0, 20); }
+  watchList() { return this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1).map((w) => w.deserializeAttachment() || {}).filter((a) => a.spec && !a.admin && !a.same && !a.psolo).map((a) => a.nm || 'Watcher').slice(0, 20); }
   // LN-144: the owner turned watching off (or went offline): their own game sends its watchers back to the menu
   async unshare(uid) {
     await this.ready;
@@ -366,7 +375,8 @@ export class Room extends DurableObject {
     const defs = S.mdefs || ONLINE_DEFS, keys = (S.order || []).map((i) => defs[i] && defKey(defs[i])).filter(Boolean).slice(0, 5);
     const uidOf = (id) => (/^u\d+$/.test(id || '') ? +id.slice(1) : null);
     // the host first, then the others in seat order: the host role passes down this list
-    const people = S.players.filter((p) => p.pid && !p.left).sort((a, b) => (b.pid === d.owner) - (a.pid === d.owner));
+    const solo = new Set((d.away || []).map((x) => x.uid)); // LN-207: guests playing solo keep no seat; they join from their banner
+    const people = S.players.filter((p) => p.pid && !p.left && !solo.has(p.pid)).sort((a, b) => (b.pid === d.owner) - (a.pid === d.owner));
     // a phone that is here keeps its coin in; one that has dropped keeps its place, without a coin, while it reconnects
     d.lobby = people.map((p) => ({ id: p.pid, nm: p.name, uid: uidOf(p.pid), ready: online.has(p.pid), offAt: online.has(p.pid) ? 0 : now }));
     // LN-205: the Play next queue takes the free seats first, coin in, in the order they asked
@@ -515,6 +525,16 @@ export class Room extends DurableObject {
     this.ctx.storage.put('d', d).catch(() => {});
     this.ctx.storage.deleteAlarm().catch(() => {});
     this.live && this.live();
+  }
+  // LN-207: a guest plays solo while the party waits. They leave their seat and stay in the party as "playing solo", reached
+  // through a light second connection (psolo) that hears when the next game is starting. Only guests: the host starts games.
+  goSolo(att) {
+    const d = this.d; if (!d || !att.uid || att.id === d.owner) return;
+    if (!(d.party && !d.S) && !(d.S && d.S.phase === 'over' && this.canParty())) return;
+    d.away = (d.away || []).filter((x) => x.uid !== att.uid).concat([{ uid: att.uid, nm: att.nm, off: 0, at: Date.now() }]).slice(-8);
+    if (d.nq) d.nq = d.nq.filter((x) => x.id !== att.uid);
+    if (!d.S) { d.lobby = d.lobby.filter((x) => x.id !== att.id); if (d.rdy) this.rdyTick(); }
+    this.changed();
   }
   leave(att) {
     const d = this.d;
@@ -782,6 +802,7 @@ export class Room extends DurableObject {
     base.pok = d.S && d.S.phase === 'over' && this.canParty() ? 1 : 0;
     base.pg = d.party ? 1 : 0; // LN-206: this table is a party (its games too), so friends see "in Sam's party"
     base.nq = d.S && d.nq && d.nq.length ? d.nq.map((x) => ({ id: x.id, nm: x.nm })) : null; // LN-205: who's up next
+    { const on = new Set(this.ctx.getWebSockets().filter((w) => w !== this.goneWs && w.readyState === 1).map((w) => w.deserializeAttachment() || {}).filter((a) => a.psolo).map((a) => a.uid)); base.ps = d.away ? d.away.filter((x) => on.has(x.uid)).map((x) => x.nm) : null; if (base.ps && !base.ps.length) base.ps = null; } // LN-207: playing solo while they wait
     base.slow = d.slow ? { hrs: d.slow.hrs, due: d.due || null } : null; base.speed = d.speed; base.skip = !!d.skipAll;
     if (!d.S) {
       const online = this.onlineIds();

@@ -633,6 +633,53 @@ const J_LIST = {
     await b.waitForFunction(() => !window.__ln.NET.spec && !document.getElementById('home').hidden && !!document.querySelector('#home [data-h=cunrdy]'), null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('the friend who was up next is not in the next game with their coin in'); });
     await J.shot(b, 'Up next: seated, coin in');
   },
+  // LN-207: solo while you wait. A guest in Up next plays a solo night instead and shows there as playing solo. The host's
+  // next Next game brings up the party bar on the solo game: Join takes them to Up next with their coin in, and the solo
+  // night waits as Resume, which picks it up where they left it.
+  'solo-wait': async (J) => {
+    const base = acct(2);
+    const a = await J.player({ server: true, signIn: base }), b = await J.player({ server: true, signIn: base + 1 });
+    await a.bringToFront();
+    await must(a, '.c-play', 'the home screen'); await tap(a, '.c-play'); await must(a, '.c-seats', 'Tonight with its seats');
+    await tap(a, '[data-cseat=open]'); await must(a, '[data-h=seatcode]', 'Share a code in Fill a seat');
+    await tap(a, '[data-h=seatcode]');
+    await a.waitForFunction(() => { const N = window.__ln.NET; return N.code && N.pty && !document.getElementById('home').hidden; }, null, { timeout: 15000, polling: 250 }).catch(() => { throw new Error('the party never opened'); });
+    const code = await a.evaluate(() => window.__ln.NET.code);
+    await b.bringToFront();
+    await b.evaluate((u) => { location.href = u; }, b._path + '?join=' + code);
+    await b.waitForFunction(() => window.__ln && window.__ln.NET.pty && !!document.querySelector('#home [data-h=psolo]'), null, { timeout: 20000, polling: 250 }).catch(async () => {
+      throw new Error('no Play solo while you wait in Up next: ' + JSON.stringify(await b.evaluate(() => { const N = window.__ln && window.__ln.NET; return N ? { pty: N.pty, own: N.lobOwner, me: N.myId, spec: N.spec, home: window.__ln.ui.home } : 'no page'; })));
+    });
+    await J.shot(b, 'Up next: Play solo while you wait');
+    await tap(b, '#home [data-h=psolo]');
+    await b.waitForFunction(() => { const L = window.__ln; return L.S.phase === 'play' && L.NET.soloSet && document.getElementById('home').hidden && /sitting this one out/.test(document.getElementById('pwBar')?.textContent || ''); }, null, { timeout: 20000, polling: 250 }).catch(async () => {
+      throw new Error('the solo night with the party bar never started: ' + JSON.stringify(await b.evaluate(() => ({ phase: window.__ln.S.phase, solo: !!window.__ln.NET.soloSet, bar: document.getElementById('pwBar')?.textContent || 'no bar' }))));
+    });
+    const solo = await b.evaluate(() => window.__ln.NET.code);
+    await J.shot(b, 'Solo night with the party bar');
+    await a.bringToFront();
+    await a.waitForFunction(() => /Playing solo: /.test(document.querySelector('#home')?.textContent || '') && (window.__ln.NET.lobby || []).length === 1, null, { timeout: 10000, polling: 250 }).catch(async () => { throw new Error('Up next does not show the friend playing solo: ' + JSON.stringify(await a.evaluate(() => ({ ps: window.__ln.NET.ps, lob: window.__ln.NET.lobby })))); });
+    await J.shot(a, 'Up next: a friend playing solo');
+    await a.waitForSelector('#home [data-h=netstart]', { timeout: 10000 }).catch(() => { throw new Error('no Press start for the host'); });
+    await tap(a, '#home [data-h=netstart]');
+    await a.waitForFunction(() => window.__ln.S.phase === 'play' && document.getElementById('home').hidden, null, { timeout: 20000, polling: 250 }).catch(() => { throw new Error('the party\u2019s game never started'); });
+    await b.bringToFront();
+    await b.waitForFunction(() => /playing a game/.test(document.getElementById('pwBar')?.textContent || ''), null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('the party bar never said the party is playing'); });
+    await a.bringToFront();
+    await playUntil(a, async (st) => st === 'over', { limit: 6000 });
+    for (let i = 0; i < 60 && !(await a.evaluate(() => { document.querySelector('#mbox [data-a=inilater]')?.click(); return !!document.querySelector('#modal.open #mbox [data-a=again]'); })); i++) await a.waitForTimeout(250);
+    await tap(a, '#mbox [data-a=again]');
+    await b.bringToFront();
+    await b.waitForFunction(() => { const t = document.getElementById('pwBar'); return !!t && !t.hidden && /starting a game/.test(t.textContent) && !!t.querySelector('[data-pw=join]'); }, null, { timeout: 15000, polling: 250 }).catch(async () => { throw new Error('no Join on the party bar when the next game started: ' + (await b.evaluate(() => document.getElementById('pwBar')?.textContent || 'no bar'))); });
+    await J.shot(b, 'Party bar: starting a game');
+    await tap(b, '#pwBar [data-pw=join]');
+    await b.waitForFunction(() => { const N = window.__ln.NET; return N.pty && !N.spec && !document.getElementById('home').hidden && !!document.querySelector('#home [data-h=cunrdy]'); }, null, { timeout: 20000, polling: 250 }).catch(async () => { throw new Error('Join did not seat the friend in Up next with their coin in: ' + JSON.stringify(await b.evaluate(() => ({ pty: window.__ln.NET.pty, lob: window.__ln.NET.lobby, home: window.__ln.ui.home })))); });
+    await must(b, '#home [data-h=soloback]', 'Resume your solo night in Up next');
+    await J.shot(b, 'Up next: back in, with Resume');
+    await tap(b, '#home [data-h=soloback]');
+    await b.waitForFunction((c) => { const L = window.__ln; return L.S.phase === 'play' && L.NET.code === c && document.getElementById('home').hidden; }, solo, { timeout: 20000, polling: 250 }).catch(async () => { throw new Error('Resume did not pick up the solo night: ' + JSON.stringify(await b.evaluate(() => ({ code: window.__ln.NET.code, phase: window.__ln.S.phase })))); });
+    await J.shot(b, 'Solo night resumed');
+  },
   // a guest's server game that would make the board: held, then claimed under their account once they sign in
   'server-guest-hold': async (J) => {
     const pg = await J.player({ server: true });
@@ -2578,7 +2625,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
