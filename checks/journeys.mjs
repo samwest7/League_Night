@@ -2620,7 +2620,7 @@ const J_LIST = {
     const pg = await J.player();
     await must(pg, '.c-play', 'the home screen');
     await pg.evaluate(async () => { const c = window.__ln.audioCtx(); await c.resume(); await c.suspend();
-      const res = c.resume.bind(c); c.resume = () => (navigator.userActivation && navigator.userActivation.isActive ? res() : new Promise(() => {}));
+      const res = c.resume.bind(c); c.resume = () => { const e = window.event; return e && e.isTrusted && ['touchend', 'pointerup', 'click', 'keydown'].includes(e.type) ? res() : new Promise(() => {}); }; // only inside a real tap, like iOS (Playwright's evaluate counts as user activation, so userActivation can't tell)
       window.__osc = 0; const o = c.createOscillator.bind(c); c.createOscillator = (...a) => { window.__osc++; return o(...a); };
       window.__ln.snd('obj'); });
     await pg.waitForTimeout(900);
