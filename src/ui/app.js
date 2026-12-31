@@ -20,6 +20,7 @@ import {socialLoad} from './social/community.js';
 import {drawShare,nightData,shareInfo} from './share.js';
 import {watchTable} from './presence.js';
 import {startTourMachine} from './tour/barwall.js';
+import './table/tutorial.js'; // LN-151: loads last, so its hooks wrap the others
 // ---- installable app (PWA)
 let INSTALL=null;
 const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};

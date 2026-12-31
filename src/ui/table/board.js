@@ -171,13 +171,17 @@ function mapHtml(p){
 const TUT_MACHINE=0;
 const INTRO=[['Welcome to League Night','']];
 function introHtml(){
- return{k:'intro0',h:`<div class="bh">Welcome to League Night</div><div class="bb intro welcome">
-  <div class="wdemo"><div class="wcards">${['LR','SC'].map((c,i)=>`<span class="wc wc${i}">${cardHtml(c,'','tabindex="-1" disabled')}</span>`).join('')}</div><div class="wobj"><b>Skill Shot</b><span class="wslots"><i>${icon('LR')}</i><i>${icon('SC')}</i></span><em>+50K</em></div></div>
+ // LN-151: the first game is Boardwalk against Rookie, so the demo shows Boardwalk's first objective. After two
+ // tutorials left part way, "I know how to play" leads (LN-154)
+ const rig=!!S.rig,dc=rig?['TL','TL']:['LR','SC'],quit=rig&&(SET.tutTries||0)>=3;
+ const go='<button data-a="introdone">Let\u2019s play</button>',skip='<button data-a="introskip">I know how to play</button>';
+ return{k:'intro0',h:`<div class="bh">Welcome to League Night</div><div class="bb intro welcome">${rig?'<div class="wsub">A short practice game against Rookie</div>':''}
+  <div class="wdemo"><div class="wcards">${dc.map((c,i)=>`<span class="wc wc${i}">${cardHtml(c,'','tabindex="-1" disabled')}</span>`).join('')}</div><div class="wobj"><b>${rig?'Top Lanes':'Skill Shot'}</b><span class="wslots">${dc.map(c=>`<i>${icon(c)}</i>`).join('')}</span><em>${rig?'+3K':'+50K'}</em></div></div>
   <ol class="w3">
    <li><b>Flip cards</b> to fill your inlane.</li>
    <li><b>Match the shots</b> on an objective to score it.</li>
    <li><b>3 red <span class="wbang">!</span> = tilt.</b> End your ball before that to bank your points.</li></ol>
-  <div class="btns"><button data-a="introdone">Let\u2019s play</button></div>
-  <button class="lnk" data-a="introskip">I know how to play</button></div>`}}
+  <div class="btns">${quit?skip:go}</div>
+  ${quit?go.replace('<button','<button class="lnk"'):skip.replace('<button','<button class="lnk"')}</div>`}}
 
 export {ERA_NAME,TUT_MACHINE,cardHtml,introHtml,mapHtml,objectivesHtml,objsSet,ptsHtml};

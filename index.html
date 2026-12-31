@@ -591,6 +591,7 @@ body[data-era=modern] .rsc{font:800 18px 'Barlow Condensed',sans-serif;color:#ff
 .lzb{display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr 1fr;gap:8px;align-items:stretch}
 .lzcard{grid-row:1/3;display:flex;align-items:center}.lzcard .cardx{width:64px;height:90px;pointer-events:none;box-shadow:0 0 18px #ff3b3088}
 .lzopt{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;border-radius:12px;padding:10px 12px;min-height:58px;cursor:pointer}
+.lzopt.rigglow{box-shadow:0 0 0 3px var(--gold),0 0 18px 4px rgba(231,184,74,.7);animation:gpulse 1.2s ease-in-out infinite}.lzopt[disabled]{opacity:.35;cursor:default}.lztip{grid-column:1/-1;width:100%;text-align:center;font:700 14px system-ui,sans-serif;color:var(--gold);margin:6px 0 2px}
 .lzopt b{font:400 17px Bungee,sans-serif}.lzopt small{font:600 12.5px system-ui,sans-serif;opacity:1}
 .lzopt.save{background:linear-gradient(180deg,#38302b,#1f1a17);color:#efe7d4;border:1.5px solid #efe7d4;box-shadow:0 3px 0 #000,0 0 14px #efe7d433}
 .lzopt.tilt{background:#3a1512;color:#ffc4bb;border:1px solid #ff5a4588}
@@ -662,6 +663,7 @@ img,svg{-webkit-user-drag:none}
 #coach.glow .bub b{margin:0;font-size:15px}#coach.glow .bub::after{content:'';position:absolute;left:50%;top:-8px;transform:translateX(-50%);border:8px solid transparent;border-top:0;border-bottom-color:var(--gold)}
 #coach.glow .bub.up::after{top:auto;bottom:-8px;border-bottom:0;border-top:8px solid var(--gold)}@keyframes gbob{50%{transform:translateY(3px)}}
 .toast.tnote{max-width:340px;text-align:left;font-weight:500;background:#1a0e0b;border:1px solid var(--gold);color:#fff3d6;line-height:1.3;padding:9px 12px}.toast.tnote b{color:var(--gold)}
+.welcome .wsub{text-align:center;font-weight:700;color:var(--gold);margin:-2px 0 6px}
 .welcome .wdemo{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 12px;height:116px}
 .welcome .wcards{position:relative;width:92px;height:110px}.welcome .wc{position:absolute;top:0;width:70px}.welcome .wc .cardx{width:70px;height:98px;pointer-events:none}
 .welcome .wc0{left:0;animation:wflip0 4s ease-in-out infinite}.welcome .wc1{left:22px;animation:wflip1 4s ease-in-out infinite}
@@ -792,6 +794,7 @@ body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{displ
 #coach .bub .row{display:flex;gap:8px;margin-top:8px}
 #coach .bub button{background:var(--gold);color:#1a0b08;font-weight:700;min-height:40px}
 #coach .bub button.lnk{background:transparent;color:#fff3d6aa;text-decoration:underline}
+#coach.wait{pointer-events:auto}#coach.wait .bub{width:260px;max-width:calc(100vw - 20px)}#coach .bub .sk{min-height:0;padding:2px 8px;font-size:12px;font-weight:400}#coach.glow .bub .sk{display:block;margin:2px auto 0;pointer-events:auto}
 #pass{position:fixed;inset:0;z-index:9;background:radial-gradient(circle at 50% 30%,#4a2a22,#150906);display:grid;place-items:center;text-align:center;padding:24px}
 #pass h2{font:400 30px Bungee,sans-serif;color:var(--gold);margin:0 0 8px}
 #pass p{color:var(--mute)}

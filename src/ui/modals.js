@@ -9,6 +9,8 @@ import {changesHtml} from './menus/home.js';
 import {pwCan,soloBack} from './menus/party.js';
 import {againNote,render} from './table/render.js';
 import {ACCT,signInBtn,track} from './account.js';
+import {rigOn} from '../engine/tutorial.ts';
+import {tourOk} from './menus/tonight.js';
 import {MYCOL,beatRun,boardHtml,colVis,hsInviteHtml,initialsHtml,matchOf,matchStrip,top5Html} from './results.js';
 import {leaveNote,pushSetHtml,ratingHtml} from './social/community.js';
 import {dailyModal,dailyOver,pastDayModal,weeklyModal} from './challenges.js';
@@ -29,8 +31,8 @@ function modalHtml(){
   <div class="btns"><button data-a="recapok">${S.players[S.recapP].ballsLeft>1||S.players.some((q,i)=>i!==S.recapP&&q.ballsLeft>0)?'Next player':'See results'}</button></div></div>`}}
  if(S.lzAsk&&myTurnView()){const k=S.flips+':'+S.lzAsk.w+':'+S.deck.length+':'+S.cur;if(ui.lzKey!==k){ui.lzKey=k;ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}}
  if(S.lzAsk&&S.lzAsk.c&&myTurnView()&&!(ui.lzHold>Date.now())){const lose=S.pot*(S.mult||1);return{k:'lz',h:`<div class="bh lzh">Tilt incoming!</div><div class="bb lzb"><div class="lzcard">${cardHtml(S.lzAsk.c,'','tabindex="-1" disabled')}</div>
-  <button class="lzopt save" data-a="lzuse"><b>${SKULL} Death Save</b><small>keep your ball${cur().ballsLeft>1?' \u00b7 one per machine':''}</small></button>
-  <button class="lzopt tilt" data-a="lzno"><b>Tilt</b><small>lose ${PK(lose)} bonus${S.lane.length?' and your inlane':''}</small></button></div>`}}
+  <button class="lzopt save${rigOn()?' rigglow':''}" data-a="lzuse"><b>${SKULL} Death Save</b><small>keep your ball${cur().ballsLeft>1?' \u00b7 one per machine':''}</small></button>
+  <button class="lzopt tilt" data-a="lzno"${rigOn()?' disabled':''}><b>Tilt</b><small>lose ${PK(lose)} bonus${S.lane.length?' and your inlane':''}</small></button>${rigOn()?'<div class="lztip">Use your Death Save to keep your ball</div>':''}</div>`}}
  if((S.phase==='between'||S.phase==='over')&&S.res&&beatRun())return null;
  if(ui.modal==='initials')return initialsHtml();
  const fbUp=ui.modal==='feedback'||ui.modal==='daily'; // Send feedback (and a challenge's Leaderboard) from a results screen open over it; closing goes back to the results // Send feedback from a results screen opens over it; closing it goes back to the results
@@ -48,6 +50,7 @@ function modalHtml(){
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
   if(S.tutGame&&!ui.tutDoneTr){ui.tutDoneTr=1;track('tut',{s:'gameover'})}
   const fullNudge=S.tutGame&&!NET.mode?'<div class="tqual">Nice first game! Ready for a full league night? 3 machines, 3 bots.</div><div class="btns"><button data-a="fullnight">Play a full night</button></div>':'';
+  if(S.tutGame&&S.rig&&!NET.mode)return tutOverCard(w,rows);
   // one machine: no league points to total, so no Final standings (Sam, Dec 25)
   const nmN=S.nm||(S.mnames&&S.mnames.length)||3,multi=nmN>1;
   return{k:'over',fr:1,h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${multi?st.replace('League standings',`Final standings \u00b7 ${nmN} machines`):''}<div class="rsub">${multi?'Last machine':'Final scores'} \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml(true)}${top5Html(mach(),multi?2:3)}${ratingHtml()}${addFriendsHtml()}${againNote()}${resSlim(true)}</div><div class="rfoot"><div class="btns">${NET.pok&&NET.spec?'':`<button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&(!NET.soloGame||NET.pok)?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):NET.pok?'Next game':'Play again'}</button>`}${pwCan()?(soloBack()?'<button class="alt" data-a="soloback">Resume your solo night</button>':'<button class="alt" data-a="psolo">Play solo while you wait</button>'):''}<button class="alt" data-a="home">${NET.pok?'Leave':'Main menu'}</button></div></div>`}}
@@ -119,6 +122,10 @@ function modalHtml(){
 // opening underneath). A modal asked for while it plays waits until the menu is in.
 function openingOn(){const B=document.body;return !!B&&(B.classList.contains('c-intro')||B.classList.contains('c-in'))&&!$('home').hidden}
 function afterOpening(fn){if(!openingOn())return fn();document.addEventListener('em-intro-done',()=>fn(),{once:true})}
+// LN-154: the first game's results. No high scores or ratings yet: just the scores and one next step.
+// With City Tour open to them, the tour is the next step; otherwise a full night.
+function tutOverCard(w,rows){const won=!w.bot,tour=tourOk(),main=tour?['tuttour','Start the City Tour']:['fullnight','Play a full night'],alt=tour?['fullnight','Play a full night']:['home','Back to the menu'];
+ return{k:'over',fr:1,h:`<div class="bh rhd${won?' win':''}"><small>YOUR FIRST GAME${won?' \u00b7 YOU WIN':''}</small>${won?'<span class="rcrown">\u265B</span>Nice first game!':'Good game!'}</div><div class="bb"><div class="rsub">Final scores \u00b7 ${esc(mach().name)}</div>${rows}<div class="tqual">${won?'You beat Rookie. ':''}You know the basics now: flip, score, draw, watch your warnings, and save a tilt.</div></div><div class="rfoot"><div class="btns"><button data-a="${main[0]}">${main[1]}</button><button class="alt" data-a="${alt[0]}">${alt[1]}</button></div></div>`}}
 function showModal(){queueMicrotask(histSync);
  if(ui.modal&&openingOn()){if(!ui.modalWait){ui.modalWait=1;afterOpening(()=>{ui.modalWait=0;showModal()})}return}
  const mm=$('modal'),b=$('mbox');const r=modalHtml();
