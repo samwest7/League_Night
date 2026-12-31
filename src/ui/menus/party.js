@@ -68,7 +68,7 @@ function cPartyHtml(){const lob=NET.lobby||[],me=lob.find(p=>p.id===NET.myId),ho
   <h1 class="c-ttl">${host?'Tonight':hn+'\u2019s table'}</h1>
   ${ribbon}
   <div class="c-panel c-quick"><div class="c-ph"><b>MACHINES</b>${host?`<span class="c-mbtns">${pv?`<button class="c-mini" data-h="pnm" data-v="${pv}">\u2212 Machine</button>`:''}${nx?`<button class="c-mini" data-h="pnm" data-v="${nx}">+ Machine</button>`:''}</span>`:`<small>${hn} is picking</small>`}</div>
-   ${cSlots(keys,nm,host?{}:{ro:true})}<p class="c-note">${mtxt}</p>${cb}</div>
+   ${cSlots(keys,nm,Object.assign(host?{}:{ro:true},{go:going?goS:0}))}<p class="c-note">${mtxt}</p>${cb}</div>
   <div class="c-panel"><div class="c-ph"><b>SEATS</b><small>${seats+bots} of 4</small></div><div class="c-seats">${tiles.join('')}</div>
    ${host&&ui.seatOpen&&seats+bots<4?cSeatSheet({party:true,ps:0,inLob:lob.map(p=>p.id)}):''}
    ${host&&inv.length&&enough?`<p class="c-note">If you start first, ${inv.map(x=>esc(x.nm)).join(' and ')} can sit in next game.</p>`:''}

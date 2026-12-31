@@ -351,6 +351,71 @@ const J_LIST = {
     if (!b.rank) throw new Error('the game is not on the ' + mc.machine + ' board');
     if (posts.length) throw new Error('the phone also posted the result (' + posts.length + ' posts), so it would count twice');
   },
+  // LN-123: Settings has a Notifications section (phone switch + five groups saved to the account), Friends gets Choose which,
+  // and the leaderboard alert's link opens the Friends tab. The test browser has no push (http), so this phone gets a stand-in
+  // service worker and push subscription that never leave the page.
+  'notify-settings': async (J) => {
+    const a = await J.player({ server: true, signIn: acct() });
+    await a._ctx.addInitScript(() => {
+      const has = () => localStorage.getItem('ln_jsub') === '1';
+      const sub = { endpoint: 'https://push.invalid/ln-journey', toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'BJ', auth: 'au' } }; }, unsubscribe: async () => { localStorage.removeItem('ln_jsub'); return true; } };
+      const reg = { pushManager: { getSubscription: async () => (has() ? sub : null), subscribe: async () => { localStorage.setItem('ln_jsub', '1'); return sub; } } };
+      Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => reg, ready: Promise.resolve(reg), register: async () => reg, addEventListener() {} } });
+      if (!('PushManager' in window)) window.PushManager = function () {};
+      const N = function () {}; N.permission = 'granted'; N.requestPermission = async () => 'granted'; window.Notification = N;
+    });
+    const settings = async () => { await a.evaluate(() => { window.__ln.ui.modal = 'settings'; window.__ln.showModal(); }); await must(a, '#mbox #setnotif', 'the Notifications section in Settings'); };
+    const prefs = () => a.evaluate(() => fetch('/api/push/prefs', { credentials: 'same-origin' }).then((r) => r.json()));
+    const text = (sel) => a.evaluate((s) => (document.querySelector(s) || {}).textContent || '', sel);
+    await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home')); await a.waitForTimeout(1500);
+    // off on this phone: the groups show Sam's defaults (all on but Leaderboard), dimmed
+    await settings();
+    await must(a, '#mbox [data-a=pushon]', 'the phone switch, off');
+    await must(a, '#mbox .setrow.dim [data-ng=slow].on', 'Slow games on, dimmed');
+    if (await a.$('#mbox [data-ng=lb].on')) throw new Error('the Leaderboard group starts on');
+    await (await a.$('#mbox #setnotif')).scrollIntoViewIfNeeded(); await J.shot(a, 'Settings: Notifications, off on this phone');
+    // turn on: the groups light up
+    await tap(a, '#mbox [data-a=pushon]');
+    await must(a, '#mbox [data-a=pushoff].on', 'the phone switch, on');
+    if (await a.$('#mbox .setrow.dim')) throw new Error('the groups are still dimmed with the phone switch on');
+    // a group switch saves to the account straight away
+    await tap(a, '#mbox [data-ng=slow]'); await tap(a, '#mbox [data-ng=lb]');
+    await a.waitForFunction(() => fetch('/api/push/prefs', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.groups && j.groups.slow === false && j.groups.lb === true), null, { timeout: 8000, polling: 500 }).catch(() => { throw new Error('the Slow games and Leaderboard switches were not saved'); });
+    await must(a, '#mbox [data-ng=lb].on', 'Leaderboard on');
+    await (await a.$('#mbox #setnotif')).scrollIntoViewIfNeeded(); await J.shot(a, 'Settings: Notifications, on');
+    // after a reload the choices come back from the account
+    await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home')); await a.waitForTimeout(1500);
+    await settings();
+    await must(a, '#mbox [data-ng=lb].on', 'Leaderboard still on after a reload');
+    if (await a.$('#mbox [data-ng=slow].on')) throw new Error('Slow games came back on after a reload');
+    // Friends: the on line has Choose which, which opens Settings at Notifications
+    await a.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await must(a, '#mbox [data-a=pushset]', 'Choose which on the Friends sheet');
+    if (!/Notifications are on\./.test(await text('#mbox .pushn'))) throw new Error('the Friends line does not say notifications are on');
+    await J.shot(a, 'Friends: Choose which');
+    await tap(a, '#mbox [data-a=pushset]');
+    await a.waitForFunction(() => window.__ln.ui.modal === 'settings' && document.querySelector('#mbox #setnotif'), null, { timeout: 5000 }).catch(() => { throw new Error('Choose which did not open Settings'); });
+    // every group off: the line says so
+    const all = await a.evaluate(() => fetch('/api/push/prefs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups: { friends: false, slow: false, streak: false, od: false, lb: false } }) }).then((r) => r.json()));
+    if (!all.groups || Object.values(all.groups).some(Boolean)) throw new Error('turning every group off did not save');
+    await a.reload(); await a.waitForFunction(() => window.__ln && document.getElementById('home')); await a.waitForTimeout(1500);
+    await a.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await must(a, '#mbox [data-a=pushset]', 'Choose which with every group off');
+    if (!/all groups off/.test(await text('#mbox .pushn'))) throw new Error('the Friends line does not say all groups are off');
+    // turn off from Settings: the Friends sheet shows the new turn-on card
+    await settings(); await tap(a, '#mbox [data-a=pushoff]');
+    await must(a, '#mbox [data-a=pushon]', 'the phone switch, off again');
+    await a.evaluate(() => { window.__ln.ui.modal = 'friends'; window.__ln.showModal(); });
+    await must(a, '#mbox .pushc [data-a=pushon]', 'the turn-on card');
+    if (!/invites, your turn in slow games, your streak and Open Doors/.test(await text('#mbox .pushc'))) throw new Error('the turn-on card has the old wording');
+    await J.shot(a, 'Friends: turn-on card');
+    if ((await prefs()).groups.lb) throw new Error('prefs changed by turning off this phone');
+    // the leaderboard alert's link opens the leaderboard on the Friends tab
+    await a.goto('http://flippergames.ca/league-night/?open=lb&tab=friends');
+    await a.waitForFunction(() => window.__ln && window.__ln.ui.modal === 'leaders' && window.__ln.ui.lbTab === 'f', null, { timeout: 10000 }).catch(() => { throw new Error('the alert link did not open the leaderboard Friends tab'); });
+    await must(a, '#mbox .lbtabs button.on[data-v=f]', 'the Friends tab, selected');
+    await J.shot(a, 'Leaderboard alert link: Friends tab');
+  },
   // LN-143: a friend's status shows on home, Tonight and the Friends sheet within about 5 s, with Watch per their switches; Appear offline hides them
   'friend-status': async (J) => {
     const a = await J.player({ server: true, signIn: acct() }), b = await J.player({ server: true, signIn: acct() });
@@ -496,7 +561,11 @@ const J_LIST = {
     await b.bringToFront();
     await b.waitForFunction(() => fetch('/api/social', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => j.friends.length === 1), null, { timeout: 15000, polling: 1000 }).catch(() => { throw new Error('the friend link did not add the friend'); });
     await b.evaluate(() => { const ln = window.__ln; ln.ui.modal = null; ln.showModal(); ln.showHome('main'); });
-    await startNight(a, { who: 'bots', bots: 1, n: 1 });
+    await startNight(a, { who: 'bots', bots: 1, n: 1, play: false });
+    // LN-121: a random first machine stays random on Same again (Sam, Dec 31: "new random"), so only a picked one must repeat
+    const picked = await a.evaluate(() => !!window.__ln.ui.tn.q);
+    await tap(a, '[data-h=ccoin]'); await must(a, '.c-coinbtn.start', 'PRESS START after the coin');
+    await tap(a, '[data-h=cgo]');
     await a.bringToFront();
     await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
     const mach = await a.evaluate(() => window.__ln.S.cm ? window.__ln.S.cm.name : null);
@@ -533,7 +602,8 @@ const J_LIST = {
     }
     const g = await b.evaluate(() => { const L = window.__ln; return { me: L.S.players.some((p) => p.pid === L.NET.myId), n: L.S.players.length, m: L.S.cm ? L.S.cm.name : null }; });
     if (!g.me || g.n !== 3) throw new Error('the next game does not seat both friends and the bot: ' + JSON.stringify(g));
-    if (mach && g.m !== mach) throw new Error(`the next game is on ${g.m}, not the same machine (${mach})`);
+    if (!g.m) throw new Error('the party\u2019s next game has no machine');
+    if (picked && mach && g.m !== mach) throw new Error(`the next game is on ${g.m}, not the same machine (${mach})`);
   },
   // LN-209 Tonight is the table: Share a code from an open seat opens the party with Tonight's machine and bot, the host's coin
   // in; a friend joins with the code and coins in; the host makes it a 3 machine night (any machine they have) and presses
@@ -787,6 +857,32 @@ const J_LIST = {
     const nm = await pg.evaluate(() => (window.__ln.S.mnames || []).length);
     if (nm !== 3) throw new Error(`the picked night has ${nm} machines, not 3`);
     await J.shot(pg, 'Picked night starts');
+  },
+  'random-reveal': async (J) => {
+    // LN-121: the dice on Tonight's machine card makes it random; nobody sees the machine until the start, then the card
+    // spins through names and lands on it. ln_rvl turns the reveal on for this walkthrough (the others skip it).
+    const pg = await J.player({ before: { ln_rvl: '1' } });
+    await startNight(pg, { n: 1, bots: 1, play: false });
+    await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck .fly', 'the Quick play deck');
+    const want = await pg.evaluate(() => document.querySelector('.fdeck .fly[data-fi="1"]').dataset.fk);
+    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForFunction((k) => window.__ln.ui.tn.q === k, want, { timeout: 5000 }).catch(() => { throw new Error('tapping a card did not pick it'); });
+    await tap(pg, '[data-h=ctonight]'); await must(pg, '[data-h=cqrnd]', 'the dice button on the picked machine');
+    await J.shot(pg, 'Picked machine with the dice');
+    await tap(pg, '[data-h=cqrnd]'); await pg.waitForFunction(() => window.__ln.ui.tn.q === null && document.querySelector('.qmf.rnd'), null, { timeout: 5000 }).catch(() => { throw new Error('the dice did not make the machine random'); });
+    if (await pg.evaluate(() => !!document.querySelector('[data-h=cqrnd]'))) throw new Error('the random card still shows the dice button');
+    await J.shot(pg, 'Random: the mystery card');
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
+    if (await pg.evaluate(() => window.__ln.S.phase === 'play')) throw new Error('a game was already showing before the start');
+    await tap(pg, '[data-h=cgo]'); await must(pg, '#rvl', 'the mystery machine reveal');
+    await J.shot(pg, 'Spinning through the wall');
+    await pg.waitForFunction(() => document.querySelector('#rvl.land'), null, { timeout: 5000 }).catch(() => { throw new Error('the reveal did not land'); });
+    const got = await pg.evaluate(() => ({ shown: document.querySelector('#rvl .qmt')?.textContent, real: window.__ln.S.cm && window.__ln.S.cm.name, up: document.querySelector('#rvl .rvu')?.textContent || '' }));
+    if (!got.real || got.shown !== got.real) throw new Error('the reveal landed on the wrong machine: ' + JSON.stringify(got));
+    if (!/up first/.test(got.up)) throw new Error('the reveal does not say who is up first: ' + got.up);
+    await J.shot(pg, 'Lands on tonight\u2019s machine');
+    await tap(pg, '#rvl'); await pg.waitForFunction(() => !document.getElementById('rvl'), null, { timeout: 3000 }).catch(() => { throw new Error('a tap did not skip the reveal'); });
+    if (!(await pg.evaluate(() => window.__ln.S.phase === 'play'))) throw new Error('the game is not on after the reveal');
+    await J.shot(pg, 'The game opens');
   },
   'city-tour': async (J) => {
     // since v0.47 City Tour only opens on the private test build (/league-night-beta/)
@@ -2031,6 +2127,57 @@ const J_LIST = {
     if (st - t0 < 700) throw new Error(`the tilt showed ${Math.round(st - t0)} ms after the flip, before the card had landed`);
     await J.shot(pg, 'Tilt after the card');
   },
+  // LN-122: the results sheet slides down to show the final board and scores (look only), and a tap on it brings it back
+  'end-peek-em': async (J) => {
+    const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
+    await must(pg, '.c-play', 'the home screen');
+    await pg.evaluate(() => { const L = window.__ln; L.newGame(['You'], 1); if (L.S.tut) L.S.tut = null; L.S.nm = 1; });
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await must(pg, '#modal.open #mbox .rgrab[data-a=respeek]', 'the results sheet with its slide-down handle', 15000);
+    await pg.waitForTimeout(450);
+    const at = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.top, r.bottom]; }, sel);
+    const g = await at('#mbox .rgrab');
+    await pg.touchscreen.tap(g[0], g[1]);
+    await pg.waitForTimeout(700); // past the slide
+    const down = await pg.evaluate(() => {
+      const m = document.getElementById('modal'), b = document.getElementById('mbox'), r = b.getBoundingClientRect();
+      const tile = document.querySelector('#objs .tile'), tr = tile && tile.getBoundingClientRect();
+      // the board shows, and a tap on it lands on nothing that does anything
+      const hit = tr ? document.elementFromPoint(tr.left + tr.width / 2, Math.min(tr.top + tr.height / 2, r.top - 4)) : null;
+      const mb = document.getElementById('menuBtn').getBoundingClientRect(), hitMenu = document.elementFromPoint(mb.left + mb.width / 2, mb.top + mb.height / 2);
+      return { peek: m.classList.contains('peek'), sheetTop: r.top, h: innerHeight, label: (b.querySelector('.rgrab') || {}).textContent || '',
+        tileSeen: !!tr && tr.top < r.top, hitLive: !!hit && !!hit.closest('button,[data-a],.tile,.cardx,#hand,#table'), menuLive: !!hitMenu && !!hitMenu.closest('#menuBtn'),
+        inert: ['#objs', '#table', '#players'].every((q) => document.querySelector(q).inert), backdrop: getComputedStyle(m).backgroundColor };
+    });
+    await J.shot(pg, 'Results slid down: the final board');
+    if (!down.peek) throw new Error('tapping the handle did not slide the results down');
+    if (down.sheetTop < down.h - 150) throw new Error(`the results sheet only slid to ${Math.round(down.sheetTop)} of ${down.h} px: the board stays covered`);
+    if (!/Back to results/.test(down.label)) throw new Error('the lowered sheet should say Back to results: ' + JSON.stringify(down.label));
+    if (!down.tileSeen) throw new Error('the board is not showing above the lowered sheet');
+    if (down.hitLive || down.menuLive || !down.inert) throw new Error('the board can still be tapped while the results are down: ' + JSON.stringify(down));
+    if (!/rgba\(0, 0, 0, 0\)|transparent/.test(down.backdrop)) throw new Error('the dark backdrop stays over the board: ' + down.backdrop);
+    // a tap on the lowered sheet brings the results back, with Play again / Main menu tappable again
+    const s2 = await at('#mbox .rgrab');
+    await pg.touchscreen.tap(s2[0], Math.min(s2[1], down.h - 8));
+    await pg.waitForTimeout(700);
+    const up = await pg.evaluate(() => { const m = document.getElementById('modal'), h = document.querySelector('#mbox .rfoot [data-a=home]'), r = h.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { peek: m.classList.contains('peek'), homeIn: r.bottom <= innerHeight && r.top >= 0, hit: !!e && !!e.closest('.rfoot'), inert: !!document.getElementById('objs').inert }; });
+    await J.shot(pg, 'Results back up');
+    if (up.peek || !up.homeIn || !up.hit || up.inert) throw new Error('tapping the lowered sheet did not bring the results back: ' + JSON.stringify(up));
+    // a swipe down on the header lowers it too
+    const hd = await at('#mbox>.bh');
+    await pg.evaluate(([x, y]) => { const t = document.querySelector('#mbox>.bh'), o = { bubbles: true, pointerId: 1, pointerType: 'touch', clientX: x };
+      t.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientY: y })); t.dispatchEvent(new PointerEvent('pointerup', { ...o, clientY: y + 80 })); }, hd);
+    await pg.waitForTimeout(600);
+    if (!(await pg.evaluate(() => document.getElementById('modal').classList.contains('peek')))) throw new Error('a swipe down on the results header did not lower the sheet');
+    // the next screen never opens lowered: Main menu from the raised sheet leaves nothing inert behind
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+    if (await pg.evaluate(() => document.getElementById('modal').classList.contains('peek'))) throw new Error('Escape did not bring the results back');
+    await tap(pg, '#mbox .rfoot [data-a=home]');
+    await must(pg, '.c-play', 'the home screen after Main menu', 8000);
+    const left = await pg.evaluate(() => ({ inert: ['#objs', '#table', '#players'].some((q) => document.querySelector(q).inert), cls: document.body.classList.contains('respeek') }));
+    if (left.inert || left.cls) throw new Error('the board stayed look-only after leaving the results: ' + JSON.stringify(left));
+  },
   'endnight-em': async (J) => {
     const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
     await must(pg, '.c-play', 'the home screen');
@@ -2681,7 +2828,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

@@ -515,6 +515,38 @@ body.lk-em #mbox.res.cpt .rslim button{min-height:38px}
 body.lk-em #mbox.res.mk>.rfoot .btns button{min-height:46px}
 }
 
+/* LN-122: the results sheet slides down to show the final board and scores; a tap on what still shows brings it back.
+   While it is down the board is look-only (the screens set it inert), the dark backdrop clears, and the sheet keeps its
+   handle and header on screen so it reads as the same sheet waiting at the bottom. */
+#mbox.res.mk>.rgrab{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;margin:0;padding:7px 0 2px;border:0;background:none;color:#fff3d6aa;font:700 11.5px Barlow,sans-serif;letter-spacing:1px;text-transform:uppercase;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+#mbox.res.mk>.bh,#modal.mkm.peek #mbox.res.mk{touch-action:none}
+#mbox.res.mk>.rgrab .rgbar{display:block;width:44px;height:5px;border-radius:3px;background:#fff3d655}
+#mbox.res.mk>.rgrab .rglab b{font-size:12px;margin-left:2px}
+#mbox.res.mk>.rgrab:focus-visible{outline:2px solid var(--gold,#e7b84a);outline-offset:-2px;border-radius:12px}
+body.lk-em #mbox.res.mk>.rgrab{color:color-mix(in srgb,var(--ink) 70%,transparent)}
+body.lk-em #mbox.res.mk>.rgrab .rgbar{background:color-mix(in srgb,var(--ink) 35%,transparent)}
+#modal.mkm{transition:background-color .3s ease}
+#modal.mkm #mbox.res.mk{transition:transform .38s cubic-bezier(.3,.9,.3,1)}
+#modal.mkm.peek{background:transparent;pointer-events:none}
+#modal.mkm.peek #mbox.res.mk{pointer-events:auto;cursor:pointer;transform:translateY(calc(100% - var(--peekh,84px)));box-shadow:0 -6px 24px rgba(0,0,0,.45)}
+#modal.mkm.peek #mbox.res.mk>.rgrab{color:var(--gold,#e7b84a)}
+body.lk-em #modal.mkm.peek #mbox.res.mk>.rgrab{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#modal.mkm,#modal.mkm #mbox.res.mk{transition:none}}
+#mbox.res.mk>.rgrab{min-height:0} /* not the 44px button floor: the handle is a strip, the whole width is the tap target */
+/* short phones (LN-122 fix): the handle goes on one line and the sheet tightens a little more, so a 3-machine night still fits */
+@media (max-height:740px){
+#mbox.res.mk>.rgrab{flex-direction:row;justify-content:center;gap:8px;padding:5px 0 1px}
+#mbox.res.mk>.rgrab .rgbar{width:30px;height:4px}
+#mbox.res.mk>.rgrab .rglab{line-height:14px}
+#modal.mkm{padding-top:max(6px,env(safe-area-inset-top))}
+body.lk-em #mbox.res.mk.cpt>.bh.win{padding-top:3px;font-size:27px}
+#mbox.res.cpt>.bb{padding:4px 14px 4px}
+#mbox.res.cpt .rboard .rrow{padding-top:3px;padding-bottom:3px}
+#mbox.res.cpt .t5r{line-height:18px}
+body.lk-em #mbox.res.cpt .rslim button{min-height:36px}
+#mbox.res.cpt .rslim{margin:6px 0 2px}
+}
+
 /* in-app browser sign-in note: the link to copy */
 body.lk-em #mbox .inapl{word-break:break-all;background:var(--paper);border:2px dashed var(--ink);border-radius:10px;padding:8px 10px;font:600 15px ui-monospace,Menlo,monospace;color:var(--ink);user-select:all;-webkit-user-select:all;margin:4px 0 6px}
 

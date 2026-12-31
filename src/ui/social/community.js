@@ -82,22 +82,44 @@ let SOCAT=0;setInterval(()=>{if(document.visibilityState!=='visible'||!ACCT.sign
 function friendPending(){const c=store.get('ln_fpend','');if(!c||!SITE)return;if(!ACCT.signedIn){if(!ui.fpendSaid){ui.fpendSaid=1;afterOpening(()=>toast('Friend link saved. Sign in from the menu to add them.'))}return}
  const k=store.get('ln_fpendk','');store.set('ln_fpend','');store.set('ln_fpendk','');if(c===SOC.code)return;friendPost('add',{code:c,k}).then(()=>{ui.modal='friends';showModal()})}
 // push notifications (Android, desktop, and iPhone once the game is on the home screen)
-const PUSH={ok:false,on:false,key:''};
+const PUSH={ok:false,on:false,key:'',groups:null};
+// LN-123: the five alert groups, saved with the account (server/notify.js holds the same defaults)
+const PUSH_GROUPS=[['friends','Friends and invites','Friend requests, new friends and invites to a table',true],['slow','Slow games','Your turn, when everyone is waiting on you, and game over',true],['streak','Daily streak','A reminder at 7 PM when your streak is about to end',true],['od','Open Doors','Monday\u2019s machines, an hour before league night, and results',true],['lb','Leaderboard','When a friend passes your score on the weekly board, at most once a day',false]];
+const pushGroups=()=>{const g={};PUSH_GROUPS.forEach(([k,,,d])=>{g[k]=PUSH.groups&&typeof PUSH.groups[k]==='boolean'?PUSH.groups[k]:d});return g};
+const pushBlocked=()=>{try{return Notification.permission==='denied'}catch(e){return false}};
+// redraw whatever shows notification controls: an open modal, or the Profile screen
+function pushRedraw(){if(ui.modal)showModal();else if(ui.home==='profile'&&!$('home').hidden)showHome('profile')}
 function pushSupported(){return SITE&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
-function pushCheck(){if(!pushSupported()||!ACCT.signedIn)return;fetch('/api/push/key',{credentials:'same-origin'}).then(r=>r.json()).then(async j=>{PUSH.key=j.key;
+function pushCheck(){if(!pushSupported()||!ACCT.signedIn)return;fetch('/api/push/key',{credentials:'same-origin'}).then(r=>r.json()).then(async j=>{PUSH.key=j.key;if(j.groups)PUSH.groups=j.groups;
  const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();PUSH.on=!!sub&&Notification.permission==='granted';PUSH.ok=true;
- if(sub&&PUSH.on)acctPost('/api/push/sub',{sub:sub.toJSON()}).catch(()=>{});if(['friends'].includes(ui.modal))showModal()}).catch(e=>softErr(e,'push'))}
+ if(sub&&PUSH.on)acctPost('/api/push/sub',{sub:sub.toJSON()}).catch(()=>{});if(['friends','settings'].includes(ui.modal))showModal()}).catch(e=>softErr(e,'push'))}
 async function pushEnable(){try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Notifications are blocked. You can allow them in your browser\u2019s site settings.');return}
  const reg=await navigator.serviceWorker.ready;const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64(PUSH.key)});
- const j=await acctPost('/api/push/sub',{sub:sub.toJSON()});if(j.error){toast(j.error);return}PUSH.on=true;toast('Notifications on');showModal()}catch(e){toast('Couldn\u2019t turn on notifications'+(e&&e.message?': '+e.message:''))}}
-async function pushDisable(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await acctPost('/api/push/unsub',{sub:sub.toJSON()});await sub.unsubscribe()}PUSH.on=false;toast('Notifications off');showModal()}catch(e){}}
+ const j=await acctPost('/api/push/sub',{sub:sub.toJSON()});if(j.error){toast(j.error);return}PUSH.on=true;toast('Notifications on');pushRedraw()}catch(e){toast('Couldn\u2019t turn on notifications'+(e&&e.message?': '+e.message:''))}}
+async function pushDisable(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await acctPost('/api/push/unsub',{sub:sub.toJSON()});await sub.unsubscribe()}PUSH.on=false;toast('Notifications off');pushRedraw()}catch(e){}}
 function urlB64(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
-function pushHtml(){if(!SITE||!ACCT.signedIn)return '';
+// The Friends card and line (LN-193). at = the click attribute: 'a' in a modal, 'h' on the Profile screen.
+function pushHtml(at='a'){if(!SITE||!ACCT.signedIn)return '';
  if(!pushSupported())return isIOS()&&!isStandalone()?'<p class="lbnote pushn">To get notified about invites on iPhone, add League Night to your home screen first (Share, then Add to Home Screen) and open it from there.</p>':'';
- return PUSH.on?`<p class="lbnote pushn">\u{1F514} Notifications are on. <button class="linkb inl" data-a="pushoff">Turn off</button></p>`:`<div class="pushc"><span>\u{1F514} Get a notification when a friend invites you or sends a request</span><button class="fbtn pri" data-a="pushon">Turn on</button></div>`}
+ if(PUSH.on){const none=!Object.values(pushGroups()).some(Boolean);return `<p class="lbnote pushn">\u{1F514} ${none?'Notifications are on, all groups off.':'Notifications are on.'} <button class="linkb inl" data-${at}="pushset">Choose which</button></p>`}
+ return `<div class="pushc"><span>\u{1F514} Get alerts for invites, your turn in slow games, your streak and Open Doors. Choose which in Settings.</span><button class="fbtn pri" data-${at}="pushon">Turn on</button></div>`}
+// The Notifications section in Settings (LN-192), above Account
+function pushSetHtml(){if(!SITE)return '';const hd='<div class="sethd" id="setnotif">Notifications</div>';
+ if(!pushSupported())return isIOS()&&!isStandalone()?hd+'<p class="lbnote">To get notifications on iPhone, add League Night to your home screen first (Share, then Add to Home Screen) and open it from there.</p>':'';
+ if(!ACCT.signedIn)return hd+'<p class="lbnote">Sign in to get notifications.</p>';
+ const blk=!PUSH.on&&pushBlocked(),g=pushGroups();
+ const phone=`<div class="setrow"><span>Notifications on this phone<small>${blk?'Your browser has blocked League Night\u2019s notifications. Allow them in your browser\u2019s site settings for flippergames.ca, then turn this on.':'Turn this off to stop every alert on this phone'}</small></span><button class="tog${PUSH.on?' on':''}" data-a="${PUSH.on?'pushoff':'pushon'}">${PUSH.on?'On':'Off'}</button></div>`;
+ return hd+phone+PUSH_GROUPS.map(([k,l,d])=>`<div class="setrow${PUSH.on?'':' dim'}"><span>${l}<small>${d}</small></span><button class="tog${g[k]?' on':''}" data-ng="${k}">${g[k]?'On':'Off'}</button></div>`).join('')}
+// one group switch: shows the change at once, saves it to the account, and puts it back if the save fails
+function pushGroupSet(k){const g=pushGroups(),was=g[k];PUSH.groups=Object.assign(g,{[k]:!was});showModal();
+ const back=()=>{PUSH.groups=Object.assign(pushGroups(),{[k]:was});showModal();toast('Couldn\u2019t save that. Try again in a moment.')};
+ acctPost('/api/push/prefs',{groups:{[k]:!was}}).then(j=>{if(j&&j.groups){PUSH.groups=j.groups;if(ui.modal==='settings')showModal()}else back()}).catch(back)}
+// Choose which: Settings, scrolled to Notifications
+function pushOpenSettings(){ui.modal='settings';showModal();setTimeout(()=>{const el=$('setnotif');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'})},80)}
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.t==='open'){const u=new URL(e.data.url);openFromUrl(u.searchParams)}})}catch(e){}
 async function acctReady(ms=4000){const t=Date.now();while(SITE&&!ACCT.checked&&Date.now()-t<ms)await new Promise(r=>setTimeout(r,100))}
-function openFromUrl(q){if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='od'){openOD(q.get('slug')||'flippins');return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
+function openLeaders(tab){ui.lbTab=tab;ui.lb=null;ui.modal='leaders';showModal();fetch('/api/leaderboard',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.lb=j;if(ui.modal==='leaders')showModal()}).catch(()=>{ui.lb={err:1};if(ui.modal==='leaders')showModal()})}
+function openFromUrl(q){if(q.get('open')==='lb'){acctReady().then(()=>openLeaders(q.get('tab')==='friends'?'f':'e'));return}if(q.get('open')==='league'&&q.get('slug')){openLeague(q.get('slug'));return}if(q.get('open')==='od'){openOD(q.get('slug')||'flippins');return}if(q.get('open')==='daily'){openDaily();return}const j=q.get('join');if(j&&/^[A-Za-z0-9]{3,14}$/.test(j)){acctReady().then(()=>joinTable(j.toUpperCase()));return}if(q.get('open')==='friends'){ui.modal='friends';showModal();socialLoad()}}
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('join')||q.get('open')){const qq=new URLSearchParams(q);history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>openFromUrl(qq),900)}}catch(e){}})();
 // ---- solo games on the game server (online by default, offline fallback)
 // LN-142: the server has SOLO_WAIT_MS to answer; after that the same night starts on the phone as an offline game (no prompt),
@@ -118,4 +140,4 @@ function startServerSolo(bots,set,offline){offline=offline||(()=>newGame(['You']
 function leaveNote(){if(!NET.mode||NET.spec||!S.players)return '';const hum=S.players.filter(p=>p.pid&&!p.left).length;
  return `<p class="lbnote" style="text-align:center">${hum<=1?'Leaving a game against bots costs nothing.':NET.ranked?'Leaving a ranked game counts as last place and lowers your rating.':'Casual game: leaving costs nothing, a bot takes your seat.'}</p>`}
 function ratingHtml(){const r=S.rating&&S.rating[NET.myId];if(!r)return NET.mode&&NET.ranked?'<p class="lbnote">Ranked game: rating updates in a moment\u2026</p>':'';return `<p class="rateln">Rating <b>${r.r}</b> <span class="${r.d>=0?'up':'dn'}">${r.d>=0?'+':''}${r.d}</span></p>`}
-export {EMO,PUSH,SOC,frBadgeN,frBtns,frHomeHtml,frLine,frRowsHtml,friendPending,friendPost,isFriend,joinTable,leaveNote,liveRow,pushCheck,pushDisable,pushEnable,pushHtml,ratingHtml,socialLoad,startServerSolo,tableOpts};
+export {EMO,PUSH,SOC,frBadgeN,frBtns,frHomeHtml,frLine,frRowsHtml,friendPending,friendPost,isFriend,joinTable,leaveNote,liveRow,openLeaders,pushCheck,pushDisable,pushEnable,pushGroupSet,pushHtml,pushOpenSettings,pushSetHtml,ratingHtml,socialLoad,startServerSolo,tableOpts};
