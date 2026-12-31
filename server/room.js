@@ -745,7 +745,7 @@ export class Room extends DurableObject {
   turnNudge(p, k) {
     const d = this.d; d.tnKey = k; d.tn = { pid: p.pid, n: (d.tn ? d.tn.n : 0) + 1 };
     const lk = this.looking(p.pid), uid = /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null;
-    if (!lk.vis && uid && this.env.ACCOUNTS) this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'Your turn in League Night', body: 'The table is waiting on you.', url: '/league-night/?join=' + d.code, tag: 'turn-' + d.code }).catch(() => {});
+    if (!lk.vis && uid && this.env.ACCOUNTS) this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'Your turn in League Night', body: 'The table is waiting on you.', url: '/league-night/?join=' + d.code, tag: 'turn-' + d.code }, 'slow').catch(() => {});
     if (!this.sendT) this.sendT = setTimeout(() => { this.sendT = null; this.broadcast(); }, 60);
   }
 
@@ -781,7 +781,7 @@ export class Room extends DurableObject {
     const uid = /^u\d+$/.test(d.nudged) ? +d.nudged.slice(1) : null;
     if (!looking && uid && this.env.ACCOUNTS) {
       const host = d.lobby.find((x) => x.id === d.owner);
-      this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'They\u2019re waiting on you', body: `Everyone else has coined in at ${host ? host.nm + '\u2019s' : 'the'} table. Tap to insert your coin.`, url: '/league-night-beta/?join=' + d.code, tag: 'rdy-' + d.code }).catch(() => {});
+      this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'They\u2019re waiting on you', body: `Everyone else has coined in at ${host ? host.nm + '\u2019s' : 'the'} table. Tap to insert your coin.`, url: '/league-night/?join=' + d.code, tag: 'rdy-' + d.code }, 'slow').catch(() => {});
       d.pushed = (d.pushed || 0) + 1;
     }
     this.changed();
@@ -873,7 +873,7 @@ export class Room extends DurableObject {
     if (notify && !this.onlineIds().has(notify.pid)) this.slowPush(notify, 'turn');
     if (overFor && this.env.ACCOUNTS) {
       const top = [...d.S.players].sort((a, b) => b.lp - a.lp)[0];
-      for (const p of overFor) { const uid = /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null; if (uid && !this.onlineIds().has(p.pid)) this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'League Night game over', body: (top === p ? 'You won the night!' : top.name + ' won the night.') + ' Tap to see the final standings.', url: '/league-night/?join=' + d.code, tag: 'slow-' + d.code }).catch(() => {}); }
+      for (const p of overFor) { const uid = /^u\d+$/.test(p.pid) ? +p.pid.slice(1) : null; if (uid && !this.onlineIds().has(p.pid)) this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, { title: 'League Night game over', body: (top === p ? 'You won the night!' : top.name + ' won the night.') + ' Tap to see the final standings.', url: '/league-night/?join=' + d.code, tag: 'slow-' + d.code }, 'slow').catch(() => {}); }
     }
     if (d.due) this.ctx.storage.setAlarm(!d.reminded && d.slow.hrs > 1 ? d.due - this.hr() : d.due).catch(() => {});
     if (next) {
@@ -889,7 +889,7 @@ export class Room extends DurableObject {
     let machine = ''; this.withGame(() => { machine = G.mach().name; });
     const body = kind === 'remind' ? `About an hour left to play your ball on ${machine}.` : `Ball ${Math.min(p.taken + 1, 3)} on ${machine} \u00b7 ${left}h to play`;
     const msg = { title: kind === 'remind' ? 'Your turn is almost up' : 'Your turn in League Night', body, url: '/league-night/?join=' + this.d.code, tag: 'slow-' + this.d.code };
-    this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, msg).catch(() => {});
+    this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName('site')).notify(uid, msg, 'slow').catch(() => {});
   }
   slowList() {
     const d = this.d;

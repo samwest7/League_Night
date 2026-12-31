@@ -126,7 +126,11 @@ export async function handleApi(req, env, url) {
     const lg = await acct(env).leaguePage(url.searchParams.get('slug'), user ? user.id : null, times());
     return lg ? json(lg) : json({ error: 'not found' }, 404);
   }
-  if (p === '/api/push/key' && req.method === 'GET') return json({ key: await acct(env).pushKey(), on: user ? (await acct(env).pushStatus(user.id)).n : 0 });
+  if (p === '/api/push/key' && req.method === 'GET') {
+    const st = user ? await acct(env).pushStatus(user.id) : null;
+    return json(Object.assign({ key: await acct(env).pushKey(), on: st ? st.n : 0 }, st ? { groups: st.groups } : {}));
+  }
+  if (p === '/api/push/prefs' && req.method === 'GET') return user ? json(await acct(env).pushGroups(user.id)) : json({ error: 'Sign in first.' }, 401);
   if (req.method === 'GET' && (p === '/api/social' || p === '/api/profile')) {
     if (!user) return json({ error: 'not signed in' }, 401);
     if (p === '/api/social') { const so = await acct(env).social(user.id, Date.now()); if (so && so.code) so.linkK = await friendSig(env, so.code); return json(so); }
@@ -291,6 +295,11 @@ export async function handleApi(req, env, url) {
     const k = sb.keys || {};
     if (typeof k.p256dh !== 'string' || typeof k.auth !== 'string' || k.p256dh.length > 120 || k.auth.length > 40) return json({ error: 'bad keys' }, 400);
     return json(await acct(env).pushSub(user.id, { endpoint: sb.endpoint, p256dh: k.p256dh, auth: k.auth }));
+  }
+  if (p === '/api/push/prefs') { // LN-191: the five group switches, saved to the account
+    if (!user) return json({ error: 'Sign in first.' }, 401);
+    const g = body.groups && typeof body.groups === 'object' ? body.groups : {};
+    return json(await acct(env).pushSetGroups(user.id, g));
   }
   if (p === '/api/admin/pushtest') return json({ sent: await acct(env).notify(user.id, { title: 'League Night', body: 'Notifications are working \u{1F3B1}', url: '/league-night/', tag: 'test' }) });
   if (['/api/friends', '/api/invite', '/api/invite/drop', '/api/league/join', '/api/league/leave'].includes(p)) {

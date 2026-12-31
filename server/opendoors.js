@@ -137,7 +137,7 @@ export async function odFinalize(A, l, date, now) {
   for (const u of A.q('SELECT DISTINCT uid FROM od_runs WHERE night = ?', night)) {
     const me = b.totals.find((r) => r.uid === u.uid);
     const body = !w ? 'No scores were posted tonight.' : me && me.place === 1 ? `You won${solo ? ' (solo night)' : ''} with ${me.pts} pts! Your prize ticket is in your trophy case.` : me ? `${w.name} won with ${w.pts} pts. You finished ${ord(me.place)} with ${me.pts} pts.` : `${w.name} won with ${w.pts} pts.`;
-    try { await A.notify(u.uid, { title: 'Open Doors results', body, url: `/league-night/?open=od&slug=${l.slug}`, tag: 'od-' + l.id }); } catch {}
+    try { await A.notify(u.uid, { title: 'Open Doors results', body, url: `/league-night/?open=od&slug=${l.slug}`, tag: 'od-' + l.id }, 'od'); } catch {}
   }
   return true;
 }
@@ -154,10 +154,10 @@ export async function odCron(A, now, once) {
     const names = machinesOf(A, l, n.date).map((m) => m.name).join(', ');
     const members = A.q('SELECT uid FROM lmembers WHERE lid = ?', l.id);
     // Monday morning (10:00 to 10:15): this week's machines, so people can practise in free play
-    if (mondayOf(today) === today && nowMin >= 600 && nowMin < 615 && once(`odmon:${l.id}:${today}`)) for (const m of members) sent += await A.notify(m.uid, { title: 'Open Doors this week', body: `${names}. Practise in free play before ${dayName(n.date)}.`, url: `/league-night/?open=od&slug=${l.slug}`, tag: 'odmon-' + l.id });
+    if (mondayOf(today) === today && nowMin >= 600 && nowMin < 615 && once(`odmon:${l.id}:${today}`)) for (const m of members) sent += await A.notify(m.uid, { title: 'Open Doors this week', body: `${names}. Practise in free play before ${dayName(n.date)}.`, url: `/league-night/?open=od&slug=${l.slug}`, tag: 'odmon-' + l.id }, 'od');
     // an hour before the start, on the night
     const lead = (n.start - now) / 60e3;
-    if (n.date === today && lead > 0 && lead <= 60 && once(`lgrem:${l.id}:${today}`)) for (const m of members) sent += await A.notify(m.uid, { title: 'Open Doors tonight ' + hm(l.night_min) + '\u2013' + hm(l.night_min + OD.mins), body: `${(l.venue || '').split(',')[0]}. This week: ${names}.`, url: `/league-night/?open=od&slug=${l.slug}`, tag: 'lg-' + l.id });
+    if (n.date === today && lead > 0 && lead <= 60 && once(`lgrem:${l.id}:${today}`)) for (const m of members) sent += await A.notify(m.uid, { title: 'Open Doors tonight ' + hm(l.night_min) + '\u2013' + hm(l.night_min + OD.mins), body: `${(l.venue || '').split(',')[0]}. This week: ${names}.`, url: `/league-night/?open=od&slug=${l.slug}`, tag: 'lg-' + l.id }, 'od');
   }
   return sent;
 }
