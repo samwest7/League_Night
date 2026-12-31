@@ -13,7 +13,8 @@ update stops and flippergames.ca stays on the last good version.
 
 Journeys: new player, bot night, picking three machines on Tonight, City Tour, daily and weekly challenges, online
 (two players in a ready-up lobby, reconnects), take-your-time lobby, friend link, trophies (case, pins, friend compare,
-share picture), the retired classic look's one-time note, admin dashboard. Since v0.54 there is one look; every
+share picture), the retired classic look's one-time note, admin dashboard, shot cubes on every machine at the smallest phone
+(LN-109), and sound waking on a tap when it couldn't wake outside one, as on iPhone (LN-108). Since v0.54 there is one look; every
 journey plays it (the old `look` option is gone; `beta: true` opens the City Tour test build).
 
 A journey also fails on any console error. Since v0.54 the game reports its own errors (`src/ui/report.js`): uncaught

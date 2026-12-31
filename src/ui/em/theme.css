@@ -586,6 +586,12 @@ body.lk-em .wzw .wzc .sl svg{width:16px;height:16px}
 body.lk-em .wzw .wzc .os,body.lk-em .wzw .wzc .mos{gap:2px}
 body.lk-em .tile.chain.ready .chs.wzw{padding:4px 1px 4px 4px}
 @media (max-width:374px){body.lk-em .wzw .wzc .sl.emcube,body.lk-em .wzw .wzc .sl.emsl{width:21px;height:21px}body.lk-em .wzw .wzc .sl svg{width:15px;height:15px}body.lk-em .wzw .wzc .chm{padding-left:3px;padding-right:3px}body.lk-em .wzw .wzc .chm .chh .chn,body.lk-em .wzw .wzc .chm .chh .chp{font-size:10.5px}}
+/* LN-109 (Sam's Dec 29 playtest: on Headliner Set the five shot cubes and the WIZARD tag shared one line, so the cubes shrank
+   and overlapped): a step card's shot cubes never shrink; when its shots and tags don't fit on one line, the tags take a second line */
+body.lk-em .chm .os>.sl,body.lk-em .chm .mos>.sl{flex:none}
+body.lk-em .chm .chf{flex-wrap:wrap;row-gap:3px}
+body.lk-em .chm .chf>.os,body.lk-em .chm .chf>.mos{flex:none}
+body.lk-em .wzw .wzc .chm:first-child{min-width:min-content} /* the wizard start card is never narrower than its shots */
 /* v0.59 (Sam's option 2): the reward box is one line of points; a mode's bonus is a small red line under the name. Tags stack at the
    bottom-right beside the shots, or (fitTags adds .kw) take their own line under the cubes when they'd come too close. Max 5 shots per objective (unit test) */
 body.lk-em .tile .bsub{display:block;font:700 10.5px/1.1 Jost,sans-serif;color:var(--red-ink);margin:-3px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:2px}

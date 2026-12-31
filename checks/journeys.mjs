@@ -2612,6 +2612,60 @@ const J_LIST = {
     if (q.q !== 'lighthouse2' || q.t !== 'Haunted Lighthouse' || !q.sub.startsWith('Haunted Lighthouse')) throw new Error('Play this machine did not set Tonight: ' + JSON.stringify(q));
     await J.shot(pg, 'Tonight with the picked machine');
   },
+  // LN-108 (Sam's Dec 29 playtest: a friend who joined on an iPhone heard no flips). iPhone Safari only wakes sound inside a tap, and a
+  // request made outside a tap can wait for ever. This browser is made to act the same way: a sound from the server asks for audio
+  // outside a tap, then a real tap on a menu button must wake the audio and play its chime.
+  'audio-wake': async (J) => {
+    const pg = await J.player();
+    await must(pg, '.c-play', 'the home screen');
+    await pg.evaluate(async () => { const c = window.__ln.audioCtx(); await c.resume(); await c.suspend();
+      const res = c.resume.bind(c); c.resume = () => (navigator.userActivation && navigator.userActivation.isActive ? res() : new Promise(() => {}));
+      window.__osc = 0; const o = c.createOscillator.bind(c); c.createOscillator = (...a) => { window.__osc++; return o(...a); };
+      window.__ln.snd('obj'); });
+    await pg.waitForTimeout(900);
+    const before = await pg.evaluate(() => ({ osc: window.__osc, st: window.__ln.audio() }));
+    if (before.osc || !before.st || before.st.state === 'running') throw new Error('sound woke outside a tap, so this check tests nothing: ' + JSON.stringify(before));
+    const r = await pg.evaluate(() => { const e = document.querySelector('.c-play'); e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
+    await pg.touchscreen.tap(r[0], r[1]); await pg.waitForTimeout(500);
+    const a = await pg.evaluate(() => ({ osc: window.__osc, st: window.__ln.audio() }));
+    if (!a.st || a.st.state !== 'running' || !a.st.up) throw new Error('a tap did not wake the sound: ' + JSON.stringify(a.st));
+    if (!a.osc) throw new Error('no chime on the tap that woke the sound');
+  },
+  // LN-109 (Sam's Dec 29 playtest: on Headliner Set five shot cubes and the WIZARD tag shared a line and the cubes shrank and overlapped).
+  // On every machine at the smallest phone: every shot cube is square (none narrower than the rest), none overlap, and each stays inside
+  // its card or tile. Fresh board, mid-multiball and wizard running.
+  'shot-cubes': async (J) => {
+    const pg = await J.player();
+    const CUBES = () => { const out = [];
+      document.querySelectorAll('#objs .os, #objs .mos').forEach((g) => { const box = g.closest('.chm, .tile'); if (!box) return; const br = box.getBoundingClientRect(), nm = box.dataset.sid || box.dataset.id || box.dataset.pid || '?';
+        const cs = [...g.querySelectorAll(':scope>.sl')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+        cs.forEach((r, i) => { const q = cs[i - 1];
+          if (r.width < r.height - 1) out.push(`${nm} cube ${i + 1} squished (${r.width.toFixed(1)} wide, ${r.height.toFixed(1)} tall)`);
+          if (q && r.left < q.right - 0.5 && r.top < q.bottom - 0.5 && r.bottom > q.top + 0.5) out.push(`${nm} cubes ${i} and ${i + 1} overlap`);
+          if (r.right > br.right + 0.5) out.push(`${nm} cube ${i + 1} outside its card`); }); });
+      return [...new Set(out)]; };
+    const bad = [];
+    for (const w of ['classic', 'ed2', 'tour']) {
+      const n = await pg.evaluate((w) => window.__ln.boardTest(w, 0), w);
+      for (let i = 0; i < n; i++) {
+        const name = await pg.evaluate(([w, i]) => { window.__ln.boardTest(w, i); const S = window.__ln.S; S.takes = 0; window.__ln.render(); document.getElementById('machine').scrollTop = 0; return S.cm.board || S.cm.name; }, [w, i]);
+        await pg.waitForTimeout(120);
+        const fresh = await pg.evaluate(CUBES);
+        if (await pg.evaluate(() => window.__ln.S.cm.obj.some((o) => o.n === 'Headliner Set'))) {
+          await pg.evaluate(() => { const t = document.querySelector('#objs .tile.wzrow') || document.getElementById('objs').lastElementChild; if (t) t.scrollIntoView({ block: 'end' }); }); await pg.waitForTimeout(100);
+          await J.shot(pg, `Headliner Set at the smallest phone: ${name}`);
+        }
+        const mid = await pg.evaluate((C) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot), m = S.cm, mb = m.obj.find((o) => o.mb); if (!mb) return null;
+          let o = mb; while (o) { p.done[o.id] = 1; o = o.after && m.obj.find((x) => x.id === o.after); }
+          p.mbLeft = 1; S.mbOn = { [mb.id]: 1 }; S.mbId = mb.id; S.jpN = { [mb.id]: 2 }; S.sjN = { [mb.id]: 0 }; L.render(); return new Function('return (' + C + ')()')(); }, CUBES.toString());
+        const wzr = await pg.evaluate((C) => { const L = window.__ln, S = L.S, p = S.players.find((x) => !x.bot); if (p.mbLeft) { L.resetMbRows(); p.mbLeft = 0; S.mbOn = {}; }
+          const w = S.cm.obj.find((o) => o.needs && !o.mini && S.cm.obj.some((x) => x.jp && x.jpOf === o.id)); if (!w) return null;
+          p.done[w.id] = 1; p.mbLeft = 1; S.mbOn = { [w.id]: 1 }; S.jpN = { [w.id]: 1 }; S.sjN = { [w.id]: 0 }; L.render(); return new Function('return (' + C + ')()')(); }, CUBES.toString());
+        for (const [st, r] of [['fresh', fresh], ['mid-multiball', mid], ['wizard running', wzr]]) if (r && r.length) bad.push(`${name} (${st}): ${r.join(', ')}`);
+      }
+    }
+    if (bad.length) throw new Error('squished shot cubes: ' + bad.join(' | '));
+  },
   admin: async (J) => {
     const pg = await J.player({ signIn: 1 });
     await pg.goto('http://flippergames.ca/admin'); await pg.waitForTimeout(3500);
@@ -2636,6 +2690,9 @@ await run('contrast-em', 'wide', J_LIST['contrast-em']);
 for (const name of ['rows-all', 'rows-speedway', 'tile-tags', 'bonus-fit', 'mb-banner']) await run(name, 'iphone', J_LIST[name]);
 // v0.60 Quick play must fit the smallest phone we support without scrolling
 await run('quick-deck', 'tiny', J_LIST['quick-deck']);
+// LN-109: shot cubes keep their size on every machine at the smallest phone; LN-108: a tap wakes sound that couldn't wake outside one
+await run('shot-cubes', 'tiny', J_LIST['shot-cubes']);
+await run('audio-wake', 'small', J_LIST['audio-wake']);
 for (const name of ['idle-visible', 'reconnect-deathsave', 'reconnect-frozen', 'reconnect-lobby', 'reconnect-start-blip', 'reconnect-slow-signin']) await run(name, 'small', J_LIST[name]);
 await browser.close();
 fs.writeFileSync(OUT + '/journeys.json', JSON.stringify(results, null, 1));

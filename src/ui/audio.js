@@ -13,10 +13,21 @@
 // are played once it is running (timed from the fresh clock), the page suspends audio itself when it is
 // hidden, and the audio session is "ambient" where the browser supports it, so iOS respects the silent
 // switch and the ringer volume.
+//
+// LN-108 (Sam's Dec 29 playtest): a friend who joined on an iPhone heard no flip sounds and only a single bell per objective,
+// while the host heard everything. iPhone Safari only lets a page start (or restart) sound from inside a tap. The host's first
+// sound nearly always comes from a tap (Start, a flip), but a guest's first sounds arrive from the server, outside any tap. Those
+// asked the context to wake outside a tap, iOS can leave that request waiting, and while it waited withAudio never asked again,
+// not even from the guest's own flips. The same could happen each time the app came back from the background.
+// Now every tap (touchend, pointerup, click, a key) wakes the audio right there if it isn't running, with the one-frame silent
+// sound iOS wants before it really unlocks, and it replaces any stale wake request. A sound asked for while the audio is asleep
+// waits a moment for it to wake; if nothing wakes it by then the sound is dropped, so a pile of old sounds never plays at once
+// on the next tap.
 
 import { reportErr } from './report.js';
 
-let ctx = null, master = null, kit = null, waking = null, up = false;
+let ctx = null, master = null, kit = null, waking = null, up = false, queue = [];
+const WAIT_MS = 600; // a sound waits this long for the audio to wake, then it is dropped
 const AC = () => window.AudioContext || window.webkitAudioContext;
 
 export function audioCtx() {
@@ -36,7 +47,7 @@ export function audioCtx() {
     // the opening's kit resumes the shared context itself, so withAudio saw it "running" and never faded the master
     // back up after a suspend, and everything through the master stayed at 0. Now the master follows the context's
     // own state, whoever wakes it: down whenever it stops running, faded up whenever it runs again.
-    ctx.addEventListener && ctx.addEventListener('statechange', () => { if (ctx.state === 'running') fadeIn(); else down(); });
+    ctx.addEventListener && ctx.addEventListener('statechange', () => { if (ctx.state === 'running') { fadeIn(); flush(); } else down(); });
     if (ctx.state === 'running') fadeIn();
   } catch (e) { ctx = null; }
   return ctx;
@@ -48,13 +59,34 @@ function down() { up = false; const t = ctx.currentTime; master.gain.cancelSched
 export function audioState() { return ctx ? { state: ctx.state, up, gain: master.gain.value } : null; }
 
 // Run fn(ctx) now if audio is running; if it is suspended (first tap, or back after a while) wake it with
-// the master faded down and run fn once it is running, so nothing plays against a stale clock.
+// the master faded down and run fn once it is running, so nothing plays against a stale clock. A sound still
+// waiting after WAIT_MS is dropped (LN-108).
 export function withAudio(fn) {
   const c = audioCtx(); if (!c) return;
-  if (c.state === 'running') { fadeIn(); try { fn(c); } catch (e) { reportErr('audio', e); } return; }
-  if (!waking) waking = c.resume().then(() => { waking = null; fadeIn(); }).catch(() => { waking = null; });
-  waking && waking.then(() => { if (c.state === 'running') { try { fn(c); } catch (e) { reportErr('audio', e); } } });
+  if (c.state === 'running') { fadeIn(); run(fn); return; }
+  queue.push({ fn, t: performance.now() }); if (queue.length > 12) queue.shift();
+  if (!waking) wake(c);
 }
+function run(fn) { try { fn(ctx); } catch (e) { reportErr('audio', e); } }
+function flush() {
+  if (!ctx || ctx.state !== 'running' || !queue.length) return;
+  const now = performance.now(), q = queue; queue = []; fadeIn();
+  for (const e of q) if (now - e.t <= WAIT_MS) run(e.fn);
+}
+function wake(c) {
+  const p = c.resume().then(() => { if (waking === p) waking = null; if (c.state === 'running') { fadeIn(); flush(); } }, () => { if (waking === p) waking = null; });
+  waking = p; return p;
+}
+
+// LN-108: every tap wakes sleeping audio from inside the tap, which is the only place iPhone Safari allows it.
+// Only once the game has made its audio (never just for a tap), and not with Sound off in Settings.
+function soundOff() { try { const v = localStorage.getItem('ln_settings'); return !!(v && JSON.parse(v).sound === false); } catch (e) { return false; } }
+function unlock() {
+  const c = ctx; if (!c || c.state === 'running' || document.hidden || soundOff()) return;
+  try { const b = c.createBuffer(1, 1, c.sampleRate), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+  wake(c); // replaces a wake request that iOS left waiting
+}
+if (typeof window !== 'undefined') for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
 
 // The kit's machine sounds, through the shared master, with one mixer reused for every sound.
 export function kitMixer() { const c = audioCtx(); if (!c || !window.LeagueNightOpening) return null; return kit || (kit = window.LeagueNightOpening.sound(c, master)); }
