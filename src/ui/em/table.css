@@ -15,7 +15,7 @@ body.lk-em .bbx,body.lk-em[data-era] .bbx{height:105px;box-sizing:border-box;gri
 body.lk-em #players .bsc,body.lk-em #players .bsc.me{background:#0b0e1d;border:0;border-radius:8px;box-shadow:inset 0 0 0 1px #ffffff1a;padding:2px 7px;justify-content:center;gap:1px;font-family:Barlow,sans-serif}
 body.lk-em #players .bsc.on{background:#0b0e1d;box-shadow:inset 0 0 0 2px #f3b530,0 0 12px rgba(243,181,48,.4)}
 body.lk-em #players .bsc .bn{font:600 12.5px/16px Barlow,sans-serif;letter-spacing:0;text-transform:none;color:#c3cae6}
-body.lk-em #players .bsc.on .bn{color:#ffd873}
+body.lk-em #players .bsc.on .bn{color:#ffd873}body.lk-em #players .bsc.me .bn{color:#ffe08a}
 body.lk-em #players .bsc.empty{opacity:.35}
 body.lk-em .bbx .bmid{position:relative;border:0;border-radius:8px;overflow:hidden;padding:0;justify-content:flex-end;background:var(--tg);box-shadow:0 0 0 2px #e0ad4a,0 0 16px color-mix(in srgb,var(--ta) 38%,transparent);cursor:pointer;color:#fbf0dc;min-height:0;font:inherit;width:100%;height:100%}
 .bgl-pic{position:absolute;left:50%;top:var(--tsh,-8px);width:322px;transform:translateX(-50%) scale(.43);transform-origin:50% 0;pointer-events:none}
@@ -99,7 +99,7 @@ body.lk-em #lane .hint,body.lk-em #hand .empty{color:#dfe4f6}
 body.lk-em #dsave{background:#0b0e1d;border:0;box-shadow:inset 0 0 0 2px #56619a;color:#fbf0dc;border-radius:9px;font-family:Barlow,sans-serif}
 body.lk-em #dsave.used{box-shadow:inset 0 0 0 2px #39436f;color:#8d97c2}
 body.lk-em #wm{background:#0b0e1d;border:0;box-shadow:inset 0 0 0 2px #e0ad4a}
-body.lk-em #wm i{width:19px;height:19px;background:#2a1512;border:2px solid #6b3a30}
+body.lk-em #wm i{width:22px;height:22px;background:#2a1512;border:2px solid #6b3a30}
 body.lk-em #wm i.on{background:#ff5a3c;border-color:#ffd2c8}
 body.lk-em .lanetop .bonus{background:#0b0e1d;border:0;box-shadow:inset 0 0 0 2px #56619a;border-radius:9px;color:#ffd873;font-family:'Barlow Condensed',sans-serif;font-weight:700}
 body.lk-em .lanetop .bonus.atmax{box-shadow:inset 0 0 0 2px #ffb35c,0 0 8px #ffb35c88}
