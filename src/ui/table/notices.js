@@ -129,7 +129,7 @@ function objPlan(id,pref,bt){try{
  (a.bankAt||[]).forEach(k=>{const first=take(y=>y.c!=='NU');if(!first)return;const g=[first];for(let i=0;i<2;i++){const x=take(y=>y.c===first.c);if(x)g.push(x)}moves.push({k,cards:g,bank:true})});
  const plan=moves.map(m=>({k:m.k,bank:m.bank,to:slots[m.k].zRect(),cards:m.cards.map(x=>{const el=src(x);return el?{c:x.c,r:el.zRect(),el}:null}).filter(Boolean)})).filter(m=>m.cards.length);
  if(!plan.length)return null;
- const dur=plan.reduce((t,m,i)=>Math.max(t,i*140+(m.bank?900:520)),0);
+ const sl=S.rig&&S.rig.on?2:1,dur=plan.reduce((t,m,i)=>Math.max(t,(i*140+(m.bank?900:520))*sl),0); // v0.72: twice as slow in the coached first game, so new players can follow the cards
  return {id,plan,dur,ghost:{html:tile.outerHTML,r:tile.zRect(),sx:(tile.querySelector('.chs')||{}).scrollLeft||0}}}catch(e){return null}}
 function playObjAnim(P){const fx=$('fx');if(!fx)return;ui.objAnimUntil=Date.now()+P.dur+60;
  // the real tile re-renders straight away (next step / done), so a frozen copy stays on top while the cards land in it
@@ -140,13 +140,13 @@ function playObjAnim(P){const fx=$('fx');if(!fx)return;ui.objAnimUntil=Date.now(
   setTimeout(()=>{const sx=to.width/from.width,sy=to.height/from.height,s=Math.min(1,Math.max(sx,sy)*1.15);el.style.transform=`translate(${to.left+to.width/2-from.left-from.width/2}px,${to.top+to.height/2-from.top-from.height/2}px) scale(${s})`;if(cls!=='bk')el.style.opacity='.15'},delay+16);
   setTimeout(()=>{el.remove();done&&done()},delay+ms+30);return el};
  const pop=k=>{const t=gh||objEl(P.id);const sl=stepSlots(t,P.id)[k];if(sl){sl.classList.remove('slpop');void sl.offsetWidth;sl.classList.add('slpop','f')}snd('take')};
- P.plan.forEach((m,i)=>{const d=i*140;m.cards.forEach(x=>{if(x.el)x.el.style.visibility='hidden'});
-  if(!m.bank){fly(m.cards[0].c,m.cards[0].r,m.to,d,520,'',()=>pop(m.k));return}
+ const sl=S.rig&&S.rig.on?2:1;P.plan.forEach((m,i)=>{const d=i*140*sl;m.cards.forEach(x=>{if(x.el)x.el.style.visibility='hidden'});
+  if(!m.bank){fly(m.cards[0].c,m.cards[0].r,m.to,d,520*sl,'',()=>pop(m.k));return}
   // bank shot: the three cards gather above the slot, flash, and a wild drops in
   const meet={left:m.to.left+m.to.width/2-30,top:m.to.top>100?m.to.top-74:m.to.top+m.to.height+12,width:60,height:84};
-  m.cards.forEach((x,j)=>fly(x.c,x.r,{left:meet.left+(j-1)*10,top:meet.top,width:meet.width,height:meet.height},d+j*40,380,'bk'));
+  m.cards.forEach((x,j)=>fly(x.c,x.r,{left:meet.left+(j-1)*10,top:meet.top,width:meet.width,height:meet.height},d+j*40*sl,380*sl,'bk'));
   setTimeout(()=>{const f=document.createElement('div');f.className='objbank';f.textContent='BANK';f.style.cssText=`left:${meet.left-20}px;top:${meet.top+20}px`;fx.appendChild(f);setTimeout(()=>f.remove(),600);snd('mult');
-   fly('NU',meet,m.to,0,360,'wild',()=>pop(m.k))},d+460)})}
+   fly('NU',meet,m.to,0,360*sl,'wild',()=>pop(m.k))},d+460*sl)})}
 function bankFx(t){const fx=$('fx');bannerRoom();const h=document.createElement('div');h.className='bankfx';
  h.innerHTML=`<div class="bkcards">${[0,1,2].map(i=>`<span style="--i:${i}">${cardHtml(t,'','tabindex="-1" disabled')}</span>`).join('')}<span class="bkwild">${cardHtml('NU','','tabindex="-1" disabled')}</span></div><div class="bkt">BANK SHOT!<small>3 ${esc(SH[t].n)} \u2192 1 wild shot</small></div>`;
  fx.appendChild(h);snd('mb');setTimeout(()=>h.remove(),1900)}

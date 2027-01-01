@@ -1,7 +1,7 @@
 import './party.js'; // load order: runs after the file before it in the old app.js
 import {NAMES,S,botStep,createGame,cur,shuffle} from '../../engine/game.ts';
 import {defKey} from '../../engine/challenges.ts';
-import {$,NET,PCOL,SET,schedule,store,timer,ui} from '../state.js';
+import {$,NET,PCOL,SET,saveSet,schedule,store,timer,ui} from '../state.js';
 import {histSync,newGame,toast} from '../table/notices.js';
 import {showModal} from '../modals.js';
 import {homeHtml} from './home.js';
@@ -24,7 +24,12 @@ function tonightStart(){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?nul
  let humans=[t.ps.length?(ACCT.signedIn&&ACCT.user&&ACCT.user.name||'Player 1'):'You'].concat(t.ps.map((n,i)=>n.trim().slice(0,14)||'Player '+(i+2)));const bots=t.bots;
  if(humans.length+bots<1)return;
  const picked=SL.slice(0,N).some(Boolean);
- if(!SET.tutDone&&humans.length===1&&!picked){newGame(humans,bots);return}
+ // v0.72 (Sam, Jan 1): a new player is asked at Start how to learn: the coached first game, quick tips on the machine
+ // they picked, or just play (small arrows only). Closing the sheet and pressing Start again counts as just play.
+ if(!SET.tutDone&&humans.length===1){
+  if(ui.tutPick==='coach'){ui.tutPick=null;SET.hint='off';saveSet();newGame(humans,bots);return}
+  if(!ui.tutAsked){ui.tutAsked=1;ui.modal='tutask';showModal();return}
+  SET.tutDone=true;SET.hint='arrows';SET.arrowSeen={};saveSet()}
  const defs=ALL_DEFS(),pool=freePlayList(),idx=k=>defs.findIndex(d=>(d.deck?d.key:'o:'+d.name)===k);
  // random slots are filled when the coin drops: never a repeat, original four plus unlocked tour machines
  const chosen=[];const rest=shuffle(pool.map(e=>idx(e.key)).filter(i=>i>=0&&!SL.slice(0,N).map(idx).includes(i)));
@@ -33,7 +38,7 @@ function tonightStart(){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?nul
  clearTimeout(timer);const all=humans.map(n=>({name:n,bot:false})).concat(NAMES.slice(1,1+bots).map(n=>({name:n,bot:true})));
  if(!t.coin)spcBankUse();t.coin=0;
  const local=()=>{createGame(all.map((x,i)=>({name:x.name,bot:x.bot,color:PCOL[i]})),{bank:SET.bank,anyTime:SET.anyTime,modeBonus:SET.modeBonus,keepBonus:!!SET.keepBonus,mdefs:defs,machines:ms,nm:ms.length});
-  S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut;S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();NET.rvl0=0;
+  S.tut=!SET.tutDone&&humans.length===1;S.tips=S.tut||SET.hint==='tips';S.tutSeen={};ui.modal=null;ui.recSeen=0;$('home').hidden=true;if(S.tut){ui.intro=0;ui.modal='intro'}render();NET.rvl0=0;
   const go=()=>{if(S.phase==='play'&&cur().bot)schedule(botStep,600)};
   // LN-121: a random first machine stays a mystery until now; the first bot waits for the reveal to close
   if(!SL[0]&&S.phase==='play'&&!ui.modal)mReveal(go);else go()};

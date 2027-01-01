@@ -146,7 +146,8 @@ function cProfileHtml(){
    <button class="c-li" data-h="stats"><span><b>Your stats</b><small>nights, wins, best scores</small></span><span class="go">\u203a</span></button>
    ${SITE?'<button class="c-li" data-h="leaders"><span><b>Weekly leaderboard</b><small>ranked league points this week</small></span><span class="go">\u203a</span></button>':''}
    <button class="c-li" data-h="rules"><span><b>How to play</b><small>rules and tips</small></span><span class="go">\u203a</span></button>
-   <button class="c-li" data-h="tuttoggle"><span><b>Tutorial</b><small>${SET.tutDone?'off':'on: tips in your next game'}</small></span><span class="go">${SET.tutDone?'Off':'On'}</span></button>
+   <button class="c-li" data-h="tuttoggle"><span><b>Coached first game</b><small>3 short balls against Rookie, with a coach</small></span><span class="go">Play</span></button>
+   <button class="c-li" data-h="tipmode"><span><b>Tips</b><small>${SET.hint==='tips'?'quick tips as things happen':SET.hint==='arrows'?'small arrows only':'off'}</small></span><span class="go">${SET.hint==='tips'?'Quick tips':SET.hint==='arrows'?'Arrows':'Off'}</span></button>
    <button class="c-li" data-h="fbhome"><span><b>Send feedback</b><small>Sam reads every one</small></span><span class="go">\u203a</span></button>
    <button class="c-li" data-h="changes"><span><b>What\u2019s new</b><small>version ${APP_V}</small></span><span class="go">\u203a</span></button>
    <button class="c-li" data-h="editor"><span><b>Machine editor</b><small>${localStorage_has_cfg()?'custom machines on':'for testers'}</small></span><span class="go">\u203a</span></button>

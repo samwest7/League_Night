@@ -7,7 +7,7 @@ import {ecBall,ecReopen,newGame,shootObj,toast} from './notices.js';
 import {showModal} from '../modals.js';
 import {isTester,tnGet} from '../menus/tonight.js';
 import {pwGo,soloBackGo} from '../menus/party.js';
-import {cClick,ptyInvite,showHome,tonightParty} from '../menus/start.js';
+import {cClick,ptyInvite,showHome,tonightParty,tonightStart} from '../menus/start.js';
 import {coachKey,renderCoach} from './coach.js';
 import {layoutHand,render} from './render.js';
 import {SRV_URL,cleanName,genCode,netConnect,netLobbyPlayers,netSync} from '../net/transport.js';
@@ -146,6 +146,8 @@ $('mbox').addEventListener('click',e=>{
  else if(a==='map'||a==='rules'||a==='settings'||a==='stats'){ui.modal=a;showModal()}
  else if(a==='intronext'||a==='introback'){ui.intro=(ui.intro||0)+(a==='intronext'?1:-1);showModal()}
  else if(a==='introdone'){ui.modal=null;render()}
+ else if(a==='tutcoach'){ui.modal=null;showModal();ui.tutPick='coach';track('tut',{s:'ask',pick:'coach'});tonightStart()}
+ else if(a==='tuttips'||a==='tutplay'){const tips=a==='tuttips';ui.modal=null;showModal();SET.tutDone=true;SET.hint=tips?'tips':'arrows';if(tips)SET.tipSeen={};else SET.arrowSeen={};saveSet();track('tut',{s:'ask',pick:SET.hint});tonightStart()}
   else if(a==='introrules'){ui.modal='rules';showModal()}
  else if(a==='introskip'&&S.rig){track('tut',{s:'introskip'});SET.tutDone=true;saveSet();ui.modal=null;store.set('ln_save',null);setS({phase:'setup'});if(!startServerSolo(3))newGame(['You'],3)} // LN-151: they know how to play, so a full night
  else if(a==='introskip'){ui.modal=null;S.tut=false;S.tips=false;NET.tipsL=false;if(NET.mode==='guest')NET.tutL=false;SET.tutDone=true;saveSet();render()}
@@ -188,7 +190,8 @@ $('home').addEventListener('click',e=>{
  else if(a==='netshare')netShare();
  else if(a==='netstart'){if(NET.srv&&NET.room){NET.room.cmd({t:'start',bots:ui.netBots,nm:ui.netNm||3,ms:(ui.netMs||[]).slice(0,ui.netNm||3)})}else if(NET.mode==='host'&&netLobbyPlayers().length+ui.netBots>=2)netStart()}
  else if(a==='netback'){const solo=!!NET.soloWant;NET.soloTok=(NET.soloTok||0)+1;netLeave();NET.fail=false;showHome(solo?'play':'online')}
- else if(a==='tuttoggle'){SET.tutDone=!SET.tutDone;saveSet();showHome('main')}
+ else if(a==='tuttoggle'){SET.tutDone=false;SET.hint='off';saveSet();setS({phase:'setup'});newGame([ACCT.signedIn&&ACCT.user&&ACCT.user.name||'You'],1)} // v0.72: plays the coached first game now
+ else if(a==='tipmode'){const n={tips:'arrows',arrows:'off'}[SET.hint]||'tips';SET.hint=n;if(n==='tips')SET.tipSeen={};if(n==='arrows')SET.arrowSeen={};saveSet();showHome('main')}
  else if(a==='daily')openDaily();
  else if(a==='odopen')openOD(b.dataset.slug); // the Open Doors card on the home screen
  else if(a==='tour'||a==='tourmap')tourOpen();
