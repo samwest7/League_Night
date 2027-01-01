@@ -1,0 +1,95 @@
+/* LN-236: three pop-ups in the new look: tilt incoming, the first game, and the end of a machine and of the night.
+   Each belongs to a machine, so they are dark whatever the mode. Two ids so these win over the older pop-up rules. */
+body.lk-em #modal #mbox:has(.lzb,.wfg,.mo-hero){--cream:#171d37;--paper:#232b4f;--tx:#fbf0dc;--muted:#bcc5e4;--rule:#39436f;--edge:#56619a;--title:#ffe6b0;--red-ink:#ffd873;color:#fbf0dc;font-family:Barlow,sans-serif}
+
+/* ---- tilt incoming ---- */
+body.lk-em #modal #mbox:has(.lzb){background:#171d37;border:3px solid #ff5a3c;border-radius:20px;box-shadow:0 0 40px #0009}
+body.lk-em #modal #mbox .bh.lzh{border:0;padding:14px 12px 0;text-align:center;font:400 46px/1.1 Yellowtail,cursive;color:#ffb3a3;text-shadow:none}
+body.lk-em #modal #mbox .lzb{display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px}
+body.lk-em #modal #mbox .lzline{display:flex;align-items:center;justify-content:center;gap:16px}
+body.lk-em #modal #mbox .lzcard{flex:none;transform:rotate(-5deg)}
+body.lk-em #modal #mbox .lzline p{margin:0;font:500 15px/20px Barlow,sans-serif;color:#bcc5e4}
+body.lk-em #modal #mbox .lzline p b{display:block;font-size:19px;line-height:23px;color:#fbf0dc}
+body.lk-em #modal #mbox .lzline p span{display:block;margin-top:3px;color:#bcc5e4}
+body.lk-em #modal #mbox .lzopt{align-items:center;text-align:center;width:100%;min-height:62px;margin:0;padding:6px 12px;border:0;border-radius:16px}
+body.lk-em #modal #mbox .lzopt b{font:700 24px/28px Barlow,sans-serif;color:inherit}
+body.lk-em #modal #mbox .lzopt .skull{display:none}
+body.lk-em #modal #mbox .lzopt small{font:500 14px/17px Barlow,sans-serif;color:inherit!important}
+body.lk-em #modal #mbox .lzopt.save{background:#f3b530;color:#1a1f38;box-shadow:inset 0 0 0 3px #ffe08a,0 0 22px rgba(243,181,48,.5)}
+body.lk-em #modal #mbox .lzopt.save.rigglow{box-shadow:inset 0 0 0 3px #ffe08a,0 0 0 3px #fbf0dc,0 0 22px 4px rgba(243,181,48,.7)}
+body.lk-em #modal #mbox .lzopt.tilt{background:#171d37;color:#ff9a86;box-shadow:inset 0 0 0 2px #56619a}
+body.lk-em #modal #mbox .lztip{color:#ffd873;font:600 14px/19px Barlow,sans-serif}
+
+/* ---- the machine's picture in a lit frame (first game, results) ----
+   The top of the pop-up gives up height before the middle has to scroll: the picture shrinks, the words stay. */
+body.lk-em #modal #mbox:has(.mo-first,.mo-hero){display:flex;flex-direction:column;overflow:hidden}
+body.lk-em #modal #mbox>:is(.mo-first,.mo-hero){display:flex;flex-direction:column;align-items:stretch;flex:0 1000 auto;height:280px;min-height:min-content;gap:6px;margin:0;padding:8px 10px 2px;border:0;border-radius:0;background:none;color:#fbf0dc;text-align:center}
+body.lk-em #modal #mbox .mo-frame{position:relative;flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-radius:10px;background:var(--mg);box-shadow:0 0 0 2px #e0ad4a,0 0 20px #ffc76640}
+.mo-pic{position:absolute;inset:0;pointer-events:none}
+.mo-pic>svg{position:absolute;inset:0;width:100%!important;height:100%!important}
+.mo-pic::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 38%,var(--mg) 82%)}
+body.lk-em #modal #mbox .mo-cap{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 8px 6px;text-shadow:0 2px 4px var(--mg),0 0 8px var(--mg)}
+body.lk-em #modal #mbox .mo-t{font:400 40px/1.1 Yellowtail,cursive;color:var(--mc,#ffe0a0);overflow-wrap:anywhere}
+body.lk-em #modal #mbox .mo-cap small{font:600 14px/18px Barlow,sans-serif;letter-spacing:0;color:#fbf0dc}
+body.lk-em #modal #mbox .mo-mach{font-size:18px;line-height:22px;color:#fbf0dc}
+body.lk-em #modal #mbox .mo-score{flex:none;border-radius:8px;background:#0b0e1d;font:700 30px/36px 'Barlow Condensed',sans-serif;color:#ffab40;font-variant-numeric:tabular-nums}
+
+/* ---- the first game ---- */
+body.lk-em #modal #mbox:has(.wfg){background:#2a1030;border:3px solid #e0ad4a;border-radius:18px;max-height:calc(100dvh - 20px);box-sizing:border-box}
+body.lk-em #modal #mbox>.mo-first{height:270px}
+body.lk-em #modal #mbox .mo-first .mo-t{font-size:42px}
+body.lk-em #modal #mbox .wfg{flex:0 1 auto;min-height:0;overflow-y:auto;padding:10px 10px 8px;color:#fbf0dc}
+.wfg .wm3{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+body.lk-em #modal #mbox .wfg .wm3 li{display:flex;align-items:center;gap:12px;padding:9px 12px;border:0;border-radius:16px;background:#171d37;color:#fbf0dc;font:500 14px/19px Barlow,sans-serif;text-align:left}
+body.lk-em #modal #mbox .wfg .wm3 li b{display:block;font:700 17px/21px Barlow,sans-serif;color:#ffd873}
+.wfg .wic{flex:none;width:52px;height:52px;border-radius:12px;background:#ecd9a6;display:grid;place-items:center}
+body.lk-em #modal #mbox .wfg .wnext{margin:8px 0;text-align:center;font:500 13px/18px Barlow,sans-serif;color:#eed3dc}
+body.lk-em #modal #mbox .wfg .btns{margin:0}
+body.lk-em #modal #mbox .wfg .btns button:not(.alt){display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:60px;margin:0;background:#f3b530;color:#1a1f38;border:0;border-radius:16px;box-shadow:inset 0 0 0 3px #ffe08a,0 0 22px rgba(243,181,48,.5);font:700 23px/27px Barlow,sans-serif}
+body.lk-em #modal #mbox .wfg .btns button small{font:500 14px/17px Barlow,sans-serif;color:#1a1f38;opacity:1}
+body.lk-em #modal #mbox .wfg .lnk{display:block;width:100%;min-height:44px;margin:4px 0 0;font:600 16px Barlow,sans-serif;text-decoration:underline;color:#dfe4f6}
+
+/* ---- the end of a machine and of the night ---- */
+body.lk-em #modal #mbox:has(.mo-hero){background:var(--tg,#08232c);border:3px solid #e0ad4a}
+body.lk-em #modal.peek #mbox .mo-frame{justify-content:flex-start}
+body.lk-em #modal #mbox:has(.mo-hero) .rsub{color:#fbf0dc}
+body.lk-em #modal #mbox:has(.mo-hero) .rboard{padding:3px 4px;border-radius:12px;background:#171d37;gap:0}
+body.lk-em #modal #mbox:has(.mo-hero) .rrow{border:0;border-radius:10px;background:none;box-shadow:none;color:#fbf0dc}
+body.lk-em #modal #mbox:has(.mo-hero) .rrow+.rrow{border-top:1px solid #39436f}
+body.lk-em #modal #mbox:has(.mo-hero) .rrow.me{box-shadow:inset 0 0 0 2px #8b96c4}
+body.lk-em #modal #mbox:has(.mo-hero) :is(.rrow.first,.rboard.sm .rrow:first-child){background:#f3b530;box-shadow:inset 0 0 0 2px #ffe08a;color:#1a1f38}
+body.lk-em #modal #mbox:has(.mo-hero) .rrow :is(.rpl,.rnm,.rsc,.rlp,.rwn,.u){background:none;color:inherit;text-shadow:none;opacity:1}
+body.lk-em #modal #mbox:has(.mo-hero) .mstrip{border:0;border-radius:12px;background:#171d37}
+body.lk-em #modal #mbox:has(.mo-hero) .t5{border:0;border-radius:12px;background:#0b0e1d}
+body.lk-em #modal #mbox:has(.mo-hero) .rslim button{min-height:44px;border:0;border-radius:12px;background:#171d37;color:#fbf0dc;box-shadow:none}
+body.lk-em #modal #mbox:has(.mo-hero) .rslim svg{color:#f3b530}
+body.lk-em #modal #mbox:has(.mo-hero)>.rfoot{background:none;border-top:0}
+body.lk-em #modal #mbox:has(.mo-hero)>.rfoot .btns{display:flex;flex-wrap:wrap;gap:10px}
+body.lk-em #modal #mbox:has(.mo-hero)>.rfoot .btns button{flex:1 1 0;min-width:120px;min-height:52px;margin:0;border:0;border-radius:12px;font:700 17px/20px Barlow,sans-serif}
+body.lk-em #modal #mbox:has(.mo-hero)>.rfoot .btns button:not(.alt){background:#f3b530;color:#1a1f38;box-shadow:inset 0 0 0 3px #ffe08a,0 0 22px rgba(243,181,48,.5)}
+body.lk-em #modal #mbox:has(.mo-hero)>.rfoot .btns button.alt{background:#171d37;color:#fbf0dc;box-shadow:inset 0 0 0 2px #8b96c4}
+body.lk-em #modal #mbox:has(.mo-hero)>.rgrab{color:#fbf0dc}
+
+@media (max-height:760px){
+body.lk-em #modal #mbox>.mo-hero{gap:4px;padding:6px 10px 0}
+body.lk-em #modal #mbox .mo-hero .mo-score,body.lk-em #modal #mbox .mo-hero .mo-mach{display:none}
+body.lk-em #modal #mbox .mo-hero .mo-t{font-size:30px}
+body.lk-em #modal #mbox .mo-hero .mo-cap{padding:1px 8px 3px}
+body.lk-em #modal #mbox .mo-first .mo-t{font-size:36px}
+body.lk-em #modal #mbox:has(.mo-hero)>.rfoot{padding:6px 14px 8px}
+body.lk-em #modal #mbox:has(.mo-hero)>.rfoot .btns button{min-height:46px}
+}
+
+/* the guest's "would be on the board" invitation */
+body.lk-em #modal #mbox:has(.mo-hero) .hsinv{border:1.5px dashed #8b96c4;border-radius:12px;background:#171d37;color:#fbf0dc}
+body.lk-em #modal #mbox:has(.mo-hero) .hsinv :is(span,b,small):not(.sgnb *){color:#fbf0dc}
+body.lk-em #modal #mbox:has(.mo-hero) .hsinv .sgnb,body.lk-em #modal #mbox:has(.mo-hero) .hsinv .sgnb span{color:#1f1f1f}
+body.lk-em #modal #mbox:has(.mo-hero) .hsinv .sgnb .gg{color:#fff}
+
+/* where they sit: tilt at the bottom under your thumb; the first game uses the whole height of a small phone */
+body.lk-em #modal.open:has(.lzb) #mbox{margin-top:auto;margin-bottom:0}
+body.lk-em #modal.open:has(.wfg){display:flex;flex-direction:column;justify-content:center;padding:10px}
+body.lk-em #modal.open:has(.wfg) #mbox{width:100%;margin:0 auto}
+
+/* the results now reach the top of the screen: a toast drops below the "See the board" handle so it can still be tapped */
+body.lk-em:has(#modal.mkm.open:not(.peek)) .coltoast.in:not(.lookgone){transform:translate(-50%,56px)}

@@ -19,7 +19,7 @@ html[data-mode=light] :is(#home,#home:not([hidden]) ~ #modal,.jcard,.pwbar){colo
   --ground:#17716f;--ray1:#156a68;--ray2:#1c7976;--cream:#ecd9a6;--paper:#f7ebcb;--tx:#1a1f38;--muted:#5a4a2a;--red-ink:#a3240f;
   --edge:#1d2340;--drop:#1d2340;--rule:#c9b078;--locked:#d8c48f;--title:#fff0c9;--danger:#a3240f;--ok:#1d5f27;--okline:#23742f}
 /* things that are really paper or a machine part keep their own colours in every mode */
-html[data-mode] :is(#home,#modal) :is(.cardx,.c-logo,.c-dice,.reel,.emr,.tile,.c-map,.c-plate,.c-coin,.sl){
+html[data-mode] :is(#home,#modal) :is(.cardx,.c-logo,.c-dice,.reel,.emr,.c-map,.c-plate,.c-coin){
   --cream:#f8efd8;--paper:#fff8e6;--tx:#1d2340;--muted:#5a5344;--red-ink:#a3230f;--edge:#1d2340;--drop:#1d2340;--rule:#dccfa6;--locked:#d8d0ba}
 
 /* the ground */
@@ -57,11 +57,6 @@ html[data-mode=light] body.lk-em #home:not([hidden]) ~ #modal #mbox :is(.bh,h2,.
 /* the tutorial's two cards (v0.72) */
 body.lk-em #mbox .tutask .tk{background:var(--paper);color:var(--tx);border:2px solid var(--edge);border-radius:16px;font-family:var(--fb)}
 body.lk-em #mbox .tutask .tk b{color:var(--red-ink)}
-body.lk-em #mbox.res .wfg .wm3 li{background:var(--paper);border-color:var(--edge);color:var(--tx)}
-body.lk-em #mbox.res .wfg .wm3 :is(span,b){color:inherit}body.lk-em #mbox.res .wfg .wm3 li b{color:var(--red-ink)}
-body.lk-em #mbox.res .wfg .wm3 .wn{color:#1f2850}
-body.lk-em #mbox.res .wfg :is(.wsub,.wnext){color:var(--tx)}
-body.lk-em #mbox.res .wfg .lnk,body.lk-em #mbox .lnk{color:var(--tx)}
 
 /* the sun and moon on Home */
 .c-mode{display:inline-flex;border:2px solid var(--edge);border-radius:24px;padding:3px;background:var(--cream);min-height:0;gap:2px}
@@ -102,5 +97,5 @@ body.lk-em #home .q-chips button{background:var(--paper);color:var(--tx);border:
 body.lk-em #home .q-chips button[aria-pressed=true]{background:var(--lit);color:var(--lit-tx)}
 .em-home{background:transparent!important}
 body.lk-em #home .c-iconbtn{color:var(--tx)}
-html[data-mode] body.lk-em #mbox.res .btns button:not(.alt),html[data-mode] body.lk-em #mbox.res:has(.wfg) .btns button:not(.alt){
+html[data-mode] body.lk-em #mbox.res .btns button:not(.alt){
   background:var(--lit);color:var(--lit-tx);border:0;border-radius:16px;box-shadow:inset 0 0 0 3px var(--lit-in),0 0 20px #f3b5306b}

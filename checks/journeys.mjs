@@ -2474,7 +2474,7 @@ const J_LIST = {
     const hl = async (c) => pg.evaluate((c) => { const L = window.__ln, S = L.S; S.cur = c; S.phase = 'play'; L.render(); const me = S.players.findIndex((p) => !p.bot), on = document.querySelector(`#players .bsc[data-pl="${c}"]`), mine = document.querySelector(`#players .bsc[data-pl="${me}"]`);
       return { on: on.classList.contains('on'), onShadow: getComputedStyle(on).boxShadow, me: me === c ? null : { shadow: getComputedStyle(mine).boxShadow, bg: getComputedStyle(mine).backgroundColor, name: getComputedStyle(mine.querySelector('.bn')).color } }; }, c);
     const bot = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => p.bot)); const hb = await hl(bot);
-    if (!hb.on || !/243, 181, 48/.test(hb.onShadow) || hb.me.shadow !== 'none' || hb.me.bg !== 'rgba(0, 0, 0, 0)' || hb.me.name !== 'rgb(255, 224, 138)') throw new Error('on a bot\'s turn the gold frame should be on the bot and only your name gold: ' + JSON.stringify(hb));
+    if (!hb.on || !/243, 181, 48/.test(hb.onShadow) || /243, 181, 48/.test(hb.me.shadow) || hb.me.bg !== 'rgb(11, 14, 29)' || hb.me.name !== 'rgb(255, 224, 138)') throw new Error('on a bot\'s turn the gold frame should be on the bot and only your name gold: ' + JSON.stringify(hb));
     await pg.waitForTimeout(300); await J.shot(pg, 'Turn highlight: a bot is up');
     const hm = await hl(await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot))); if (!hm.on || !/243, 181, 48/.test(hm.onShadow)) throw new Error('on your turn the gold frame should be on you: ' + JSON.stringify(hm));
     // five shots (the most an objective may have) fit a half tile at 360px

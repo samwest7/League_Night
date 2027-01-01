@@ -2,6 +2,9 @@
 import kitCss from './kit/league-night.css?inline';
 import themeCss from './theme.css?inline';
 import modesCss from './modes.css?inline';
+import tableCss from './table.css?inline';
+import momentsCss from './moments.css?inline';
+import namesCss from './names.css?inline';
 import './bundle.js';
 import { INTRO_CSS } from './intro.js';
 import { mountPlayfield, KIT_OPEN_CSS } from './kitOpen.js';
@@ -15,7 +18,7 @@ export function applyEm() {
   if (applied) return; applied = true;
   const st = document.createElement('style'); st.id = 'em-kit'; st.textContent = kitCss; document.head.appendChild(st);
   // the game's theme goes last, after the game's own styles, so it wins
-  const th = document.createElement('style'); th.id = 'em-theme'; th.textContent = themeCss + modesCss; document.body.appendChild(th);
+  const th = document.createElement('style'); th.id = 'em-theme'; th.textContent = themeCss + modesCss + namesCss + tableCss + momentsCss; document.body.appendChild(th);
   document.body.classList.add('lk-em');
   // the opening is coming: hide the page underneath until it is up, so the old screen never flashes
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}

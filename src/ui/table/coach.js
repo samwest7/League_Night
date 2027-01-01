@@ -58,7 +58,7 @@ function beat(){const p=cur(),b=Math.min(2,p.taken||0),seen=k=>S.tutSeen['c'+k],
  if(S.flips===0){
   if(b===0&&!Object.keys(p.done).length){const tl=mach().obj.find(o=>o.id==='tl'),m=tl?shotsNeeded(p,tl):[];
    return{s:0,k:'hand',t:'These 6 cards are your hand',x:`Each objective needs the shots shown on it. Top Lanes needs 2 Top Lanes and you hold ${2-m.length}. <b>Tap to flip the next card.</b>`,ring:'#objs .tile[data-id="tl"]',a:[f]}}
-  if(b===1)return{s:0,k:'b2',t:'Ball 2',x:`Your scored objectives and your hand carry over, and your warnings start again at 0.${need} <b>Tap to flip.</b> You can also tap MAP on the scoreboard any time to see the machine map.`,a:[f]};
+  if(b===1)return{s:0,k:'b2',t:'Ball 2',x:`Your scored objectives and your hand carry over, and your warnings start again at 0.${need} <b>Tap to flip.</b> You can also tap the machine\u2019s picture on the scoreboard any time for the map and menu.`,a:[f]};
   const rk=S.players.find(q=>q.bot),d=rk?rk.ms-p.ms:0;
   return{s:0,k:'b3',t:'Last ball',x:`${d>0?`Rookie leads by ${PK(d)}. `:''}<b>Tap to flip.</b>${need}${p.dsUsed?'':' Your Death Save is still here if a 3rd warning comes.'}`,a:[f]}}
  if(!seen('bonus')||ui.tcK==='bonus')return{s:0,k:'bonus',t:'Every flip adds bonus',x:`Your bonus is ${bonus}. You keep it when you end the ball, so every card adds to it. <b>Keep flipping to grow it.</b>${need}`,ring:'#bn',a:[f]};
@@ -106,7 +106,7 @@ function hintBeat(m){if(S.phase!=='play'||!S.players||!myTurnNow()||ui.modal||S.
  if(keep('w2',S.warn>=2&&!S.drained))return tips?{k:'w2',el:'#wm',a:['#mainBtn',f],x:`<b>2 warnings. One more tilts the ball.</b> End ball keeps your ${bonus} bonus for sure. Flip again and about ${redShare()} in 10 cards left have a red !. Your call.`}:{k:'w2',a:['#mainBtn']};
  const r=!S.drained&&readyObjs(p);
  if(r&&r.length&&keep('ready',1)){const o=r[0],sel=`#objs .tile[data-id="${o.id}"]`;return{k:'ready',el:sel,a:[sel],x:`${esc(o.n)} has every shot it needs, between your hand and your inlane. <b>Tap ${esc(o.n)} to score ${PK(o.p)}.</b>`}}
- if(tips&&keep('map',(p.taken||0)>=1&&S.flips===0&&!S.drained))return{k:'map',el:'#mapBtn',a:['#mapBtn'],x:'<b>Tap MAP on the scoreboard</b> any time to see the machine map.',ok:1};
+ if(tips&&keep('map',(p.taken||0)>=1&&S.flips===0&&!S.drained))return{k:'map',el:'#players .bmid',a:['#players .bmid'],x:'<b>Tap the machine\u2019s picture</b> any time for the map and the menu.',ok:1};
  if(keep('flip',S.flips===0&&!S.drained))return tips?{k:'flip',el:f,a:[f],x:'The cards at the bottom are your hand. Each objective needs the shots shown on it. <b>Tap to flip a card.</b>'}:{k:'flip',a:[f]};
  if(tips&&keep('bonus',S.flips>=2&&!S.drained))return{k:'bonus',el:'#bn',a:[f],x:`Your bonus is ${bonus} and grows with every card. You keep it when you end the ball. <b>Keep flipping to grow it.</b>`};
  return null}
