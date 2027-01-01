@@ -270,6 +270,15 @@ const J_LIST = {
     await tap(pg, '#mbox [data-a=introdone]'); await pg.waitForTimeout(500);
     if (!(await pg.evaluate(() => window.__ln.S.tutGame))) throw new Error('the first game is not the short tutorial game');
     await J.shot(pg, 'First game');
+    // v0.71: the coach panel shows, and never covers the hand, the inlane or the buttons (Sam, Dec 31: the old tips covered the shot cards)
+    await pg.waitForFunction(() => { const c = document.getElementById('tcoach'); return c && !c.hidden; }, null, { timeout: 6000 }).catch(() => { throw new Error('no coach panel in the first game'); });
+    const cov = await pg.evaluate(() => {
+      const r = document.getElementById('tcoach').getBoundingClientRect(), old = document.getElementById('coach');
+      if (old && !old.hidden) return 'the old pointer tip is showing in the first game';
+      for (const id of ['hand', 'lanewrap', 'flipBtn', 'mainBtn']) { const q = document.getElementById(id).getBoundingClientRect(); if (r.bottom > q.top + 1 && r.top < q.bottom - 1 && r.right > q.left && r.left < q.right) return 'the coach panel covers #' + id; }
+      return '';
+    });
+    if (cov) throw new Error(cov);
     await playUntil(pg, async (st) => { if (st === 'flip' && !J._mid) { J._mid = 1; await J.shot(pg, 'Mid-game'); await pg.evaluate(() => { window.__ln.SET.speed = 'instant'; }); } return st === 'over'; });
     await must(pg, '#mbox [data-a=fullnight]', 'the full-night offer', 12000);
     await J.shot(pg, 'End of the first game');

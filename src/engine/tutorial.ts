@@ -1,6 +1,8 @@
 // LN-151 / LN-152: the scripted first game. A new player plays Boardwalk, a small 1960s practice table, against one
-// bot (Rookie) for three balls, one lesson a ball: ball 1 flip, score and end ball; ball 2 drawing and warnings;
-// ball 3 a Death Save, then a close win. Design: https://claude.ai/artifact/1d4uxv6jKFgQTZNAGmwber
+// bot (Rookie) for three balls. v0.71 (Sam, Jan 1: the coached first game): the coach walks five steps, Flip, Match
+// and Warnings on ball 1, Refill on ball 2 and the Death Save on ball 3. The deck is steered toward useful cards but
+// never blocks an objective, and once you hold 2 warnings the deck is the real one, so pushing on is a real risk.
+// Mocks: https://claude.ai/artifact/FbSWpDPGpTTb33tmGhY7mH (older design: https://claude.ai/artifact/1d4uxv6jKFgQTZNAGmwber)
 // Everything here is rules-only (no screen), so the test can play the script through. The screens wire it in
 // src/ui/table/tutorial.js. The script state lives in S.rig, so it survives a reload with the saved game.
 import { S, E, WARN, alloc, avail, objById, sortHand, drain, endBall, useLazarus, botStep } from './game.ts';
@@ -20,7 +22,8 @@ export const BOARDWALK: any = {
   ]
 };
 export const TUT_BOT = 'Rookie';
-export const TUT_LESSONS = ['flip, score, end ball', 'drawing and warnings', 'the Death Save'];
+export const TUT_LESSONS = ['flip, match, warnings', 'refill your hand', 'the Death Save'];
+export const TUT_STEPS = ['Flip cards', 'Match the shots', 'Watch the warnings', 'Refill your hand', 'Death Save'];
 const SAFE = ['ST', 'SC', 'TL'];
 const KINDS = () => Object.keys(S.cm && S.cm.deck ? S.cm.deck.cards : BOARDWALK.deck.cards);
 
@@ -63,42 +66,61 @@ function missing(p: any, o: any, c?: string) {
   return n;
 }
 
-// The card the human's next flip should be, by the ball's lesson:
-//   ball 1: the first flip completes Top Lanes, then safe cards
-//   ball 2: two red ! cards (the first one readies Drop Targets), then safe cards
-//   ball 3: red ! cards until Tilt incoming (the Death Save), then the card that readies Kickout, then safe cards
-// Before ball 3 the human can never tilt, and nothing they haven't been taught gets ready by surprise.
-export function rigPick(p: any) {
-  const b = Math.min(2, p.taken || 0), w = S.warn || 0, kinds = KINDS();
+// The card the human's next flip should be, or null for the real top card:
+//   ball 1: the first flip completes Top Lanes, then two cards that help an objective, then red ! cards that help
+//           one, until 2 warnings. From 2 warnings on, the real deck: ending the ball or pushing on is a real choice.
+//   ball 2: useful cards, every other one a red ! card, until 2 warnings, then the real deck
+//   ball 3: red ! cards until Tilt incoming (the Death Save), then the card that readies an objective, then useful cards
+// Before 2 warnings the steered card can never be a 3rd warning.
+export function rigPick(p: any): string | null {
+  const b = Math.min(2, p.taken || 0), w = S.warn || 0, f = S.flips || 0, kinds = KINDS();
   const ok = (c: string, allow3?: boolean) => (WARN[c] || 0) + w < 3 || allow3;
   const quiet = (c: string) => newReady(p, c).length === 0;
-  const safe = () => SAFE.find((c) => !WARN[c] && quiet(c)) || kinds.find((c) => !WARN[c] && quiet(c)) || SAFE.find((c) => !WARN[c]) || 'ST';
-  const warnCard = (want?: string, allow3?: boolean) => {
+  const open = () => S.cm.obj.filter((o: any) => avail(p, o) && !alloc(p, o).ok);
+  const closer = (c: string) => open().some((o: any) => missing(p, o, c) < missing(p, o));
+  // a card that readies an objective, else one that brings one closer, else any of that kind. Kickout is kept for
+  // ball 3, so the last ball has something to finish after the Death Save.
+  const keep = (c: string) => b === 2 || !newReady(p, c).includes('ko');
+  const helpful = (warn: boolean) => {
+    const cs = kinds.filter((c) => !!WARN[c] === warn && ok(c) && keep(c));
+    return cs.find((c) => newReady(p, c).length) || cs.find(closer) || cs[0] || null;
+  };
+  // ball 1's build-up flips: bonus and progress, with nothing new ready yet
+  const buildUp = () => kinds.find((c) => !WARN[c] && quiet(c) && closer(c)) || kinds.find((c) => !WARN[c] && quiet(c)) || helpful(false);
+  const warnCard = (allow3?: boolean) => {
     const ws = kinds.filter((c) => WARN[c] && ok(c, allow3));
-    if (want) { const c = ws.find((x) => newReady(p, x).includes(want)); if (c) return c; }
-    return ws.find((c) => c === 'DT' && quiet(c)) || ws.find(quiet) || ws[0] || safe();
+    return ws.find(quiet) || ws[0] || helpful(false);
   };
   const finisher = (want: string) => {
     const cs = kinds.filter((c) => ok(c));
-    const hit = cs.find((c) => newReady(p, c).includes(want)) || cs.find((c) => newReady(p, c).length);
+    const hit = cs.find((c) => newReady(p, c).includes(want));
     if (hit) return hit;
-    const o = objById(want); // nothing completes it in one card: one step closer, if that stays quiet
-    if (o && avail(p, o)) { const m = missing(p, o); const c = cs.find((x) => !WARN[x] && missing(p, o, x) < m && quiet(x)); if (c) return c; }
+    const o = objById(want); // nothing completes it in one card: one step closer
+    if (o && avail(p, o)) { const m = missing(p, o); const c = cs.find((x) => !WARN[x] && missing(p, o, x) < m); if (c) return c; }
     return null;
   };
-  if (b === 0) return !p.done.tl ? (finisher('tl') || safe()) : safe();
-  if (b === 1) return w < 2 ? warnCard(!p.done.dt ? 'dt' : undefined) : safe();
-  if (!p.dsUsed) return warnCard(undefined, true);
-  if (!S.rig.fin) { const c = finisher('ko'); if (c) { if (newReady(p, c).length) S.rig.fin = 1; return c; } }
-  return safe();
+  if (b === 0) {
+    if (f === 0 && !p.done.tl) return finisher('tl') || helpful(false);
+    if (w >= 2) return null;
+    return f < 3 ? buildUp() : helpful(true) || helpful(false);
+  }
+  if (b === 1) return w >= 2 ? null : f % 2 ? helpful(true) || helpful(false) : helpful(false);
+  if (!p.dsUsed) return warnCard(true);
+  if (!S.rig.fin) {
+    for (const id of ['ko', 'sp', 'tl', 'dt', 'bp']) {
+      const o = objById(id); if (!o || !avail(p, o) || alloc(p, o).ok) continue;
+      const c = finisher(id); if (c) { if (newReady(p, c).length) S.rig.fin = 1; return c; }
+    }
+  }
+  return w >= 2 ? null : helpful(false);
 }
-export function rigFlip(p: any) { if (!rigOn() || p.bot || S.drained || !(S.deck.length || S.disc.length)) return; toTop(rigPick(p)); }
+export function rigFlip(p: any) { if (!rigOn() || p.bot || S.drained || !(S.deck.length || S.disc.length)) return; const c = rigPick(p); if (c) toTop(c); }
 
 // The human's ball starts: the dealt hand (ball 1), and the Market and blind draws for balls 2 and 3.
 export function rigBallStart(p: any) {
   if (!rigOn() || p.bot) return; const b = p.taken || 0; S.rig.fin = 0;
   if (b === 0) { setHand(p, ['TL', 'DT', 'DT', 'PB', 'SP', 'ST']); S.takes = 0; }
-  else if (b === 1) { setRow(['DT', 'ST', 'SC', 'TL', 'ST']); toTop('DT'); }
+  else if (b === 1) { setRow(['SP', 'DT', 'TL', 'SC', 'ST']); }
   else if (b === 2) { setRow(['SC', 'ST', 'SC', 'ST', 'SC']); for (const c of ['ST', 'SC', 'ST', 'SC', 'SC', 'SC']) toTop(c); } // the Market refills from the deck top too
 }
 
@@ -118,13 +140,18 @@ const CARDS: any = { tl: ['TL', 'TL'], dt: ['DT', 'DT', 'DT'], bp: ['PB', 'PB'],
 function rookiePlan(p: any) {
   const me = S.players.find((q: any) => !q.bot), b = p.taken || 0, steps: any[] = [];
   let hand: string[] = [];
-  if (b === 0) { hand = ['DT', 'DT', 'DT', 'PB', 'SP', 'ST']; steps.push(['obj', 'dt'], ['flip', 'SC'], ['end']); }
-  else if (b === 1) {
-    // lead by about 2K: Spinner and Bumpers, plus 1 to 4 safe flips
-    const goal = me.ms + 2 - p.ms; let best: any = null;
-    for (const set of [[], ['bp'], ['sp'], ['sp', 'bp']]) for (let f = 1; f <= 4; f++) {
-      const v = set.reduce((a, id) => a + objById(id).p, 0) + flipsWorth(f); const s = Math.abs(v - goal);
-      if (!best || s < best.s - 1e-9) best = { set, f, s };
+  if (b < 2) {
+    // ball 1: finish about 2.5K behind the player; ball 2: lead by about 2K. Any objectives Rookie still has open
+    // (at most 8 cards in hand), plus 1 to 8 safe flips. v0.71: the player can score a lot more on ball 1 now, so
+    // Rookie is no longer a fixed plan.
+    const goal = b === 0 ? Math.max(2, me.ms - 2.5) : me.ms + 2 - p.ms; let best: any = null;
+    const ids = (['dt', 'sp', 'bp', 'tl', 'ko'] as string[]).filter((id) => avail(p, objById(id)));
+    for (let m = 0; m < 1 << ids.length; m++) {
+      const set = ids.filter((_, i) => m & (1 << i)); if (set.reduce((a, id) => a + CARDS[id].length, 0) > 8) continue;
+      for (let f = 1; f <= 8; f++) {
+        const v = set.reduce((a, id) => a + objById(id).p, 0) + flipsWorth(f); const s = Math.abs(v - goal) + set.length * 0.01;
+        if (!best || s < best.s - 1e-9) best = { set, f, s };
+      }
     }
     for (const id of best.set) { hand.push(...CARDS[id]); steps.push(['obj', id]); }
     for (let i = 0; i < best.f; i++) steps.push(['flip', SAFE[i % 3]]);
@@ -135,7 +162,11 @@ function rookiePlan(p: any) {
     const opts: [string, number][] = (['tl', 'ko', 'bp'] as string[]).filter((id) => avail(p, objById(id))).map((id) => [id, objById(id).p]);
     const best = pickSet(opts, (v) => v > room + 1e-9 ? 1e9 + v : room - v);
     for (const id of best.ids) { hand.push(...CARDS[id]); steps.push(['obj', id]); }
-    steps.push(['flip', 'PB'], ['flip', 'SP'], ['flip', 'DT'], ['end']);
+    // still well behind (the player pushed on and scored big): bank a few safe flips instead of tilting
+    const gap = room - best.v; let f = 0;
+    while (f < 8 && flipsWorth(f + 1) <= gap + 0.5) f++;
+    if (f >= 2) { for (let i = 0; i < f; i++) steps.push(['flip', SAFE[i % 3]]); steps.push(['end']); }
+    else steps.push(['flip', 'PB'], ['flip', 'SP'], ['flip', 'DT'], ['end']);
   }
   while (hand.length < 6) hand.push(['TL', 'SC', 'ST'][hand.length % 3]);
   setHand(p, hand.slice(0, 8)); S.takes = 0;
