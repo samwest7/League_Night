@@ -1,5 +1,4 @@
 import './table/board.js'; // load order: runs after the file before it in the old app.js
-import {nameFont,themeArt,themeOf} from './em/themes.js';
 import {M,S,SH,alloc,allocWith,avail,cur,curVal,mach,objById,readyObjs} from '../engine/game.ts';
 import {odModal} from './opendoors.js';
 import {trophyEntryHtml,trophyModal} from './trophies.js';
@@ -21,7 +20,14 @@ import {addFriendsHtml,frSetHtml,friendsModal,leagueModal,leaguesModal,profileMo
 import {tourOverModal} from './tour/barwall.js';
 import {isIOS,isStandalone} from './app.js';
 import {peekSync} from './endpeek.js';
+import {nameFont,themeArt,themeOf} from './em/themes.js';
 // ---- modals
+// LN-236: the top of the results, the machine's picture in a lit frame. Its lettering only holds the letters of its own
+// name, so the machine name is set in it and the winner line in the script face
+function heroHtml(title,sub,score){const mc=mach(),t=themeOf(mc.name);
+ return `<div class="bh rhd mo-hero"><div class="mo-frame" style="--mg:${t.bg};--mc:${t.a}"><span class="mo-pic" aria-hidden="true">${themeArt(mc.name,300)}</span><div class="mo-cap"><span class="mo-mach" style="font-family:${nameFont(mc.name)}">${esc(mc.name)}</span><b class="mo-t">${esc(title)}</b><small>${esc(sub)}</small></div></div>${score==null?'':`<div class="mo-score">${PF(score)}</div>`}</div>`}
+const winLine=()=>{const w=S.res.filter(r=>r.place===1),p=w.length===1&&S.players.find(x=>x.name===w[0].name);
+ return {title:p&&solo()&&!p.bot&&(!NET.mode||p.pid===NET.myId)?'You win':w.map(r=>r.name).join(' & ')+(w.length>1?' win':' wins'),score:w[0]&&w[0].ms}};
 let lastKey='';
 function modalHtml(){
  if(ui.modal==='mboard')return boardHtml();
@@ -32,8 +38,8 @@ function modalHtml(){
   <div class="tot"><span>Total</span><span>+${PK(tot)}</span></div><p style="color:var(--brown);margin:6px 0 0">${S.players[S.recapP].bot||S.players.filter(x=>!x.bot).length>1?esc(r.name)+' now has':'You now have'} ${PF(S.players[S.recapP].ms)} points on ${esc(mach().name)}.</p>
   <div class="btns"><button data-a="recapok">${S.players[S.recapP].ballsLeft>1||S.players.some((q,i)=>i!==S.recapP&&q.ballsLeft>0)?'Next player':'See results'}</button></div></div>`}}
  if(S.lzAsk&&myTurnView()){const k=S.flips+':'+S.lzAsk.w+':'+S.deck.length+':'+S.cur;if(ui.lzKey!==k){ui.lzKey=k;ui.lzHold=Date.now()+1250;setTimeout(()=>render(),1300)}}
- if(S.lzAsk&&S.lzAsk.c&&myTurnView()&&!(ui.lzHold>Date.now())){const lose=S.pot*(S.mult||1);return{k:'lz',h:`<div class="bh lzh">Tilt incoming!</div><div class="bb lzb"><div class="lzcard">${cardHtml(S.lzAsk.c,'','tabindex="-1" disabled')}</div>
-  <button class="lzopt save${rigOn()?' rigglow':''}" data-a="lzuse"><b>${SKULL} Death Save</b><small>keep your ball${cur().ballsLeft>1?' \u00b7 one per machine':''}</small></button>
+ if(S.lzAsk&&S.lzAsk.c&&myTurnView()&&!(ui.lzHold>Date.now())){const lose=S.pot*(S.mult||1);return{k:'lz',h:`<div class="bh lzh">Tilt incoming!</div><div class="bb lzb"><div class="lzline"><div class="lzcard">${cardHtml(S.lzAsk.c,'','tabindex="-1" disabled')}</div><p><b>${esc(SH[S.lzAsk.c].n)} is warning ${S.warn}</b>${cur().ballsLeft>1?'<span>Death Save works once on each machine.</span>':''}</p></div>
+  <button class="lzopt save${rigOn()?' rigglow':''}" data-a="lzuse"><b>${SKULL} Death Save</b><small>keep your ball</small></button>
   <button class="lzopt tilt" data-a="lzno"><b>Tilt</b><small>lose ${PK(lose)} bonus${S.lane.length?' and your inlane':''}</small></button>${rigOn()?'<div class="lztip"><b>Coach:</b> you get one Death Save per machine. It throws this card away and keeps your ball and its bonus.</div>':''}</div>`}}
  if((S.phase==='between'||S.phase==='over')&&S.res&&beatRun())return null;
  if(ui.modal==='initials')return initialsHtml();
@@ -47,7 +53,7 @@ function modalHtml(){
   const nextName=S.phase==='between'?esc((S.mnames?S.mnames[S.mi+1]:M[S.order[S.mi+1]].name)):'';
   // v0.57 results frame (Sam's "Option 2: no scroll"): a bottom sheet the size of the screen at most, only its middle scrolls
   // if it ever has to, and the buttons sit in a footer that never moves
-  if(S.phase==='between')return{k:'between'+S.mi,fr:1,h:`<div class="bh rhd"><small>MACHINE ${S.mi+1} OF ${S.nm||3} \u00b7 FINAL SCORES</small>${esc(mach().name)}</div><div class="bb">${rows}${hsInviteHtml(true)}${top5Html(mach(),2)}${st}${addFriendsHtml()}${resSlim(false)}</div><div class="rfoot"><div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
+  if(S.phase==='between')return{k:'between'+S.mi,fr:1,h:`${heroHtml(winLine().title,`Machine ${S.mi+1} of ${S.nm||3} \u00b7 final scores`,winLine().score)}<div class="bb">${rows}${hsInviteHtml(true)}${top5Html(mach(),2)}${st}${addFriendsHtml()}${resSlim(false)}</div><div class="rfoot"><div class="btns">${NET.mode==='guest'&&!NET.srv?`<button disabled>Waiting for the host to start ${nextName}\u2026</button>`:`<button data-a="next">Next machine: ${nextName} \u203a</button>`}</div></div>`};
   if(S.daily)return dailyOver();
   const w=[...S.players].sort((a,b)=>b.lp-a.lp||b.wins-a.wins)[0];
   if(S.tutGame&&!ui.tutDoneTr){ui.tutDoneTr=1;track('tut',{s:'gameover'})}
@@ -55,7 +61,7 @@ function modalHtml(){
   if(S.tutGame&&S.rig&&!NET.mode)return tutOverCard(w,rows);
   // one machine: no league points to total, so no Final standings (Sam, Dec 25)
   const nmN=S.nm||(S.mnames&&S.mnames.length)||3,multi=nmN>1;
-  return{k:'over',fr:1,h:`<div class="bh rhd win"><small>${isMe(w)?'GAME OVER \u00b7 YOU WIN THE NIGHT':'GAME OVER \u00b7 WINS THE NIGHT'}</small><span class="rcrown">\u265B</span>${esc(isMe(w)&&solo()?'You':w.name)}</div><div class="bb">${fullNudge}${multi?st.replace('League standings',`Final standings \u00b7 ${nmN} machines`):''}<div class="rsub">${multi?'Last machine':'Final scores'} \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml(true)}${top5Html(mach(),multi?2:3)}${ratingHtml()}${addFriendsHtml()}${againNote()}${resSlim(true)}</div><div class="rfoot"><div class="btns">${NET.pok&&NET.spec?'':`<button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&(!NET.soloGame||NET.pok)?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):NET.pok?'Next game':'Play again'}</button>`}${pwCan()?(soloBack()?'<button class="alt" data-a="soloback">Resume your solo night</button>':'<button class="alt" data-a="psolo">Play solo while you wait</button>'):''}<button class="alt" data-a="home">${NET.pok?'Leave':'Main menu'}</button></div></div>`}}
+  return{k:'over',fr:1,h:`${heroHtml(isMe(w)&&solo()?'You win':w.name+' wins',`Game over \u00b7 ${multi?`${w.lp} points on the night`:isMe(w)?'you win the night':'wins the night'}`,w.ms)}<div class="bb">${fullNudge}${multi?st.replace('League standings',`Final standings \u00b7 ${nmN} machines`):''}<div class="rsub">${multi?'Last machine':'Final scores'} \u00b7 ${esc(mach().name)}</div>${rows}${hsInviteHtml(true)}${top5Html(mach(),multi?2:3)}${ratingHtml()}${addFriendsHtml()}${againNote()}${resSlim(true)}</div><div class="rfoot"><div class="btns">${NET.pok&&NET.spec?'':`<button data-a="again">${NET.srv&&NET.lobOwner&&NET.lobOwner!==NET.myId&&(!NET.soloGame||NET.pok)?(ui.againAsked?'Asked the host\u2026':'Ask for a rematch'):NET.pok?'Next game':'Play again'}</button>`}${pwCan()?(soloBack()?'<button class="alt" data-a="soloback">Resume your solo night</button>':'<button class="alt" data-a="psolo">Play solo while you wait</button>'):''}<button class="alt" data-a="home">${NET.pok?'Leave':'Main menu'}</button></div></div>`}}
  const m=ui.modal;if(!m)return null;
  if(m==='intro')return introHtml();
  // v0.72 (Sam, Jan 1): asked once at Start, the three ways to learn (tonightStart in menus/start.js)
@@ -132,7 +138,7 @@ function afterOpening(fn){if(!openingOn())return fn();document.addEventListener(
 // LN-154: the first game's results. No high scores or ratings yet: just the scores and one next step.
 // With City Tour open to them, the tour is the next step; otherwise a full night.
 function tutOverCard(w,rows){const won=!w.bot,tour=tourOk(),main=tour?['tuttour','Start the City Tour']:['fullnight','Play a full night'],alt=tour?['fullnight','Play a full night']:['home','Back to the menu'];
- return{k:'over',fr:1,h:`<div class="bh rhd${won?' win':''}"><small>YOUR FIRST GAME${won?' \u00b7 YOU WIN':''}</small>${won?'<span class="rcrown">\u265B</span>Nice first game!':'Good game!'}</div><div class="bb"><div class="rsub">Final scores \u00b7 ${esc(mach().name)}</div>${rows}<div class="tqual">${won?'You beat Rookie. ':''}</div><ul class="tlearn">${['Flip cards: every card adds bonus','Match the shots: hand and inlane count together','Watch the warnings: end ball to bank, or push your luck','Refill your hand: the Market lets you aim','Death Save: once per machine'].map(t=>`<li>${t}</li>`).join('')}</ul></div><div class="rfoot"><div class="btns"><button data-a="${main[0]}">${main[1]}</button><button class="alt" data-a="${alt[0]}">${alt[1]}</button></div></div>`}}
+ return{k:'over',fr:1,h:`${heroHtml(won?'Nice first game!':'Good game!',`Your first game${won?' \u00b7 you win':''}`,w.ms)}<div class="bb"><div class="rsub">Final scores \u00b7 ${esc(mach().name)}</div>${rows}<div class="tqual">${won?'You beat Rookie. ':''}</div><ul class="tlearn">${['Flip cards: every card adds bonus','Match the shots: hand and inlane count together','Watch the warnings: end ball to bank, or push your luck','Refill your hand: the Market lets you aim','Death Save: once per machine'].map(t=>`<li>${t}</li>`).join('')}</ul></div><div class="rfoot"><div class="btns"><button data-a="${main[0]}">${main[1]}</button><button class="alt" data-a="${alt[0]}">${alt[1]}</button></div></div>`}}
 function showModal(){queueMicrotask(histSync);
  if(ui.modal&&openingOn()){if(!ui.modalWait){ui.modalWait=1;afterOpening(()=>{ui.modalWait=0;showModal()})}return}
  const mm=$('modal'),b=$('mbox');const r=modalHtml();

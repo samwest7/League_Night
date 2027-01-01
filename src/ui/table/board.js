@@ -4,6 +4,7 @@ import {$,CH_BAND,KIND,PK,SET,allocFor,bandOf,esc,icon,myTurnView,viewer} from '
 import {START_SUB,huOff,huTag,startSub,startTags,startsMode} from '../menus/machines.js';
 import {H,REP_TAG} from './render.js';
 import {ORIG_META} from '../tour/barwall.js';
+import {themeArt,themeOf} from '../em/themes.js';
 const EM_NEW={IL:{color:'#2b7fa3',head:'#2b7fa3'},CR:{color:'#5d4a9e',head:'#5d4a9e'}}; // new-look colours for cards newer than the kit bundle
 // Bright Kit (Sam, Dec 24, option B): every shot keeps its own bright colour; the header text is ivory or ink, whichever passes 4.5:1
 const PAL_BK={LO:['#2f66c4',0],RO:['#1c9dab',1],LR:['#3f9f4c',1],RR:['#9aa31f',1],CR:['#6750b8',0],UF:['#23a062',1],SP:['#eba91a',1],TL:['#d99a10',1],PB:['#d4341f',0],DT:['#e8731c',1],IL:['#2f97c4',1],ST:['#e25f87',1],BT:['#d8701f',1],SC:['#7a50b3',0],CB:['#dc6a9f',1],MG:['#c4302a',0],TY:['#c57a3c',1],RL:['#68a631',1],LZ:['#269d81',1],KH:['#8356c4',0],SW:['#5e94dc',1],NU:['#eba91a',1]};
@@ -176,13 +177,15 @@ function introHtml(){
  // LN-151: the first game is Boardwalk against Rookie, so the demo shows Boardwalk's first objective. After two
  // tutorials left part way, "I know how to play" leads (LN-154)
  const rig=!!S.rig,dc=rig?['TL','TL']:['LR','SC'],quit=rig&&(SET.tutTries||0)>=3;
- const go='<button data-a="introdone">Let\u2019s play</button>',skip='<button data-a="introskip">I know how to play</button>';
+ const go='<button data-a="introdone">Let\u2019s play'+(rig&&!quit?'<small>ball 1 starts easy</small>':'')+'</button>',skip='<button data-a="introskip">I know how to play</button>';
  // v0.71 (Sam, Jan 1): the first game card is the 3 step card Sam picked from the redesign canvas. The coach then
  // walks the same steps in the game (src/ui/table/coach.js), and balls 2 and 3 add one step each.
  // v0.72 (Sam, Jan 1): navy card, step numbers navy on cream so they read clearly.
- if(rig){let n=0;const mini=(ic,t,d)=>`<li><span class="wn" aria-hidden="true">${++n}</span><span class="wic" aria-hidden="true">${ic}</span><span><b>${t}</b>${d}</span></li>`;
-  return{k:'intro0',h:`<div class="bh">Your first game</div><div class="bb intro welcome wfg"><div class="wsub">3 short balls on Boardwalk against Rookie</div>
-  <ol class="wm3">${mini(cardHtml('TL','','tabindex="-1" disabled'),'Flip cards','Fill your inlane. Every card adds bonus.')}${mini(`<span class="wobjm"><i>${icon('TL')}</i><i>${icon('TL')}</i></span>`,'Match the shots','Fill an objective, then tap it to score.')}${mini('<span class="wdots"><i></i><i></i><i></i></span>','Watch the warnings','Three warnings tilt your ball. Some cards carry 2. End your ball first to bank your bonus.')}</ol>
+ if(rig){const t=themeOf('Boardwalk'),ic=(w,h,d,a='')=>`<svg viewBox="0 0 ${w} ${h}" width="${w>30?40:34}" height="${w>30?14:34}" ${a} aria-hidden="true">${d}</svg>`,
+   line=c=>`fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`,
+   mini=(i,h,d)=>`<li><span class="wic" aria-hidden="true">${i}</span><span><b>${h}</b>${d}</span></li>`;
+  return{k:'intro0',h:`<div class="bh mo-first"><div class="mo-frame" style="--mg:${t.bg}"><span class="mo-pic" aria-hidden="true">${themeArt('Boardwalk',290)}</span><div class="mo-cap"><b class="mo-t">Your first game</b><small class="wsub">3 short balls on Boardwalk against Rookie</small></div></div></div><div class="bb intro welcome wfg">
+  <ol class="wm3">${mini(ic(24,24,'<path d="M6 4v13M12 4v13M18 4v13M3.5 14L6 17.5 8.5 14M9.5 14l2.5 3.5 2.5-3.5M15.5 14l2.5 3.5 2.5-3.5"/>',line('#8f6200')),'Flip cards','Fill your inlane. Every card adds bonus.')}${mini(ic(24,24,'<rect x="3" y="6" width="8" height="12" rx="2"/><rect x="13" y="6" width="8" height="12" rx="2"/><path d="M5 12l1.5 2L9 10.5M15 12l1.5 2 2.5-3.5"/>',line('#23742f')),'Match the shots','Fill an objective, then tap it to score.')}${mini(ic(36,12,'<circle cx="6" cy="6" r="5"/><circle cx="18" cy="6" r="5"/><circle cx="30" cy="6" r="5"/>','fill="#b8260f"'),'Watch the warnings','Three warnings tilt your ball. Some cards carry 2. End your ball first to bank your bonus.')}</ol>
   <p class="wnext">Ball 2 adds refilling your hand. Ball 3 adds the Death Save.</p>
   <div class="btns">${quit?skip:go}</div>
   ${quit?go.replace('<button','<button class="lnk"'):skip.replace('<button','<button class="lnk"')}</div>`}}
