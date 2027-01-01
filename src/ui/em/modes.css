@@ -70,7 +70,7 @@ body.lk-em #mbox.res .wfg .lnk,body.lk-em #mbox .lnk{color:var(--tx)}
 .c-tbr{display:flex;gap:8px;align-items:center}
 
 /* amber panels keep ink text, whatever the mode */
-html[data-mode] :is(#home,#modal) :is(.c-card.gold,.bh.win,.mbstats div:first-child,.hb.pri,.btns button:not(.alt),.c-mc.on,.rrow.first .rpl,.playcard,.fbtn.gold,.c-mini.gold){--tx:#1a1f38;--muted:#1a1f38;--red-ink:#1a1f38}
+html[data-mode] :is(#home,#modal) :is(.c-card.gold,.bh.win,.mbstats div:first-child,.hb.pri,.btns button:not(.alt),.c-mc.on,.rrow.first .rpl,.playcard,.fbtn.gold,.c-mini.gold,.beta,.wstrip .best,.tres tr.me td,.hb.go,.tsec tr.me td,.mbbest,.lobms button.on,.slowr.mine,.gobr.hit,.inie,.hsbtn,.rslim button.hs,.od-tag,.od-btn.pri,.od-tl,.tro-tk,.tro-pin.on,.tro-vm td.win){--tx:#1a1f38;--muted:#1a1f38;--red-ink:#1a1f38}
 body.lk-em #mbox .hb.pri small,body.lk-em #mbox .btns button:not(.alt) small{color:#1a1f38;opacity:1}
 body.lk-em #home .c-mini.gold{background:var(--lit);color:var(--lit-tx)}
 body.lk-em #mbox .hb.pri{background:var(--lit);color:var(--lit-tx);border:0;border-radius:16px;box-shadow:inset 0 0 0 3px var(--lit-in),0 0 20px #f3b5306b}

@@ -1362,7 +1362,7 @@ const J_LIST = {
     await home();
     if (!(await tap(pg, '[data-h=daily]'))) await pg.evaluate(() => { window.__ln.ui.modal = 'daily'; window.__ln.render(); });
     await pg.waitForSelector('#mbox .chtabs', { timeout: 8000 }); await pg.waitForTimeout(600); await scan('daily challenge'); await J.shot(pg, 'Daily challenge');
-    await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await pg.waitForTimeout(800); await scan('weekly challenge'); await J.shot(pg, 'Weekly challenge');
+    await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await pg.waitForTimeout(800); await pg.evaluate(() => { const d = document.querySelector('#mbox .wstrip span:not(.later)'); if (d && !document.querySelector('#mbox .wstrip .best')) d.classList.add('best'); }); await scan('weekly challenge'); await J.shot(pg, 'Weekly challenge');
     await pg.evaluate(() => { window.__ln.ui.modal = null; });
     // a night vs bots: the table, the market, the end-ball pop-up
     await home(); await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight');
