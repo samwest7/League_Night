@@ -19,7 +19,7 @@ html[data-mode=light] :is(#home,#home:not([hidden]) ~ #modal,.jcard,.pwbar){colo
   --ground:#17716f;--ray1:#156a68;--ray2:#1c7976;--cream:#ecd9a6;--paper:#f7ebcb;--tx:#1a1f38;--muted:#5a4a2a;--red-ink:#a3240f;
   --edge:#1d2340;--drop:#1d2340;--rule:#c9b078;--locked:#d8c48f;--title:#fff0c9;--danger:#a3240f;--ok:#1d5f27;--okline:#23742f}
 /* things that are really paper or a machine part keep their own colours in every mode */
-html[data-mode] :is(#home,#modal) :is(.cardx,.c-logo,.c-dice,.reel,.emr,.tile,.c-map,.c-plate,.c-coin,.sl){
+html[data-mode] :is(#home,#modal) :is(.cardx,.c-logo,.c-dice,.reel,.emr,.c-map,.c-plate,.c-coin){
   --cream:#f8efd8;--paper:#fff8e6;--tx:#1d2340;--muted:#5a5344;--red-ink:#a3230f;--edge:#1d2340;--drop:#1d2340;--rule:#dccfa6;--locked:#d8d0ba}
 
 /* the ground */
