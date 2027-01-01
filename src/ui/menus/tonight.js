@@ -133,7 +133,7 @@ function cTonightHtml(){const t=tnGet(),one=t.n===1,e=one&&t.q?tnEntry(t.q):null
   ${SITE&&SRV_URL?`<div class="c-links"><button data-h="cstrangers">Play strangers, ranked</button><button data-h="cmore">More options</button></div>`:''}</div>`}
 // the four seats on Tonight: you, people on this phone, bots, then open seats (a tap opens Fill a seat)
 function cSeatsHtml(t){const n=1+t.ps.length+t.bots,tiles=[];
- tiles.push(`<div class="c-seat${coinIn(t)?' coin':''}"><b><span class="c-pdot" style="background:${PCOL[0]}"></span>${esc(tnMe())}</b><small>${coinIn(t)?'you \u00b7 coin in':'you'}</small></div>`);
+ tiles.push(`<div class="c-seat${coinIn(t)?' coinin':''}"><b><span class="c-pdot" style="background:${PCOL[0]}"></span>${esc(tnMe())}</b><small>${coinIn(t)?'you \u00b7 coin in':'you'}</small></div>`);
  t.ps.forEach((p,i)=>tiles.push(`<button class="c-seat" data-cseat="ps" data-i="${i}" aria-label="Take ${esc(p)} out"><b><span class="c-pdot" style="background:${PCOL[1+i]}"></span>${esc(p)}</b><small>on this phone \u00b7 tap to take out</small></button>`));
  for(let i=0;i<t.bots;i++)tiles.push(`<button class="c-seat" data-cseat="bot" aria-label="Take a bot out"><b><span class="c-pdot" style="background:${PCOL[1+t.ps.length+i]}"></span>${esc(NAMES[1+i])}</b><small>bot \u00b7 tap to take out</small></button>`);
  while(tiles.length<4)tiles.push(`<button class="c-seat open" data-cseat="open"><b>+ Bot or friend</b></button>`);
