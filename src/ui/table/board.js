@@ -175,6 +175,14 @@ function introHtml(){
  // tutorials left part way, "I know how to play" leads (LN-154)
  const rig=!!S.rig,dc=rig?['TL','TL']:['LR','SC'],quit=rig&&(SET.tutTries||0)>=3;
  const go='<button data-a="introdone">Let\u2019s play</button>',skip='<button data-a="introskip">I know how to play</button>';
+ // v0.71 (Sam, Jan 1): the first game card is the 3 step card Sam picked from the redesign canvas. The coach then
+ // walks the same steps in the game (src/ui/table/coach.js), and balls 2 and 3 add one step each.
+ if(rig){const mini=(ic,t,d)=>`<li><span class="wic" aria-hidden="true">${ic}</span><span><b>${t}</b>${d}</span></li>`;
+  return{k:'intro0',h:`<div class="bh">Your first game</div><div class="bb intro welcome wfg"><div class="wsub">3 short balls on Boardwalk against Rookie</div>
+  <ol class="wm3">${mini(cardHtml('TL','','tabindex="-1" disabled'),'1. Flip cards','Fill your inlane. Every card adds bonus.')}${mini(`<span class="wobjm"><i>${icon('TL')}</i><i>${icon('TL')}</i></span>`,'2. Match the shots','Fill an objective, then tap it to score.')}${mini('<span class="wdots"><i></i><i></i><i></i></span>','3. Watch the warnings','Three warnings tilt your ball. End it first to bank your bonus.')}</ol>
+  <p class="wnext">Ball 2 adds refilling your hand. Ball 3 adds the Death Save.</p>
+  <div class="btns">${quit?skip:go}</div>
+  ${quit?go.replace('<button','<button class="lnk"'):skip.replace('<button','<button class="lnk"')}</div>`}}
  return{k:'intro0',h:`<div class="bh">Welcome to League Night</div><div class="bb intro welcome">${rig?'<div class="wsub">A short practice game against Rookie</div>':''}
   <div class="wdemo"><div class="wcards">${dc.map((c,i)=>`<span class="wc wc${i}">${cardHtml(c,'','tabindex="-1" disabled')}</span>`).join('')}</div><div class="wobj"><b>${rig?'Top Lanes':'Skill Shot'}</b><span class="wslots">${dc.map(c=>`<i>${icon(c)}</i>`).join('')}</span><em>${rig?'+3K':'+50K'}</em></div></div>
   <ol class="w3">

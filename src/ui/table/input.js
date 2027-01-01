@@ -54,6 +54,7 @@ $('menuBtn').addEventListener('click',()=>{if(S.phase==='setup')return;ui.modal=
 $('steps').addEventListener('click',e=>{if(e.target.closest('[data-cover]'))botCover()});
 $('recapc').addEventListener('click',()=>{$('recapc').hidden=true});
 $('pass').addEventListener('click',e=>{if(!e.target.closest('[data-pass]'))return;S.passTo=null;render()});
+$('tcoach').addEventListener('click',e=>{if(!e.target.closest('[data-c="skip"]'))return;if(S.rig&&S.rig.on){track('tut',{s:'skip',b:cur().taken});S.rig.on=0;S.noBank=0}S.tut=false;S.tips=false;NET.tipsL=false;NET.tutL=false;SET.tutDone=true;saveSet();render()}); // v0.71: the first game's coach panel
 $('coach').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;if(b.dataset.c==='skip'){if(S.rig&&S.rig.on){track('tut',{s:'skip',b:cur().taken});S.rig.on=0;S.noBank=0}S.tut=false;S.tips=false;NET.tipsL=false;NET.tutL=false;SET.tutDone=true;saveSet()}else{const k=coachKey();if(k)S.tutSeen[S.cur+k]=1}render()});
 addEventListener('resize',()=>{layoutHand();renderCoach()});
 $('mbox').addEventListener('input',e=>{if(e.target.id==='fbtext'&&ui.fb){ui.fb.text=e.target.value;const sb=document.querySelector('#mbox [data-a=fbsend]');if(sb)sb.disabled=!(ui.fb.rating||ui.fb.text.trim())}});

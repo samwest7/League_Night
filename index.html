@@ -169,6 +169,7 @@ body.netdown #app{filter:brightness(.72) saturate(.8);transition:filter .3s}
 <div id="machine">
 <div class="mhead"><span style="font:inherit;color:inherit" id="ohead">Objectives</span><span id="oprog"></span></div>
 <section id="objs"></section>
+<div id="tcoach" hidden aria-live="polite"></div>
 </div>
 
 <style>
@@ -673,6 +674,15 @@ img,svg{-webkit-user-drag:none}
 .welcome .wobj b{font:700 14px 'Barlow Condensed',sans-serif}.welcome .wslots{display:flex;gap:4px}.welcome .wslots i{display:grid;place-items:center;width:26px;height:26px;border:2px dashed #9a8a7a;border-radius:6px;animation:wslot 4s ease-in-out infinite}.welcome .wslots i svg{width:16px;height:16px}
 .welcome .wobj em{font:400 13px Bungee,sans-serif;font-style:normal;color:#8a5a12;opacity:0;animation:wpts 4s ease-out infinite}
 @keyframes wslot{0%,70%{border-style:dashed;background:none}76%,95%{border-style:solid;background:#ffd16666}}@keyframes wobj{0%,74%{box-shadow:none}80%,92%{box-shadow:0 0 0 3px #ffd166,0 0 18px #ffd166}}@keyframes wpts{0%,78%{opacity:0;transform:none}85%,95%{opacity:1;transform:translateY(-6px)}100%{opacity:0}}
+.wfg .wm3{list-style:none;margin:2px 0 8px;padding:0;display:flex;flex-direction:column;gap:9px}
+.wfg .wm3 li{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);border:1.5px solid var(--line);border-radius:14px;padding:9px 11px;font-size:15px;line-height:1.3}
+.wfg .wm3 b{display:block;font-size:17px;color:var(--gold);margin-bottom:1px}
+.wfg .wic{flex:none;width:52px;height:66px;display:grid;place-items:center;border-radius:9px;background:#f5ecd7;color:#2b1714}
+.wfg .wic .cardx{width:44px;height:60px;pointer-events:none}
+.wfg .wobjm{display:flex;gap:2px}.wfg .wobjm i{width:20px;height:20px;border:2px solid #9a8a7a;border-radius:5px;display:grid;place-items:center}.wfg .wobjm svg{width:13px;height:13px}
+.wfg .wdots{display:flex;gap:3px}.wfg .wdots i{width:11px;height:11px;border-radius:50%;background:var(--red)}
+.wfg .wnext{text-align:center;margin:0 0 10px;font-size:14px;color:var(--mute)}
+.tlearn{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;text-align:left}.tlearn li{font-size:14.5px;line-height:1.3;padding:5px 8px;border-radius:8px;background:rgba(0,0,0,.05)}.tlearn li::before{content:'\2713  ';color:var(--green);font-weight:700}
 .welcome .w3{margin:0 0 12px 0;padding-left:22px;display:flex;flex-direction:column;gap:7px;font-size:16px;line-height:1.3}.welcome .w3 b{color:var(--gold)}
 .wbang{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#e0533f;color:#fff;font-size:12px;font-weight:800;vertical-align:1px}
 /* ===== Bar wall ===== */
@@ -787,6 +797,22 @@ body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{displ
 .ballp{position:absolute;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa5ad 60%,#5c6870);animation:bounce 1.6s ease-in-out forwards}
 @keyframes bounce{0%{transform:translate(0,0)}25%{transform:translate(var(--a),-140px)}50%{transform:translate(var(--b),-40px)}75%{transform:translate(var(--c),-180px)}100%{transform:translate(var(--d),40px);opacity:0}}
 #coach{position:fixed;inset:0;pointer-events:none;z-index:7}
+/* v0.71 (LN-151): the first game's coach panel, under the objectives in the space the table leaves empty */
+#tcoach{position:sticky;bottom:0;z-index:2;margin:10px 0 2px;background:var(--cream);color:var(--ink);border:2px solid var(--gold);border-radius:14px;padding:8px 11px 10px;box-shadow:0 3px 0 rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.35)}
+#tcoach .tsteps{display:flex;gap:4px;margin-bottom:6px}
+#tcoach .ts{flex:1;min-width:0;display:flex;align-items:center;gap:3px;border:1.5px solid #cdbfa9;border-radius:8px;padding:2px 4px;font:700 12px/1.1 'Barlow Condensed',sans-serif;color:#6b5a4c;white-space:nowrap;overflow:hidden}
+#tcoach .ts i{font-style:normal;width:15px;height:15px;border-radius:50%;background:#e6d9c2;display:grid;place-items:center;font-size:10px;flex:none}
+#tcoach .ts.on{border-color:#1f7f80;background:#dff1ee;color:var(--ink)}#tcoach .ts.on i,#tcoach .ts.ok i{background:#1f7f80;color:#fff}#tcoach .ts.ok{color:#1f6f70}
+#tcoach .thd{display:flex;justify-content:space-between;align-items:center;font:700 12.5px 'Barlow Condensed',sans-serif;color:#1f6f70;letter-spacing:.3px}
+#tcoach .thd .lnk{color:#6b5a4c;font:600 13px Barlow,sans-serif;text-decoration:underline;background:none;border:0;padding:6px 0 6px 10px;min-height:32px}
+#tcoach h4{margin:1px 0 2px;font:700 18px/1.2 Barlow,sans-serif}
+#tcoach p{margin:0;font-size:15px;line-height:1.35}
+#tcoach .tch{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}
+#tcoach .tch div{border:1.5px solid var(--ink);border-radius:10px;padding:5px 7px;font-size:13.5px;line-height:1.3}
+#tcoach .tch b{display:block;font-size:15px}#tcoach .tch .safe{background:#def1ea}#tcoach .tch .risk{background:#fbe1da}
+.tring{outline:3px solid #2fd0c8;outline-offset:2px;border-radius:10px;animation:tring 1.4s ease-in-out infinite}
+@keyframes tring{50%{outline-color:rgba(47,208,200,.35)}}
+@media (prefers-reduced-motion:reduce){.tring{animation:none}}
 #coach .ring{position:absolute;border-radius:14px;box-shadow:0 0 0 3px var(--gold),0 0 0 9999px rgba(10,4,3,.55);transition:all .25s}
 #coach.soft .ring{box-shadow:0 0 0 3px var(--gold),0 0 14px rgba(231,184,74,.6)}
 #coach .bub{position:absolute;left:max(14px,calc(50% - 346px));right:max(14px,calc(50% - 346px));background:linear-gradient(180deg,#2a1813,#1a0e0b);color:#fff3d6;border:1px solid var(--gold);border-radius:14px;padding:10px 12px;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:15px;line-height:1.35}
