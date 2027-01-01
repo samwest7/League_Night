@@ -155,56 +155,56 @@ export function odClick(a, b) {
 const CSS = `
 #mbox .bb.od .od-where{margin:0 0 8px}
 #mbox .bb.od .od-card{background:var(--ink);color:var(--ivory);border-radius:14px;padding:12px 14px;margin:4px 0 12px;display:flex;flex-direction:column;gap:4px}
-#mbox .bb.od .od-card b{font:400 20px/24px 'Alfa Slab One',serif;color:var(--gold-lit,#ffcf4d)!important}
+#mbox .bb.od .od-card b{font:var(--fsw) 20px/24px var(--fs);color:var(--gold-lit,#ffcf4d)!important}
 #mbox .bb.od .od-card span{display:block;font-size:14px;line-height:19px;color:#f1e3c8!important}
 #mbox .bb.od .od-card strong{color:#fff!important}
-#mbox .bb.od .od-tag{align-self:flex-start;font:700 11px/1 Jost,sans-serif;letter-spacing:1.5px;font-style:normal;background:var(--gold);color:var(--ink)!important;border-radius:999px;padding:5px 9px;display:inline-flex;align-items:center;gap:6px}
+#mbox .bb.od .od-tag{align-self:flex-start;font:700 11px/1 var(--fb);letter-spacing:1.5px;font-style:normal;background:var(--gold);color:var(--ink)!important;border-radius:999px;padding:5px 9px;display:inline-flex;align-items:center;gap:6px}
 #mbox .bb.od .od-card.live .od-tag{background:var(--red);color:var(--ivory)!important}
 .od-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9b937c;flex:none}
 .od-dot.on{background:#3fe07a;box-shadow:0 0 0 3px #3fe07a44;animation:odp 1.4s ease-in-out infinite}
 @keyframes odp{50%{box-shadow:0 0 0 6px #3fe07a11}}
 #mbox .bb.od .od-who{border:2px dashed var(--rule);border-radius:12px;padding:8px 10px 10px;margin:0 0 10px}
-#mbox .bb.od .od-who p{margin:0 0 8px;font-size:14px;color:var(--ink)}
+#mbox .bb.od .od-who p{margin:0 0 8px;font-size:14px;color:var(--tx)}
 #mbox .bb.od .od-who .hb{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:0;min-height:52px}
 #mbox .bb.od .od-who .hb small{display:block;font-size:12px;font-weight:500}
 .od-ms{display:flex;flex-direction:column;gap:10px}
-#mbox .bb.od .od-m{background:var(--paper);border:2.5px solid var(--ink);border-radius:14px;padding:9px 11px;box-shadow:0 3px 0 var(--ink)}
+#mbox .bb.od .od-m{background:var(--paper);border:2.5px solid var(--edge);border-radius:14px;padding:9px 11px;box-shadow:0 3px 0 var(--drop)}
 .od-mh{display:flex;align-items:center;gap:8px}
 .od-mn{flex:1;min-width:0;display:flex;flex-direction:column}
-#mbox .bb.od .od-mn b{font:400 17px/20px 'Alfa Slab One',serif;color:var(--ink)}
+#mbox .bb.od .od-mn b{font:var(--fsw) 17px/20px var(--fs);color:var(--tx)}
 #mbox .bb.od .od-mn small{font-size:12px;color:var(--muted)}
-#mbox .bb.od .od-btn{flex:none;min-height:40px;padding:0 14px;border:2.5px solid var(--ink);border-radius:20px;background:var(--paper);color:var(--ink);font:700 14px Jost,sans-serif;box-shadow:0 3px 0 var(--ink);cursor:pointer}
-#mbox .bb.od .od-btn.pri{background:var(--gold)}
+#mbox .bb.od .od-btn{flex:none;min-height:40px;padding:0 14px;border:2.5px solid var(--edge);border-radius:20px;background:var(--paper);color:var(--tx);font:700 14px var(--fb);box-shadow:0 3px 0 var(--drop);cursor:pointer}
+#mbox .bb.od .od-btn.pri{background:var(--gold);color:var(--ink)}
 #mbox .bb.od .od-btn.go{background:var(--red);color:var(--ivory)}
 .od-btn:active{transform:translateY(2px);box-shadow:none!important}
 #mbox .bb.od .od-done{font-size:13px;font-weight:700;color:var(--muted)}
-#mbox .bb.od .od-arm{margin:6px 0 0;font-size:13px;color:var(--ink)}
-#mbox .bb.od .od-me{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:6px;font-size:13px;color:var(--ink)}
+#mbox .bb.od .od-arm{margin:6px 0 0;font-size:13px;color:var(--tx)}
+#mbox .bb.od .od-me{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:6px;font-size:13px;color:var(--tx)}
 .od-tries{display:inline-flex;align-items:center;gap:4px;font-weight:700}
-.od-tries i{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:var(--gold)}.od-tries i.used{background:transparent}
+.od-tries i{width:11px;height:11px;border-radius:50%;border:2px solid var(--edge);background:var(--gold);color:var(--ink)}.od-tries i.used{background:transparent}
 .od-best b{font-variant-numeric:tabular-nums}
 #mbox .bb.od ol.od-top,#mbox .bb.od ol.od-tot{margin:6px 0 0;padding:0;list-style:none}
-#mbox .bb.od ol.od-top li,#mbox .bb.od ol.od-tot li{display:flex;align-items:baseline;gap:6px;padding:4px 0;border-bottom:1px dashed var(--rule);font-size:14px;color:var(--ink)}
-#mbox .bb.od .od-pl{font-style:normal;font-weight:700;min-width:18px;color:var(--ink)}
-#mbox .bb.od ol li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
-#mbox .bb.od ol li b{font-variant-numeric:tabular-nums;color:var(--ink)}
+#mbox .bb.od ol.od-top li,#mbox .bb.od ol.od-tot li{display:flex;align-items:baseline;gap:6px;padding:4px 0;border-bottom:1px dashed var(--rule);font-size:14px;color:var(--tx)}
+#mbox .bb.od .od-pl{font-style:normal;font-weight:700;min-width:18px;color:var(--tx)}
+#mbox .bb.od ol li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx)}
+#mbox .bb.od ol li b{font-variant-numeric:tabular-nums;color:var(--tx)}
 #mbox .bb.od ol.od-top li em{font-style:normal;font-size:12px;font-weight:700;color:var(--red-ink,#a3230f);min-width:38px;text-align:right}
 #mbox .bb.od ol.od-tot li small{font-size:12px;color:var(--muted)}
 #mbox .bb.od ol li.me span,#mbox .bb.od ol li.me b{font-weight:700}
 #mbox .bb.od ol li.me{background:#f3b53022}
 #mbox .bb.od .od-more{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
 #mbox .bb.od .od-mb{font-style:normal;color:var(--red-ink,#a3230f);margin-left:4px;font-size:12px}
-#mbox .bb.od .od-ticket{display:flex;margin:4px 0 10px;border-radius:12px;overflow:hidden;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);background:var(--gold)}
-#mbox .bb.od .od-tl,#mbox .bb.od .od-tr{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 12px;color:var(--ink)}
-#mbox .bb.od .od-tl{flex:0 0 40%;border-right:3px dashed var(--ink);background:var(--gold-lit,#ffcf4d)}
+#mbox .bb.od .od-ticket{display:flex;margin:4px 0 10px;border-radius:12px;overflow:hidden;border:3px solid var(--edge);box-shadow:0 4px 0 var(--drop);background:var(--gold);color:var(--ink)}
+#mbox .bb.od .od-tl,#mbox .bb.od .od-tr{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 12px;color:var(--tx)}
+#mbox .bb.od .od-tl{flex:0 0 40%;border-right:3px dashed var(--edge);background:var(--gold-lit,#ffcf4d);color:var(--ink)}
 #mbox .bb.od .od-tr{flex:1;min-width:0}
-#mbox .bb.od .od-ticket small{font:700 10px/1 Jost,sans-serif;letter-spacing:1.6px;color:var(--ink)}
-#mbox .bb.od .od-tl b{font:400 15px/18px 'Alfa Slab One',serif;color:var(--ink)}
-#mbox .bb.od .od-tr b{font:400 19px/23px 'Alfa Slab One',serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mbox .bb.od .od-ticket span{font-size:13px;font-weight:600;color:var(--ink)}
+#mbox .bb.od .od-ticket small{font:700 10px/1 var(--fb);letter-spacing:1.6px;color:var(--tx)}
+#mbox .bb.od .od-tl b{font:var(--fsw) 15px/18px var(--fs);color:var(--tx)}
+#mbox .bb.od .od-tr b{font:var(--fsw) 19px/23px var(--fs);color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mbox .bb.od .od-ticket span{font-size:13px;font-weight:600;color:var(--tx)}
 #mbox .bb.od .od-pod{display:flex;flex-direction:column;gap:4px;margin:0 0 6px}
-#mbox .bb.od .od-pod span{font-size:14px;color:var(--ink)}#mbox .bb.od .od-pod i{font-style:normal;font-weight:700;display:inline-block;min-width:34px}
-#mbox .bb.od .od-rules{margin:12px 0 4px;font-size:14px;color:var(--ink)}.od-rules summary{font-weight:700;cursor:pointer}#mbox .bb.od .od-rules p{margin:6px 0;color:var(--ink)}
+#mbox .bb.od .od-pod span{font-size:14px;color:var(--tx)}#mbox .bb.od .od-pod i{font-style:normal;font-weight:700;display:inline-block;min-width:34px}
+#mbox .bb.od .od-rules{margin:12px 0 4px;font-size:14px;color:var(--tx)}.od-rules summary{font-weight:700;cursor:pointer}#mbox .bb.od .od-rules p{margin:6px 0;color:var(--tx)}
 .c-card.od-home{background:var(--ink)!important;color:var(--ivory)!important}.c-card.od-home b{color:var(--gold-lit,#ffcf4d)}.c-card.od-home small{color:#e6dcc4!important}
 .hb.od-entry{margin-bottom:8px}
 #mbox .bb.od .pastr .pw b{color:var(--red-ink,#a3230f)}

@@ -270,6 +270,7 @@ const J_LIST = {
     await J.shot(pg, 'How to learn');
     await tap(pg, '#mbox [data-a=tutcoach]');
     await must(pg, '#mbox [data-a=introdone]', 'the welcome card');
+    { const low = await pg.evaluate(AUDIT); if (low.length) throw new Error(`the welcome card has hard to read text: "${low[0].t}" (${low[0].ratio}:1)`); }
     await J.shot(pg, 'Welcome card');
     await tap(pg, '#mbox [data-a=introdone]'); await pg.waitForTimeout(500);
     if (!(await pg.evaluate(() => window.__ln.S.tutGame))) throw new Error('the first game is not the short tutorial game');
@@ -1291,12 +1292,30 @@ const J_LIST = {
     if (word !== 'LEAGUENIGHT') throw new Error('the reels landed on ' + word);
   },
   // ---- contrast sweep of the new look (Sam: text contrast rough in spots). Fails on any text under WCAG AA.
-  'contrast-em': async (J) => {
-    const pg = await J.player({ signIn: 600 + ++userN, beta: true });
+  'beta-saves': async (J) => {
+    // LN-244: the beta and the live game share an address, so each keeps its own saves. LN-232a: the sun and moon stick after a reload
+    const pg = await J.player({ beta: true });
+    await must(pg, '[data-h=cmode]', 'the sun and moon on Home');
+    await tap(pg, '[data-h=cmode]');
+    const beta = await pg.evaluate(() => [document.documentElement.dataset.mode, Object.keys(localStorage).filter((k) => k.slice(0, 3) === 'ln_')]);
+    if (beta[0] !== 'light') throw new Error('the switch did not turn light mode on');
+    if (beta[1].length) throw new Error('the beta wrote live saves: ' + beta[1].join(', '));
+    await pg.reload(); await must(pg, '.c-home', 'Home after a reload');
+    if (await pg.evaluate(() => document.documentElement.dataset.mode) !== 'light') throw new Error('light mode was forgotten after a reload');
+    await J.shot(pg, 'Light mode kept');
+    await pg.goto('http://flippergames.ca/league-night/'); await must(pg, '.c-home', 'the live game');
+    if (await pg.evaluate(() => document.documentElement.dataset.mode) !== 'dark') throw new Error('the beta changed the live game\u2019s settings');
+  },
+  'contrast-light-em': (J) => J_LIST['contrast-em'](J, 'light'), // LN-232a: every menu in both modes
+  'contrast-em': async (J, mode = 'dark') => {
+    const pg = await J.player({ signIn: 600 + ++userN, beta: true, settings: { tutDone: true, speed: 'instant', mode } });
     const all = [];
     const scan = async (where) => { await pg.waitForTimeout(500); const f = await pg.evaluate(AUDIT); for (const x of f) all.push({ where, ...x }); };
     const home = async () => { await pg.evaluate(() => { window.__ln.ui.modal = null; }); await pg.goto('http://flippergames.ca' + pg._path); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-home'), null, { timeout: 15000 }); await pg.waitForTimeout(500); };
     await scan('home'); await J.shot(pg, 'Home');
+    if (await pg.evaluate(() => document.documentElement.dataset.mode) !== mode) throw new Error('the saved mode was not applied: ' + mode);
+    await pg.evaluate(() => { window.__ln.ui.modal = 'tutask'; window.__ln.showModal(); }); await must(pg, '#mbox .tutask', 'the how-to-learn sheet'); await scan('how to learn'); await J.shot(pg, 'How to learn');
+    await pg.evaluate(() => { window.__ln.ui.modal = null; window.__ln.showModal(); });
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await scan('tonight'); await J.shot(pg, 'Tonight');
     for (const h of ['cmore', 'cstrangers']) { if (await tap(pg, `[data-h=${h}]`)) { await scan('setup ' + h); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight'); } }
     if (await tap(pg, '[data-cseat=open]')) { await must(pg, '.c-sheet', 'Fill a seat'); await scan('fill a seat'); await J.shot(pg, 'Tonight: fill a seat'); await tap(pg, '[data-h=seatx]'); }
@@ -1343,7 +1362,7 @@ const J_LIST = {
     await home();
     if (!(await tap(pg, '[data-h=daily]'))) await pg.evaluate(() => { window.__ln.ui.modal = 'daily'; window.__ln.render(); });
     await pg.waitForSelector('#mbox .chtabs', { timeout: 8000 }); await pg.waitForTimeout(600); await scan('daily challenge'); await J.shot(pg, 'Daily challenge');
-    await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await pg.waitForTimeout(800); await scan('weekly challenge'); await J.shot(pg, 'Weekly challenge');
+    await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await pg.waitForTimeout(800); await pg.evaluate(() => { const d = document.querySelector('#mbox .wstrip span:not(.later)'); if (d && !document.querySelector('#mbox .wstrip .best')) d.classList.add('best'); }); await scan('weekly challenge'); await J.shot(pg, 'Weekly challenge');
     await pg.evaluate(() => { window.__ln.ui.modal = null; });
     // a night vs bots: the table, the market, the end-ball pop-up
     await home(); await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight');
@@ -2854,7 +2873,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'contrast-light-em', 'beta-saves', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

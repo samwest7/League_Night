@@ -51,7 +51,7 @@ const CSS = `
 .wt5 .wt5me em{font:italic 600 12px Barlow,sans-serif;color:#e8a35a}
 .wt5 .wt5h{min-height:32px;padding:0 12px;border-radius:16px;border:1.5px solid #ffb35c;background:transparent;color:#ffb35c;font:700 13px Barlow,sans-serif}
 .wt5 .wt5all{display:flex;margin:8px auto 0}
-body.lk-em #home .wt5,body.lk-em .wt5{background:#0b0603;border:3px solid var(--ink);color:#ffb35c}
+body.lk-em #home .wt5,body.lk-em .wt5{background:#0b0603;border:3px solid var(--edge);color:#ffb35c}
 body.lk-em #home .wt5 .t5h,body.lk-em #home .wt5 .t5h *,body.lk-em #home .wt5 em,body.lk-em #home .wt5 .wt5me small{color:#ffb35c!important}
 body.lk-em #home .wt5 .t5r,body.lk-em #home .wt5 .t5r b,body.lk-em #home .wt5 .t5r .t5s{color:#ff9a2e!important}
 body.lk-em #home .wt5 .t5r .t5n,body.lk-em #home .wt5 .t5m,body.lk-em #home .wt5 .wt5me em{color:#e8a35a!important}

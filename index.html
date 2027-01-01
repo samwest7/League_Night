@@ -5,7 +5,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<meta name="theme-color" content="#2b1a15">
+<meta name="theme-color" content="#0b1022">
+<script>/* LN-244: the beta (/league-night-beta/) shares this address with the live game, so it keeps its own saves: every ln_ name gets a beta: prefix.
+   LN-232a: dark or light is set here, before anything draws, so the app never flashes the other one. */
+(function(){var b=location.pathname.indexOf('/league-night-beta')===0,P=Storage.prototype;
+if(b){['getItem','setItem','removeItem'].forEach(function(f){var o=P[f];P[f]=function(k){var a=[].slice.call(arguments);if(this===window.localStorage&&String(k).slice(0,3)==='ln_')a[0]='beta:'+k;return o.apply(this,a)}})}
+window.setMode=function(m){var l=m==='light'||m==='phone'&&matchMedia('(prefers-color-scheme: light)').matches;document.documentElement.dataset.mode=l?'light':'dark';
+var t=document.querySelector('meta[name=theme-color]');if(t)t.content=l?'#1b7f7d':'#0b1022'};
+var m='dark';try{m=(JSON.parse(localStorage.getItem('ln_settings')||'{}')||{}).mode||'dark'}catch(e){}window.setMode(m);
+try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){try{if((JSON.parse(localStorage.getItem('ln_settings'))||{}).mode==='phone')window.setMode('phone')}catch(e){}})}catch(e){}})()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

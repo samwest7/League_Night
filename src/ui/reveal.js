@@ -8,15 +8,15 @@ import {cabSvg,freePlayList,wallEntry} from './tour/barwall.js';
 const ERA={em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'};
 const CSS=`
 .rvl{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;margin:0;border:0;border-radius:0;width:100%;cursor:pointer;color:#fff8e8;
- background:repeating-linear-gradient(135deg,rgba(42,27,61,.96) 0 14px,rgba(35,22,51,.96) 14px 28px);animation:rvIn .18s ease-out;font:600 14px Jost,sans-serif;text-align:center}
+ background:repeating-linear-gradient(135deg,rgba(42,27,61,.96) 0 14px,rgba(35,22,51,.96) 14px 28px);animation:rvIn .18s ease-out;font:600 14px var(--fb);text-align:center}
 .rvl .rvk{font:400 22px/1.15 Bungee,'Alfa Slab One',sans-serif;color:#ffe08a;text-shadow:0 0 12px #ff5aa8;letter-spacing:.5px}
 .rvl .qmf{max-width:340px;pointer-events:none;box-shadow:0 6px 0 #120806;transition:transform .25s}
 .rvl.land .qmf{animation:rvPop .32s ease-out}
-.rvl .rvr{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:76px;font:700 13px/18px Jost,sans-serif}
+.rvl .rvr{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:76px;font:700 13px/18px var(--fb)}
 .rvl .rvr span{opacity:.45;white-space:nowrap}
-.rvl .rvr span.on{opacity:1;font:400 17px/22px 'Alfa Slab One',serif;color:#ffc94a}
-.rvl .rvf{font:600 13px Jost,sans-serif;opacity:.85}
-.rvl .rvu{font:800 16px Jost,sans-serif;color:#ffc94a}
+.rvl .rvr span.on{opacity:1;font:var(--fsw) 17px/22px var(--fs);color:#ffc94a}
+.rvl .rvf{font:600 13px var(--fb);opacity:.85}
+.rvl .rvu{font:800 16px var(--fb);color:#ffc94a}
 @keyframes rvIn{from{opacity:0}to{opacity:1}}
 @keyframes rvPop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.rvl,.rvl.land .qmf{animation:none}}`;
