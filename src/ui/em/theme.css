@@ -3,52 +3,52 @@
 
 body.lk-em{
   --em-rays:repeating-conic-gradient(from 0deg at 50% 18%,var(--teal) 0deg 9deg,var(--teal-ray) 9deg 18deg);
-  font-family:Jost,sans-serif;color:var(--ink);background:var(--teal);
+  font-family:var(--fb);color:var(--tx);background:var(--teal);
 }
 body.lk-em::before,body.lk-em::after{content:'';position:fixed;top:0;bottom:0;width:8px;z-index:20;pointer-events:none;
   background:repeating-linear-gradient(90deg,#7d4a22 0 3px,#935a2c 3px 6px,#86501f 6px 8px)}
 body.lk-em::before{left:0;border-right:2px solid #3a200d}body.lk-em::after{right:0;border-left:2px solid #3a200d}
 
 /* ---------- menus ---------- */
-body.lk-em #home{background:var(--em-rays),var(--teal);color:var(--ink)}
+body.lk-em #home{background:var(--em-rays),var(--teal);color:var(--tx)}
 body.lk-em #home .hw{padding:20px 22px calc(30px + env(safe-area-inset-bottom));gap:12px}
 body.lk-em #home .art{display:none}
-body.lk-em #home .ttl{font:400 40px/1.05 Yellowtail,cursive;color:var(--ivory);text-shadow:0 3px 0 var(--ink);letter-spacing:0;margin:6px 0 0}
-body.lk-em #home .sub{color:var(--ivory);font:600 15px/20px Jost,sans-serif;opacity:.95;margin:0 0 8px}
-body.lk-em #home h2,body.lk-em #home h3{font-family:'Alfa Slab One',serif;font-weight:400;color:var(--ink)}
-body.lk-em .hb{min-height:56px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);
-  font:700 18px/21px Jost,sans-serif;padding:8px 16px;transition:transform .06s,box-shadow .06s}
+body.lk-em #home .ttl{font:400 40px/1.05 Yellowtail,cursive;color:var(--ivory);text-shadow:0 3px 0 var(--drop);letter-spacing:0;margin:6px 0 0}
+body.lk-em #home .sub{color:var(--ivory);font:600 15px/20px var(--fb);opacity:.95;margin:0 0 8px}
+body.lk-em #home h2,body.lk-em #home h3{font-family:var(--fs);font-weight:400;color:var(--tx)}
+body.lk-em .hb{min-height:56px;background:var(--paper);color:var(--tx);border:3px solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--drop);
+  font:700 18px/21px var(--fb);padding:8px 16px;transition:transform .06s,box-shadow .06s}
 body.lk-em .hb:active{transform:translateY(4px);box-shadow:none}
-body.lk-em .hb small{font:500 13px/16px Jost,sans-serif;opacity:1;color:var(--muted)}
-body.lk-em .hb.pri{background:var(--red);color:var(--ivory);border-color:var(--ink);border-radius:30px;justify-content:center;flex-direction:column;text-align:center}
+body.lk-em .hb small{font:500 13px/16px var(--fb);opacity:1;color:var(--muted)}
+body.lk-em .hb.pri{background:var(--red);color:var(--ivory);border-color:var(--edge);border-radius:30px;justify-content:center;flex-direction:column;text-align:center}
 body.lk-em .hb.pri small{color:var(--ivory);opacity:.9}
-body.lk-em .hb .beta,body.lk-em .beta{background:var(--gold);color:var(--ink);border:2px solid var(--ink);border-radius:8px;font:700 11px Jost,sans-serif;padding:1px 6px}
-body.lk-em .seg{display:flex;gap:0;border:3px solid var(--ink);border-radius:26px;overflow:hidden;background:var(--paper)}
-body.lk-em .seg button{flex:1;border:0;border-radius:0;background:var(--paper);color:var(--ink);font:700 16px Jost,sans-serif;min-height:46px}
-body.lk-em .seg button+button{border-left:2px solid var(--ink)}
+body.lk-em .hb .beta,body.lk-em .beta{background:var(--gold);color:var(--ink);border:2px solid var(--edge);border-radius:8px;font:700 11px var(--fb);padding:1px 6px}
+body.lk-em .seg{display:flex;gap:0;border:3px solid var(--edge);border-radius:26px;overflow:hidden;background:var(--paper)}
+body.lk-em .seg button{flex:1;border:0;border-radius:0;background:var(--paper);color:var(--tx);font:700 16px var(--fb);min-height:46px}
+body.lk-em .seg button+button{border-left:2px solid var(--edge)}
 body.lk-em .seg button.on{background:var(--ink);color:var(--ivory)}
-body.lk-em .playcard{background:var(--gold);border:3px solid var(--ink);border-radius:18px;padding:14px;box-shadow:0 4px 0 var(--ink)}
-body.lk-em .playcard .pcl{font:400 20px 'Alfa Slab One',serif;color:var(--ink)}
-body.lk-em .playcard .pcl span{font:500 14px Jost,sans-serif;color:var(--ink)}
-body.lk-em .linkb{color:var(--ivory);text-decoration:underline;font:600 15px Jost,sans-serif;background:none;border:0}
+body.lk-em .playcard{background:var(--gold);border:3px solid var(--edge);border-radius:18px;padding:14px;box-shadow:0 4px 0 var(--drop);color:var(--ink)}
+body.lk-em .playcard .pcl{font:var(--fsw) 20px var(--fs);color:var(--tx)}
+body.lk-em .playcard .pcl span{font:500 14px var(--fb);color:var(--tx)}
+body.lk-em .linkb{color:var(--ivory);text-decoration:underline;font:600 15px var(--fb);background:none;border:0}
 body.lk-em .foot{color:var(--ivory);opacity:.9}
-body.lk-em .namein{background:var(--paper);border:3px solid var(--ink);border-radius:14px;color:var(--ink);font:600 17px Jost,sans-serif;min-height:50px}
+body.lk-em .namein{background:var(--paper);border:3px solid var(--edge);border-radius:14px;color:var(--tx);font:600 17px var(--fb);min-height:50px}
 /* panels and lists that menu screens draw */
 body.lk-em #home .box,body.lk-em #home .livebox,body.lk-em #home .slowr,body.lk-em #home .frow,body.lk-em #home .rrow,body.lk-em #home .colc,body.lk-em #home .dycard{
-  background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:none}
+  background:var(--cream);color:var(--tx);border:3px solid var(--edge);border-radius:16px;box-shadow:none}
 body.lk-em #home .box *,body.lk-em #home .dycard *{border-color:var(--rule)}
-body.lk-em #home .badge{background:var(--red);color:var(--ivory);border:2px solid var(--ink)}
-body.lk-em #home .setrow{background:var(--cream);border:3px solid var(--ink);border-radius:16px;color:var(--ink)}
-body.lk-em #home .tog{background:#c9c2ad;border:2px solid var(--ink)}
+body.lk-em #home .badge{background:var(--red);color:var(--ivory);border:2px solid var(--edge)}
+body.lk-em #home .setrow{background:var(--cream);border:3px solid var(--edge);border-radius:16px;color:var(--tx)}
+body.lk-em #home .tog{background:#c9c2ad;border:2px solid var(--edge)}
 body.lk-em #home .tog.on{background:var(--green)}
 
 /* ---------- modals ---------- */
 body.lk-em #modal{background:rgba(23,40,60,.55)}
-body.lk-em #mbox{background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink)}
+body.lk-em #mbox{background:var(--cream);color:var(--tx);border:3px solid var(--edge);border-radius:20px;box-shadow:0 6px 0 var(--drop)}
 body.lk-em #mbox h2,body.lk-em #mtitle,body.lk-em #mbox .mhead{font:400 34px/1.1 Yellowtail,cursive;color:var(--red);text-shadow:none}
-body.lk-em #mbox p,body.lk-em #mbox li{color:var(--ink)}
-body.lk-em #mbox .btns button,body.lk-em #mbox button.go{background:var(--red);color:var(--ivory);border:3px solid var(--ink);border-radius:28px;box-shadow:0 4px 0 var(--ink);font:700 18px Jost,sans-serif;min-height:52px}
-body.lk-em #mbox .btns button.alt,body.lk-em #mbox button.alt{background:var(--paper);color:var(--ink)}
+body.lk-em #mbox p,body.lk-em #mbox li{color:var(--tx)}
+body.lk-em #mbox .btns button,body.lk-em #mbox button.go{background:var(--red);color:var(--ivory);border:3px solid var(--edge);border-radius:28px;box-shadow:0 4px 0 var(--drop);font:700 18px var(--fb);min-height:52px}
+body.lk-em #mbox .btns button.alt,body.lk-em #mbox button.alt{background:var(--paper);color:var(--tx)}
 body.lk-em #mbox ul.quick li>*{display:inline}
 
 /* ---------- the table ---------- */
@@ -61,14 +61,14 @@ body.lk-em .bsc{background:transparent;color:var(--ivory);border-radius:8px}
 body.lk-em #players .bsc.me{background:transparent;box-shadow:none}
 body.lk-em #players .bsc.me .bn{color:#ffe08a}
 body.lk-em #players .bsc.on{background:rgba(243,181,48,.18);box-shadow:inset 0 0 0 2px var(--gold),0 0 12px rgba(243,181,48,.45);border-color:transparent}
-body.lk-em .bsc .bn{color:var(--ivory);font:700 12px Jost,sans-serif}
+body.lk-em .bsc .bn{color:var(--ivory);font:700 12px var(--fb)}
 body.lk-em .bs .reel{display:inline-flex;gap:2px}
-body.lk-em .bs .reel i{font:400 17px/24px 'Alfa Slab One',serif;font-style:normal;color:var(--ink);background:var(--cream);border-radius:3px;min-width:15px;text-align:center;
+body.lk-em .bs .reel i{font:var(--fsw) 17px/24px var(--fs);font-style:normal;color:var(--tx);background:var(--cream);border-radius:3px;min-width:15px;text-align:center;
   box-shadow:inset 0 5px 4px -3px rgba(35,18,5,.55),inset 0 -5px 4px -3px rgba(35,18,5,.55)}
 body.lk-em[data-era="dmd"] .bs{font-family:'Courier New',monospace;color:var(--dmd-dot);text-shadow:0 0 6px rgba(255,172,69,.6)}
 body.lk-em[data-era="dmd"] .bbx{border-color:#7a4fc0}
 body.lk-em[data-era="modern"] .bbx{background:linear-gradient(180deg,#0f4a80,#0b3157);border-color:var(--chrome)}
-body.lk-em[data-era="modern"] .bs{font:700 22px Jost,sans-serif;color:#fff}
+body.lk-em[data-era="modern"] .bs{font:700 22px var(--fb);color:#fff}
 /* v0.59: score reels are for EM machines only. SS shows red 7-segment LEDs, DMD (and the classics) amber dot matrix, each on a dark panel */
 body.lk-em[data-era=ss] .bsc .bs{font:400 14px/1.3 DSEG7,'Courier New',monospace;color:#ff3b30;text-shadow:0 0 7px rgba(255,59,48,.9);letter-spacing:0;background:#170707;border-radius:4px;padding:1px 5px;display:inline-block;white-space:nowrap;overflow:hidden;max-width:100%;box-sizing:border-box}
 body.lk-em[data-era=ss] .bsc.on .bs{animation:ssled 1.4s ease-in-out infinite}@keyframes ssled{50%{text-shadow:0 0 12px rgba(255,80,60,1);color:#ff6a55}}
@@ -77,123 +77,123 @@ body.lk-em[data-era=ss] #players .bslim .bs{font-family:DSEG7,'Courier New',mono
 body.lk-em #mtitle,body.lk-em .mt{font-family:Yellowtail,cursive}
 
 /* objective tiles */
-body.lk-em .tile{background:var(--cream);color:var(--ink);border:2px solid var(--ink);border-left:6px solid var(--band);border-radius:10px;box-shadow:none;padding:4px 6px 5px;gap:2px}
-body.lk-em .tile .t,body.lk-em .tile b.t,body.lk-em .tile .nm{font:600 14px/16px Jost,sans-serif;letter-spacing:-.2px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-body.lk-em .tile .k{min-height:14px;font:600 11px/14px Jost,sans-serif}
-body.lk-em .tile.ready{background:var(--gold)}
+body.lk-em .tile{background:var(--cream);color:var(--tx);border:2px solid var(--edge);border-left:6px solid var(--band);border-radius:10px;box-shadow:none;padding:4px 6px 5px;gap:2px}
+body.lk-em .tile .t,body.lk-em .tile b.t,body.lk-em .tile .nm{font:600 14px/16px var(--fb);letter-spacing:-.2px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body.lk-em .tile .k{min-height:14px;font:600 11px/14px var(--fb)}
+body.lk-em .tile.ready{background:var(--gold);color:var(--ink)}
 body.lk-em .tile.next{box-shadow:none;background:#e3d8c2;border-color:rgba(29,35,64,.45)}body.lk-em .tile.next .sl.emcube{opacity:.8} /* v0.57: locked objectives: no gold ring (it read as collectable), a darker paper, shots still readable */
 /* a locked wizard can't be collected yet: no gold ring (v0.57, Sam). Only ready tiles glow. */
 body.lk-em .tile.next.wzt{box-shadow:none}
 body.lk-em .tile.locked,body.lk-em .tile.lk{background:var(--locked)}
-body.lk-em .tile .pts{font:400 13px/1 'Alfa Slab One',serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:7px;padding:3px 6px 2px;box-shadow:none;flex-direction:column;align-items:flex-end;gap:1px}
-body.lk-em .tile .pts em,body.lk-em .tile .pts small{color:var(--red-ink);font:700 9.5px/1 Jost,sans-serif;font-style:normal;white-space:nowrap}
-body.lk-em .ecrow .pts{font:400 14px/1 'Alfa Slab One',serif;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:7px;padding:3px 6px 2px;box-shadow:none}body.lk-em .ecrow .pts em,body.lk-em .ecrow .pts em i{color:var(--red-ink);font-family:Jost,sans-serif}
-body.lk-em .tile .tb{border:0;border-radius:5px;font:700 9.5px/1 Jost,sans-serif;letter-spacing:.3px;padding:3px 5px 2px;margin-right:3px}
+body.lk-em .tile .pts{font:var(--fsw) 13px/1 var(--fs);color:var(--tx);background:var(--paper);border:1.5px solid var(--edge);border-radius:7px;padding:3px 6px 2px;box-shadow:none;flex-direction:column;align-items:flex-end;gap:1px}
+body.lk-em .tile .pts em,body.lk-em .tile .pts small{color:var(--red-ink);font:700 9.5px/1 var(--fb);font-style:normal;white-space:nowrap}
+body.lk-em .ecrow .pts{font:var(--fsw) 14px/1 var(--fs);color:var(--tx);background:var(--paper);border:1.5px solid var(--edge);border-radius:7px;padding:3px 6px 2px;box-shadow:none}body.lk-em .ecrow .pts em,body.lk-em .ecrow .pts em i{color:var(--red-ink);font-family:var(--fb)}
+body.lk-em .tile .tb{border:0;border-radius:5px;font:700 9.5px/1 var(--fb);letter-spacing:.3px;padding:3px 5px 2px;margin-right:3px}
 body.lk-em .tile .pts{font-size:13px}
 /* shot circles in objectives (kit chips). Unfilled: pale ring; filled: the shot's colour */
-body.lk-em .sl.emsl{width:24px;height:24px;border-radius:50%;border:2.5px solid var(--ink);background:var(--paper);display:inline-grid;place-items:center;padding:0}
+body.lk-em .sl.emsl{width:24px;height:24px;border-radius:50%;border:2.5px solid var(--edge);background:var(--paper);display:inline-grid;place-items:center;padding:0}
 body.lk-em .sl.emsl svg{width:16px;height:16px}
 body.lk-em .sl.emsl svg path{stroke:var(--ch)}body.lk-em .sl.emsl svg path[fill="#ffffff"]{fill:var(--ch)}
 body.lk-em .sl.emsl.f{background:var(--ch)}
 body.lk-em .sl.emsl.f svg path{stroke:#fff}body.lk-em .sl.emsl.f svg path[fill="#ffffff"]{fill:#fff}
 /* the middle ground (default): the old simple cubes and glyphs, in the kit's shot colours with an ink outline */
-body.lk-em .sl.emcube{width:24px;height:24px;border-radius:7px;border:2px solid var(--ink);background:var(--paper);color:var(--ch,var(--c));filter:none;opacity:1}
+body.lk-em .sl.emcube{width:24px;height:24px;border-radius:7px;border:2px solid var(--edge);background:var(--paper);color:var(--ch,var(--c));filter:none;opacity:1}
 body.lk-em .sl.emcube svg{width:17px;height:17px;stroke-width:3.4}
 body.lk-em .sl.emcube.f{background:var(--ch,var(--c));color:var(--chi,#fff)}
 body.lk-em .tile.lk .sl.emcube,body.lk-em .tile.locked .sl.emcube{opacity:.55}
 
 /* hand, lane and market cards: the EM card */
-body.lk-em .cardx.emc{background:var(--paper);border:2.5px solid var(--ink);border-radius:9px;color:var(--ink);padding:0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
-body.lk-em .cardx.emc .emh{display:block;width:100%;background:var(--shot-head);color:var(--shot-ink,var(--ivory));font:700 12px/18px Jost,sans-serif;text-align:center;border-bottom:2.5px solid var(--ink);white-space:nowrap;overflow:hidden}
+body.lk-em .cardx.emc{background:var(--paper);border:2.5px solid var(--edge);border-radius:9px;color:var(--tx);padding:0;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+body.lk-em .cardx.emc .emh{display:block;width:100%;background:var(--shot-head);color:var(--shot-ink,var(--ivory));font:700 12px/18px var(--fb);text-align:center;border-bottom:2.5px solid var(--edge);white-space:nowrap;overflow:hidden}
 body.lk-em .cardx.emc .emd{position:relative;flex:1;width:100%;display:grid;place-items:center}
 body.lk-em .cardx.emc .emd svg{grid-area:1/1}
 body.lk-em .cardx.emc .emic{display:grid;place-items:center;width:72%;max-width:52px;aspect-ratio:1;color:var(--shot)}
 body.lk-em .cardx.emc .emic svg,body.lk-em #hand .cardx.emc .emic svg{width:100%;height:100%;stroke-width:3.4;color:var(--shot);margin:0}
 body.lk-em .cardx.emc .ln-disc{width:82%;max-width:64px;height:auto}
 body.lk-em .cardx.emc .ln-shot{width:56%;max-width:44px;height:auto}
-body.lk-em .cardx.emc .wn{background:var(--paper);color:var(--red);border:2px solid var(--ink);font:700 11px Jost,sans-serif}
+body.lk-em .cardx.emc .wn{background:var(--paper);color:var(--red);border:2px solid var(--edge);font:700 11px var(--fb)}
 /* Return Lane -1 and Lazarus -2 take warnings away: green, not the warning red (v0.57) */
 body.lk-em .cardx.emc .wn.calm{background:#23704f;color:#fff}
 body.lk-em .cardx.emc.hv .wn{bottom:19px}
 body.lk-em .cardx.emc.wild{background:var(--paper)}
 
 /* inlane and bonus */
-body.lk-em #lane{background:var(--cream);border:3px solid var(--ink);border-radius:14px}
+body.lk-em #lane{background:var(--cream);border:3px solid var(--edge);border-radius:14px}
 body.lk-em #bonusPill,body.lk-em .bonus{background:var(--ink);color:var(--ivory);border:2px solid var(--chrome)}body.lk-em .bonus.atmax{border-color:#e8a33d;box-shadow:0 0 0 2px rgba(232,163,61,.35)}body.lk-em .bonus.atmax small{color:#ffcf6e}
 
 /* Flip and End ball */
-body.lk-em .actions .big{border:3px solid var(--ink);border-radius:30px;box-shadow:0 4px 0 var(--ink);font:700 24px/24px Jost,sans-serif;transition:transform .06s,box-shadow .06s}
+body.lk-em .actions .big{border:3px solid var(--edge);border-radius:30px;box-shadow:0 4px 0 var(--drop);font:700 24px/24px var(--fb);transition:transform .06s,box-shadow .06s}
 body.lk-em .actions .big:active{transform:translateY(4px);box-shadow:none}
-body.lk-em .actions .big small{font:600 13px/16px Jost,sans-serif}
+body.lk-em .actions .big small{font:600 13px/16px var(--fb)}
 body.lk-em .actions #flipBtn{background:var(--red);color:var(--ivory)}
 body.lk-em .actions #mainBtn{background:var(--gold);color:var(--ink)}
 body.lk-em .actions .big:disabled{opacity:.5}
 
 /* market */
-body.lk-em #drawer{background:var(--cream);border:3px solid var(--ink);border-radius:16px;color:var(--ink)}
-body.lk-em #drawer .mktsign b{font:400 24px Yellowtail,cursive;color:var(--ink);background:var(--gold);border:3px solid var(--ink);border-radius:12px;padding:0 14px}
-body.lk-em #drawer .awn{background:repeating-linear-gradient(90deg,var(--red) 0 22px,var(--paper) 22px 44px);border-bottom:3px solid var(--ink)}
-body.lk-em #drawer .dh,body.lk-em #drawer .dh b{color:var(--ink)}
-body.lk-em .deckc{background:var(--red);color:var(--ivory);border:3px solid var(--ink);border-radius:9px;font-family:'Alfa Slab One',serif}
+body.lk-em #drawer{background:var(--cream);border:3px solid var(--edge);border-radius:16px;color:var(--tx)}
+body.lk-em #drawer .mktsign b{font:400 24px Yellowtail,cursive;color:var(--ink);background:var(--gold);border:3px solid var(--edge);border-radius:12px;padding:0 14px}
+body.lk-em #drawer .awn{background:repeating-linear-gradient(90deg,var(--red) 0 22px,var(--paper) 22px 44px);border-bottom:3px solid var(--edge)}
+body.lk-em #drawer .dh,body.lk-em #drawer .dh b{color:var(--tx)}
+body.lk-em .deckc{background:var(--red);color:var(--ivory);border:3px solid var(--edge);border-radius:9px;font-family:var(--fs)}
 
 /* big moments: no glow, slab lettering on paper */
-body.lk-em .hero div{font:400 40px/1.05 'Alfa Slab One',serif;color:var(--gold);text-shadow:0 3px 0 var(--ink),0 0 0 var(--ink);-webkit-text-stroke:1.5px var(--ink)}
-body.lk-em .hero small{font:700 17px Jost,sans-serif;color:var(--ivory);-webkit-text-stroke:0;text-shadow:0 2px 0 var(--ink)}
-body.lk-em #fx .hero.quiet div{font:700 15px Jost,sans-serif;background:var(--ink);border:2px solid var(--chrome);color:var(--ivory);-webkit-text-stroke:0;text-shadow:none}
-body.lk-em .stamp{font:400 50px 'Alfa Slab One',serif;background:var(--cream);color:var(--red);border:5px solid var(--red);box-shadow:0 0 0 3px var(--ink)}
-body.lk-em .floatpts{font:400 24px 'Alfa Slab One',serif;color:var(--gold);text-shadow:0 2px 0 var(--ink);-webkit-text-stroke:1px var(--ink)}
+body.lk-em .hero div{font:var(--fsw) 40px/1.05 var(--fs);color:var(--gold);text-shadow:0 3px 0 var(--drop),0 0 0 var(--ink);-webkit-text-stroke:1.5px var(--ink)}
+body.lk-em .hero small{font:700 17px var(--fb);color:var(--ivory);-webkit-text-stroke:0;text-shadow:0 2px 0 var(--drop)}
+body.lk-em #fx .hero.quiet div{font:700 15px var(--fb);background:var(--ink);border:2px solid var(--chrome);color:var(--ivory);-webkit-text-stroke:0;text-shadow:none}
+body.lk-em .stamp{font:var(--fsw) 50px var(--fs);background:var(--cream);color:var(--red);border:5px solid var(--red);box-shadow:0 0 0 3px var(--ink)}
+body.lk-em .floatpts{font:var(--fsw) 24px var(--fs);color:var(--gold);text-shadow:0 2px 0 var(--drop);-webkit-text-stroke:1px var(--ink)}
 body.lk-em .toast,body.lk-em .coltoast{background:var(--ink);color:var(--ivory);border:2px solid var(--chrome)}
 body.lk-em #pass{background:var(--em-rays),var(--teal)}
-body.lk-em #pass h2{font:400 40px Yellowtail,cursive;color:var(--ivory);text-shadow:0 3px 0 var(--ink)}
+body.lk-em #pass h2{font:400 40px Yellowtail,cursive;color:var(--ivory);text-shadow:0 3px 0 var(--drop)}
 body.lk-em #pass p{color:var(--ivory)}
-body.lk-em #pass button{background:var(--red);color:var(--ivory);border:3px solid var(--ink);border-radius:30px;box-shadow:0 4px 0 var(--ink)}
-body.lk-em #coach .bub{background:var(--cream);color:var(--ink);border:3px solid var(--ink)}
-body.lk-em #coach .bub b{font-family:'Alfa Slab One',serif;color:var(--red)}
-body.lk-em #coach .bub button{background:var(--red);color:var(--ivory);border:2px solid var(--ink)}
-body.lk-em #coach .bub button.lnk{background:none;color:var(--ink)}
+body.lk-em #pass button{background:var(--red);color:var(--ivory);border:3px solid var(--edge);border-radius:30px;box-shadow:0 4px 0 var(--drop)}
+body.lk-em #coach .bub{background:var(--cream);color:var(--tx);border:3px solid var(--edge)}
+body.lk-em #coach .bub b{font-family:var(--fs);color:var(--red)}
+body.lk-em #coach .bub button{background:var(--red);color:var(--ivory);border:2px solid var(--edge)}
+body.lk-em #coach .bub button.lnk{background:none;color:var(--tx)}
 
 /* ---------- sheets (results, settings, rules, pause) ---------- */
-body.lk-em #mbox,body.lk-em #mbox.res{background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink)}
+body.lk-em #mbox,body.lk-em #mbox.res{background:var(--cream);color:var(--tx);border:3px solid var(--edge);border-radius:20px;box-shadow:0 6px 0 var(--drop)}
 body.lk-em #mbox .bh,body.lk-em #mbox.res .bh{background:none;color:var(--red);border-bottom:2px solid var(--rule);font:400 30px/1.1 Yellowtail,cursive;text-shadow:none}
 body.lk-em #mbox.res .bh.win{background:var(--gold);color:var(--ink);border-radius:17px 17px 0 0}
-body.lk-em #mbox.res .bh.win small{color:var(--ink)}
-body.lk-em #mbox .bh small,body.lk-em #mbox.res .bh small{font:700 11px Jost,sans-serif;letter-spacing:1.5px;color:var(--muted)}
-body.lk-em #mbox .bh button,body.lk-em #mbox.res .bh button{background:var(--paper);color:var(--ink);border:2.5px solid var(--ink);border-radius:20px;font:700 14px Jost,sans-serif;min-height:36px}
-body.lk-em #mbox .bb,body.lk-em #mbox.res .bb,body.lk-em #mbox.res .bb p,body.lk-em #mbox .bb p,body.lk-em #mbox.res table,body.lk-em #mbox.res .csr,body.lk-em #mbox.res .tbig,body.lk-em #mbox.res .tversus b{color:var(--ink)}
+body.lk-em #mbox.res .bh.win small{color:var(--tx)}
+body.lk-em #mbox .bh small,body.lk-em #mbox.res .bh small{font:700 11px var(--fb);letter-spacing:1.5px;color:var(--muted)}
+body.lk-em #mbox .bh button,body.lk-em #mbox.res .bh button{background:var(--paper);color:var(--tx);border:2.5px solid var(--edge);border-radius:20px;font:700 14px var(--fb);min-height:36px}
+body.lk-em #mbox .bb,body.lk-em #mbox.res .bb,body.lk-em #mbox.res .bb p,body.lk-em #mbox .bb p,body.lk-em #mbox.res table,body.lk-em #mbox.res .csr,body.lk-em #mbox.res .tbig,body.lk-em #mbox.res .tversus b{color:var(--tx)}
 body.lk-em #mbox .bb small,body.lk-em #mbox.res .lbnote,body.lk-em #mbox .bb .mute{color:var(--muted)}
 body.lk-em #mbox.res .tres td{border-bottom-color:var(--rule)}
-body.lk-em #mbox.res .tres tr.me td{background:var(--gold);font-weight:700}
+body.lk-em #mbox.res .tres tr.me td{background:var(--gold);font-weight:700;color:var(--ink)}
 body.lk-em #mbox.res .recap .line{border-bottom-color:var(--rule)}
-body.lk-em #mbox.res .recap .tot{border-top-color:var(--ink);color:var(--red);font-family:'Alfa Slab One',serif}
-body.lk-em #mbox .btns button:not(.alt),body.lk-em #mbox.res .btns button:not(.alt){background:var(--red);color:var(--ivory);border:3px solid var(--ink);border-radius:28px;box-shadow:0 4px 0 var(--ink);font:700 18px Jost,sans-serif}
-body.lk-em #mbox .btns button.alt,body.lk-em #mbox.res .btns button.alt{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:28px;box-shadow:0 4px 0 var(--ink)}
-body.lk-em #mbox .hb,body.lk-em #mbox.res .hb{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:26px;box-shadow:0 4px 0 var(--ink);justify-content:center}
+body.lk-em #mbox.res .recap .tot{border-top-color:var(--edge);color:var(--red);font-family:var(--fs)}
+body.lk-em #mbox .btns button:not(.alt),body.lk-em #mbox.res .btns button:not(.alt){background:var(--red);color:var(--ivory);border:3px solid var(--edge);border-radius:28px;box-shadow:0 4px 0 var(--drop);font:700 18px var(--fb)}
+body.lk-em #mbox .btns button.alt,body.lk-em #mbox.res .btns button.alt{background:var(--paper);color:var(--tx);border:3px solid var(--edge);border-radius:28px;box-shadow:0 4px 0 var(--drop)}
+body.lk-em #mbox .hb,body.lk-em #mbox.res .hb{background:var(--paper);color:var(--tx);border:3px solid var(--edge);border-radius:26px;box-shadow:0 4px 0 var(--drop);justify-content:center}
 body.lk-em #mbox .hb small,body.lk-em #mbox.res .hb small{color:var(--muted)}
 body.lk-em #mbox .hb.pri,body.lk-em #mbox.res .hb.pri,body.lk-em #mbox .hb.go{background:var(--gold);color:var(--ink)}
 body.lk-em #mbox .hb.danger,body.lk-em #mbox .hb.red,body.lk-em #mbox .hb.leave{color:var(--red-ink)}
-body.lk-em #mbox .seg button,body.lk-em #mbox.res .seg button{background:var(--paper);color:var(--ink);border:0}
+body.lk-em #mbox .seg button,body.lk-em #mbox.res .seg button{background:var(--paper);color:var(--tx);border:0}
 body.lk-em #mbox .seg button.on,body.lk-em #mbox.res .seg button.on{background:var(--ink);color:var(--ivory)}
-body.lk-em #mbox .setrow,body.lk-em #mbox .tog-row,body.lk-em #mbox label{color:var(--ink)}
-body.lk-em #mbox .tog,body.lk-em #mbox .togb{background:#c9c2ad;color:var(--ink);border:2.5px solid var(--ink);border-radius:20px}
+body.lk-em #mbox .setrow,body.lk-em #mbox .tog-row,body.lk-em #mbox label{color:var(--tx)}
+body.lk-em #mbox .tog,body.lk-em #mbox .togb{background:#c9c2ad;color:var(--tx);border:2.5px solid var(--edge);border-radius:20px}
 body.lk-em #mbox .tog.on,body.lk-em #mbox .togb.on{background:var(--green);color:var(--ivory)}
 body.lk-em .quick li{display:block;position:relative;padding-left:36px;min-height:26px}
 body.lk-em .quick li::before{position:absolute;left:0;top:0;background:var(--ink);color:var(--ivory)}
 body.lk-em .quick li b{display:inline}
 
 /* ---------- test bench, city tour hub ---------- */
-body.lk-em #home .tcta,body.lk-em #home .tbbig{background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink)}
-body.lk-em #home .tcta *,body.lk-em #home .tbbig *{color:var(--ink)}
-body.lk-em #home .tback{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:20px;box-shadow:0 3px 0 var(--ink);font:700 14px Jost,sans-serif}
+body.lk-em #home .tcta,body.lk-em #home .tbbig{background:var(--cream);color:var(--tx);border:3px solid var(--edge);border-radius:18px;box-shadow:0 4px 0 var(--drop)}
+body.lk-em #home .tcta *,body.lk-em #home .tbbig *{color:var(--tx)}
+body.lk-em #home .tback{background:var(--paper);color:var(--tx);border:3px solid var(--edge);border-radius:20px;box-shadow:0 3px 0 var(--drop);font:700 14px var(--fb)}
 body.lk-em #home .tkick,body.lk-em #home .tsub{color:var(--ivory);opacity:1}
-body.lk-em #home .tttl,body.lk-em #home .tmbig{font:400 36px/1.05 Yellowtail,cursive;color:var(--ivory);text-shadow:0 3px 0 var(--ink)}
+body.lk-em #home .tttl,body.lk-em #home .tmbig{font:400 36px/1.05 Yellowtail,cursive;color:var(--ivory);text-shadow:0 3px 0 var(--drop)}
 
 /* readable text on the teal ground and in sheets */
 body.lk-em #home .hw>p,body.lk-em #home .hw>small,body.lk-em #home .hw>.note,body.lk-em #home .hw>div>p{color:var(--ivory)}
-body.lk-em #mbox.res .bb td,body.lk-em #mbox.res .bb th,body.lk-em #mbox.res .bb span:not(.reel i):not(.dot):not(.rsc),body.lk-em #mbox.res .bb div,body.lk-em #mbox.res .bb button.linkb,body.lk-em #mbox .bb .linkb{color:var(--ink)}
+body.lk-em #mbox.res .bb td,body.lk-em #mbox.res .bb th,body.lk-em #mbox.res .bb span:not(.reel i):not(.dot):not(.rsc),body.lk-em #mbox.res .bb div,body.lk-em #mbox.res .bb button.linkb,body.lk-em #mbox .bb .linkb{color:var(--tx)}
 body.lk-em #mbox.res .bb .lp,body.lk-em #mbox.res .bb em{color:var(--red-ink)}
 
 /* ---------- the map: the 1960s tourist road map ---------- */
-body.lk-em .tmapcard{border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);border-radius:16px}
+body.lk-em .tmapcard{border:3px solid var(--edge);box-shadow:0 4px 0 var(--drop);border-radius:16px}
 body.lk-em .tmap{background:var(--sky)}
 body.lk-em .tmap .grid line{stroke:#ffffff55}
 body.lk-em .tmap .gl text{fill:#3d6b6a}
@@ -204,40 +204,40 @@ body.lk-em .tmap .land.nb{fill:#f6d58b}
 body.lk-em .tmap .land.ns{fill:#f3b9a4}
 body.lk-em .tmap .land.pei{fill:#c9dd9a}
 body.lk-em .tmap .land.qc,body.lk-em .tmap .land.me,body.lk-em .tmap .land.nl{fill:#efe3c4;stroke:#8e8068;opacity:1}
-body.lk-em .tmap .prov{font:400 9px 'Alfa Slab One',serif;fill:var(--ink);opacity:.55}
-body.lk-em .tmap .nbr{font-family:Jost,sans-serif;fill:var(--muted)}
+body.lk-em .tmap .prov{font:var(--fsw) 9px var(--fs);fill:var(--ink);opacity:.55}
+body.lk-em .tmap .nbr{font-family:var(--fb);fill:var(--muted)}
 body.lk-em .tmap .sea{font:400 10px Yellowtail,cursive;fill:#2f6e6c;opacity:.9}
 body.lk-em .tmap .town circle{fill:var(--cream);stroke:var(--ink);stroke-width:.8}
-body.lk-em .tmap .town text{font:600 5.5px Jost,sans-serif;fill:var(--ink)}
+body.lk-em .tmap .town text{font:600 5.5px var(--fb);fill:var(--ink)}
 body.lk-em .tmap .ship path{stroke:#2f6e6c}
 body.lk-em .tmap .compass circle{fill:var(--cream);stroke:var(--ink)}
 body.lk-em .tmap .compass path{fill:var(--ink)}body.lk-em .tmap .compass .cn{fill:var(--red)}
-body.lk-em .tmap .compass text{font:400 7px 'Alfa Slab One',serif;fill:var(--red)}
+body.lk-em .tmap .compass text{font:var(--fsw) 7px var(--fs);fill:var(--red)}
 body.lk-em .tmap .scale rect{fill:var(--cream)}body.lk-em .tmap .scale rect.w{fill:var(--ink);stroke:var(--cream)}
-body.lk-em .tmap .scale text{font-family:Jost,sans-serif;fill:var(--ink)}
+body.lk-em .tmap .scale text{font-family:var(--fb);fill:var(--ink)}
 body.lk-em .tmap .frame{stroke:var(--ink)}body.lk-em .tmap .frame.in{stroke:#1d234066}
 body.lk-em .tmap .route{stroke:var(--red);stroke-width:3.6;filter:none;stroke-dasharray:none}
 body.lk-em .tmap .route.rlock{stroke:var(--cream);stroke-width:3;filter:drop-shadow(0 0 0 var(--ink))}
 body.lk-em .tmap .rball{stroke:var(--ink);filter:none}
 body.lk-em .tmap .pin .pb{stroke:var(--ink)}
 body.lk-em .tmap .plbl rect{fill:var(--cream);stroke:var(--ink)}
-body.lk-em .tmap .pin .pn{font:400 8px 'Alfa Slab One',serif;fill:var(--ink)}
-body.lk-em .tmap .pin .pv{font-family:Jost,sans-serif;fill:var(--muted)}
+body.lk-em .tmap .pin .pn{font:var(--fsw) 8px var(--fs);fill:var(--ink)}
+body.lk-em .tmap .pin .pv{font-family:var(--fb);fill:var(--muted)}
 body.lk-em .tmap .pin.st-lock .pb{fill:#b9b2a0}body.lk-em .tmap .pin.st-lock .pn{fill:var(--muted)}
-body.lk-em .tmap .pin .pnum{font-family:'Alfa Slab One',serif;fill:var(--ink)}
+body.lk-em .tmap .pin .pnum{font-family:var(--fs);fill:var(--ink)}
 body.lk-em .tmap .cloud{opacity:.35}
-body.lk-em #home .tmini{background:var(--paper);border:2.5px solid var(--ink);border-radius:12px}
-body.lk-em #home .tmini *{color:var(--ink)}
-body.lk-em #home .tmini .tmn{color:var(--ivory);border:2px solid var(--ink)}
+body.lk-em #home .tmini{background:var(--paper);border:2.5px solid var(--edge);border-radius:12px}
+body.lk-em #home .tmini *{color:var(--tx)}
+body.lk-em #home .tmini .tmn{color:var(--ivory);border:2px solid var(--edge)}
 body.lk-em #home .hb.pri.tplay,body.lk-em #home .tcta .hb.pri{color:var(--ivory)}
-body.lk-em #home .tsec{background:var(--cream);border:3px solid var(--ink);border-radius:16px;color:var(--ink)}
-body.lk-em #home .tsec td{background:none;color:var(--ink);border-color:var(--rule)}
-body.lk-em #home .tsec tr.me td{background:var(--gold)}
-body.lk-em #home .trv{background:var(--paper);border:2px solid var(--ink);border-radius:12px}
+body.lk-em #home .tsec{background:var(--cream);border:3px solid var(--edge);border-radius:16px;color:var(--tx)}
+body.lk-em #home .tsec td{background:none;color:var(--tx);border-color:var(--rule)}
+body.lk-em #home .tsec tr.me td{background:var(--gold);color:var(--ink)}
+body.lk-em #home .trv{background:var(--paper);border:2px solid var(--edge);border-radius:12px}
 body.lk-em #home .thero,body.lk-em #home .tcity{background:var(--ink);color:var(--ivory);border:3px solid var(--chrome);box-shadow:0 0 0 3px var(--ink);border-radius:16px}
 body.lk-em #home .thero *{color:var(--ivory)}
 /* score chips per era on the cream panel (v0.57: the EM chip was navy on black, the "black box" on an iPhone) */
-body.lk-em #mbox.res .bb .rsc{color:var(--ink)}
+body.lk-em #mbox.res .bb .rsc{color:var(--tx)}
 body.lk-em[data-era=em] #mbox.res .bb .rsc{color:#f4efe3}
 body.lk-em[data-era=dmd] #mbox.res .bb .rsc{background:#140b05;color:var(--dmd-dot);border-radius:3px;padding:1px 6px;font:700 15px 'Courier New',monospace;letter-spacing:1px}
 body.lk-em[data-era=ss] #mbox.res .bb .rsc{background:#170707;color:#ff3b30;border-radius:3px;padding:2px 6px}
@@ -247,38 +247,38 @@ body.lk-em #hand{height:88px}
 body.lk-em #hand .cardx{width:54px;height:76px}
 body.lk-em .cardx.emc .emh{font-size:11px;line-height:15px}
 body.lk-em #lane{min-height:0}
-body.lk-em #mbox .mbbest{background:var(--gold);border:3px solid var(--ink);border-radius:14px;color:var(--ink)}
-body.lk-em #mbox .mbbest b{font:400 28px 'Alfa Slab One',serif;color:var(--ink)}
-body.lk-em #mbox .mbbest small,body.lk-em #mbox .mbbest span{color:var(--ink);opacity:1}
+body.lk-em #mbox .mbbest{background:var(--gold);border:3px solid var(--edge);border-radius:14px;color:var(--ink)}
+body.lk-em #mbox .mbbest b{font:var(--fsw) 28px var(--fs);color:var(--tx)}
+body.lk-em #mbox .mbbest small,body.lk-em #mbox .mbbest span{color:var(--tx);opacity:1}
 body.lk-em .linkb.mbl{color:var(--red-ink)}
 body.lk-em #home .linkb.mbl,body.lk-em .bwinfo .linkb.mbl{color:var(--gold)}
 
 /* lobby rows, section headings on the teal ground */
-body.lk-em #home .lp{background:var(--cream);color:var(--ink);border:2.5px solid var(--ink);border-radius:12px}
+body.lk-em #home .lp{background:var(--cream);color:var(--tx);border:2.5px solid var(--edge);border-radius:12px}
 body.lk-em #home .lp small{color:var(--muted)}
 body.lk-em #home .lp.wait{background:transparent;color:var(--ivory);border-style:dashed;border-color:var(--ivory)}
-body.lk-em #home .lbh,body.lk-em #home h3,body.lk-em #home .rk,body.lk-em #home .foot{color:var(--ivory);text-shadow:0 2px 0 var(--ink)}
-body.lk-em #home .lbh{font:400 18px 'Alfa Slab One',serif}
-body.lk-em #home .bigcode{color:var(--gold);text-shadow:0 3px 0 var(--ink);font-family:'Alfa Slab One',serif}
+body.lk-em #home .lbh,body.lk-em #home h3,body.lk-em #home .rk,body.lk-em #home .foot{color:var(--ivory);text-shadow:0 2px 0 var(--drop)}
+body.lk-em #home .lbh{font:var(--fsw) 18px var(--fs)}
+body.lk-em #home .bigcode{color:var(--gold);text-shadow:0 3px 0 var(--drop);font-family:var(--fs)}
 body.lk-em #home .sub small{color:var(--ivory);opacity:.85}
-body.lk-em #home .lobms button{background:var(--paper);color:var(--ink);border:2.5px solid var(--ink)}
-body.lk-em #home .lobms button.on{background:var(--gold)}
+body.lk-em #home .lobms button{background:var(--paper);color:var(--tx);border:2.5px solid var(--edge)}
+body.lk-em #home .lobms button.on{background:var(--gold);color:var(--ink)}
 body.lk-em #home .lobms i{background:var(--ink);color:var(--gold)}
-body.lk-em #home .slowl .slowr{background:var(--paper);color:var(--ink);border:2.5px solid var(--ink)}
+body.lk-em #home .slowl .slowr{background:var(--paper);color:var(--tx);border:2.5px solid var(--edge)}
 body.lk-em #home .slowl .slowr small{color:var(--muted)}
-body.lk-em #home .slowl .slowr.mine{background:var(--gold)}
+body.lk-em #home .slowl .slowr.mine{background:var(--gold);color:var(--ink)}
 body.lk-em .em-extra .playcard{margin:0}
 /* emote button */
-body.lk-em .emobtn{background:var(--cream);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+body.lk-em .emobtn{background:var(--cream);border:3px solid var(--edge);box-shadow:0 3px 0 var(--drop)}
 /* wizard checklist */
-body.lk-em .tile.wzt .wzl span{background:var(--paper);color:var(--muted);border:1.5px solid var(--rule);font:700 10px/14px Jost,sans-serif}
-body.lk-em .tile.wzt .wzl span.y{background:var(--green);color:var(--ivory);border-color:var(--ink)}
+body.lk-em .tile.wzt .wzl span{background:var(--paper);color:var(--muted);border:1.5px solid var(--rule);font:700 10px/14px var(--fb)}
+body.lk-em .tile.wzt .wzl span.y{background:var(--green);color:var(--ivory);border-color:var(--edge)}
 body.lk-em .tile .pts em i{font-style:normal;margin-left:2px;font-weight:600}
 
-body.lk-em .c-new{font-style:normal;font:700 10.5px/1 Jost,sans-serif;letter-spacing:1px;background:var(--red);color:var(--ivory);border:2px solid var(--ink);border-radius:8px;padding:2px 6px}
-body.lk-em .c-lock{font-style:normal;font:700 10.5px/1 Jost,sans-serif;letter-spacing:1px;background:var(--ink);color:var(--ivory);border:2px solid var(--ink);border-radius:8px;padding:2px 6px;display:inline-block}
+body.lk-em .c-new{font-style:normal;font:700 10.5px/1 var(--fb);letter-spacing:1px;background:var(--red);color:var(--ivory);border:2px solid var(--edge);border-radius:8px;padding:2px 6px}
+body.lk-em .c-lock{font-style:normal;font:700 10.5px/1 var(--fb);letter-spacing:1px;background:var(--ink);color:var(--ivory);border:2px solid var(--edge);border-radius:8px;padding:2px 6px;display:inline-block}
 body.lk-em .c-mc:has(.c-lock) .cab{filter:grayscale(.7) brightness(.8)}
-body.lk-em .c-lockmsg{margin:10px 0 4px;font:700 15px/1.3 Jost,sans-serif;color:var(--ink);background:var(--cream);border:2px dashed var(--ink);border-radius:12px;padding:10px 12px;text-align:center}
+body.lk-em .c-lockmsg{margin:10px 0 4px;font:700 15px/1.3 var(--fb);color:var(--tx);background:var(--cream);border:2px dashed var(--edge);border-radius:12px;padding:10px 12px;text-align:center}
 
 /* repeatable objective tag: a symbol, not the word */
 body.lk-em .tb.rpi{display:inline-grid;place-items:center;width:20px;height:18px;padding:0;vertical-align:middle;border-radius:5px}
@@ -289,13 +289,13 @@ body.lk-em #home .linkb,body.lk-em #mbox .linkb{color:var(--red-ink)}
 body.lk-em .c-onteal{display:block;width:fit-content;max-width:100%;margin-left:auto;margin-right:auto;background:rgba(20,24,46,.62);border-radius:14px;padding:5px 12px;color:var(--ivory)}
 body.lk-em .c-onteal .em-lnk.light{color:#ffe6a6}
 body.lk-em .tog.on{background:#2c6a36}
-body.lk-em .hb.pri small{color:var(--ink);opacity:.85}
+body.lk-em .hb.pri small{color:var(--tx);opacity:.85}
 body.lk-em .fcode{background:var(--ink);color:var(--ivory)}
-body.lk-em .mystats div{background:var(--paper);border:2px solid var(--ink);color:var(--ink)}
+body.lk-em .mystats div{background:var(--paper);border:2px solid var(--edge);color:var(--tx)}
 body.lk-em .mystats small{color:var(--muted)}
 body.lk-em .colc{background:#efe5cb;border-color:#b3a27c;color:var(--muted)}
-body.lk-em .colc i{background:#e1d4b0;color:var(--ink)}
-body.lk-em .colc b{color:var(--ink)}
+body.lk-em .colc i{background:#e1d4b0;color:var(--tx)}
+body.lk-em .colc b{color:var(--tx)}
 body.lk-em .wbang{color:var(--ivory)}
 body.lk-em #players .bn em{color:#e7c27a}
 body.lk-em .bball small{color:#e7c27a}
@@ -303,20 +303,20 @@ body.lk-em .tile.next .k{color:var(--muted)}
 body.lk-em #lane .flipghost{color:var(--muted);border-color:rgba(29,35,64,.35);animation:emghost 2.2s ease-in-out infinite}@keyframes emghost{50%{border-color:rgba(200,50,31,.75)}}
 body.lk-em #lane .flipghost b,body.lk-em #lane .flipghost small{color:var(--red-ink);opacity:1}
 body.lk-em #drawer .dsub,body.lk-em #drawer .dh span.dsub{color:var(--red-ink);opacity:1}
-body.lk-em #drawer .arr,body.lk-em #drawer .pick{color:var(--ink)}
+body.lk-em #drawer .arr,body.lk-em #drawer .pick{color:var(--tx)}
 /* market: no big dotted sign; empty hand slots say nothing */
 body.lk-em #drawer .mktsign{display:none}
 body.lk-em #hand .empty.nocards{display:none}
-body.lk-em .instb{background:var(--paper);border:2.5px solid var(--ink);color:var(--ink);box-shadow:0 3px 0 var(--ink);font-family:Jost,sans-serif}
+body.lk-em .instb{background:var(--paper);border:2.5px solid var(--edge);color:var(--tx);box-shadow:0 3px 0 var(--drop);font-family:var(--fb)}
 body.lk-em .instb small{color:var(--muted)}
-body.lk-em .pushc{background:var(--paper);border:2px solid var(--ink);color:var(--ink)}
-body.lk-em .pushn{background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:8px 10px}
+body.lk-em .pushc{background:var(--paper);border:2px solid var(--edge);color:var(--tx)}
+body.lk-em .pushn{background:var(--paper);color:var(--tx);border:2px solid var(--edge);border-radius:12px;padding:8px 10px}
 body.lk-em .linkb.mbl,body.lk-em #home .c-scr .linkb{color:var(--red-ink)!important}
 body.lk-em .tog.on{background:#2c6a36!important}
-body.lk-em #mbox .hb.pri small{color:var(--ink)!important;opacity:.9!important}
+body.lk-em #mbox .hb.pri small{color:var(--tx)!important;opacity:.9!important}
 body.lk-em #mbox .fcode{color:var(--ivory)!important}body.lk-em #mbox .fcode b{color:#ffe6a6!important}
 body.lk-em .wbang{color:var(--ivory)!important}
-body.lk-em .tile.mini .t small{color:var(--ink)!important;opacity:.85}
+body.lk-em .tile.mini .t small{color:var(--tx)!important;opacity:.85}
 body.lk-em .wbang{background:#b8321f!important}
 body.lk-em .wzl .y{background:#2c6a36!important}
 body.lk-em #lineup{justify-content:center}
@@ -336,70 +336,70 @@ body.lk-em .tb.st{background:#6b5244;color:#fff6e0}
 body.lk-em #lanewarn.danger{background:#b8321f;color:#fff}
 /* end of machine (new look): GAME OVER and the match on a backbox panel, initials on score reels */
 body.lk-em .gob{background:rgba(18,30,52,.72)}
-body.lk-em .gobin{background:var(--ink);border:3px solid var(--cream);border-radius:20px;box-shadow:0 0 0 3px var(--ink),0 8px 0 rgba(0,0,0,.35);color:var(--cream);font-family:Jost,sans-serif}
-body.lk-em .gobt{font:400 40px/1 'Alfa Slab One',serif;letter-spacing:2px;color:var(--gold);text-shadow:0 3px 0 rgba(0,0,0,.35);animation:none}
+body.lk-em .gobin{background:var(--ink);border:3px solid var(--cream);border-radius:20px;box-shadow:0 0 0 3px var(--ink),0 8px 0 rgba(0,0,0,.35);color:var(--cream);font-family:var(--fb)}
+body.lk-em .gobt{font:var(--fsw) 40px/1 var(--fs);letter-spacing:2px;color:var(--gold);text-shadow:0 3px 0 rgba(0,0,0,.35);animation:none}
 body.lk-em .gobt.sm{font-size:28px;letter-spacing:6px}
-body.lk-em .gobm{font:600 14px Jost,sans-serif;letter-spacing:2px;color:var(--cream)}
-body.lk-em .gobn b{font:400 52px/1 'Alfa Slab One',serif;color:var(--ink);background:var(--cream);border:3px solid var(--gold);border-radius:10px;padding:6px 12px}
-body.lk-em .gobr{font:600 15px Jost,sans-serif;color:var(--cream)}
-body.lk-em .gobr b{font:400 18px 'Alfa Slab One',serif;color:var(--gold)}
-body.lk-em .gobr.hit{background:var(--gold);color:var(--ink)}body.lk-em .gobr.hit b{color:var(--ink)}body.lk-em .gobr.hit em{background:var(--red);color:var(--ivory)}
-body.lk-em .gobc{font:700 16px Jost,sans-serif;color:var(--gold)}
-body.lk-em .gobskip{font:500 11px Jost,sans-serif;color:var(--cream);opacity:.6}
-body.lk-em #mbox .mstrip{background:var(--ink);color:var(--cream);border:2px solid var(--ink);font:600 13px Jost,sans-serif}
+body.lk-em .gobm{font:600 14px var(--fb);letter-spacing:2px;color:var(--cream)}
+body.lk-em .gobn b{font:var(--fsw) 52px/1 var(--fs);color:var(--tx);background:var(--cream);border:3px solid var(--gold);border-radius:10px;padding:6px 12px}
+body.lk-em .gobr{font:600 15px var(--fb);color:var(--cream)}
+body.lk-em .gobr b{font:var(--fsw) 18px var(--fs);color:var(--gold)}
+body.lk-em .gobr.hit{background:var(--gold);color:var(--ink)}body.lk-em .gobr.hit b{color:var(--tx)}body.lk-em .gobr.hit em{background:var(--red);color:var(--ivory)}
+body.lk-em .gobc{font:700 16px var(--fb);color:var(--gold)}
+body.lk-em .gobskip{font:500 11px var(--fb);color:var(--cream);opacity:.6}
+body.lk-em #mbox .mstrip{background:var(--ink);color:var(--cream);border:2px solid var(--edge);font:600 13px var(--fb)}
 body.lk-em #mbox .mstrip span{color:var(--cream)!important}body.lk-em #mbox .mstrip .mnum,body.lk-em #mbox .mstrip .mnum b{color:var(--gold)!important}
-body.lk-em #mbox .mstrip .mnum b{font:400 16px 'Alfa Slab One',serif}
-body.lk-em #mbox .rmt{background:var(--red);color:var(--ivory)!important;font:700 10px Jost,sans-serif}
-body.lk-em #mbox .inid b{background:var(--cream);color:var(--ink);border:3px solid var(--ink);font:400 44px/1 'Alfa Slab One',serif;text-shadow:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,.08)}
+body.lk-em #mbox .mstrip .mnum b{font:var(--fsw) 16px var(--fs)}
+body.lk-em #mbox .rmt{background:var(--red);color:var(--ivory)!important;font:700 10px var(--fb)}
+body.lk-em #mbox .inid b{background:var(--cream);color:var(--tx);border:3px solid var(--edge);font:var(--fsw) 44px/1 var(--fs);text-shadow:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,.08)}
 body.lk-em #mbox .inid b.on{border-color:var(--red);box-shadow:0 0 0 3px var(--gold)}body.lk-em #mbox .inid b.off{color:#b9ab8c}
-body.lk-em #mbox .inibtn button{border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);font:700 18px Jost,sans-serif}
+body.lk-em #mbox .inibtn button{border:3px solid var(--edge);box-shadow:0 4px 0 var(--drop);font:700 18px var(--fb)}
 body.lk-em #mbox .inif{background:var(--red);color:var(--ivory)}body.lk-em #mbox .inie{background:var(--gold);color:var(--ink)}
-body.lk-em #mbox .hsinv small{color:var(--ink)}
+body.lk-em #mbox .hsinv small{color:var(--tx)}
 /* high score board: the machine's own orange dot display keeps its colours inside the new look's modal (Dec 24) */
 body.lk-em #mbox.res .bb .hsd,body.lk-em #mbox.res .bb .hsd *{color:#ff9a2e!important;font-family:'Courier New',monospace}
 body.lk-em #mbox.res .bb .hsd .hsl{color:#ffb35c!important}
-body.lk-em #mbox.res .bb .hsd .hsn,body.lk-em #mbox.res .bb .hsd .hss{color:#e8a35a!important;font-family:Jost,sans-serif;opacity:1}
+body.lk-em #mbox.res .bb .hsd .hsn,body.lk-em #mbox.res .bb .hsd .hss{color:#e8a35a!important;font-family:var(--fb);opacity:1}
 body.lk-em #mbox.res .bb .hsd .me,body.lk-em #mbox.res .bb .hsd .me *{color:#fff2c4!important}
-body.lk-em #mbox .hsnames{color:var(--ink);opacity:.85}
+body.lk-em #mbox .hsnames{color:var(--tx);opacity:.85}
 
 body.lk-em .linkb.mbc{display:block;margin:-6px auto 4px;font-size:13px}
 
 /* high scores: small proper buttons, the end-of-game top 5, the board's tabs (cream card, ink text) */
-body.lk-em .hsbtn,body.lk-em .linkb.hsbtn,body.lk-em #mbox .bb .linkb.hsbtn,body.lk-em #mbox.res .bb button.hsbtn{border:3px solid var(--ink);background:var(--gold);color:var(--ink)!important;font:700 15px Jost,sans-serif;box-shadow:0 3px 0 var(--ink);border-radius:999px;text-decoration:none}
-body.lk-em .hsbtn .tro,body.lk-em #mbox.res .bb .hsbtn .tro{color:var(--ink)!important}
-body.lk-em .hsbtn small,body.lk-em #mbox.res .bb .hsbtn small,body.lk-em #mbox.res .bb .hsbtn span{color:var(--ink)!important}
+body.lk-em .hsbtn,body.lk-em .linkb.hsbtn,body.lk-em #mbox .bb .linkb.hsbtn,body.lk-em #mbox.res .bb button.hsbtn{border:3px solid var(--edge);background:var(--gold);color:var(--ink)!important;font:700 15px var(--fb);box-shadow:0 3px 0 var(--drop);border-radius:999px;text-decoration:none}
+body.lk-em .hsbtn .tro,body.lk-em #mbox.res .bb .hsbtn .tro{color:var(--tx)!important}
+body.lk-em .hsbtn small,body.lk-em #mbox.res .bb .hsbtn small,body.lk-em #mbox.res .bb .hsbtn span{color:var(--tx)!important}
 body.lk-em .hsbtn.ghost,body.lk-em .linkb.hsbtn.ghost,body.lk-em #mbox .bb .linkb.hsbtn.ghost{background:transparent;box-shadow:none;border-width:2px;font-size:13px}
 body.lk-em .linkb.mbc.hsbtn{margin:8px auto 4px}
-body.lk-em #mbox.res .bb .t5{background:#0b0603;border:3px solid var(--ink)}
+body.lk-em #mbox.res .bb .t5{background:#0b0603;border:3px solid var(--edge)}
 body.lk-em #mbox.res .bb .t5 .t5h,body.lk-em #mbox.res .bb .t5 .t5h *,body.lk-em #mbox.res .bb .t5 em{color:#ffb35c!important}
 body.lk-em #mbox.res .bb .t5r,body.lk-em #mbox.res .bb .t5r b,body.lk-em #mbox.res .bb .t5r .t5s{color:#ff9a2e!important}
 body.lk-em #mbox.res .bb .t5r .t5n,body.lk-em #mbox.res .bb .t5 .t5m{color:#e8a35a!important}
 body.lk-em #mbox.res .bb .t5r.gc em{color:#ffd77a!important}
 body.lk-em #mbox.res .bb .t5r.me,body.lk-em #mbox.res .bb .t5r.me *{color:#fff2c4!important}
-body.lk-em #mbox.res .bb .mbstats div{background:var(--paper);border:2px solid var(--ink)}
-body.lk-em #mbox.res .bb .mbstats small{color:var(--ink)!important;opacity:1}
-body.lk-em #mbox.res .bb .mbstats b{font:400 20px 'Alfa Slab One',serif;color:var(--ink)!important}
+body.lk-em #mbox.res .bb .mbstats div{background:var(--paper);border:2px solid var(--edge)}
+body.lk-em #mbox.res .bb .mbstats small{color:var(--tx)!important;opacity:1}
+body.lk-em #mbox.res .bb .mbstats b{font:var(--fsw) 20px var(--fs);color:var(--tx)!important}
 /* Your scores (v0.57): Best / Average / Games as full-width rows in one card, so 13-digit scores never spill out */
-body.lk-em #mbox.res .bb .mbstats{display:flex;flex-direction:column;gap:0;border:2.5px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--paper)}
+body.lk-em #mbox.res .bb .mbstats{display:flex;flex-direction:column;gap:0;border:2.5px solid var(--edge);border-radius:14px;overflow:hidden;background:var(--paper)}
 body.lk-em #mbox.res .bb .mbstats div{flex-direction:row;justify-content:space-between;align-items:center;gap:10px;min-width:0;padding:7px 14px;border:0;border-radius:0;background:none}
 body.lk-em #mbox.res .bb .mbstats div+div{border-top:2px solid var(--rule)}
-body.lk-em #mbox.res .bb .mbstats div:first-child{background:var(--gold)}
+body.lk-em #mbox.res .bb .mbstats div:first-child{background:var(--gold);color:var(--ink)}
 body.lk-em #mbox.res .bb .mbstats b{white-space:nowrap;font-size:20px;line-height:1.1}
 body.lk-em #mbox.res .bb .mbstats div:first-child b{font-size:24px}
 body.lk-em #mbox.res .bb .mbstats b.lng{font-size:16px!important}
 body.lk-em #mbox.res .bb .mbbest b.lng{font-size:22px!important}
 body.lk-em #mbox .mbspark{color:var(--red-ink)!important}
 /* the challenges screen: both tabs readable, the machine card's blurb light on its dark card */
-body.lk-em #mbox .chtabs button{background:var(--paper);color:var(--ink)!important;border:2px solid var(--ink)}
-body.lk-em #mbox .chtabs button.on{background:var(--ink);color:var(--ivory)!important;border-color:var(--ink)}
+body.lk-em #mbox .chtabs button{background:var(--paper);color:var(--tx)!important;border:2px solid var(--edge)}
+body.lk-em #mbox .chtabs button.on{background:var(--ink);color:var(--ivory)!important;border-color:var(--edge)}
 body.lk-em #mbox.res .bb .dycard{background:var(--ink)}
 body.lk-em #mbox.res .bb .dycard span{color:#f1e3c8!important}
 body.lk-em #mbox.res .bb .dycard b{color:var(--gold)!important}
-body.lk-em .hsbtn span,body.lk-em .hsbtn small,body.lk-em .c-msel .linkb.hsbtn span{color:var(--ink)!important}
-body.lk-em #mbox .dycard .oneball{color:var(--ink)!important}
-body.lk-em #mbox .wstrip span{background:var(--paper);border:2px solid var(--ink)}
-body.lk-em #mbox .wstrip i,body.lk-em #mbox .wstrip b{color:var(--ink)!important;opacity:1}
-body.lk-em #mbox .wstrip .best{background:var(--gold);border-color:var(--ink)}
+body.lk-em .hsbtn span,body.lk-em .hsbtn small,body.lk-em .c-msel .linkb.hsbtn span{color:var(--tx)!important}
+body.lk-em #mbox .dycard .oneball{color:var(--tx)!important}
+body.lk-em #mbox .wstrip span{background:var(--paper);border:2px solid var(--edge)}
+body.lk-em #mbox .wstrip i,body.lk-em #mbox .wstrip b{color:var(--tx)!important;opacity:1}
+body.lk-em #mbox .wstrip .best{background:var(--gold);border-color:var(--edge);color:var(--ink)}
 body.lk-em #mbox .wstrip .today{border-color:var(--red-ink);box-shadow:0 0 0 1px var(--red-ink)}
 
 /* Bright Kit (v0.51): the Nudge is the wild card, a rainbow header with ink text and an ink icon; deck list icons take each shot's header ink */
@@ -417,36 +417,36 @@ body.lk-em #mbox .lzopt.tilt small,body.lk-em #mbox.res .lzopt.tilt small{color:
 /* v0.54: the one-time note that the classic look retired, with a feedback button */
 body.lk-em .coltoast.lookgone{width:min(380px,calc(100vw - 16px));border-radius:18px;padding:8px}
 body.lk-em .coltoast.lookgone span{flex:1;min-width:0}
-body.lk-em .coltoast .lg-fb{margin-left:4px;border:0;border-radius:999px;padding:8px 12px;background:#e8b84a;color:#1d2340;font:700 13px Jost,sans-serif;white-space:nowrap;cursor:pointer;flex:none}
+body.lk-em .coltoast .lg-fb{margin-left:4px;border:0;border-radius:999px;padding:8px 12px;background:#e8b84a;color:#1d2340;font:700 13px var(--fb);white-space:nowrap;cursor:pointer;flex:none}
 
 /* v0.56 (Sam's design "E"): a step chain is one full-width tile about as tall as a normal one: a sideways header up the left
    edge (the chain's type, plus one word when the machine has several of that type), then the steps in a sideways row */
 #objs{grid-auto-flow:row dense}
 body.lk-em .tile.chain{grid-column:1/-1;display:flex;flex-direction:row;align-items:stretch;gap:0;padding:5px 6px 5px 3px;overflow:hidden}
 body.lk-em .tile.chain .chlw{flex:none;width:32px;margin-right:6px;border-right:2px solid rgba(29,35,64,.22);display:flex;align-items:center;justify-content:center;overflow:hidden}
-body.lk-em .tile.chain .chl{writing-mode:vertical-rl;transform:rotate(180deg);display:block;flex:none;width:max-content;margin:0;padding:0;max-height:60px;line-height:1.1;text-align:center;white-space:nowrap;color:var(--ink)}
+body.lk-em .tile.chain .chl{writing-mode:vertical-rl;transform:rotate(180deg);display:block;flex:none;width:max-content;margin:0;padding:0;max-height:60px;line-height:1.1;text-align:center;white-space:nowrap;color:var(--tx)}
 body.lk-em .tile.chain .chl b,body.lk-em .tile.chain .chl small{display:block}
 body.lk-em .tile.chain .chl b{font-weight:700;letter-spacing:.3px;text-transform:uppercase}
-body.lk-em .tile.chain .chl small{font:600 .95em/1.05 Jost,sans-serif;opacity:.8;max-height:60px;overflow:hidden;text-overflow:ellipsis}
+body.lk-em .tile.chain .chl small{font:600 .95em/1.05 var(--fb);opacity:.8;max-height:60px;overflow:hidden;text-overflow:ellipsis}
 body.lk-em .tile.chain .chs{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;margin:0;padding:0;align-items:stretch;-webkit-overflow-scrolling:touch}
 body.lk-em .tile.chain .chs::-webkit-scrollbar{display:none}
 body.lk-em .chm{flex:0 0 auto;min-width:128px;border:2px solid rgba(29,35,64,.35);border-radius:9px;padding:3px 7px 4px;background:rgba(255,250,240,.6);display:flex;flex-direction:column;gap:1px}
-body.lk-em .chm.cur{border-color:var(--ink);background:var(--paper)}
+body.lk-em .chm.cur{border-color:var(--edge);background:var(--paper)}
 /* v0.57 (Sam): a ready step chain keeps its tile paper-white; only the current step card lights (gold + glow). The row gets
    a little padding (taken from the tile's own) so the glow isn't clipped and the tile keeps its height. A tap still scores. */
 body.lk-em .tile.chain.ready{background:var(--cream);animation:none;box-shadow:none;padding-top:1px;padding-bottom:1px}
 body.lk-em .tile.chain.ready .chs{padding:4px 5px}
-body.lk-em .tile.chain.ready .chm.rdy{background:var(--gold);border-color:var(--ink);box-shadow:0 0 0 3px var(--gold),0 0 6px 1px rgba(243,181,48,.6);animation:chmpulse .9s infinite alternate}
+body.lk-em .tile.chain.ready .chm.rdy{background:var(--gold);border-color:var(--edge);box-shadow:0 0 0 3px var(--gold),0 0 6px 1px rgba(243,181,48,.6);animation:chmpulse .9s infinite alternate;color:var(--ink)}
 @keyframes chmpulse{to{box-shadow:0 0 0 3px rgba(243,181,48,.9),0 0 7px 2px rgba(243,181,48,.7)}}
 @media (prefers-reduced-motion:reduce){body.lk-em .tile.chain.ready .chm.rdy{animation:none}}
 /* v0.58: jackpot and super both lit: both step cards glow and each is its own button */
 body.lk-em .tile.chain.pick .chm.rdy{cursor:pointer}
 body.lk-em .chm.next{opacity:.6}
 body.lk-em .chm.done{opacity:.75;border-style:dashed}
-body.lk-em .chn{display:block;font:700 12px/1.25 Jost,sans-serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+body.lk-em .chn{display:block;font:700 12px/1.25 var(--fb);color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 body.lk-em .chm.done .chn{color:#2f7d4a}
 body.lk-em .chf{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}
-body.lk-em .chp{flex:none;font:400 13px/1 'Alfa Slab One',serif;color:var(--ink);white-space:nowrap}
+body.lk-em .chp{flex:none;font:var(--fsw) 13px/1 var(--fs);color:var(--tx);white-space:nowrap}
 body.lk-em .cht{display:flex;flex-direction:column;gap:2px;align-items:flex-start;flex:none}body.lk-em .tile .cht .tb{font-size:8.5px;padding:2px 4px 1px;margin:0;white-space:nowrap}
 body.lk-em .chf .chp{margin-left:auto}
 body.lk-em .chm .os,body.lk-em .chm .mos{display:flex;gap:3px;flex-wrap:nowrap;zoom:.92}
@@ -483,7 +483,7 @@ body.lk-em #mbox.res.cpt .bh.win small{flex-basis:100%;text-align:center;font-si
 #mbox.res.cpt .rboard{margin:0 0 6px;gap:3px}
 #mbox.res.cpt .rboard:not(.sm) .rrow{padding:6px 10px}
 #mbox.res.cpt .mstrip{margin:6px 0 0;padding:5px 10px}
-body.lk-em #mbox.res.cpt .hsinv.slim{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 8px 6px 12px;text-align:left;font:600 13px/1.25 Jost,sans-serif}
+body.lk-em #mbox.res.cpt .hsinv.slim{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 8px 6px 12px;text-align:left;font:600 13px/1.25 var(--fb)}
 #mbox.res.cpt .hsinv.slim span{flex:1}
 body.lk-em #mbox.res.cpt .hsinv.slim .sgnb{flex:none;min-height:36px;padding:0 12px;font-size:13px;margin:0;border-width:2px}
 #mbox.res.cpt .hsinv.slim .sgnb .gg{width:20px;height:20px;font-size:12px;line-height:20px}
@@ -491,13 +491,13 @@ body.lk-em #mbox.res.cpt .hsinv.slim .sgnb{flex:none;min-height:36px;padding:0 1
 #mbox.res.cpt .t5h{margin-bottom:3px;font-size:11px}
 #mbox.res.cpt .t5r{font-size:14px;line-height:19px;padding:2px 6px}
 #mbox.res.cpt .t5r.gc{font-size:15px}
-#mbox.res.cpt .t5m{font:600 12px Jost,sans-serif;margin-top:3px}
+#mbox.res.cpt .t5m{font:600 12px var(--fb);margin-top:3px}
 #mbox.res.cpt .t5h .t5rk{white-space:nowrap}
 #mbox.res.cpt .t5r.ph .t5m{grid-column:1/-1;margin:0;text-align:center;line-height:19px}
 #mbox.res.cpt .rslim{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:7px;margin:10px 0 2px}
 #mbox.res.cpt .rslim.two{grid-template-columns:1.3fr 1fr}
-body.lk-em #mbox.res.cpt .rslim button{min-height:42px;padding:0 6px;border:2.5px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);font:700 13.5px Jost,sans-serif;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 3px 0 var(--ink);text-decoration:none}
-body.lk-em #mbox.res.cpt .rslim button.hs{background:var(--gold)}
+body.lk-em #mbox.res.cpt .rslim button{min-height:42px;padding:0 6px;border:2.5px solid var(--edge);border-radius:999px;background:var(--paper);color:var(--tx);font:700 13.5px var(--fb);white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 3px 0 var(--drop);text-decoration:none}
+body.lk-em #mbox.res.cpt .rslim button.hs{background:var(--gold);color:var(--ink)}
 #mbox.res.cpt .rslim svg{width:17px;height:17px;flex:none}
 @media (max-width:359px){body.lk-em #mbox.res.cpt .rslim button{font-size:12px;gap:3px}#mbox.res.cpt .rslim svg{width:14px;height:14px}}
 /* short phones (an iPhone SE is 667 tall): a little tighter, so a 3-machine night still needs no scroll */
@@ -530,7 +530,7 @@ body.lk-em #mbox.res.mk>.rgrab .rgbar{background:color-mix(in srgb,var(--ink) 35
 #modal.mkm.peek{background:transparent;pointer-events:none}
 #modal.mkm.peek #mbox.res.mk{pointer-events:auto;cursor:pointer;transform:translateY(calc(100% - var(--peekh,84px)));box-shadow:0 -6px 24px rgba(0,0,0,.45)}
 #modal.mkm.peek #mbox.res.mk>.rgrab{color:var(--gold,#e7b84a)}
-body.lk-em #modal.mkm.peek #mbox.res.mk>.rgrab{color:var(--ink)}
+body.lk-em #modal.mkm.peek #mbox.res.mk>.rgrab{color:var(--tx)}
 @media (prefers-reduced-motion:reduce){#modal.mkm,#modal.mkm #mbox.res.mk{transition:none}}
 #mbox.res.mk>.rgrab{min-height:0} /* not the 44px button floor: the handle is a strip, the whole width is the tap target */
 /* short phones (LN-122 fix): the handle goes on one line and the sheet tightens a little more, so a 3-machine night still fits */
@@ -548,7 +548,7 @@ body.lk-em #mbox.res.cpt .rslim button{min-height:36px}
 }
 
 /* in-app browser sign-in note: the link to copy */
-body.lk-em #mbox .inapl{word-break:break-all;background:var(--paper);border:2px dashed var(--ink);border-radius:10px;padding:8px 10px;font:600 15px ui-monospace,Menlo,monospace;color:var(--ink);user-select:all;-webkit-user-select:all;margin:4px 0 6px}
+body.lk-em #mbox .inapl{word-break:break-all;background:var(--paper);border:2px dashed var(--edge);border-radius:10px;padding:8px 10px;font:600 15px ui-monospace,Menlo,monospace;color:var(--tx);user-select:all;-webkit-user-select:all;margin:4px 0 6px}
 
 /* ---------- scoreboard fade (v0.57, Sam's variant B) ----------
    The board sits over the top of the objectives (which get its height as top padding and scroll under it). Scrolled down,
@@ -592,7 +592,7 @@ body.lk-em .chm .chh .chn{max-width:118px}
 body.lk-em .chm .chh .chp{margin-left:auto;font-size:12.5px}
 body.lk-em .chm .chf{justify-content:flex-start;gap:4px}
 body.lk-em .chm .cht{margin-left:auto}
-body.lk-em .chm .jpc{margin-left:auto;align-self:flex-end;margin-bottom:2px;font:700 9px/1 Jost,sans-serif;letter-spacing:.2px;color:#fff6e0;background:#6b5244;border-radius:4px;padding:2px 4px 1px;white-space:nowrap}
+body.lk-em .chm .jpc{margin-left:auto;align-self:flex-end;margin-bottom:2px;font:700 9px/1 var(--fb);letter-spacing:.2px;color:#fff6e0;background:#6b5244;border-radius:4px;padding:2px 4px 1px;white-space:nowrap}
 body.lk-em .chm .cht+.jpc{margin-left:0}
 body.lk-em .chm .jpc.ok{background:#2b7444}
 body.lk-em .chm .jpc.mx{background:#a33a2c}
@@ -600,9 +600,9 @@ body.lk-em .chm .jpc.mx{background:#a33a2c}
    (n/N, then a chip per mode, green when done), then the start, Jackpot and Super cards side by side without swiping */
 body.lk-em .tile.chain .chs.wzw{flex-direction:column;gap:5px;overflow:visible}
 body.lk-em .wzw .wzreq{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:9px;border:1.5px solid rgba(29,35,64,.35);background:rgba(255,255,255,.35)}
-body.lk-em .wzw .wzreq .rh{flex:none;font:700 12px/1 Jost,sans-serif;color:#6b4a1c}
+body.lk-em .wzw .wzreq .rh{flex:none;font:700 12px/1 var(--fb);color:#6b4a1c}
 body.lk-em .wzw .wzreq .rl{display:flex;flex-wrap:wrap;gap:3px}
-body.lk-em .wzw .wzreq .rl span{font:600 10.5px/1.2 Jost,sans-serif;color:#4a3a2c;white-space:nowrap;padding:1px 6px;border-radius:99px;background:rgba(29,35,64,.08)}
+body.lk-em .wzw .wzreq .rl span{font:600 10.5px/1.2 var(--fb);color:#4a3a2c;white-space:nowrap;padding:1px 6px;border-radius:99px;background:rgba(29,35,64,.08)}
 body.lk-em .wzw .wzreq .rl span.ok{color:#1b6a33;font-weight:700;background:rgba(31,122,58,.15)}
 body.lk-em .wzw .wzc{display:flex;gap:4px;min-width:0}
 body.lk-em .wzw .wzc .chm{min-width:0;flex:none;padding-left:4px;padding-right:4px}
@@ -626,7 +626,7 @@ body.lk-em .chm .chf>.os,body.lk-em .chm .chf>.mos{flex:none}
 body.lk-em .wzw .wzc .chm:first-child{min-width:min-content} /* the wizard start card is never narrower than its shots */
 /* v0.59 (Sam's option 2): the reward box is one line of points; a mode's bonus is a small red line under the name. Tags stack at the
    bottom-right beside the shots, or (fitTags adds .kw) take their own line under the cubes when they'd come too close. Max 5 shots per objective (unit test) */
-body.lk-em .tile .bsub{display:block;font:700 10.5px/1.1 Jost,sans-serif;color:var(--red-ink);margin:-3px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:2px}
+body.lk-em .tile .bsub{display:block;font:700 10.5px/1.1 var(--fb);color:var(--red-ink);margin:-3px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:2px}
 body.lk-em .tile.ftl .ft>.k{flex-direction:column;flex-wrap:nowrap;align-items:flex-end;justify-content:flex-end}
 body.lk-em .tile.ftl .ft.kw>.k{flex:1 0 100%;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end}
 body.lk-em .tile.ready .bsub,body.lk-em .tile.next .bsub{color:#7e1407} /* AA on the lit gold and the locked paper */
@@ -638,8 +638,8 @@ body.lk-em .tile.ready .bsub,body.lk-em .tile.next .bsub{color:#7e1407} /* AA on
 body.lk-em .tb.cr{background:#22744a;color:#fff6e0}
 body.lk-em .tile.chain.sprow .chs.sps{flex-direction:column;gap:5px;overflow:visible}
 body.lk-em .sprow .spq{display:flex;align-items:center;flex-wrap:wrap;gap:4px 5px;padding:4px 7px;border-radius:9px;border:1.5px solid rgba(29,35,64,.3);background:rgba(255,255,255,.35)}
-body.lk-em .sprow .spq .rh{flex:none;font:800 10px/1.2 Jost,sans-serif;letter-spacing:.5px;color:#6b4a1c;margin-right:2px}
-body.lk-em .sprow .spq .c{font:600 10.5px/1.25 Jost,sans-serif;color:#4a3a2c;white-space:nowrap;padding:1px 6px;border-radius:99px;background:rgba(29,35,64,.08)}
+body.lk-em .sprow .spq .rh{flex:none;font:800 10px/1.2 var(--fb);letter-spacing:.5px;color:#6b4a1c;margin-right:2px}
+body.lk-em .sprow .spq .c{font:600 10.5px/1.25 var(--fb);color:#4a3a2c;white-space:nowrap;padding:1px 6px;border-radius:99px;background:rgba(29,35,64,.08)}
 body.lk-em .sprow .spq .c.ok{color:#1b6a33;font-weight:700;background:rgba(31,122,58,.15)}
 body.lk-em .sprow .chm{min-width:0}
 body.lk-em .sprow .chm .chh .chn{max-width:none;flex:1 1 0;width:0}
@@ -660,10 +660,10 @@ body.lk-em .tile.chain.sprow.ready .chs.sps{padding:4px 5px}
 .lanetop .bonus .bv{grid-area:v;font-size:var(--bf,17px);line-height:1.05;white-space:nowrap}
 .lanetop .bonus em{grid-area:x;margin:0;font-size:min(13px,calc(var(--bf,17px) - 3px));line-height:1.2}
 /* v0.61 (Sam's option A): cream commas between EM reel groups (static reels; the rolling reels draw .emr-c in reels.js) */
-body.lk-em .bs .reel .rc{flex:none;width:5px;margin:0 -1px;color:#fff3d6;font:800 15px/1 Jost,sans-serif;transform:translateY(5px);text-align:center}
+body.lk-em .bs .reel .rc{flex:none;width:5px;margin:0 -1px;color:#fff3d6;font:800 15px/1 var(--fb);transform:translateY(5px);text-align:center}
 /* v0.63 (LN-115): the step that starts a multiball or Wizard Mode carries a tag and a grey line, so its card is wide enough to hold them */
 body.lk-em .chm.mbst{min-width:128px;flex-shrink:0}
-body.lk-em .mss{display:block;font:700 10.5px/1.1 Jost,sans-serif;color:#5e5348;letter-spacing:.1px;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.lk-em .mss{display:block;font:700 10.5px/1.1 var(--fb);color:#5e5348;letter-spacing:.1px;margin:1px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.lk-em .tile.ready .mss,body.lk-em .chm.cur .mss{color:#4a3a22}
 
 /* v0.63 (Sam, Dec 28): real insert colours. Lock and Multiball tags green, Wizard Mode a rainbow: its tag, and its row strip

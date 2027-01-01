@@ -5,7 +5,7 @@ import {openCase,trophyClick} from '../trophies.js';
 import {$,NET,SET,ffStart,fitZoom,hot,myTurnNow,saveSet,schedule,snd,store,timer,ui} from '../state.js';
 import {ecBall,ecReopen,newGame,shootObj,toast} from './notices.js';
 import {showModal} from '../modals.js';
-import {isTester,tnGet} from '../menus/tonight.js';
+import {isTester,pickMode,tnGet} from '../menus/tonight.js';
 import {pwGo,soloBackGo} from '../menus/party.js';
 import {cClick,ptyInvite,showHome,tonightParty,tonightStart} from '../menus/start.js';
 import {coachKey,renderCoach} from './coach.js';
@@ -63,6 +63,7 @@ $('mbox').addEventListener('click',e=>{
   acctPost('/api/me/fprefs',{[k]:f[k],...(k==='free'&&f.free?{ask:true}:{})}).then(j=>{if(j&&j.user){ACCT.user=j.user;if(ui.modal==='settings')showModal()}else toast('Couldn\u2019t save that. Try again in a moment.')}).catch(()=>toast('Couldn\u2019t save that. Try again in a moment.'));return}
  const ng=e.target.closest('[data-ng]');if(ng){pushGroupSet(ng.dataset.ng);return}
  const t=e.target.closest('[data-t]');if(t){SET[t.dataset.t]=!SET[t.dataset.t];saveSet();if(t.dataset.t==='bigUI')fitZoom();showModal();if(S.phase!=='setup')render();return}
+ const mp=e.target.closest('[data-mode-pick]');if(mp){pickMode(mp.dataset.modePick);showModal();return}
  const sp=e.target.closest('[data-sp]');if(sp){SET.speed=sp.dataset.sp;saveSet();if(NET.srv&&NET.room)NET.room.cmd({t:'speed',v:SET.speed});showModal();if(S.phase!=='setup')render();return}
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;const p=cur&&S.players?cur():null;
  if(trophyClick(a,b))return; // trophies

@@ -1,0 +1,106 @@
+/* Dark and light for the menus and pop-ups (LN-232a). Every menu uses these names and never a raw colour code.
+   The defaults on :root are the old values, so the table, the map and the cards don't change with the mode.
+     --cream panel    --paper plain button, seat or field    --tx text    --muted quiet text    --red-ink accent
+     --edge outline   --drop hard shadow under a button      --rule thin line    --lit / --lit-tx the amber button
+     --fb text font   --fs / --fsw heading font and weight   --ink stays ink: text on gold, whatever the mode
+   Dark is the default. Pop-ups over a machine are dark in both modes: they belong to the machine. */
+@font-face{font-family:"Barlow";src:url("./fonts/Barlow-500.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Barlow";src:url("./fonts/Barlow-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Barlow";src:url("./fonts/Barlow-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("./fonts/BarlowCondensed-700.woff2") format("woff2");font-weight:700;font-display:swap}
+:root{--edge:var(--ink);--drop:var(--ink);--tx:var(--ink);--lit:#f3b530;--lit-tx:#1a1f38;--lit-in:#ffe08a;
+  --fb:Jost,sans-serif;--fs:'Alfa Slab One',serif;--fsw:400}
+
+html[data-mode] :is(#home,#modal,.jcard,.pwbar){color-scheme:dark;
+  --ground:#0b1022;--ray1:#0d3238;--ray2:#123f45;--cream:#171d37;--paper:#232b4f;--tx:#f1e4c3;--muted:#b5bee0;--red-ink:#ffd873;
+  --edge:#56619a;--drop:#05081480;--rule:#39436f;--locked:#1d2442;--title:#ffe6b0;--danger:#ff9a86;--ok:#a5e6ad;--okline:#5cc76c;
+  --fb:Barlow,sans-serif;--fs:Barlow,sans-serif;--fsw:700}
+html[data-mode=light] :is(#home,#home:not([hidden]) ~ #modal,.jcard,.pwbar){color-scheme:light;
+  --ground:#17716f;--ray1:#156a68;--ray2:#1c7976;--cream:#ecd9a6;--paper:#f7ebcb;--tx:#1a1f38;--muted:#5a4a2a;--red-ink:#a3240f;
+  --edge:#1d2340;--drop:#1d2340;--rule:#c9b078;--locked:#d8c48f;--title:#fff0c9;--danger:#a3240f;--ok:#1d5f27;--okline:#23742f}
+/* things that are really paper or a machine part keep their own colours in every mode */
+html[data-mode] :is(#home,#modal) :is(.cardx,.c-logo,.c-dice,.reel,.emr,.tile,.c-map,.c-plate,.c-coin,.sl){
+  --cream:#f8efd8;--paper:#fff8e6;--tx:#1d2340;--muted:#5a5344;--red-ink:#a3230f;--edge:#1d2340;--drop:#1d2340;--rule:#dccfa6;--locked:#d8d0ba}
+
+/* the ground */
+body.lk-em #home,body.lk-em #home .c-scr.rays,body.lk-em #home:has(.c-scr){--em-rays:repeating-conic-gradient(from 0deg at 50% 14%,var(--ray1) 0deg 9deg,var(--ray2) 9deg 18deg);
+  background:linear-gradient(transparent 30%,var(--ground) 78%),var(--em-rays),var(--ground);color:var(--tx)}
+html[data-mode=light] body.lk-em #home,html[data-mode=light] body.lk-em #home .c-scr.rays{background:var(--em-rays),var(--ground)}
+body.lk-em #home .c-scr.rays{background:none!important}
+body.lk-em #home :is(.c-ttl,.ttl){color:var(--title)}
+
+/* lit insert: amber means you can press it */
+body.lk-em #home :is(.c-play,.c-btn:not(.cream),.hb.pri,.c-coinbtn:not(.quiet)),
+body.lk-em #mbox .btns button:not(.alt),body.lk-em #mbox button.go,.jcard .jbtns .pri{
+  background:var(--lit);color:var(--lit-tx);border:0;border-radius:16px;box-shadow:inset 0 0 0 3px var(--lit-in),0 0 20px #f3b5306b;font-family:var(--fb);font-weight:700}
+html[data-mode=light] body.lk-em #home :is(.c-play,.c-btn:not(.cream),.hb.pri),html[data-mode=light] body.lk-em #home:not([hidden]) ~ #modal #mbox :is(.btns button:not(.alt),button.go){
+  box-shadow:inset 0 0 0 3px var(--lit-in),0 0 0 3px var(--edge),0 5px 0 2px var(--drop)}
+body.lk-em #home :is(.c-play,.hb.pri) small{color:var(--lit-tx);opacity:1}
+/* plain buttons */
+body.lk-em #home :is(.c-btn.cream,.c-mini,.c-back,.c-links button,.hb:not(.pri)),body.lk-em #mbox .btns button.alt{
+  background:var(--paper);color:var(--tx);border-radius:14px;font-family:var(--fb)}
+html:not([data-mode=light]) body.lk-em #home :is(.c-btn.cream,.c-mini,.c-back,.c-links button,.hb:not(.pri),.c-card,.c-tile,.c-avatar,.c-iconbtn),body.lk-em #home[hidden] ~ #modal #mbox .btns button.alt{
+  border-width:2px;border-color:var(--edge);box-shadow:none}
+/* picked option */
+body.lk-em #home :is(.c-seg,.seg) :is(.on,button.on),body.lk-em #home .c-wchip.on{background:var(--lit);color:var(--lit-tx)}
+body.lk-em #home .c-wchip.on small{color:var(--lit-tx)}
+/* panels: no heavy outline in the dark */
+html:not([data-mode=light]) body.lk-em #home :is(.c-panel,.c-list,.box,.livebox,.dycard,.setrow){border:1.5px solid var(--rule);box-shadow:none}
+
+/* pop-ups */
+body.lk-em #modal{background:rgba(4,6,14,.66)}
+body.lk-em #mbox{background:var(--cream);color:var(--tx);border:3px solid #e0ad4a;box-shadow:0 0 40px #0009}
+html[data-mode=light] body.lk-em #home:not([hidden]) ~ #modal #mbox{border-color:var(--edge);box-shadow:0 6px 0 var(--drop)}
+body.lk-em #mbox :is(.bh,h2,.mhead){color:var(--title)}
+html[data-mode=light] body.lk-em #home:not([hidden]) ~ #modal #mbox :is(.bh,h2,.mhead){color:var(--red-ink)}
+
+/* the tutorial's two cards (v0.72) */
+body.lk-em #mbox .tutask .tk{background:var(--paper);color:var(--tx);border:2px solid var(--edge);border-radius:16px;font-family:var(--fb)}
+body.lk-em #mbox .tutask .tk b{color:var(--red-ink)}
+body.lk-em #mbox.res .wfg .wm3 li{background:var(--paper);border-color:var(--edge);color:var(--tx)}
+body.lk-em #mbox.res .wfg .wm3 :is(span,b){color:inherit}body.lk-em #mbox.res .wfg .wm3 li b{color:var(--red-ink)}
+body.lk-em #mbox.res .wfg .wm3 .wn{color:#1f2850}
+body.lk-em #mbox.res .wfg :is(.wsub,.wnext){color:var(--tx)}
+body.lk-em #mbox.res .wfg .lnk,body.lk-em #mbox .lnk{color:var(--tx)}
+
+/* the sun and moon on Home */
+.c-mode{display:inline-flex;border:2px solid var(--edge);border-radius:24px;padding:3px;background:var(--cream);min-height:0;gap:2px}
+.c-mode i{width:36px;height:34px;border-radius:18px;display:grid;place-items:center;color:var(--muted)}
+.c-mode i svg{width:19px;height:19px}.c-mode i.on{background:var(--lit);color:var(--lit-tx)}
+.c-tbr{display:flex;gap:8px;align-items:center}
+
+/* amber panels keep ink text, whatever the mode */
+html[data-mode] :is(#home,#modal) :is(.c-card.gold,.bh.win,.mbstats div:first-child,.hb.pri,.btns button:not(.alt),.c-mc.on,.rrow.first .rpl,.playcard,.fbtn.gold,.c-mini.gold){--tx:#1a1f38;--muted:#1a1f38;--red-ink:#1a1f38}
+body.lk-em #mbox .hb.pri small,body.lk-em #mbox .btns button:not(.alt) small{color:#1a1f38;opacity:1}
+body.lk-em #home .c-mini.gold{background:var(--lit);color:var(--lit-tx)}
+body.lk-em #mbox .hb.pri{background:var(--lit);color:var(--lit-tx);border:0;border-radius:16px;box-shadow:inset 0 0 0 3px var(--lit-in),0 0 20px #f3b5306b}
+body.lk-em #mbox .rrow.first .rpl{color:#1a1f38}
+/* titles in pop-ups */
+html[data-mode] body.lk-em #mbox :is(.bh,.bh.rhd):not(.win){color:var(--title)}
+html[data-mode=light] body.lk-em #home:not([hidden]) ~ #modal #mbox .bh:not(.win){color:var(--red-ink)}
+/* picked tabs and switches */
+html[data-mode] body.lk-em #mbox :is(.seg button.on,.seg .tog.on,.chtabs button.on){background:var(--lit)!important;color:var(--lit-tx)!important}
+html[data-mode] body.lk-em #mbox .seg button:not(.on){background:transparent;color:var(--tx)}
+html[data-mode] body.lk-em #mbox .setrow>.tog{background:var(--locked);color:var(--tx)}
+html[data-mode] body.lk-em #mbox .setrow>.tog.on{background:var(--lit)!important;color:var(--lit-tx)}
+/* small lines that had their own brown or cream */
+body.lk-em #home :is(.c-frt small,.c-frdim .c-frt b,.c-mc small){color:var(--muted)}
+body.lk-em #home .c-mc .mgc{color:var(--muted)}
+body.lk-em #mbox .mstrip,body.lk-em #mbox .mstrip span{color:#fbf0dc!important}
+body.lk-em #mbox .dycard .oneball{color:#1d2340!important}
+body.lk-em #home .c-seat.coinin{background:var(--paper);border-color:var(--okline)}body.lk-em #home .c-seat.coinin small{color:var(--ok)}
+/* Home: one ground from top to bottom */
+.c-home .c-hero,.em-hero{background:transparent!important}
+.em-paper{background:transparent!important;border-top:0!important}.em-paper::before{display:none}
+body.lk-em #home .c-home :is(.c-foot .em-lnk,.em-foot,.em-foot a){color:var(--title)}
+html[data-mode=light] body.lk-em #home .c-home .c-live{background:var(--cream)}
+html:not([data-mode=light]) body.lk-em:has(#home:not([hidden]))::before,html:not([data-mode=light]) body.lk-em:has(#home:not([hidden]))::after{filter:brightness(.42)}
+/* machine cards: toned-down cream, not white */
+.fly .ffront,.qmf{background:#efe0b8!important}
+/* era chips in the picker */
+body.lk-em #home .q-chips button{background:var(--paper);color:var(--tx);border:2px solid var(--edge)}
+body.lk-em #home .q-chips button[aria-pressed=true]{background:var(--lit);color:var(--lit-tx)}
+.em-home{background:transparent!important}
+body.lk-em #home .c-iconbtn{color:var(--tx)}
+html[data-mode] body.lk-em #mbox.res .btns button:not(.alt),html[data-mode] body.lk-em #mbox.res:has(.wfg) .btns button:not(.alt){
+  background:var(--lit);color:var(--lit-tx);border:0;border-radius:16px;box-shadow:inset 0 0 0 3px var(--lit-in),0 0 20px #f3b5306b}

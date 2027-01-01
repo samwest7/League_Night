@@ -6,7 +6,7 @@ import {TOUR_ON} from '../em/em.js';
 import {audioOut,playKit,withAudio} from '../audio.js';
 import {odHomeHtml} from '../opendoors.js';
 import {reportErr} from '../report.js';
-import {$,NET,PCOL,PF,PK,SET,esc,store,ui} from '../state.js';
+import {$,NET,PCOL,PF,PK,SET,esc,saveSet,store,ui} from '../state.js';
 import {APP_V} from '../version.js';
 import {cQuickHtml,cRefresh,qCardHtml} from './machines.js';
 import {soloBack,soloBackCard} from './party.js';
@@ -54,7 +54,7 @@ const C_I={
  friends:`<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="10" cy="9" r="4.5" fill="#f3b530" stroke="#1d2340" stroke-width="2.2"/><circle cx="19" cy="10" r="3.8" fill="#a9d3cf" stroke="#1d2340" stroke-width="2.2"/><path d="M2 25c0-6 4-9 8-9s8 3 8 9zM16 17c5-1 10 2 10 8h-6" fill="#fff8e6" stroke="#1d2340" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
  leagues:`<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 3h18v12c0 5-4 9-9 10-5-1-9-5-9-10z" fill="#17777a" stroke="#1d2340" stroke-width="2.2"/><path d="M14 8l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z" fill="#f3b530" stroke="#1d2340" stroke-width="1.3"/></svg>`,
  trophy:`<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M8 3h12v6a6 6 0 0 1-12 0z" fill="#f3b530" stroke="#1d2340" stroke-width="2.2"/><path d="M8 5H3c0 4 2 6 5 6M20 5h5c0 4-2 6-5 6" fill="none" stroke="#1d2340" stroke-width="2.2"/><path d="M14 15v5M9 25h10l-1-5h-8z" fill="#c8321f" stroke="#1d2340" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
- gear:`<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="#1d2340" stroke-width="5" stroke-dasharray="3.2 2.3"/><circle cx="11" cy="11" r="5" fill="#fff8e6" stroke="#1d2340" stroke-width="2.2"/></svg>`,
+ gear:`<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="3.2 2.3"/><circle cx="11" cy="11" r="5" fill="var(--paper)" stroke="currentColor" stroke-width="2.2"/></svg>`,
  cal:`<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="5" width="24" height="22" rx="3" fill="#fff8e6" stroke="#1d2340" stroke-width="2.3"/><path d="M3 11h24" stroke="#1d2340" stroke-width="2.3"/><path d="M9 2v6M21 2v6" stroke="#1d2340" stroke-width="2.3"/><text x="15" y="24" text-anchor="middle" font-family="Alfa Slab One,serif" font-size="11" fill="#c8321f">${new Date().getDate()}</text></svg>`,
  key:`<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="8" width="27" height="15" rx="4" fill="#fff8e6" stroke="#1d2340" stroke-width="2.3"/><text x="15" y="19" text-anchor="middle" font-family="Alfa Slab One,serif" font-size="7.5" textLength="20" lengthAdjust="spacingAndGlyphs" fill="#1d2340">CODE</text></svg>`,
  // Quick Play's random machine: a cabinet silhouette with a ?
@@ -80,6 +80,12 @@ function cStartFx(){if(!SET.sound)return;if(window.LeagueNight)playKit('special'
 function cLoadTops(){if(!SITE||ui.mbCt&&Date.now()-ui.mbCt<120000)return;ui.mbCt=Date.now();const names=[...new Set(ALL_DEFS().map(bName))];
  Promise.all(names.map(n=>fetch('/api/mboard?m='+encodeURIComponent(n),{credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null))).then(L=>{ui.mbC={};L.forEach((j,i)=>{if(!j||!Array.isArray(j.top))return;const gc=j.top[0];ui.mbC[names[i]]={gc:gc?{ini:String(gc.ini||gc.name||'').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase(),s:gc.score||0}:null,rank:j.rank||0,best:j.mine?j.mine.best||0:0,n:j.mine?j.mine.n||0:0}});if(!$('home').hidden&&['tonight','lobby','machines','cquick'].includes(ui.home))cRefresh()}).catch(e=>reportErr('mbC',e))}
 
+// LN-232a: the sun and moon on Home. Settings has the third choice, Match phone.
+const modeNow=()=>document.documentElement.dataset.mode;
+function cModeSw(){const d=modeNow()!=='light',sun='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M4.900 19.100l1.800-1.800M17.300 6.700l1.800-1.800"/></svg>',moon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg>';
+ return `<button class="c-mode" data-h="cmode" aria-label="${d?'Switch to light mode':'Switch to dark mode'}"><i class="${d?'':'on'}">${sun}</i><i class="${d?'on':''}">${moon}</i></button>`}
+function pickMode(m){SET.mode=m;saveSet();window.setMode(m)}
+
 function cHomeHtml(){
  const saved=store.get('ln_save',null),hasSave=!!(saved&&saved.players),so=savedOnline(),t=tnGet();
  let resume='';
@@ -95,7 +101,7 @@ function cHomeHtml(){
  const nm=ACCT.signedIn&&ACCT.user?ACCT.user.name:'';const ini=(nm||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
  const tsub=(()=>{const t=store.get('ln_tour',null);if(!t||t.fmt!==2||!Object.keys(t.c||{}).length)return 'A pinball road trip \u00b7 start in Halifax';if(t.done)return tourHomeSub();const k=t.at,c=tCity(k),s=(t.c||{})[k]||{};return esc(c.name)+(c.nights?' \u00b7 night '+Math.min((s.night|0)+1,c.nights)+' of '+c.nights:'')})();
  return `<div class="em-home c-home">
- <div class="em-hero c-hero"><div class="c-tb"><button class="c-avatar" data-h="cprofile">${SITE?`<i>${esc(ini)}</i>${nm?esc(nm.split(' ')[0]):'Sign in'} \u25be`:'<i>\u2605</i>Profile \u25be'}</button><button class="c-iconbtn" data-h="cprofile" aria-label="Settings">${C_I.gear}</button></div>
+ <div class="em-hero c-hero"><div class="c-tb"><button class="c-avatar" data-h="cprofile">${SITE?`<i>${esc(ini)}</i>${nm?esc(nm.split(' ')[0]):'Sign in'} \u25be`:'<i>\u2605</i>Profile \u25be'}</button><span class="c-tbr">${cModeSw()}<button class="c-iconbtn" data-h="cprofile" aria-label="Settings">${C_I.gear}</button></span></div>
   <div class="em-art"><div class="c-logo" role="img" aria-label="League Night"><div class="c-reels">${'LEAGUE'.split('').map(c=>`<span>${c}</span>`).join('')}</div><div class="c-reels">${'NIGHT'.split('').map(c=>`<span>${c}</span>`).join('')}</div></div></div></div>
  <h1 class="em-sr">League Night</h1>
  <div class="em-paper"><div class="em-stack c-stack">
@@ -115,7 +121,7 @@ function cHomeHtml(){
   ${frHomeHtml()}${(ui.pubN|0)?`<button class="c-live" data-h="cstrangers"><i></i><span>${ui.pubN} public table${ui.pubN>1?'s':''} open</span><b class="c-mini">Join</b></button>`:''}
   ${installHtml()}
   <p class="c-foot"><button class="em-lnk" data-h="rules">How to play</button><button class="em-lnk" data-h="fbhome">Send feedback</button><button class="em-lnk" data-h="changes">What\u2019s new</button></p>
-  <p class="em-foot em-foot2">${TOUR_ON?'Test build':'Version'} ${APP_V}.${TOUR_ON&&location.hostname.endsWith('flippergames.ca')?' <a class="em-lnk" href="/league-night/">Open the main game</a>':''}</p>
+  <p class="em-foot em-foot2">${TOUR_ON?'Beta':'Version'} ${APP_V}.${TOUR_ON&&location.hostname.endsWith('flippergames.ca')?' <a class="em-lnk" href="/league-night/">Open the main game</a>':''}</p>
  </div></div><div class="em-rail l"></div><div class="em-rail r"></div></div>`}
 function cFogMap(){return `<span class="c-map"><svg viewBox="0 0 86 46" width="86" height="46" aria-hidden="true"><path d="M-2 30 Q14 22 30 28 T58 20 T90 16 V50 H-2Z" fill="#f2b8a8" stroke="#1d2340" stroke-width="1.6"/><circle cx="44" cy="27" r="4" fill="#c8321f" stroke="#1d2340" stroke-width="1.6"/><path d="M44 27 Q36 18 26 22" stroke="#1d2340" stroke-width="1.6" stroke-dasharray="3 2" fill="none"/><g fill="#fff" opacity=".93"><circle cx="8" cy="10" r="12"/><circle cx="22" cy="6" r="10"/><circle cx="70" cy="30" r="14"/><circle cx="84" cy="14" r="12"/><circle cx="60" cy="8" r="9"/></g></svg></span>`}
 const cTop=(back,title,right)=>`<div class="c-top"><button class="c-back" data-h="${back}">\u2039 ${back==='back'?'Home':back==='ctonight'?'Tonight':back==='cpeople'?'Setup':'Back'}</button>${right||''}</div><h1 class="c-ttl">${title}</h1>`;
@@ -199,4 +205,4 @@ const tourProg=()=>{const t=TOUR||store.get('ln_tour',null);return !!(t&&t.v===1
 const tourOk=()=>!!(TOUR_ON||(ACCT.user&&(ACCT.user.tester||ACCT.user.admin))||tourProg());
 const isTester=()=>!!(TOUR_ON||(ACCT.user&&(ACCT.user.tester||ACCT.user.admin)));
 const mLocked=k=>LOCKED_M.has(k)&&!isTester();
-export {NEW_MACH,cCoinFx,cCoinbar,cDice,cHomeHtml,cJoinHtml,cLineup,cLoadTops,cLobKeys,cPeopleHtml,cPickHtml,cPut,cSeatSheet,cSeg,cSlots,cStartFx,cTonightHtml,cTop,coinIn,crN,isTester,mLocked,spcBankAdd,spcBankUse,tnEntries,tnEntry,tnGet,tnKey,tnList,tnSave,tourOk,tourProg};
+export {NEW_MACH,cCoinFx,cCoinbar,cDice,cHomeHtml,cJoinHtml,cLineup,cLoadTops,cLobKeys,cPeopleHtml,cPickHtml,cPut,cSeatSheet,cSeg,cSlots,cStartFx,cTonightHtml,cTop,coinIn,crN,isTester,mLocked,spcBankAdd,spcBankUse,tnEntries,tnEntry,tnGet,tnKey,tnList,tnSave,tourOk,tourProg,modeNow,pickMode};

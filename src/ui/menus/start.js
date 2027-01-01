@@ -5,7 +5,7 @@ import {$,NET,PCOL,SET,saveSet,schedule,store,timer,ui} from '../state.js';
 import {histSync,newGame,toast} from '../table/notices.js';
 import {showModal} from '../modals.js';
 import {homeHtml} from './home.js';
-import {cCoinFx,cLineup,cLobKeys,cPut,cStartFx,mLocked,spcBankUse,tnEntry,tnGet,tnList,tnSave,tourOk} from './tonight.js';
+import {cCoinFx,cLineup,cLobKeys,cPut,cStartFx,mLocked,spcBankUse,tnEntry,tnGet,tnList,tnSave,tourOk,modeNow,pickMode} from './tonight.js';
 import {cRefresh,deckGo,flyBackFill,flyFlip,initDecks,qDockUpdate} from './machines.js';
 import {pwGo,soloBackGo} from './party.js';
 import {render} from '../table/render.js';
@@ -89,6 +89,7 @@ function cClick(e,b){
  const cl=e.target.closest('[data-clnm]');if(cl){ui.netNm=+cl.dataset.clnm;ui.netMs=(ui.netMs||[]).slice(0,ui.netNm);cLineup();showHome('lobby');return true}
  const sl=e.target.closest('[data-cslot]');if(sl){if(sl.dataset.ro){const k=cLobKeys()[+sl.dataset.cslot];if(k)openBoard(tnEntry(k).name);return true}if(ui.home!=='cpick')ui.cPickFrom=ui.home;ui.cSlot=+sl.dataset.cslot;ui.cPickLob=ui.home==='lobby'||(ui.home==='cpick'&&ui.cPickLob);ui.cPickQ=!ui.cPickLob&&(!!sl.dataset.cq||(ui.home==='cpick'&&!!ui.cPickQ));ui.cPickInit=null;showHome('cpick');return true}
  if(!b)return false;const a=b.dataset.h;
+ if(a==='cmode'){pickMode(modeNow()==='light'?'dark':'light');showHome(ui.home||'main');return true}
  if(a==='ccoin'&&ui.home==='cquick'){if(ui.qLk)return true;tnGet().coin=1;qDockUpdate();cCoinFx();return true}
  if(a==='cgo'&&ui.home==='cquick'&&ui.qLk)return true;
  if(a==='qsel'){const f=b.closest('.fly');if(f&&!f.classList.contains('on'))deckGo(f);return true}
