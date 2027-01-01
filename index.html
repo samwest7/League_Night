@@ -682,6 +682,14 @@ img,svg{-webkit-user-drag:none}
 .wfg .wobjm{display:flex;gap:2px}.wfg .wobjm i{width:20px;height:20px;border:2px solid #9a8a7a;border-radius:5px;display:grid;place-items:center}.wfg .wobjm svg{width:13px;height:13px}
 .wfg .wdots{display:flex;gap:3px}.wfg .wdots i{width:11px;height:11px;border-radius:50%;background:var(--red)}
 .wfg .wnext{text-align:center;margin:0 0 10px;font-size:14px;color:var(--mute)}
+/* v0.72 (Sam, Jan 1): the first game card is navy whatever the machine's colours, with dark numbers on cream circles */
+#mbox.res:has(.wfg){background:#1f2850;border-color:#e7b84a;color:#fff}#mbox.res:has(.wfg) .bh{color:#ffd166;border-bottom-color:#ffffff1f}
+#mbox.res .wfg .wsub{color:#d9def5}#mbox.res .wfg .wm3 li{background:#2c3872;border-color:#4a57a0;color:#e6e9f7}#mbox.res .wfg .wm3 b{color:#fff}
+.wfg .wn{flex:none;width:28px;height:28px;border-radius:50%;background:#fff3d6;color:#1f2850;display:grid;place-items:center;font:800 16px Barlow,sans-serif;box-shadow:0 0 0 2px #e7b84a}
+#mbox.res .wfg .wnext{color:#c3c9e6}#mbox.res:has(.wfg) .btns button:not(.alt){background:#ffd166;color:#1f2850}#mbox.res:has(.wfg) .lnk{color:#d9def5}
+/* v0.72: how would you like to learn */
+.tutask .tk{display:block;width:100%;text-align:left;margin:0 0 8px;padding:11px 13px;border-radius:12px;background:#ffffff10;color:#fff3d6;border:1.5px solid #ffffff2a;font:600 15px/1.3 Barlow,sans-serif}
+.tutask .tk b{display:block;font-size:17px;color:var(--gold,#e7b84a)}.tutask .tk.pick{border-color:var(--gold,#e7b84a);background:color-mix(in srgb,var(--gold,#e7b84a) 16%,transparent)}
 .tlearn{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;text-align:left}.tlearn li{font-size:14.5px;line-height:1.3;padding:5px 8px;border-radius:8px;background:rgba(0,0,0,.05)}.tlearn li::before{content:'\2713  ';color:var(--green);font-weight:700}
 .welcome .w3{margin:0 0 12px 0;padding-left:22px;display:flex;flex-direction:column;gap:7px;font-size:16px;line-height:1.3}.welcome .w3 b{color:var(--gold)}
 .wbang{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#e0533f;color:#fff;font-size:12px;font-weight:800;vertical-align:1px}
@@ -799,7 +807,18 @@ body.mini #watchBar,body.mini #emoBtn,body.mini #toasts,body.mini .idlebar{displ
 #coach{position:fixed;inset:0;pointer-events:none;z-index:7}
 /* v0.71 (LN-151): the first game's coach panel, under the objectives in the space the table leaves empty */
 #tcoach{position:sticky;bottom:0;z-index:2;margin:10px 0 2px;background:var(--cream);color:var(--ink);border:2px solid var(--gold);border-radius:14px;padding:8px 11px 10px;box-shadow:0 3px 0 rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.35)}
-#tcoach .tsteps{display:flex;gap:4px;margin-bottom:6px}
+#tcoach .tdots{display:inline-flex;gap:4px;margin-right:7px;vertical-align:middle}#tcoach .tdots i{width:9px;height:9px;border-radius:50%;background:#d8cab2}#tcoach .tdots i.ok{background:#1f7f80}#tcoach .tdots i.on{background:#1f7f80;box-shadow:0 0 0 2px #b8e3dc}
+#tcoach .thd{gap:4px}#tcoach .thd .tst{flex:1;min-width:0}#tcoach p b{color:#0f4f50}
+#tcoach .tok{text-align:right;margin-top:6px}#tcoach .tok button{background:#1f7f80;color:#fff;border:0;border-radius:9px;padding:6px 14px;font:700 14px Barlow,sans-serif;min-height:34px}
+/* v0.72: arrows point at what to tap, and quick tips sit beside what just happened */
+#hints{position:fixed;inset:0;pointer-events:none;z-index:8}
+#hints .tarw{position:fixed;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:16px solid #ffd166;filter:drop-shadow(0 2px 2px #0009);animation:tbob 1s ease-in-out infinite}
+#hints .tarw.up{border-top:0;border-bottom:16px solid #ffd166;animation-name:tbobu}
+@keyframes tbob{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}@keyframes tbobu{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#hints .qtip{position:fixed;pointer-events:auto;background:#1f2850;color:#e6e9f7;border:2px solid #e7b84a;border-radius:14px;padding:9px 12px 6px;box-shadow:0 8px 22px #000a;font:500 15px/1.35 Barlow,sans-serif}
+#hints .qtip p{margin:0}#hints .qtip b{color:#ffd166}#hints .qrow{display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-top:4px}
+#hints .qrow button{background:#ffd166;color:#1f2850;border:0;border-radius:9px;padding:5px 12px;font:700 14px Barlow,sans-serif;min-height:32px}#hints .qrow .lnk{background:none;color:#c3c9e6;text-decoration:underline;padding:5px 0}
+@media (prefers-reduced-motion:reduce){#hints .tarw{animation:none}}
 #tcoach .ts{flex:1;min-width:0;display:flex;align-items:center;gap:3px;border:1.5px solid #cdbfa9;border-radius:8px;padding:2px 4px;font:700 12px/1.1 'Barlow Condensed',sans-serif;color:#6b5a4c;white-space:nowrap;overflow:hidden}
 #tcoach .ts i{font-style:normal;width:15px;height:15px;border-radius:50%;background:#e6d9c2;display:grid;place-items:center;font-size:10px;flex:none}
 #tcoach .ts.on{border-color:#1f7f80;background:#dff1ee;color:var(--ink)}#tcoach .ts.on i,#tcoach .ts.ok i{background:#1f7f80;color:#fff}#tcoach .ts.ok{color:#1f6f70}

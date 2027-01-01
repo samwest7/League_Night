@@ -265,6 +265,10 @@ const J_LIST = {
     const pg = await J.player({ settings: null });
     await J.shot(pg, 'Home');
     await startNight(pg);
+    // v0.72 (Sam, Jan 1): Start asks how a new player wants to learn
+    await must(pg, '#mbox [data-a=tutcoach]', 'the how-to-learn sheet');
+    await J.shot(pg, 'How to learn');
+    await tap(pg, '#mbox [data-a=tutcoach]');
     await must(pg, '#mbox [data-a=introdone]', 'the welcome card');
     await J.shot(pg, 'Welcome card');
     await tap(pg, '#mbox [data-a=introdone]'); await pg.waitForTimeout(500);
@@ -282,6 +286,19 @@ const J_LIST = {
     await playUntil(pg, async (st) => { if (st === 'flip' && !J._mid) { J._mid = 1; await J.shot(pg, 'Mid-game'); await pg.evaluate(() => { window.__ln.SET.speed = 'instant'; }); } return st === 'over'; });
     await must(pg, '#mbox [data-a=fullnight]', 'the full-night offer', 12000);
     await J.shot(pg, 'End of the first game');
+  },
+  'quick-tips': async (J) => {
+    // v0.72 (Sam, Jan 1): Quick tips as I play starts the machine you picked, with a tip bubble and an arrow, not the coached game
+    const pg = await J.player({ settings: null });
+    await startNight(pg);
+    await must(pg, '#mbox [data-a=tuttips]', 'the how-to-learn sheet');
+    await tap(pg, '#mbox [data-a=tuttips]');
+    await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 10000 }).catch(() => { throw new Error('Quick tips did not start a game'); });
+    if (await pg.evaluate(() => window.__ln.S.tutGame)) throw new Error('Quick tips started the coached game');
+    await pg.waitForFunction(() => { const t = document.querySelector('#hints .qtip'); return t && !t.hidden && document.querySelector('#hints .tarw:not([hidden])'); }, null, { timeout: 12000 }).catch(() => { throw new Error('no quick tip and arrow on the first flip'); });
+    await J.shot(pg, 'First quick tip');
+    const cov = await pg.evaluate(() => { const r = document.querySelector('#hints .qtip').getBoundingClientRect(); for (const id of ['flipBtn', 'mainBtn']) { const q = document.getElementById(id); if (!q || !q.offsetParent) continue; const b = q.getBoundingClientRect(); if (r.bottom > b.top + 1 && r.top < b.bottom - 1 && r.right > b.left && r.left < b.right) return 'the quick tip covers #' + id; } return ''; });
+    if (cov) throw new Error(cov);
   },
   'match-initials': async (J) => {
     // a signed-in player finishes a machine: GAME OVER, the match (fixed to land on them), initials with flipper buttons, a credit, initials on the board
@@ -2837,7 +2854,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
+for (const name of ['release-em', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);
