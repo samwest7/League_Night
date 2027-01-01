@@ -146,3 +146,5 @@ body.lk-em #mbox .bgm-w .lv{color:#ff9a86}
 body.lk-em .deckl span{background:#232b4f;color:#fbf0dc;border-color:var(--c);font-family:Barlow,sans-serif}
 body.lk-em .deckl em{color:#ff9a86}
 body.lk-em #drawer .dh .arr,body.lk-em #app #drawer .dsub{color:#ffd873!important;opacity:1}
+/* the sign-in strip under a result was a white card */
+body.lk-em #mbox .hsinv{background:#232b4f;border-color:#8b96c4;color:#fbf0dc;font-family:Barlow,sans-serif}
