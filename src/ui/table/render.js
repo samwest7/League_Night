@@ -147,7 +147,7 @@ function render(){requestAnimationFrame(fitScores);queueMicrotask(histSync);queu
   const ballNo=cp.taken+1;
   H($('players')).innerHTML=`<div class="bbx" style="--mc:${machColor(m.name)}">${cell(0)}<button class="bmid" data-bb="menu" aria-label="${esc(m.name)}, ${S.ballsN===1?'one ball':'ball '+ballNo}. Open the map and menu"><span class="bgl-pic" aria-hidden="true">${themeArt(m.name)}</span><span class="bgl-mk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 7.500h14M5 12h14M5 16.500h14"/></svg></span><span class="bgl-pl"><span class="bmn" style="font-family:${nameFont(m.name)};font-size:${Math.min(20,themeOf(m.name).fs)}px">${esc(m.name)}</span><span class="bball">${plateTxt(cp,me,ballNo)}${S.tour&&S.tour.city?`<i class="rktag tr">${S.tour.kind==='champ'?'\u265B CHAMPION MATCH':S.tour.kind==='cs_semi'?'\u2605 SEMIFINAL':S.tour.kind==='cs_final'?'\u2605 FINAL':'NIGHT '+(S.tour.night+1)+'/'+tCity(S.tour.city).nights}</i>`:''}${SITE&&!NET.spec&&!S.tour?`<i class="rktag${S.daily?' dy':NET.slow?' slw':NET.ranked?' on':''}" id="rktag">${S.daily?(S.daily.kind==='week'?'WEEKLY':'DAILY'):NET.slow?slowTag():NET.ranked?'RANKED':S.offline&&!NET.mode?'OFFLINE':'CASUAL'}</i>`:''}</span></span></button>${cell(1)}${cell(2)}${cell(3)}</div>${slimBar(first)}`}
  if($('machine').scrollTop<8&&Date.now()>=(ui.slimHold||0))slimSet(false);
- attachReels(m);floorSet(m.name);document.body.classList.toggle('calm',!!SET.calm);document.body.classList.toggle('bigcubes',!!SET.bigCubes);
+ attachReels(m);floorSet(m.name);document.body.classList.toggle('calm',!!SET.calm);
  document.body.dataset.era=m.era||'dmd';
  // objectives
  const nDone=m.obj.filter(o=>!o.jp&&me.done[o.id]).length;
