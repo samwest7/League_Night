@@ -3,9 +3,10 @@ import {REELS,layoutHand,pfNum,reelSound,render} from './table/render.js';
 import {reportErr,getJSON,RC} from './report.js';
 import {isSpecial,curVal,COPIES,N_NU,N_LZ,N_RL,BALLS,BXM,CFG,COST2,DEF_M,E,M,NAMES,PF as PF0,PK as PK0,PWD,PWN,S,SH,SHOTS,WARN,alloc,applyCfg,avail,botStep,busy,canFlip,canPlay,cur,defCfg,discardCards,drain,endBall,flip,gain,kind,log,mach,machToCfg,modeB,needDone,objById,refuseLazarus,setCfg,setS,shuffle,startMachine,takeDeck,takeRow,tilt,useLazarus,validCfg,createGame,seedOf,ACTIONS,applyAction,allocWith,readyObjs,botBallText,encS,decS,packS,NOSEND,COLLECTIBLES,unitOf,rowsOf,jpMult,jpOfO,hasSuper,mbLive,JP_MAX,bankOpts,cardUseWhy,need,resetMbRows} from '../engine/game.ts';
 // scores on screen: in a game, the machine on the table sets the scale (see ERA_UNIT); off the table pass the machine's name
-const uFor=mn=>{if(mn){const d=M.concat(TOUR_MACHINES).find(x=>x.name===mn);return unitOf(d)}const h=document.getElementById('home');return h&&h.hidden&&S&&S.cm?unitOf(S.cm):10000};
+const uFor=mn=>{if(mn){const d=M.concat(TOUR_MACHINES,NEW_MACHINES).find(x=>x.name===mn);return unitOf(d)}const h=document.getElementById('home');return h&&h.hidden&&S&&S.cm?unitOf(S.cm):10000};
 const PF=(n,mn)=>PF0(n,uFor(mn)),PK=(n,mn)=>PK0(n,uFor(mn));
 import {TOUR_MACHINES,CITIES,RIVALS,tourMachine} from '../engine/tour.ts';
+import {NEW_MACHINES} from '../engine/newMachines.ts';
 import {ED2} from '../engine/originals2.ts';
 import {ONLINE_DEFS,DAILY_DEFS,WEEK_DEFS,defKey} from '../engine/challenges.ts';
 import {runVideoMode} from './video.js';

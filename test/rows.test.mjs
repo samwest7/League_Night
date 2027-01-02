@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import * as G from '../src/engine/game.ts';
 import { TOUR_MACHINES } from '../src/engine/tour.ts';
 import { ED2 } from '../src/engine/originals2.ts';
+import { NEW_MACHINES } from '../src/engine/newMachines.ts';
 
-const ALL = G.M.concat(TOUR_MACHINES, ED2);
+const ALL = G.M.concat(TOUR_MACHINES, ED2, NEW_MACHINES);
 const def = (k) => TOUR_MACHINES.find((m) => m.key === k);
 
 test('every machine passes the machine check: after / jpOf resolve, no loops, no branching, jackpots point at a multiball', () => {

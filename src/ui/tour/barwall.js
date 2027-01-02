@@ -1,6 +1,8 @@
 import './tour.js'; // load order: runs after the file before it in the old app.js
 import {CITIES,RIVALS,TOUR_MACHINES,tourMachine} from '../../engine/tour.ts';
 import {ED2} from '../../engine/originals2.ts';
+import {NEW_MACHINES} from '../../engine/newMachines.ts';
+import {TOUR_ON} from '../em/em.js';
 import {M,PK as PK0,S,botStep,createGame,cur,mach,setS} from '../../engine/game.ts';
 import {ONLINE_DEFS} from '../../engine/challenges.ts';
 import {wallTop5Html} from '../walltop5.js';
@@ -20,7 +22,9 @@ const ORIG_META={'Haunted Lighthouse':{era:'dmd',year:1993,blurb:'Lock three bal
  'Kraken Cruise':{era:'dmd',year:1996,blurb:'Sail out, find the Kraken and chase big jackpots. Generous, but greedy shots tilt.'},
  'Disco Inferno':{era:'dmd',year:1991,blurb:'Dance-floor modes and a glittering multiball. Bright, fast and very 70s.'},
  'Space Cowboy':{era:'dmd',year:1994,blurb:'Rope the comets, ride the meteor shower. A frontier space western.'}};
-const ALL_DEFS=()=>M.concat(TOUR_MACHINES,ED2);
+// the five newest machines: beta only, no city to win first
+const newDefs=()=>TOUR_ON?NEW_MACHINES:[];
+const ALL_DEFS=()=>M.concat(TOUR_MACHINES,ED2,newDefs());
 // results, history and high score boards use bName: the reworked originals (ED2) post to fresh boards, the classic boards keep their plain names
 const bName=d=>d?(d.board||d.name):'';
 const ED2_BY=Object.fromEntries(ED2.map(d=>[d.name,d]));
@@ -31,7 +35,7 @@ function wallEntry(def){const tour=!!def.deck&&!def.ed;const meta=def.ed?Object.
  return{key:def.deck?def.key:'o:'+def.name,name:def.name,era:meta.era,year:meta.year,blurb:meta.blurb||'',col:tour?def.col:machColor(def.name),def,tour,city:def.city,ed:def.ed||0}}
 // Free play list: the original four plus tour machines from cities you've won (all of them while testing)
 function freePlayList(){const t=store.get('ln_tour',null);const won=k=>t&&t.fmt===2&&(t.testAll||(t.c&&t.c[k]&&t.c[k].won)||(t.prev&&t.prev.c&&t.prev.c[k]));
- return freeDefs().map(wallEntry).concat(TOUR_MACHINES.filter(m=>m.city&&won(m.city)).map(wallEntry))}
+ return freeDefs().map(wallEntry).concat(TOUR_MACHINES.filter(m=>m.city&&won(m.city)).map(wallEntry),newDefs().map(wallEntry))}
 function cabSvg(e){const c=e.col||'#e7b84a',era=e.era,nm=esc(e.name.length>16?e.name.split(' ')[0]:e.name).toUpperCase();
  const legs='<path d="M20,178 L22,200 M100,178 L98,200 M34,178 L35,196 M86,178 L85,196" stroke="#888" stroke-width="3"/>';
  const body={em:'#7a4a24',ss:'#161616',dmd:'#1c1c22',modern:'#121226'}[era]||'#1c1c22';

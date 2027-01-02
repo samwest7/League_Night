@@ -176,7 +176,7 @@ export const TOUR_MACHINES: any[] = [
       { id: 'wz', n: 'Hilltop Special', r: ['SC', 'TL', 'ST', 'PB', 'DT'], p: 28, needs: ['s4', 'm1', 'm2'] }
     ] },
   { key: 'fog', name: 'Fog City', era: 'dmd', year: 1997, city: 'sj', col: '#9fb4c7',
-    blurb: 'Brutal 90s harbour game. Shots hide in the fog until you flip them, the foghorn lights the Partridge Island rescue, and Reversing Falls runs backwards.',
+    blurb: 'Brutal 90s harbour game. Shots hide in the fog until you flip them, the foghorn lights the Partridge Island rescue, and the tide runs backwards.',
     deck: deck({ LO: 4, RO: 5, LR: 5, RR: 5, SC: 5, DT: 5, PB: 5, SP: 5, CB: 4, NU: 5, RL: 3, LZ: 1 }, { PB: 2, SP: 1, LO: 1, RO: 1, DT: 1 }),
     obj: [
       { id: 'l1', lock: 1, n: 'Ship in the Fog', r: ['SC', 'LR', 'DT'], p: 2 },
@@ -186,7 +186,7 @@ export const TOUR_MACHINES: any[] = [
       // three modes for the wizard
       { id: 'm1', n: 'Lost in the Fog', fog: 2, r: ['LO', 'DT', 'RR', 'CB'], p: 10 },   // shots hide until you flip them
       { id: 'm2', n: 'Lighthouse Beam', fog: 1, skill: 1, r: ['LO', 'RO', 'LO'], p: 8 },
-      { id: 'm3', n: 'Reversing Falls', r: ['LR', 'RR', 'LR'], p: 8 },                 // the river that runs backwards
+      { id: 'm3', n: 'Tide Runs Backwards', r: ['LR', 'RR', 'LR'], p: 8 },                 // the river that runs backwards
       { id: 'b2', n: 'Clearing Skies 2\u00d7', bx: 1, r: ['DT', 'DT', 'SC'], p: 4 },
       { id: 'b3', n: 'Sunshine 3\u00d7', bx: 3, after: 'b2', r: ['LR', 'RR', 'DT'], p: 4 },
       // hurry-up

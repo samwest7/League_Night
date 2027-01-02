@@ -21,6 +21,7 @@ import {shBase} from './share.js';
 import {homeKeep,openLeague,openProfile,shareToast} from './social/friends.js';
 import {tourOn} from './tour/tour.js';
 import {ED2_BY,bName} from './tour/barwall.js';
+import {isNewMachine} from '../engine/newMachines.ts';
 import {isIOS,isStandalone} from './app.js';
 // ---- every finished game's score per machine, kept on this device (works offline and in the artifact)
 function histAll(){return store.get('ln_hist',{})||{}}
@@ -97,7 +98,7 @@ function fetchTop5(mn){ui.t5=ui.t5||{};const k=top5Key(mn);if(k in ui.t5)return;
  setTimeout(()=>Promise.race([ui.lastPost,new Promise(r=>setTimeout(r,4000))]).then(()=>fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.t5[k]=j;if(S.phase==='between'||S.phase==='over')showModal()}).catch(()=>{ui.t5[k]={err:1}})),1400)}
 // n (results frame): only the top n rows and no button (the High scores pill opens the board); while it loads, n blank rows
 // hold the space so nothing moves when the board arrives
-function top5Html(m,n){const mn=bName(m);const btn=n?'':`<button class="hsbtn" data-a="mboard" data-k="${esc(mn)}">${TROPHY}<span>All high scores</span></button>`;
+function top5Html(m,n){const mn=bName(m);if(isNewMachine(mn))return '';const btn=n?'':`<button class="hsbtn" data-a="mboard" data-k="${esc(mn)}">${TROPHY}<span>All high scores</span></button>`;
  if(!SITE)return btn;fetchTop5(mn);const T=ui.t5&&ui.t5[top5Key(mn)];
  if(n&&(!T||T.err||!T.top||!T.top.length)){const msg=!T?'Loading the board\u2026':T.err?'Board unavailable right now':'No scores yet. Be the first on the board.';
   return `<div class="t5 cpt"><div class="t5h">${TROPHY} ${esc(m.name)} \u00b7 high scores</div>${Array.from({length:n},(_,i)=>`<div class="t5r ph${i?'':' gc'}">${i?'<em>\u00a0</em>':`<span class="t5m">${msg}</span>`}</div>`).join('')}</div>`}
@@ -183,10 +184,10 @@ function statsWatch(){
  // a machine just ended
  if((S.phase==='between'||S.phase==='over')&&S.res&&!ui.seenM[S.mi]){ui.seenM[S.mi]=1;const mname=bName(mach());
   if(!S.mi)ui.nres=[];(ui.nres=ui.nres||[])[S.mi]={name:mach().name,bn:mname,res:S.res.map(r=>({name:r.name,ms:r.ms,place:r.place,g:r.g,m:matchOf(S.players.find(x=>x.name===r.name))?1:0}))};
-  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;if(!S.tutGame)histAdd(mname,{s:p.ms,pl:rr.place,n:S.players.length,m:S.tour?'tour':gameMode(),who:localHumans().length>1?p.name:''});if(!NET.mode&&!S.daily&&!S.tutGame)postResult({kind:'machine',mode:S.tour?'tour':gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g,matched:matchOf(p)?1:0});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
-  if(!S.tutGame)hsInviteCheck(mname);
+  localHumans().forEach(p=>{const rr=S.res.find(x=>x.name===p.name);if(!rr)return;if(!S.tutGame)histAdd(mname,{s:p.ms,pl:rr.place,n:S.players.length,m:S.tour?'tour':gameMode(),who:localHumans().length>1?p.name:''});if(!NET.mode&&!S.daily&&!S.tutGame&&!isNewMachine(mname))postResult({kind:'machine',mode:S.tour?'tour':gameMode(),machine:mname,score:p.ms,place:rr.place,players:S.players.length,lp:rr.g,matched:matchOf(p)?1:0});track('machine',{machine:mname,score:p.ms,place:rr.place,players:S.players.length,mode:gameMode()})});
+  if(!S.tutGame&&!isNewMachine(mname))hsInviteCheck(mname);
   if(S.phase==='over'){const top=Math.max(...S.players.map(q=>q.lp));
-   localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode&&!S.tour&&!S.tutGame)postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
+   localHumans().forEach(p=>{const place=1+S.players.filter(q=>q.lp>p.lp).length;if(!NET.mode&&!S.tour&&!S.tutGame&&!(S.mnames||[]).some(isNewMachine))postResult({kind:'night',mode:gameMode(),lp:p.lp,place,players:S.players.length,multiballs:p.mbTot||0,wizards:p.wzTot||0})});
    if(NET.mode&&localHumans().length)gotCollectibles(['online']);
    track('end',{nm:S.mnames?S.mnames.length:0,tour:S.tour?1:0,mode:gameMode(),min:Math.round((Date.now()-(ui.g0||Date.now()))/60000),players:S.players.length});flushEv()}}}
 try{window.addEventListener('pagehide',()=>{if(S.phase==='play'&&ui.gid){const p=cur();track('quit',{machine:mach().name,mi:S.mi,ball:p?Math.min(p.taken+1,9):0,who:p&&p.bot?'bot':'human',mode:gameMode()})}flushEv(true)});}catch(e){}

@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import { THEMES, themeKey, themeArt, themeFloor } from '../src/ui/em/themes.js';
 import { TOUR_MACHINES } from '../src/engine/tour.ts';
 import { ED2 } from '../src/engine/originals2.ts';
+import { NEW_MACHINES } from '../src/engine/newMachines.ts';
 import { BOARDWALK } from '../src/engine/tutorial.ts';
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const fail = [], machines = [...TOUR_MACHINES, ...ED2, BOARDWALK];
+const fail = [], machines = [...TOUR_MACHINES, ...ED2, ...NEW_MACHINES, BOARDWALK];
 for (const m of machines) {
   const n = m.board || m.name;
   if (!themeKey(n)) { fail.push(`${n}: no theme`); continue; }

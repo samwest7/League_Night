@@ -2656,6 +2656,36 @@ const J_LIST = {
     const got = await pg.evaluate(() => ({ k: window.__ln.S.cm.key, n: window.__ln.S.cm.name, p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length }));
     if (got.k !== k || got.p !== 2 || got.m !== 1) throw new Error('the night did not start on the picked machine vs 1 bot: ' + JSON.stringify(got) + ' wanted ' + k);
   },
+  // the five newest machines (newMachines.ts): on the beta only, and played on this phone even when bot games go to the server
+  'new-five': async (J) => {
+    const keys = ['hoops', 'pins', 'hurry', 'falls', 'pond'];
+    const pg = await J.player({ beta: true, server: true, signIn: 780 + ++userN });
+    const posts = []; pg.on('request', (r) => { if (r.url().includes('/api/results')) posts.push(r.url()); });
+    const posters = await pg.evaluate(() => [...document.querySelectorAll('.hdeck [data-pk]')].map((p) => p.dataset.pk));
+    if (keys.some((k) => !posters.includes(k))) throw new Error('not all five are among the posters on Home: ' + JSON.stringify(posters));
+    await tap(pg, '#home [data-h=cmachines]'); await must(pg, '.m-scr .c-grid [data-cmach]', 'All machines'); await pg.waitForTimeout(700);
+    for (const k of keys) {
+      await must(pg, `.c-grid [data-cmach="${k}"] .mbg.new`, k + ' in the grid, marked NEW');
+      await tap(pg, `.c-grid [data-cmach="${k}"]`); await must(pg, `.fpop .fly.on[data-fk="${k}"]`, 'the card for ' + k); await pg.waitForTimeout(700);
+      await J.shot(pg, 'New machine card: ' + k);
+      await tap(pg, '.fx'); await pg.waitForFunction(() => !document.querySelector('.fpop'), null, { timeout: 3000 }); await pg.waitForTimeout(700);
+    }
+    await tap(pg, '.c-grid [data-cmach="falls"]'); await must(pg, '[data-h=cplaym]', 'Play this machine'); await pg.waitForTimeout(700); await tap(pg, '[data-h=cplaym]');
+    await must(pg, '.c-quick .qmf[data-mp="falls"]', 'the picked machine on the table'); await pg.waitForTimeout(700);
+    await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    await pg.waitForTimeout(1500);
+    const got = await pg.evaluate(() => ({ k: window.__ln.S.cm.key, net: window.__ln.NET.mode || null }));
+    if (got.k !== 'falls' || got.net) throw new Error('the night did not start on this phone on Reversing Falls: ' + JSON.stringify(got));
+    await J.shot(pg, 'Reversing Falls table');
+    await playUntil(pg, async (st) => st === 'over', { limit: 6000 });
+    await pg.waitForTimeout(2500);
+    if (posts.length) throw new Error('a new machine\u2019s score was posted (' + posts.length + ' posts)');
+    const live = await J.player();
+    const onHome = await live.evaluate(() => [...document.querySelectorAll('.hdeck [data-pk]')].map((p) => p.dataset.pk));
+    await tap(live, '#home [data-h=cmachines]'); await must(live, '.m-scr .c-grid [data-cmach]', 'All machines on the live game');
+    const listed = await live.evaluate((ks) => ks.filter((k) => document.querySelector(`.c-grid [data-cmach="${k}"]`) || window.__ln.tnEntry(k)), keys);
+    if (listed.length || keys.some((k) => onHome.includes(k))) throw new Error('the live game lists new machines: ' + JSON.stringify([listed, onHome]));
+  },
   'quick-random': async (J) => {
     // Random stays random: pick it, three bots from the dock's seats, start; the slot is still random afterwards
     const pg = await J.player();
@@ -2871,7 +2901,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'home-posters', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'contrast-light-em', 'beta-saves', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
+for (const name of ['release-em', 'home-posters', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'contrast-light-em', 'beta-saves', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'new-five', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

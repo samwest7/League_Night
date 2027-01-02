@@ -3,6 +3,7 @@ import {glide} from './morph.js';
 import {deckMoving,initPosters,posterGo} from './poster.js';
 import {NAMES,S,botStep,createGame,cur,shuffle} from '../../engine/game.ts';
 import {defKey} from '../../engine/challenges.ts';
+import {isNewMachine} from '../../engine/newMachines.ts';
 import {$,NET,PCOL,SET,saveSet,schedule,store,timer,ui} from '../state.js';
 import {histSync,newGame,toast} from '../table/notices.js';
 import {showModal} from '../modals.js';
@@ -48,8 +49,12 @@ function tonightStart(){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?nul
  NET.rvl0=SL[0]?0:1;
  const rk=[];{let n=0;for(let i=0;i<N;i++)if(chosen[i]>=0){if(!SL[i])rk.push(n);n++}} // LN-121: which machines were random
  // LN-142: one person plays on the game server; pass & play stays on this phone
+ // the game server doesn't know the newest machines, so a night with one of them is played on this phone
+ if(ms.some(i=>isNewMachine(defs[i].name))){if(NET.mode)netLeave();local();return}
  if(humans.length===1&&ms.length&&startServerSolo(bots,{ms:ms.map(i=>defKey(defs[i])),rk,o:tableOpts()},local))return;
  local()}
+// friends play on the game server, which doesn't have the newest machines yet: those slots go random
+function localOnly(ks){const out=ks.map(k=>isNewMachine(k)?null:k);if(ks.some(isNewMachine))toast('The newest machines can\u2019t be played online yet, so that one is random');return out}
 // LN-209: inviting the first friend (or sharing a code) opens Tonight as your party on the game server: your machines, your
 // bots and your coin; friends coin in when they arrive. then() runs once the table is open (send the invite, share the code).
 function tonightParty(then){const t=tnGet();if(!(SITE&&SRV_URL))return;
@@ -58,11 +63,12 @@ function tonightParty(then){const t=tnGet();if(!(SITE&&SRV_URL))return;
  const el=$('netName');const nm=cleanName(ACCT.signedIn&&ACCT.user&&ACCT.user.name||(el?el.value:'')||NET.myName||store.get('ln_name',''));if(!nm){toast('Enter your name first');el&&el.focus();return}
  NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  const ks=(t.n===1?[t.q]:Array.from({length:t.n},(_,i)=>t.slots[i]||null)).map(k=>k&&!mLocked(k)?k:null);
- NET.ptyWant={ks,bots:t.bots,o:tableOpts(),dev:devId()};ui.seatOpen=0;ui.ptyInv=[];t.coin=0;track('party_open',{n:ks.length,bots:t.bots});
+ const here=localOnly(ks);
+ NET.ptyWant={ks:here,bots:t.bots,o:tableOpts(),dev:devId()};ui.seatOpen=0;ui.ptyInv=[];t.coin=0;track('party_open',{n:ks.length,bots:t.bots});
  netConnect(genCode(),true).then(ok=>{NET.ptyWant=null;if(ok&&then)then()})}
 function ptyInvite(id,nm){acctPost('/api/invite',{to:id,room:NET.code}).then(j=>{if(j.error){toast(j.error);return}toast('Invite sent to '+nm);if(!(ui.ptyInv||[]).some(x=>x.id===id))(ui.ptyInv=ui.ptyInv||[]).push({id,nm});if(ui.home==='lobby'&&!$('home').hidden)showHome('lobby')})}
 // the party's lineup as the host changes it (LN-203): any machine the host has, 1, 3 or 5 of them, and 0 to 3 bots
-function ptyLineup(ks,bots){if(!(NET.room&&NET.pty))return;NET.room.cmd({t:'plu',ks,bots});NET.pty.plu={ks,nm:ks.length};NET.lobBots=bots;showHome('lobby')}
+function ptyLineup(ks,bots){if(!(NET.room&&NET.pty))return;ks=localOnly(ks);NET.room.cmd({t:'plu',ks,bots});NET.pty.plu={ks,nm:ks.length};NET.lobBots=bots;showHome('lobby')}
 function tonightOnline(){const t=tnGet();const el=$('netName');const nm=cleanName(ACCT.signedIn&&ACCT.user&&ACCT.user.name||(el?el.value:NET.myName));if(!nm){toast('Enter your name first');el&&el.focus();return}
  NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  if(t.who==='quick'){fetch('/api/tables').then(r=>r.json()).then(j=>{const x=(j.tables||[]).filter(x=>x.humans+x.bots<4).sort((x,y)=>x.bots-y.bots||y.humans-x.humans)[0];if(x)joinTable(x.code);else joinTable(genCode(),{host:true,pub:true})}).catch(()=>toast('Can\u2019t reach the game server'));return}

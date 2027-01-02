@@ -3,6 +3,7 @@ import {LOCKED} from '../../engine/opendoors.ts';
 import {M,NAMES,S} from '../../engine/game.ts';
 import {ONLINE_DEFS} from '../../engine/challenges.ts';
 import {TOUR_ON} from '../em/em.js';
+import {NEW_MACHINES} from '../../engine/newMachines.ts';
 import {audioOut,playKit,withAudio} from '../audio.js';
 import {odHomeHtml} from '../opendoors.js';
 import {reportErr} from '../report.js';
@@ -181,7 +182,7 @@ function cPeopleHtml(){const t=tnGet(),on=true;
 // picking for one place in a 3 or 5 machine night (or an online lobby): the All machines screen, for that slot
 function cPickHtml(){if(ui.cPickQ&&!ui.cPickLob){ui.home='machines';ui.mFrom='tonight';ui.cMach=null;return cMachinesHtml()}
  const t=tnGet(),lob=ui.cPickLob,keys=lob?cLobKeys():t.slots,n=lob?(NET.pty?(keys.length||1):(NET.lu&&NET.lu.nm||3)):t.n;
- return cMachinesHtml({i:ui.cSlot|0,n,keys:keys.slice(0,n),back:lob?'lobby':ui.cPickFrom==='cpeople'?'cpeople':'ctonight',list:(lob||ui.cPickFrom==='cpeople')&&tnOnline()?tnList():null})}
+ return cMachinesHtml({online:!!lob,i:ui.cSlot|0,n,keys:keys.slice(0,n),back:lob?'lobby':ui.cPickFrom==='cpeople'?'cpeople':'ctonight',list:(lob||ui.cPickFrom==='cpeople')&&tnOnline()?tnList():null})}
 function cPut(k){const i=ui.cSlot|0;ui.cMach=null;ui.qFlip=null;
  if(ui.cPickQ&&!ui.cPickLob){const t=tnGet();t.q=k||null;t.coin=0;tnSave();showHome('tonight');return}
  if(ui.cPickLob&&NET.pty){const ks=cLobKeys();if(k)ks.forEach((x,j)=>{if(x===k&&j!==i)ks[j]=null});ks[i]=k||null;ptyLineup(ks,NET.lobBots|0);return}
@@ -205,7 +206,7 @@ function cJoinHtml(){const inv=SITE?SOC.invites:[];
 function cPubHtml(){if(!(SITE&&SRV_URL))return '';if(ui.pubT===undefined||ui.pubT===null){if(!ui.pubLoading){ui.pubLoading=1;setTimeout(()=>{ui.pubLoading=0;loadTables()},0)}}
  return `<div class="c-panel"><div class="c-ph"><b>PUBLIC TABLES</b><button class="em-lnk" data-h="pubhost">Start one</button></div>${!ui.pubT?'<p class="c-note">Loading\u2026</p>':ui.pubT.length?ui.pubT.map(t=>`<div class="c-prow"><span class="c-pn">${esc(t.host)}\u2019s table<small> ${t.names.map(esc).join(', ')}${t.bots?' + '+t.bots+' bot'+(t.bots>1?'s':''):''} \u00b7 ${4-t.humans-t.bots} left</small></span><button class="c-mini" data-h="pubjoin" data-code="${esc(t.code)}">Join</button></div>`).join(''):'<p class="c-note">No open tables right now. Find a table starts one and others can join.</p>'}</div>`}
 
-const NEW_MACH=new Set(['chalkitup','fundyfin','sable']); // shown first with a NEW tag on the Machines screen
+const NEW_MACH=new Set(['chalkitup','fundyfin','sable',...NEW_MACHINES.map(m=>m.key)]); // shown first with a NEW tag on the Machines screen
 // Newer machines stay locked until they're unlocked in the City Tour (Sam). Testers can play them: the admin, players the admin
 // switches on, anyone who signed in with a private tester link, and the City Tour test build.
 const LOCKED_M=new Set(LOCKED); // src/engine/opendoors.ts (Open Doors never picks these)

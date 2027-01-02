@@ -11,6 +11,7 @@ import {TROPHY,gameMode,top5Key} from './results.js';
 import {chGet,loadDaily} from './challenges.js';
 import {shareToast} from './social/friends.js';
 import {bName} from './tour/barwall.js';
+import {isNewMachine} from '../engine/newMachines.ts';
 // share a picture of your night
 // the results frame's small row: Share (on the final results) \u00b7 High scores \u00b7 Feedback (v0.57)
 const SHARE_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
@@ -37,10 +38,10 @@ function shareKind(){if(S.daily&&S.daily.kind!=='od')return S.daily.kind==='week
 const shIni=r=>String(r.ini||String(r.name||'???').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase().padEnd(3,'.'));
 const shWait=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),ms))]);
 // the machine's board after your score went in (as on the results); null if it can't load in time
-function shBoard(mn,mi){ui.t5=ui.t5||{};const k=mn+'|'+(S.mseed||'')+'|'+(mi==null?S.mi||0:mi),T=ui.t5[k];if(T&&T.top)return Promise.resolve(T);if(!SITE)return Promise.resolve(null);
+function shBoard(mn,mi){ui.t5=ui.t5||{};const k=mn+'|'+(S.mseed||'')+'|'+(mi==null?S.mi||0:mi),T=ui.t5[k];if(T&&T.top)return Promise.resolve(T);if(!SITE||isNewMachine(mn))return Promise.resolve(null);
  return shWait(shWait(ui.lastPost,2500).then(()=>fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'})).then(r=>r.json()).then(j=>{if(j&&j.top){ui.t5[k]=j;return j}return null}),5000)}
 // the board as it stood when this machine started, for "You passed NAME" and "New personal best" (decided with Sam, Dec 27)
-function shBase(){if(!SITE||S.daily||!S.players||S.phase!=='play')return;const mn=bName(mach()),k=top5Key(mn);ui.b0=ui.b0||{};if(k in ui.b0)return;ui.b0[k]=null;
+function shBase(){if(!SITE||S.daily||!S.players||S.phase!=='play')return;const mn=bName(mach()),k=top5Key(mn);ui.b0=ui.b0||{};if(k in ui.b0||isNewMachine(mn))return;ui.b0[k]=null;
  fetch('/api/mboard?m='+encodeURIComponent(mn)+'&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.b0[k]=j&&j.top?j:null}).catch(()=>{})}
 // a machine board's rows with your score in its place: a guest's or unsent score is slotted in and marked
 function shMachRows(T,me,ms){const rows=(T&&T.top||[]).map(r=>({ini:shIni(r),name:r.name,score:r.score,me:!!r.me}));let mine=rows.find(r=>r.me);
