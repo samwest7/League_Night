@@ -694,7 +694,7 @@ const J_LIST = {
     await fresh(b, '#home .c-fr [data-h=fhinv]', 'the friend at the menus, with Invite,');
     const row = await b.$eval('#home .c-fr', (e) => e.textContent);
     if (!/is at the menus/.test(row)) throw new Error('the home row reads: ' + row);
-    await must(b, '#home .c-tiles .c-tile[data-h=friends]', 'the Friends tile beside Machines, Leagues and Trophies');
+    await must(b, '#home .c-tiles .c-tile[data-h=friends]', 'the Friends tile beside Leagues, Trophies and Settings');
     if ((await b.$$('#home .c-tiles .c-tile')).length !== 4) throw new Error('home should have 4 tiles in the row');
     if (await b.$('#home .c-allfr')) throw new Error('the old All friends link is still on home');
     await J.shot(b, 'Home: a friend at the menus');
@@ -1027,10 +1027,10 @@ const J_LIST = {
     const pg = await J.player();
     await must(pg, '.c-home', 'the new-look home screen');
     if (!(await pg.evaluate(() => document.body.classList.contains('lk-em')))) throw new Error('the main game did not open in the new look');
-    await must(pg, '.c-card.c-soon', 'the City Tour Coming soon card');
+    await must(pg, '.c-tile.c-soon', 'the City Tour Coming soon card');
     if (await pg.evaluate(() => !!document.querySelector('#home [data-h=tour]'))) throw new Error('City Tour can still be opened on the main game');
     await J.shot(pg, 'Main game home: City Tour coming soon');
-    await pg.evaluate(() => window.__ln && document.querySelector('.c-card.c-soon').click());
+    await pg.evaluate(() => window.__ln && document.querySelector('.c-tile.c-soon').click());
     await pg.waitForTimeout(400);
     if (await pg.evaluate(() => !!document.querySelector('.tmapcard'))) throw new Error('the tour map opened from the Coming soon card');
     // a hand and objective tiles in the new look on the main game
@@ -1247,7 +1247,7 @@ const J_LIST = {
     const word = await pg.evaluate(() => [...document.querySelectorAll('.c-logo .c-reels span')].map((s) => s.textContent).join(''));
     if (word !== 'LEAGUENIGHT') throw new Error('the reels landed on ' + word);
     const h = await pg.evaluate(() => document.querySelector('.c-home .c-hero').getBoundingClientRect().height);
-    if (Math.abs(h - 226) > 1) throw new Error('the banner ended at ' + h + 'px, not 226');
+    if (Math.abs(h - 126) > 1) throw new Error('the banner ended at ' + h + 'px, not 126');
     const pf = await pg.evaluate(() => [...document.querySelectorAll('.ck-box,.ck-host,.ck-wrap')].filter((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && +cs.opacity > 0.01; }).length);
     if (pf) throw new Error('playfield still visible after the menu settled');
     await J.shot(pg, 'Opening: home');
@@ -1281,6 +1281,24 @@ const J_LIST = {
     const toasts = await pg.evaluate(() => { const bots = window.__ln.S.players.filter((p) => p.bot).map((p) => p.name); return [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent).filter((t) => /While you skipped/.test(t) || bots.some((n) => t.includes(n))); });
     if (toasts.length !== 1 || !/^While you skipped/.test(toasts[0])) throw new Error('wanted one summary toast after fast forward, got: ' + (toasts.join(' | ') || 'none'));
     await J.shot(pg, 'Fast forward: back to you');
+  },
+  // ---- Home's posters (LN-237): flicking to a machine is the pick, Play opens the table with it, Settings is one tap away
+  'home-posters': async (J) => {
+    const pg = await J.player({ beta: true });
+    await must(pg, '.hdeck .pst.rnd.on', 'Random as the first poster');
+    const mid = () => pg.evaluate(() => { const d = document.querySelector('.hdeck'), r = d.querySelector('.pst.on').getBoundingClientRect(), b = d.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - b.left - b.width / 2); });
+    if (await mid() > 2) throw new Error('the first poster is not centred');
+    await pg.evaluate(() => document.querySelectorAll('.hdeck .pst')[1].click()); await pg.waitForTimeout(900);
+    const st = await pg.evaluate(() => ({ on: document.querySelector('.hdeck .pst.on').dataset.pk, q: window.__ln.ui.tn.q, name: document.querySelector('.hdeck .pst.on .pst-n').textContent }));
+    if (!st.on || st.on !== st.q) throw new Error('the poster in the middle is not the machine Play starts: ' + JSON.stringify(st));
+    if (await mid() > 2) throw new Error('the picked poster is not centred');
+    const cut = await pg.evaluate(() => [...document.querySelectorAll('.pst-n')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+    if (cut.length) throw new Error('names cut off on the posters: ' + cut.join(', '));
+    await J.shot(pg, 'Home: a picked poster');
+    await tap(pg, '.c-play'); await must(pg, '.c-quick .qmf', 'the table');
+    if (!(await pg.$eval('.c-quick .qmf', (e) => e.textContent)).includes(st.name)) throw new Error('the table does not have ' + st.name);
+    await tap(pg, '.c-back'); await must(pg, `.hdeck .pst.on[data-pk="${st.q}"]`, 'the same poster back on Home');
+    await tap(pg, '#home [data-h=settings]'); await must(pg, '#mbox [data-sp]', 'Settings');
   },
   'logo-em': async (J) => {
     const pg = await J.player({ beta: true });
@@ -1598,13 +1616,13 @@ const J_LIST = {
   'tour-live-em': async (J) => {
     const fresh = await J.player();
     await must(fresh, '.c-play', 'the new home screen');
-    const f = await fresh.evaluate(() => ({ soon: !!document.querySelector('.c-card.c-soon'), card: !!document.querySelector('.c-card[data-h=tour]') }));
+    const f = await fresh.evaluate(() => ({ soon: !!document.querySelector('.c-tile.c-soon'), card: !!document.querySelector('.c-tile[data-h=tour]') }));
     if (!f.soon || f.card) throw new Error('a new player on the live build does not see City Tour coming soon: ' + JSON.stringify(f));
     await J.shot(fresh, 'No tour progress: coming soon');
     const pg = await J.player();
     await pg.evaluate(() => { localStorage.setItem('ln_tour', JSON.stringify({ v: 1, fmt: 2, ts: Date.now(), start: Date.now(), at: 'hfx', unlocked: ['hfx'], anim: null, done: 0, introSeen: 1, c: { hfx: { night: 0, pts: {}, sc: {}, log: [], qual: null, tries: 1, won: 0 } } })); });
     await pg.reload(); await pg.waitForFunction(() => window.__ln && document.querySelector('.c-play'), null, { timeout: 15000 }); await pg.waitForTimeout(600);
-    if (!(await tap(pg, '.c-card[data-h=tour]'))) throw new Error('a player with tour progress has no City Tour card on the live build');
+    if (!(await tap(pg, '.c-tile[data-h=tour]'))) throw new Error('a player with tour progress has no City Tour card on the live build');
     await pg.waitForTimeout(1500);
     const h = await pg.evaluate(() => window.__ln.ui.home);
     if (!/^tour/.test(h || '')) throw new Error('the City Tour card did not open the tour (home: ' + h + ')');
@@ -2873,7 +2891,7 @@ const J_LIST = {
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
 // small and large phones run side by side; each journey uses its own test accounts
-for (const name of ['release-em', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'contrast-light-em', 'beta-saves', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
+for (const name of ['release-em', 'home-posters', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'contrast-light-em', 'beta-saves', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);
 await run('bot-night', 'desktop', J_LIST['bot-night']);
 await run('uxbatch-em', 'desktop', J_LIST['uxbatch-em']);

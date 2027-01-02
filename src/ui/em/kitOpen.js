@@ -5,7 +5,7 @@
 // it. The logo never moves. When it ends, the banner's bottom edge rises over the playfield.
 import { playKitCues, kitMixer } from '../audio.js';
 
-const TOP = 133;      // kit y 67 (the top of the cabinet arch) lands just under the home logo (y 84..187)
+const TOP = 66;       // kit y 67 (the top of the cabinet arch) lands just under the home logo (y 68..122)
 export function mountPlayfield(hero, opt) {
   opt = opt || {};
   const box = document.createElement('div'); box.className = 'ck-box';
@@ -33,7 +33,7 @@ export function mountPlayfield(hero, opt) {
 
 export const KIT_OPEN_CSS = `
 .ck-box{position:absolute;inset:0;pointer-events:none;z-index:1}
-.ck-host{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;clip-path:inset(190px 0 0 0)}
+.ck-host{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;clip-path:inset(123px 0 0 0)}
 .ck-host>.ck-wrap{position:absolute!important;inset:auto!important;left:50%!important;top:${TOP}px!important;width:390px!important;height:844px!important;background:transparent!important;z-index:auto!important;transform:translateX(-50%) scale(var(--ck,1));transform-origin:50% 0}
 .ck-host svg>rect[width="390"][height="844"],.ck-host svg>g[fill="#f3b530"]{display:none}
 .ck-host div[style*="top:372px"],.ck-host div[style*="top: 372px"],.ck-host div[style*="top:604px"],.ck-host div[style*="top: 604px"],.ck-host .ck-wrap>button{display:none!important}

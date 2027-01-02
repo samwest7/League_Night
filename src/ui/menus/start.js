@@ -1,11 +1,12 @@
 import './party.js'; // load order: runs after the file before it in the old app.js
+import {deckMoving,initPosters,posterGo} from './poster.js';
 import {NAMES,S,botStep,createGame,cur,shuffle} from '../../engine/game.ts';
 import {defKey} from '../../engine/challenges.ts';
 import {$,NET,PCOL,SET,saveSet,schedule,store,timer,ui} from '../state.js';
 import {histSync,newGame,toast} from '../table/notices.js';
 import {showModal} from '../modals.js';
 import {homeHtml} from './home.js';
-import {cCoinFx,cLineup,cLobKeys,cPut,cStartFx,mLocked,spcBankUse,tnEntry,tnGet,tnList,tnSave,tourOk,modeNow,pickMode} from './tonight.js';
+import {cCoinFx,cHomePick,cLineup,cLobKeys,cPut,cStartFx,mLocked,spcBankUse,tnEntry,tnGet,tnList,tnSave,tourOk,modeNow,pickMode} from './tonight.js';
 import {cRefresh,deckGo,flyBackFill,flyFlip,initDecks,qDockUpdate} from './machines.js';
 import {pwGo,soloBackGo} from './party.js';
 import {render} from '../table/render.js';
@@ -118,6 +119,7 @@ function cClick(e,b){
  if(a==='crandom'){const list=tnList(),used=(ui.cPickLob?cLobKeys():ui.cPickQ?[]:tnGet().slots).filter((x,j)=>x&&j!==(ui.cSlot|0));const pool=list.filter(e=>!used.includes(e.key));const pick=pool[Math.floor(Math.random()*pool.length)];if(pick){const w=document.querySelector('.barwall[data-wall="cpick"] .bwrow');if(w)w.classList.add('spin');setTimeout(()=>cPut(pick.key),w?650:0)}return true}
  if(a==='cleave'){cPut(null);return true}
  if(a==='ptyback'){showHome('lobby');return true}
+ if(a==='hpst'){if(!b.classList.contains('on'))posterGo(b);else if(b.closest('.hdeck')){const p=document.querySelector('#home .c-play');if(p)p.click()}return true}
  if(a==='cprofile'){showHome('profile');return true}
  if(a==='cjoin'){ui.pubT=null;showHome('join');loadTables();return true}
  if(a==='cmachines'){showHome('machines');return true}
@@ -131,13 +133,15 @@ function cClick(e,b){
 const C_MAP={play:'tonight',bots:'tonight',pass:'tonight',pickm:'tonight',online:'join',testbench:'main',tourbench:'machines'};
 
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){queueMicrotask(histSync);queueMicrotask(hbSoon);if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls();initDecks()}
+function showHome(v){queueMicrotask(histSync);queueMicrotask(hbSoon);if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls();initDecks();initPosters(cHomePick)}
 // While the opening plays in the home banner, a re-render (account, friends, live tables arriving) must not
 // replace the banner: that dropped the playfield for a few frames and flashed the bare teal banner (Sam, Dec 24).
 // Keep the live banner, swap everything around it, and re-render once when the opening is done.
 function homeRender(){const H=$('home'),oh=H.querySelector('.c-home>.c-hero'),B=document.body;
  if(oh&&oh.querySelector('.ck-box')&&(B.classList.contains('c-intro')||B.classList.contains('c-in'))){const t=document.createElement('div');t.innerHTML=homeHtml();const nh=t.querySelector('.c-home>.c-hero'),op=oh.parentNode;
   if(nh){const np=nh.parentNode,kids=[...np.childNodes],i=kids.indexOf(nh);[...op.childNodes].forEach(n=>{if(n!==oh)n.remove()});kids.slice(0,i).forEach(n=>op.insertBefore(n,oh));kids.slice(i+1).forEach(n=>op.appendChild(n));op.className=np.className;ui.heroStale=true;return}}
+ // a re-draw (friends, scores arriving) waits until a flick through the posters has settled
+ if(ui.home==='main'&&deckMoving()){clearTimeout(ui.hpT);ui.hpT=setTimeout(()=>{if(ui.home==='main'&&S.phase==='setup'&&!$('home').hidden)showHome('main')},450);return}
  H.innerHTML=homeHtml()}
 document.addEventListener('em-intro-done',()=>{if(ui.heroStale){ui.heroStale=false;if(S.phase==='setup'&&!$('home').hidden)showHome(ui.home)}});
 

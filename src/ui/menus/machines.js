@@ -153,4 +153,4 @@ function cProfileHtml(){
    <button class="c-li" data-h="editor"><span><b>Machine editor</b><small>${localStorage_has_cfg()?'custom machines on':'for testers'}</small></span><span class="go">\u203a</span></button>
   </div>${SITE&&ACCT.signedIn?pushHtml('h'):''}${installHtml()}</div>`}
 
-export {START_SUB,cMachinesHtml,cProfileHtml,cQuickHtml,cRefresh,deckGo,flyBackFill,flyFlip,huOff,huTag,initDecks,qCardHtml,qDockUpdate,startSub,startTags,startsMode};
+export {START_SUB,cMachinesHtml,cProfileHtml,cQuickHtml,cRefresh,deckGo,flyBackFill,flyFlip,huOff,huTag,initDecks,mStats,ordN,qCardHtml,qDockUpdate,startSub,startTags,startsMode};

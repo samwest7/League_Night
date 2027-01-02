@@ -1,0 +1,39 @@
+/* Home with posters (LN-237): https://claude.ai/artifact/PEew6typDbojtViNLyUc2g#page-posters */
+body.lk-em:not(.c-intro) #home .c-home .c-hero{height:126px}
+body.lk-em #home .c-hero .em-art{top:68px}
+/* the reels are the opening's logo; at rest they rest under the script title. A tap spins them again. */
+body.lk-em #home .c-home .c-logo{position:relative;flex-direction:row;gap:8px;padding:5px 7px;transition:background-color .45s,border-color .45s,box-shadow .45s}
+#home .c-home .c-reels{gap:3px;transition:opacity .45s}
+#home .c-home .c-reels span{width:24px;height:38px;font-size:21px}
+.c-script{position:absolute;inset:-6px -10px;display:grid;place-items:center;font:400 50px/1 Yellowtail,cursive;color:var(--title);text-shadow:0 3px 0 var(--edge);white-space:nowrap;opacity:0;transition:opacity .45s;pointer-events:none}
+html:not([data-mode=light]) .c-script{text-shadow:0 3px 0 #0b1022}
+body.lk-em:not(.c-intro) #home .c-home .c-logo:not(.cspin){background:transparent;border-color:transparent;box-shadow:none}
+body:not(.c-intro) #home .c-home .c-logo:not(.cspin) .c-reels{opacity:0}
+body:not(.c-intro) #home .c-home .c-logo:not(.cspin) .c-script{opacity:1}
+body.lk-em #home .c-home .c-stack{padding-top:4px;gap:12px}
+/* the posters */
+.hdeck{display:flex;align-items:center;gap:12px;height:min(392px,calc(100dvh - 452px));min-height:300px;margin:0 -20px;padding:0 calc(50% - 117px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.hdeck::-webkit-scrollbar{display:none}
+.pst{position:relative;flex:none;width:274px;height:calc(100% - 12px);padding:0;border:3px solid #e0ad4a;border-radius:16px;overflow:hidden;scroll-snap-align:center;background:var(--pg,#1a1030);color:#fbf0dc;font-family:Barlow,sans-serif;text-align:center;cursor:pointer;box-shadow:0 8px 20px #0006;transition:filter .25s;-webkit-tap-highlight-color:transparent}
+.hdeck .pst:not(.on){filter:brightness(.5)}
+.pst-a{position:absolute;left:50%;top:0;height:max(72%,232px);transform:translateX(-50%)}.pst-a svg{height:100%;width:auto;display:block}
+.pst-f{position:absolute;inset:0;background:linear-gradient(transparent 44%,var(--pg) 70%)}
+.pst-e{position:absolute;left:10px;top:10px;border-radius:8px;background:#080b18d1;padding:4px 9px;font-size:13px;line-height:17px;font-weight:600;color:#ffe6b0}
+.pst-b{position:absolute;inset:auto 12px 13px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.pst-n{width:100%;font-size:44px;line-height:1.06;color:var(--pa,#ffd873);text-shadow:0 2px 0 #0007;font-weight:400}
+.pst.rnd .pst-n{font-weight:700;font-size:36px}
+.pst-s{font-size:15px;line-height:20px;font-weight:600;color:#ffd873}
+.pst-q{position:absolute;inset:0 0 24%;display:grid;place-items:center;font:700 170px/1 Barlow,sans-serif;color:#f3b530}
+.h-dots{display:flex;justify-content:center;gap:5px;height:8px}.h-dots i{width:8px;height:8px;border-radius:4px;background:var(--edge);transition:width .2s}.h-dots i.on{width:22px;background:var(--lit)}.h-dots.many{gap:3px}.h-dots.many i:not(.on){width:5px}
+html[data-mode=light] .h-dots i.on{box-shadow:0 0 0 1.5px var(--edge)}
+/* Play and All machines, then the rest */
+.h-go{display:flex;gap:10px}.h-go .c-play{flex:1;min-width:0;min-height:66px}.h-go .c-play small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+body.lk-em #home .h-all{flex:none;width:118px;min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:16px;background:#141b38;color:#fbf0dc;box-shadow:inset 0 0 0 2px #8b96c4;font:700 15px/19px Barlow,sans-serif;cursor:pointer}
+.h-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+body.lk-em #home :is(.h-three,.c-tiles) .c-tile{position:relative;justify-content:center;font-family:Barlow,sans-serif;font-size:14px;font-weight:600;line-height:18px;min-height:62px;min-width:0;border-radius:15px}
+body.lk-em #home .h-three .c-tile{min-height:80px;padding:7px 5px}
+.h-three .c-tile b{font-size:16px;line-height:20px;font-weight:700}
+.h-three .c-tile small{font-size:13px;line-height:16px;font-weight:500;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%}
+.h-ic{color:var(--red-ink);display:block;flex:none}.h-all .h-ic{color:#fbf0dc}
+.h-three .c-tile[aria-disabled]{cursor:default;opacity:.85}
+@media (prefers-reduced-motion:reduce){.pst,.c-script,#home .c-home .c-reels,body.lk-em #home .c-home .c-logo{transition:none}}
