@@ -116,7 +116,10 @@ function loadLive(){fetch('/api/admin/live',{credentials:'same-origin'}).then(r=
   return `<div class="game"><h3>${esc(g.code)} ${tags}<a class="watch" href="/league-night/#watch=${encodeURIComponent(g.code)}" target="_blank" rel="noopener">Watch</a></h3><div class="st">${st} \u00b7 updated ${ago(g.ts)}</div>
   ${(g.players||[]).map(p=>`<div class="pl${g.phase==='play'&&p.n===g.cur?' cur':''}"><span><i class="dot${p.on?'':' off'}"></i>${esc(p.n)}${p.bot?' (bot)':p.idle?' (idle, bot playing)':p.away?' (away)':''}</span><b>${P(p.ms)}</b>&nbsp;<small>${p.lp} LP</small></div>`).join('')}</div>`}).join(''):'<p class="empty">No online games right now. Solo games show under Active players.</p>');
  $('#live').innerHTML=users+games;$('#liveT').textContent='updated '+new Date().toLocaleTimeString()}).catch(()=>{})}
-loadLive();setInterval(loadLive,10000);
+// Jan 2: the page only refreshes while it's on screen (a tab left open in the background used up the free plan's daily reads)
+const onScreen=()=>document.visibilityState==='visible';
+const every=(f,ms)=>{setInterval(()=>{if(onScreen())f()},ms);document.addEventListener('visibilitychange',()=>{if(onScreen())f()})};
+loadLive();every(loadLive,10000);
 
 // ---- history chart (range buttons drive the chart and the stats below)
 const SER=[['users','Active players','#c9553f'],['online','Playing online','#2c6c94'],['local','Playing solo / pass','#e7b84a'],['games','Online tables','#2f7d4a'],['started','Games started','#8a5cc2'],['finished','Games finished','#7a6050']];
@@ -141,7 +144,7 @@ function loadHistory(){fetch('/api/admin/history?range='+RANGE,{credentials:'sam
 function setRange(r){RANGE=r;history.replaceState(null,'','#r='+r);document.querySelectorAll('#rng button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));$('#rngName').textContent=RN[r];loadHistory();loadSummary()}
 document.addEventListener('click',e=>{const b=e.target.closest('#rng button');if(b)setRange(b.dataset.r);const s=e.target.closest('#leg button');if(s){OFF.has(s.dataset.s)?OFF.delete(s.dataset.s):OFF.add(s.dataset.s);drawChart()}});
 addEventListener('resize',()=>drawChart());
-setRange(RANGE);setInterval(()=>{if(RANGE==='24h')loadHistory()},60000);
+setRange(RANGE);every(()=>{if(RANGE==='24h')loadHistory()},60000);
 
 document.addEventListener('click',e=>{if(e.target.id!=='pushT')return;fetch('/api/admin/pushtest',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(j=>alert(j.sent?'Sent to '+j.sent+' device'+(j.sent>1?'s':'')+'.':'No devices with notifications on. Turn them on in League Night: Friends, then Turn on.'))});
 // ---- player feedback
@@ -155,7 +158,7 @@ function loadFeedback(){fetch('/api/admin/feedback',{credentials:'same-origin'})
 })}
 document.addEventListener('click',e=>{const c=e.target.closest('[data-fbf]');if(c){FBF=c.dataset.fbf;loadFeedback();return}const d=e.target.closest('[data-fbd]');if(!d)return;
  fetch('/api/admin/feedback',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:+d.dataset.fbd,done:d.dataset.v==='1'})}).then(loadFeedback)});
-loadFeedback();setInterval(loadFeedback,120000);
+loadFeedback();every(loadFeedback,120000);
 // ---- what's new: the big moments (sign-ups, collectibles, wins, challenges, feedback)
 let FEED=[],FF='all';const FSEEN=+(localStorage.getItem('ln_feedseen')||0);
 const FK={all:'All',player:'Players',milestone:'Milestones',challenge:'Challenges',feedback:'Feedback'};
@@ -170,7 +173,7 @@ function loadFeed(){fetch('/api/admin/feed',{credentials:'same-origin'}).then(r=
  if(FEED[0])window.__feedTop=FEED[0].ts})}
 window.addEventListener('pagehide',()=>{if(window.__feedTop)localStorage.setItem('ln_feedseen',window.__feedTop)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window.__feedTop)localStorage.setItem('ln_feedseen',window.__feedTop)});
-loadFeed();setInterval(loadFeed,60000);
+loadFeed();every(loadFeed,60000);
 
 // ---- free plan usage (Cloudflare analytics, today in UTC; limits reset at 8pm Halifax time)
 const nfmt=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e4?Math.round(n/1e3)+'K':Math.round(n).toLocaleString();
@@ -185,7 +188,7 @@ function loadUsage(){fetch('/api/admin/usage',{credentials:'same-origin'}).then(
  $('#use').innerHTML=meter('Site requests',t.workerReq,F.workerReq,'Every page load and game action through the site')+meter('Game server requests',t.doReq,F.doReq)+meter('Game server time',t.doGBs,F.doGBs,'GB-seconds: how long tables stay awake')
   +meter('Database reads',t.rowsRead,F.rowsRead)+meter('Database writes',t.rowsWritten,F.rowsWritten)+(j.storageGB!=null?meter('Stored data',j.storageGB*1000,F.storageGB*1000,'MB, out of 5 GB total'):'')
   +`<div class="legend" style="margin-top:8px">Site requests, last ${wk.length} days</div><div class="uwk">${wk.map(d=>`<i style="height:${100*d.workerReq/top}%" title="${d.date}: ${d.workerReq}"></i>`).join('')}</div><div class="uwkl">${wk.map(d=>`<span>${new Date(d.date+'T12:00:00Z').toLocaleDateString([],{weekday:'narrow'})}</span>`).join('')}</div>`})}
-loadUsage();setInterval(loadUsage,5*60000);
+loadUsage();every(loadUsage,5*60000);
 
 // ---- players & journeys
 let JR='7d',JSEL=null;

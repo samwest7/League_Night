@@ -49,6 +49,12 @@ export class Accounts extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS collect (uid INTEGER, k TEXT, ts INTEGER, PRIMARY KEY (uid, k))`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, uid INTEGER, dev TEXT, v TEXT, t TEXT, d TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS events_ts ON events(ts)`);
+    // Jan 2: the dashboard's feed and chart read every event each minute and used up the free plan's daily reads.
+    // These let them read only the kinds of events they show, and each device's first visit in one step.
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS events_t_ts ON events(t, ts)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS events_open_dev ON events(dev, ts) WHERE t = 'open'`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS collect_ts ON collect(ts)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS results_uid ON results(uid, machine)`); // a player's own scores (profile, stats, compare)
     // community: ranked results, friends, invites, leagues, public tables
     for (const q of ['ALTER TABLE users ADD COLUMN banned INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN rating REAL DEFAULT 1000',
       'ALTER TABLE users ADD COLUMN rgames INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN leaves INTEGER DEFAULT 0',
@@ -606,9 +612,14 @@ export class Accounts extends DurableObject {
     for (const u of this.q('SELECT id, name, created FROM users WHERE created > ?', since)) add(u.created, 'player', '\u{1F389}', `${u.name} signed up with Google`, 'New account');
     for (const r of this.q('SELECT uid, k, ts FROM collect WHERE ts > ?', since)) add(r.ts, 'milestone', /^st\d/.test(r.k) ? '\u{1F525}' : /^tour_/.test(r.k) ? '\u{1F3C6}' : '\u2605', `${who(r.uid)} earned ${cn(r.k)}`, 'Collectible');
     // guests' collectibles, City Tour wins and new players come from the event log
+    // a device's first visit: looked up only for devices that opened the game in these 14 days (not a pass over every event)
+    const evs = this.q("SELECT ts, uid, dev, t, d FROM events WHERE t IN ('collect','tour','open') AND ts > ? ORDER BY ts", since);
     const firsts = {};
-    for (const r of this.q("SELECT dev, MIN(ts) AS f FROM events WHERE dev IS NOT NULL GROUP BY dev HAVING f > ?", since)) firsts[r.dev] = r.f;
-    for (const e of this.q("SELECT ts, uid, dev, t, d FROM events WHERE ts > ? AND t IN ('collect','tour','open') ORDER BY ts", since)) {
+    for (const dev of new Set(evs.filter((e) => e.t === 'open' && e.dev).map((e) => e.dev))) {
+      const f = this.q("SELECT MIN(ts) AS f FROM events WHERE t = 'open' AND dev = ?", dev)[0].f;
+      if (f > since) firsts[dev] = f;
+    }
+    for (const e of evs) {
       let d = {}; try { d = JSON.parse(e.d || '{}'); } catch {}
       if (e.t === 'collect' && !e.uid) for (const k of d.keys || []) add(e.ts, 'milestone', '\u2605', `${who(null, e.dev)} earned ${cn(k)}`, 'Collectible \u00b7 guest');
       if (e.t === 'tour' && d.champ && d.win) add(e.ts, 'milestone', '\u{1F3C6}', `${who(e.uid, e.dev)} won the ${({ hfx: 'Halifax', mct: 'Moncton', sj: 'Saint John', fct: 'Fredericton' })[d.city] || d.city} league`, 'City Tour');
