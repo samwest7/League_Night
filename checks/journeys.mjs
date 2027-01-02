@@ -2783,10 +2783,9 @@ const J_LIST = {
     await J.shot(pg, 'Machines: tiles');
     const first = await pg.evaluate(() => document.querySelectorAll('.c-grid [data-cmach]')[3].dataset.cmach);
     await tap(pg, `[data-cmach="${first}"]`); await must(pg, `.fpop .fly.on[data-fk="${first}"]`, 'the pop-up on the tapped machine');
-    if (!(await pg.$('.fpop .fx[aria-label=Close]'))) throw new Error('the pop-up has no close button');
-    // v0.62 (LN-105, Sam): the cross sits in the middle of its circle
-    const xc = await pg.evaluate(() => { const b = document.querySelector('.fpop .fx'), g = b.querySelector('svg'); if (!g) return null; const r = b.getBoundingClientRect(), q = g.getBoundingClientRect(); return { dx: (q.left + q.width / 2) - (r.left + r.width / 2), dy: (q.top + q.height / 2) - (r.top + r.height / 2) }; });
-    if (!xc || Math.abs(xc.dx) > 1 || Math.abs(xc.dy) > 1) throw new Error('the pop-up\u2019s close cross is off centre: ' + JSON.stringify(xc));
+    // LN-237: one way back to the grid, big enough to tap and on screen
+    const fx = await pg.evaluate(() => { const L = document.querySelectorAll('.fpop .c-back'), r = L[0] && L[0].getBoundingClientRect(); return { n: L.length, t: L[0]?.textContent || '', ok: !!r && r.height >= 44 && r.top >= 0 && r.left >= 0 }; });
+    if (fx.n !== 1 || !/All machines/.test(fx.t) || !fx.ok) throw new Error('the All machines button is missing or too small: ' + JSON.stringify(fx));
     await J.shot(pg, 'Machines: pop-up');
     // swipe: scroll the deck to the next card
     await pg.evaluate(() => { const d = document.querySelector('.fpop .fdeck'), c = d.querySelector('.fly.on').nextElementSibling; d.scrollLeft = c.offsetLeft - (d.clientWidth - c.offsetWidth) / 2; });
