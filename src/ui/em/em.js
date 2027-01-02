@@ -5,6 +5,7 @@ import modesCss from './modes.css?inline';
 import tableCss from './table.css?inline';
 import momentsCss from './moments.css?inline';
 import namesCss from './names.css?inline';
+import homeCss from './home.css?inline';
 import './bundle.js';
 import { INTRO_CSS } from './intro.js';
 import { mountPlayfield, KIT_OPEN_CSS } from './kitOpen.js';
@@ -18,7 +19,7 @@ export function applyEm() {
   if (applied) return; applied = true;
   const st = document.createElement('style'); st.id = 'em-kit'; st.textContent = kitCss; document.head.appendChild(st);
   // the game's theme goes last, after the game's own styles, so it wins
-  const th = document.createElement('style'); th.id = 'em-theme'; th.textContent = themeCss + modesCss + namesCss + tableCss + momentsCss; document.body.appendChild(th);
+  const th = document.createElement('style'); th.id = 'em-theme'; th.textContent = themeCss + modesCss + namesCss + tableCss + momentsCss + homeCss; document.body.appendChild(th);
   document.body.classList.add('lk-em');
   // the opening is coming: hide the page underneath until it is up, so the old screen never flashes
   let seen = false; try { seen = sessionStorage.getItem('ln_open') === '1'; } catch (e) {}
@@ -183,7 +184,7 @@ body.c-intro .c-home .c-hero{height:100vh;height:100dvh}
 body.c-intro .c-tb{opacity:0}
 body.c-intro .em-paper{transform:translateY(100vh)}
 body.c-in .c-home .c-hero{animation:cRaise .75s cubic-bezier(.45,0,.2,1) both}
-@keyframes cRaise{from{height:100vh;height:100dvh}to{height:226px}}
+@keyframes cRaise{from{height:100vh;height:100dvh}to{height:126px}}
 body.c-in .c-tb{animation:cFade .5s .5s both}@keyframes cFade{from{opacity:0}to{opacity:1}}
 body.c-in .em-paper{animation:emRise .6s .35s cubic-bezier(.2,.7,.3,1) both}
 body.c-in .em-stack>*{animation:emRise .5s cubic-bezier(.2,.7,.3,1) both}

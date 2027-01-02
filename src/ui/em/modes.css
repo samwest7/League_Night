@@ -90,11 +90,6 @@ body.lk-em #home .c-seat.coinin{background:var(--paper);border-color:var(--oklin
 body.lk-em #home .c-home :is(.c-foot .em-lnk,.em-foot,.em-foot a){color:var(--title)}
 html[data-mode=light] body.lk-em #home .c-home .c-live{background:var(--cream)}
 html:not([data-mode=light]) body.lk-em:has(#home:not([hidden]))::before,html:not([data-mode=light]) body.lk-em:has(#home:not([hidden]))::after{filter:brightness(.42)}
-/* machine cards: toned-down cream, not white */
-.fly .ffront,.qmf{background:#efe0b8!important}
-/* era chips in the picker */
-body.lk-em #home .q-chips button{background:var(--paper);color:var(--tx);border:2px solid var(--edge)}
-body.lk-em #home .q-chips button[aria-pressed=true]{background:var(--lit);color:var(--lit-tx)}
 .em-home{background:transparent!important}
 body.lk-em #home .c-iconbtn{color:var(--tx)}
 html[data-mode] body.lk-em #mbox.res .btns button:not(.alt){

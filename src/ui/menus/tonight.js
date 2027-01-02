@@ -8,7 +8,8 @@ import {odHomeHtml} from '../opendoors.js';
 import {reportErr} from '../report.js';
 import {$,NET,PCOL,PF,PK,SET,esc,saveSet,store,ui} from '../state.js';
 import {APP_V} from '../version.js';
-import {cQuickHtml,cRefresh,qCardHtml} from './machines.js';
+import {cMachinesHtml,cRefresh,mStats,ordN,qCardHtml} from './machines.js';
+import {lineIc,posterHtml} from './poster.js';
 import {soloBack,soloBackCard} from './party.js';
 import {ptyLineup,showHome} from './start.js';
 import {SRV_URL} from '../net/transport.js';
@@ -86,6 +87,9 @@ function cModeSw(){const d=modeNow()!=='light',sun='<svg viewBox="0 0 24 24" fil
  return `<button class="c-mode" data-h="cmode" aria-label="${d?'Switch to light mode':'Switch to dark mode'}"><i class="${d?'':'on'}">${sun}</i><i class="${d?'on':''}">${moon}</i></button>`}
 function pickMode(m){SET.mode=m;saveSet();window.setMode(m)}
 
+// under Play: who is at the table. With a 3 or 5 machine night set up, it says so, since the poster only shows one
+const cPlaySub=t=>`${t.n>1?t.n+' machines \u00b7 ':''}${t.ps.length||t.bots!==1?tnWhoPlain(t):'friends or bots'}`;
+const tnWhoPlain=t=>{const d=document.createElement('i');d.innerHTML=tnWhoTxt(t);return d.textContent};
 function cHomeHtml(){
  const saved=store.get('ln_save',null),hasSave=!!(saved&&saved.players),so=savedOnline(),t=tnGet();
  let resume='';
@@ -94,28 +98,30 @@ function cHomeHtml(){
  else if(hasSave)resume=`<button class="c-card ink" data-h="resume"><span><b>Resume your night</b><small>${esc((saved.mdefs||M)[saved.order[saved.mi]]?.name||'')}${saved.daily&&saved.daily.kind==='od'?' · Open Doors try':`, machine ${saved.mi+1} of ${saved.nm||3}`}</small></span><span class="go">\u203a</span></button><button class="em-link" data-h="discard">Discard it</button>`;
  else if(so.host)resume=`<button class="c-card ink" data-h="netresume"><span><b>Re-open online game</b><small>Code ${esc(so.host.code)}, friends reconnect</small></span><span class="go">\u203a</span></button>`;
  else if(so.guest)resume=`<button class="c-card ink" data-h="netrejoin"><span><b>${so.guest.solo?'Resume your game':'Rejoin online game'}</b><small>${so.guest.solo?'Your table on the game server':'Code '+esc(so.guest.code)}</small></span><span class="go">\u203a</span></button><button class="em-link" data-h="discardnet">Discard it</button>`;
- const qe=t.q?tnEntry(t.q):null;
- const playSub=`${t.n>1?t.n+' machines':qe?esc(qe.name):'1 random machine'} \u00b7 ${tnWhoTxt(t).replace(/^you vs /,'vs ')}`; // Play opens Tonight, where Quick Play is ready to go
+ const playSub=esc(cPlaySub(t));
  const slowN=(ui.slowG||[]).filter(slowMine).length,inv=SITE?SOC.invites.length:0,joinBadge=slowN+inv;
  const D=ui.daily;const dSub=D&&D.me&&D.me.done?'played \u00b7 '+PF(D.me.score):D&&D.machine?'today: '+esc(D.machine):'same shuffle for everyone';
  const nm=ACCT.signedIn&&ACCT.user?ACCT.user.name:'';const ini=(nm||'?').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
- const tsub=(()=>{const t=store.get('ln_tour',null);if(!t||t.fmt!==2||!Object.keys(t.c||{}).length)return 'A pinball road trip \u00b7 start in Halifax';if(t.done)return tourHomeSub();const k=t.at,c=tCity(k),s=(t.c||{})[k]||{};return esc(c.name)+(c.nights?' \u00b7 night '+Math.min((s.night|0)+1,c.nights)+' of '+c.nights:'')})();
+ const tsub=(()=>{const t=store.get('ln_tour',null);if(!t||t.fmt!==2||!Object.keys(t.c||{}).length)return 'Start in Halifax';if(t.done)return tourHomeSub();const k=t.at,c=tCity(k),s=(t.c||{})[k]||{};return esc(c.name)+(c.nights?' \u00b7 night '+Math.min((s.night|0)+1,c.nights)+' of '+c.nights:'')})();
+ const wall=[null].concat(tnHomeList()),at=Math.max(0,wall.findIndex(e=>(e?e.key:null)===t.q)),tour=tourOk();
+ const tile=(h,ic,l,bd,sub,x)=>`<button class="c-tile" data-h="${h}"${x||''}>${lineIc(ic)}${sub?`<b>${l}</b><small>${sub}</small>`:l}${bd||''}</button>`;
  return `<div class="em-home c-home">
- <div class="em-hero c-hero"><div class="c-tb"><button class="c-avatar" data-h="cprofile">${SITE?`<i>${esc(ini)}</i>${nm?esc(nm.split(' ')[0]):'Sign in'} \u25be`:'<i>\u2605</i>Profile \u25be'}</button><span class="c-tbr">${cModeSw()}<button class="c-iconbtn" data-h="cprofile" aria-label="Settings">${C_I.gear}</button></span></div>
-  <div class="em-art"><div class="c-logo" role="img" aria-label="League Night"><div class="c-reels">${'LEAGUE'.split('').map(c=>`<span>${c}</span>`).join('')}</div><div class="c-reels">${'NIGHT'.split('').map(c=>`<span>${c}</span>`).join('')}</div></div></div></div>
+ <div class="em-hero c-hero"><div class="c-tb"><button class="c-avatar" data-h="cprofile">${SITE?`<i>${esc(ini)}</i>${nm?esc(nm.split(' ')[0]):'Sign in'} \u25be`:'<i>\u2605</i>Profile \u25be'}</button><span class="c-tbr">${cModeSw()}</span></div>
+  <div class="em-art"><div class="c-logo" role="img" aria-label="League Night"><div class="c-reels">${'LEAGUE'.split('').map(c=>`<span>${c}</span>`).join('')}</div><div class="c-reels">${'NIGHT'.split('').map(c=>`<span>${c}</span>`).join('')}</div><em class="c-script" aria-hidden="true">League Night</em></div></div></div>
  <h1 class="em-sr">League Night</h1>
  <div class="em-paper"><div class="em-stack c-stack">
   ${resume}
+  <div class="hdeck" role="group" aria-label="Pick a machine">${wall.map((e,i)=>{const m=e?mStats(e):{};return posterHtml(e,{i,on:i===at,best:m.best,rank:m.rank?ordN(m.rank):''})}).join('')}</div>
+  <div class="h-dots${wall.length>13?' many':''}" aria-hidden="true">${wall.map((_,i)=>`<i${i===at?' class="on"':''}></i>`).join('')}</div>
+  <div class="h-go"><button class="c-play" data-h="play">Play<small>${playSub}</small></button><button class="h-all" data-h="cmachines">${lineIc('grid')}All machines</button></div>
   ${SITE?odHomeHtml():''}
-  <button class="c-play" data-h="play">Play<small>${playSub}</small></button>
-  ${tourOk()?`<button class="c-card gold" data-h="tour">${cFogMap()}<span><b>City Tour${SET.tutDone&&!tourProg()?' <span class="c-badge gold">Start here</span>':''}</b><small>${tsub}</small></span><span class="go">\u203a</span></button>`:`<div class="c-card gold c-soon" aria-disabled="true">${cFogMap()}<span><b>City Tour</b><small>A pinball road trip across the Maritimes</small></span><span class="c-soonb">Coming soon</span></div>`}
-  <div class="c-half">
-   <button class="c-card" data-h="cjoin">${C_I.key}<b>Join a game${joinBadge?` <span class="c-badge">${joinBadge}</span>`:''}</b><small>code \u00b7 invites${slowN?` \u00b7 your turn in ${slowN}`:''}</small></button>
-   ${SITE&&SRV_URL?`<button class="c-card" data-h="daily">${C_I.cal}<b>Daily${D&&D.streak?` <span class="c-badge gold">${D.streak}</span>`:''}</b><small>${dSub}</small></button>`:`<button class="c-card" data-h="rules">${C_I.cal}<b>How to play</b><small>rules and tips</small></button>`}
+  <div class="h-three">
+   ${tile('cjoin','code','Join',joinBadge?` <span class="c-badge">${joinBadge}</span>`:'',slowN?`your turn in ${slowN}`:'Code or invite')}
+   ${SITE&&SRV_URL?tile('daily','cal','Daily',D&&D.streak?` <span class="c-badge gold">${D.streak}</span>`:'',dSub):tile('rules','help','How to play','','Rules and tips')}
+   ${tour?tile('tour','map','City Tour',SET.tutDone&&!tourProg()?' <span class="c-badge gold">New</span>':'',tsub):`<div class="c-tile c-soon" aria-disabled="true">${lineIc('map')}<b>City Tour</b><small>Coming soon</small></div>`}
   </div>
   <div class="c-tiles">
-   <button class="c-tile" data-h="cmachines">${C_I.machines}Machines</button>
-   ${SITE?`<button class="c-tile" data-h="friends">${C_I.friends}Friends${frBadgeN()?` <span class="c-badge">${frBadgeN()}</span>`:''}</button><button class="c-tile" data-h="leagues">${C_I.leagues}Leagues</button><button class="c-tile" data-h="trophycase">${C_I.trophy}Trophies</button>`:`<button class="c-tile" data-h="cprofile">${C_I.trophy}Stats</button>`}
+   ${SITE?tile('friends','friends','Friends',frBadgeN()?` <span class="c-badge">${frBadgeN()}</span>`:'')+tile('leagues','shield','Leagues')+tile('trophycase','cup','Trophies'):tile('cprofile','chart','Stats')}${tile('settings','gear','Settings')}
   </div>
   ${SITE&&ACCT.checked&&!ACCT.signedIn?`<div class="c-sgnrow">${signInBtn()}<small>Sign in to add friends. It also keeps your scores and trophies on every phone.</small></div>`:''}
   ${frHomeHtml()}${(ui.pubN|0)?`<button class="c-live" data-h="cstrangers"><i></i><span>${ui.pubN} public table${ui.pubN>1?'s':''} open</span><b class="c-mini">Join</b></button>`:''}
@@ -123,6 +129,9 @@ function cHomeHtml(){
   <p class="c-foot"><button class="em-lnk" data-h="rules">How to play</button><button class="em-lnk" data-h="fbhome">Send feedback</button><button class="em-lnk" data-h="changes">What\u2019s new</button></p>
   <p class="em-foot em-foot2">${TOUR_ON?'Beta':'Version'} ${APP_V}.${TOUR_ON&&location.hostname.endsWith('flippergames.ca')?' <a class="em-lnk" href="/league-night/">Open the main game</a>':''}</p>
  </div></div><div class="em-rail l"></div><div class="em-rail r"></div></div>`}
+// the posters on Home: every machine you can play. Flicking to one makes it tonight's machine (one machine, like the poster says)
+const tnHomeList=()=>{const t=tnGet(),L=freePlayList().filter(e=>!mLocked(e.key));if(t.q&&!L.some(e=>e.key===t.q)){const e=tnEntry(t.q);if(e&&!mLocked(t.q))L.push(e)}return L};
+function cHomePick(k){const t=tnGet();t.q=k;t.n=1;t.coin=0;tnSave();const s=document.querySelector('#home .c-play small');if(s)s.textContent=cPlaySub(t)}
 function cFogMap(){return `<span class="c-map"><svg viewBox="0 0 86 46" width="86" height="46" aria-hidden="true"><path d="M-2 30 Q14 22 30 28 T58 20 T90 16 V50 H-2Z" fill="#f2b8a8" stroke="#1d2340" stroke-width="1.6"/><circle cx="44" cy="27" r="4" fill="#c8321f" stroke="#1d2340" stroke-width="1.6"/><path d="M44 27 Q36 18 26 22" stroke="#1d2340" stroke-width="1.6" stroke-dasharray="3 2" fill="none"/><g fill="#fff" opacity=".93"><circle cx="8" cy="10" r="12"/><circle cx="22" cy="6" r="10"/><circle cx="70" cy="30" r="14"/><circle cx="84" cy="14" r="12"/><circle cx="60" cy="8" r="9"/></g></svg></span>`}
 const cTop=(back,title,right)=>`<div class="c-top"><button class="c-back" data-h="${back}">\u2039 ${back==='back'?'Home':back==='ctonight'?'Tonight':back==='cpeople'?'Setup':'Back'}</button>${right||''}</div><h1 class="c-ttl">${title}</h1>`;
 
@@ -132,8 +141,7 @@ function cTonightHtml(){const t=tnGet(),one=t.n===1,e=one&&t.q?tnEntry(t.q):null
  const cb=cCoinbar({credits:crN(t),label:coinIn(t)?'PRESS START':'INSERT COIN',start:coinIn(t),pulse:coinIn(t),h:coinIn(t)?'cgo':'ccoin',sub:`${one?(e?esc(e.name):'Random machine'):t.n+' machines'} \u00b7 ${tnWhoTxt(t)}`});
  const fr=frRowsHtml();
  return `<div class="c-scr rays">${cTop('back','Tonight')}${soloBack()&&!(NET.srv&&NET.room&&NET.pty)?soloBackCard():''}
-  <div class="c-panel c-quick"><div class="c-ph"><b>MACHINES</b><span class="c-mbtns">${pv?`<button class="c-mini" data-cn="${pv}">\u2212 Machine</button>`:''}${nx?`<button class="c-mini" data-cn="${nx}">+ Machine</button>`:''}</span></div>
-   ${one?qCardHtml(e):cSlots(t.slots,t.n)}<p class="c-note">${one?'Tap the machine to change it.':`A ${t.n} machine night. Leave them random, or tap one to pick.`}${!SET.tutDone&&one&&!e&&!t.ps.length?' Tutorial is on: your first game has short tips.':''}</p>${cb}</div>
+  <div class="c-panel c-quick">${one?`<div class="q-row">${qCardHtml(e)}<div class="q-side"><button class="q-b" data-h="cqpick"><b>Change machine</b><small>see them all</small></button><button class="q-b" data-cn="${nx}"><b>+ Add a machine</b><small>play 3 or 5 tonight</small></button></div></div>`:`<div class="c-ph"><b>MACHINES</b><span class="c-mbtns">${pv?`<button class="c-mini" data-cn="${pv}">\u2212 Machine</button>`:''}${nx?`<button class="c-mini" data-cn="${nx}">+ Machine</button>`:''}</span></div>${cSlots(t.slots,t.n)}<p class="c-note">A ${t.n} machine night. Leave them random, or tap one to pick.</p>`}${!SET.tutDone&&one&&!e&&!t.ps.length?'<p class="c-note">Tutorial is on: your first game has short tips.</p>':''}${cb}</div>
   ${cSeatsHtml(t)}
   ${fr?`<div class="c-panel"><div class="c-ph"><b>FRIENDS ON NOW</b></div>${fr}</div>`:''}
   ${SITE&&SRV_URL?`<div class="c-links"><button data-h="cstrangers">Play strangers, ranked</button><button data-h="cmore">More options</button></div>`:''}</div>`}
@@ -166,7 +174,7 @@ function cPeopleHtml(){const t=tnGet(),on=true;
 // picker: one slot at a time, along the bar wall
 function cPickHtml(){const t=tnGet(),i=ui.cSlot|0,list=tnList(),lob=ui.cPickLob,q=ui.cPickQ&&!lob;const keys=lob?cLobKeys():q?[t.q]:t.slots,n=lob?(NET.pty?(keys.length||1):(NET.lu&&NET.lu.nm||3)):q?1:t.n;
  const cur=keys[i];const idx=Math.max(0,list.findIndex(e=>e.key===cur));if(ui.walls==null)ui.walls={};if(ui.cPickInit!==i+'|'+cur){ui.cPickInit=i+'|'+cur;ui.walls.cpick=idx}
- if(q){ui.home='cquick';return cQuickHtml()} // v0.60: Quick Play has its own screen (the flyer deck)
+ if(q){ui.home='machines';ui.mFrom='tonight';ui.cMach=null;return cMachinesHtml()} // one machine: the All machines screen
  return `<div class="c-scr rays">${cTop(lob?'lobby':ui.cPickFrom==='cpeople'?'cpeople':'ctonight','Slot '+(i+1))}${cSlots(keys,n,{})}
   ${barWall(list,'cpick','cpick')}
   <div class="c-row2"><button class="c-btn cream" data-h="crandom">${cDice(5,22)} Random</button><button class="c-btn cream" data-h="cleave">Leave random</button></div>
@@ -205,4 +213,4 @@ const tourProg=()=>{const t=TOUR||store.get('ln_tour',null);return !!(t&&t.v===1
 const tourOk=()=>!!(TOUR_ON||(ACCT.user&&(ACCT.user.tester||ACCT.user.admin))||tourProg());
 const isTester=()=>!!(TOUR_ON||(ACCT.user&&(ACCT.user.tester||ACCT.user.admin)));
 const mLocked=k=>LOCKED_M.has(k)&&!isTester();
-export {NEW_MACH,cCoinFx,cCoinbar,cDice,cHomeHtml,cJoinHtml,cLineup,cLoadTops,cLobKeys,cPeopleHtml,cPickHtml,cPut,cSeatSheet,cSeg,cSlots,cStartFx,cTonightHtml,cTop,coinIn,crN,isTester,mLocked,spcBankAdd,spcBankUse,tnEntries,tnEntry,tnGet,tnKey,tnList,tnSave,tourOk,tourProg,modeNow,pickMode};
+export {NEW_MACH,cCoinFx,cHomePick,cCoinbar,cDice,cHomeHtml,cJoinHtml,cLineup,cLoadTops,cLobKeys,cPeopleHtml,cPickHtml,cPut,cSeatSheet,cSeg,cSlots,cStartFx,cTonightHtml,cTop,coinIn,crN,isTester,mLocked,spcBankAdd,spcBankUse,tnEntries,tnEntry,tnGet,tnKey,tnList,tnSave,tourOk,tourProg,modeNow,pickMode};

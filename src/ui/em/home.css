@@ -1,0 +1,88 @@
+/* Home with posters (LN-237): https://claude.ai/artifact/PEew6typDbojtViNLyUc2g#page-posters */
+body.lk-em:not(.c-intro) #home .c-home .c-hero{height:126px}
+body.lk-em #home .c-hero .em-art{top:68px}
+/* the reels are the opening's logo; at rest they rest under the script title. A tap spins them again. */
+body.lk-em #home .c-home .c-logo{position:relative;flex-direction:row;gap:8px;padding:5px 7px;transition:background-color .45s,border-color .45s,box-shadow .45s}
+#home .c-home .c-reels{gap:3px;transition:opacity .45s}
+#home .c-home .c-reels span{width:24px;height:38px;font-size:21px}
+.c-script{position:absolute;inset:-6px -10px;display:grid;place-items:center;font:400 50px/1 Yellowtail,cursive;color:var(--title);text-shadow:0 3px 0 var(--edge);white-space:nowrap;opacity:0;transition:opacity .45s;pointer-events:none}
+html:not([data-mode=light]) .c-script{text-shadow:0 3px 0 #0b1022}
+body.lk-em:not(.c-intro) #home .c-home .c-logo:not(.cspin){background:transparent;border-color:transparent;box-shadow:none}
+body:not(.c-intro) #home .c-home .c-logo:not(.cspin) .c-reels{opacity:0}
+body:not(.c-intro) #home .c-home .c-logo:not(.cspin) .c-script{opacity:1}
+body.lk-em #home .c-home .c-stack{padding-top:4px;gap:12px}
+/* the posters */
+.hdeck{display:flex;align-items:center;gap:12px;height:min(392px,calc(100dvh - 452px));min-height:300px;margin:0 -20px;padding:0 calc(50% - 117px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.hdeck::-webkit-scrollbar{display:none}
+.pst{position:relative;flex:none;width:274px;height:calc(100% - 12px);padding:0;border:3px solid #e0ad4a;border-radius:16px;overflow:hidden;scroll-snap-align:center;background:var(--pg,#1a1030);color:#fbf0dc;font-family:Barlow,sans-serif;text-align:center;cursor:pointer;box-shadow:0 8px 20px #0006;transition:filter .25s;-webkit-tap-highlight-color:transparent}
+.hdeck .pst:not(.on){filter:brightness(.5)}
+.pst-a{position:absolute;left:50%;top:0;height:max(72%,232px);transform:translateX(-50%)}.pst-a svg{height:100%;width:auto;display:block}
+.pst-f{position:absolute;inset:0;background:linear-gradient(transparent 44%,var(--pg) 70%)}
+.pst-e{position:absolute;left:10px;top:10px;border-radius:8px;background:#080b18d1;padding:4px 9px;font-size:13px;line-height:17px;font-weight:600;color:#ffe6b0}
+.pst-b{position:absolute;inset:auto 12px 13px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.pst-n{width:100%;font-size:44px;line-height:1.06;color:var(--pa,#ffd873);text-shadow:0 2px 0 #0007;font-weight:400}
+.pst.rnd .pst-n{font-weight:700;font-size:36px}
+.pst-s{font-size:15px;line-height:20px;font-weight:600;color:#ffd873}
+.pst-q{position:absolute;inset:0 0 24%;display:grid;place-items:center;font:700 170px/1 Barlow,sans-serif;color:#f3b530}
+.h-dots{display:flex;justify-content:center;gap:5px;height:8px}.h-dots i{width:8px;height:8px;border-radius:4px;background:var(--edge);transition:width .2s}.h-dots i.on{width:22px;background:var(--lit)}.h-dots.many{gap:3px}.h-dots.many i:not(.on){width:5px}
+html[data-mode=light] .h-dots i.on{box-shadow:0 0 0 1.5px var(--edge)}
+/* Play and All machines, then the rest */
+.h-go{display:flex;gap:10px}.h-go .c-play{flex:1;min-width:0;min-height:66px}.h-go .c-play small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+body.lk-em #home .h-all{flex:none;width:118px;min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:16px;background:#141b38;color:#fbf0dc;box-shadow:inset 0 0 0 2px #8b96c4;font:700 15px/19px Barlow,sans-serif;cursor:pointer}
+.h-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+body.lk-em #home :is(.h-three,.c-tiles) .c-tile{position:relative;justify-content:center;font-family:Barlow,sans-serif;font-size:14px;font-weight:600;line-height:18px;min-height:62px;min-width:0;border-radius:15px}
+body.lk-em #home .h-three .c-tile{min-height:80px;padding:7px 5px}
+.h-three .c-tile b{font-size:16px;line-height:20px;font-weight:700}
+.h-three .c-tile small{font-size:13px;line-height:16px;font-weight:500;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%}
+.h-ic{color:var(--red-ink);display:block;flex:none}.h-all .h-ic{color:#fbf0dc}
+.h-three .c-tile[aria-disabled]{cursor:default;opacity:.85}
+@media (prefers-reduced-motion:reduce){.pst,.c-script,#home .c-home .c-reels,body.lk-em #home .c-home .c-logo{transition:none}}
+
+/* the same poster, other sizes: t = a tile in the grid, sm = the table's machine, big = the card */
+.pst.sm{width:166px;height:212px;scroll-snap-align:none}.pst.sm .pst-a{height:180px}.pst.sm .pst-b{inset:auto 6px 10px;gap:5px}.pst.sm .pst-q{font-size:104px}
+body.lk-em #home .c-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;padding-bottom:20px}
+body.lk-em #home .c-mc.pst{display:block;width:auto;height:auto;aspect-ratio:113/170;padding:0;border:2px solid #34406e;border-radius:13px;background:var(--pg,#1a1030);box-shadow:none;scroll-snap-align:none}
+html[data-mode=light] body.lk-em #home .c-mc.pst{border-color:var(--edge)}
+html[data-mode] body.lk-em #home .c-mc.pst.sel{border:3px solid #f3b530;box-shadow:0 0 14px #f3b53080}
+.pst.t .pst-a{width:auto;height:84%}.c-mc.pst .pst-a svg{width:auto;height:100%}.pst.t .pst-f{background:linear-gradient(transparent 48%,var(--pg) 72%)}
+.pst.t .pst-b{inset:auto 4px 7px;gap:3px}.pst.t .pst-s{font-size:12px;line-height:15px;color:#ffe6b0;max-width:100%;white-space:nowrap}
+body.lk-em #home .pst.t .mgc{display:flex;align-items:center;gap:4px;color:#ffe6b0}.pst.t .mgc em{font-style:normal;display:flex}
+.pst.t .pst-q{font-size:76px;inset:0 0 28%}
+.pst.t.lk::after{content:'';position:absolute;inset:0;background:#080b1880}
+.pst-l{position:absolute;right:7px;top:7px;z-index:2;width:30px;height:30px;border-radius:9px;background:#080b18d9;display:grid;place-items:center;color:#ffe6b0}
+.pst.t .mbg,.pst.t .mrk{position:absolute;top:6px;z-index:2;border-radius:6px;padding:3px 6px;font:700 11px/13px Barlow,sans-serif;font-style:normal}.pst.t .mbg{left:6px;background:#c9321f;color:#fff8e8}.pst.t .mrk{right:6px;background:#ffe08a;color:#1a1f38}
+/* the card, full screen over the grid */
+#home:has(.fpop:not(.g-old *)){overflow:hidden}
+#home .fpop{position:fixed;inset:0;z-index:70;max-width:480px;margin:0 auto;box-sizing:border-box;padding:16px 0 calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;color:var(--tx);background:linear-gradient(transparent 30%,var(--ground) 78%),repeating-conic-gradient(from 0deg at 50% 14%,var(--ray1) 0deg 9deg,var(--ray2) 9deg 18deg),var(--ground)}
+html[data-mode=light] #home .fpop{background:repeating-conic-gradient(from 0deg at 50% 14%,var(--ray1) 0deg 9deg,var(--ray2) 9deg 18deg),var(--ground)}
+#home .fpop .c-top{padding:0 18px}.f-n{font:600 15px/1 Barlow,sans-serif;color:var(--title)}
+#home .fpop .c-back{min-height:44px}
+.fpop .fdeck{flex:1 1 auto;min-height:0;padding:4px 0}
+.fdeck::before,.fdeck::after{content:'';flex:0 0 max(0px,calc(50% - min(326px,100vw - 64px)/2 - 12px));height:1px}
+.fly{flex:none;position:relative;width:min(326px,100vw - 64px);height:100%;max-height:600px;scroll-snap-align:center;perspective:1400px;transition:filter .25s;cursor:pointer}
+.fly:not(.on){filter:brightness(.5)}.fly.lk{cursor:default}
+.fly .ffront,.fly .fback{border-color:#e0ad4a;border-radius:16px;box-shadow:0 8px 20px #0006}
+.fly .ffront.pst{position:absolute;width:auto;height:auto;transition:none}
+.pst.big .fa{position:absolute;inset:0}.pst.big .pst-a{height:68%}.pst.big .pst-f{background:linear-gradient(transparent 34%,var(--pg) 59%)}
+.pst-e.r{left:auto;right:10px}
+.pst.big .fbd{position:absolute;inset:auto 12px 14px;width:auto;padding:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;cursor:inherit;text-align:center;margin:0}
+.pst.big .fp{font-size:15px;line-height:20px;font-weight:500;text-wrap:balance}
+.pst.big .ftg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.pst.big .ftg span{border-radius:7px;background:#ffffff24;padding:3px 9px;font-size:13px;line-height:17px;font-weight:600}
+.pst.big .fgc{font-size:14px;line-height:20px;font-weight:600;color:#fbf0dc}.pst.big .fgc b{font-weight:400}
+.fly .fback{background:var(--pg);padding:16px 14px;gap:4px}
+.fly .fback .fbh b{font:700 20px/1.2 Barlow,sans-serif;letter-spacing:0;color:#fbf0dc}.fly .fback .fbh small{font-size:14px;color:#fbf0dc}
+.fly .fback .fbt button{min-height:44px;font-size:14px}.fly .fback .fbl{background:#0b0e1d;border-radius:12px;padding:2px 12px;flex:0 1 auto}.fly .fback .fbl li{min-height:46px;font-size:17px;border-bottom-style:solid}.fly .fback .fbl li:last-child{border:0}.fly .fback .fbl li span{font-size:16px;letter-spacing:0}
+.fly .fback .fbm{font-size:15px;color:#fbf0dc}.fly .fback .fbm .fbfull{font-size:15px;min-height:44px}.fly .fback .fhb{margin-top:auto;font:600 14px/1 Barlow,sans-serif;border-radius:10px;padding:0 14px;min-height:44px;color:#fbf0dc}
+.fpop .fact{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 20px;min-height:66px}
+body.lk-em #home .fpop .fact .c-btn{width:100%;min-height:62px;font-size:24px}
+body.lk-em #home .fpop .fact .c-lockmsg{margin:0;width:100%;box-sizing:border-box}
+#home .fpop .fact .mbc{color:var(--title);background:none;border:0;box-shadow:none;font:600 14px/1 Barlow,sans-serif;text-decoration:underline;cursor:pointer;min-height:44px}
+#home .m-scr:has(>.fpop)>:not(.fpop){visibility:hidden}
+/* the table's machine and what you can do with it */
+.q-row{display:flex;gap:12px;margin-bottom:12px}.q-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+body.lk-em #home .q-b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:2px solid var(--edge);border-radius:16px;background:var(--paper);color:var(--tx);font-family:Barlow,sans-serif;cursor:pointer;padding:4px}
+.q-b b{font-size:16px;line-height:21px;font-weight:700}.q-b small{font-size:13px;line-height:17px;font-weight:500;color:var(--muted)}
+/* a poster on its way from one screen to the next (morph.js) */
+.g-old{position:fixed;inset:0;z-index:72;overflow:hidden;pointer-events:none}.g-fly{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden}.g-hide{visibility:hidden!important}
+@media (max-height:700px){.pst.big .fp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pst.big .ftg{display:none}.fly .fback .fbl li{min-height:36px}}
+@media (prefers-reduced-motion:reduce){.fly{transition:none}}

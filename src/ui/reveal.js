@@ -1,16 +1,16 @@
 // LN-121: the mystery machine reveal. When Tonight's machine was left random, nobody (host included) sees it until the
 // game starts. Then a full-screen card spins through machine names and lands on the real one; a tap skips it.
 // Reduced motion skips the spin and shows the landed card. Walkthrough checks skip it unless they set ln_rvl.
+import {eraL,fitPosters,posterArt,posterName,posterSty} from './menus/poster.js';
 import {S} from '../engine/game.ts';
 import {NET,esc,store} from './state.js';
-import {cabSvg,freePlayList,wallEntry} from './tour/barwall.js';
+import {freePlayList,wallEntry} from './tour/barwall.js';
 
-const ERA={em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'};
 const CSS=`
 .rvl{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;margin:0;border:0;border-radius:0;width:100%;cursor:pointer;color:#fff8e8;
  background:repeating-linear-gradient(135deg,rgba(42,27,61,.96) 0 14px,rgba(35,22,51,.96) 14px 28px);animation:rvIn .18s ease-out;font:600 14px var(--fb);text-align:center}
 .rvl .rvk{font:400 22px/1.15 Bungee,'Alfa Slab One',sans-serif;color:#ffe08a;text-shadow:0 0 12px #ff5aa8;letter-spacing:.5px}
-.rvl .qmf{max-width:340px;pointer-events:none;box-shadow:0 6px 0 #120806;transition:transform .25s}
+.rvl .qmf{height:min(380px,54vh);pointer-events:none;transition:transform .25s}
 .rvl.land .qmf{animation:rvPop .32s ease-out}
 .rvl .rvr{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:76px;font:700 13px/18px var(--fb)}
 .rvl .rvr span{opacity:.45;white-space:nowrap}
@@ -21,8 +21,8 @@ const CSS=`
 @keyframes rvPop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.rvl,.rvl.land .qmf{animation:none}}`;
 let cssOn=false,live=null;
-const mystery=()=>`<span class="qmf rnd"><span class="qma"><span class="fq" aria-hidden="true">?</span></span><span class="qmb"><span class="qme">Mystery</span><span class="qmt">? ? ?</span><span class="qmd">Spinning through your wall\u2026</span></span></span>`;
-const real=e=>`<span class="qmf" style="--mc:${e.col}"><span class="qma">${cabSvg(e)}</span><span class="qmb"><span class="qme">${esc((ERA[e.era]||'')+' \u00b7 '+e.year)}</span><span class="qmt">${esc(e.name)}</span><span class="qmd">${esc(e.blurb)}</span></span></span>`;
+const mystery=()=>`<span class="qmf pst rnd"><span class="pst-q" aria-hidden="true">?</span><span class="pst-b"><span class="pst-n qmt" style="font-family:Barlow,sans-serif">? ? ?</span><span class="pst-s">Spinning through your wall\u2026</span></span></span>`;
+const real=e=>`<span class="qmf pst on" style="${posterSty(e)}">${posterArt(e,'',`<span class="pst-e">${eraL(e)}</span>`)}<span class="pst-b">${posterName(e,'qmt')}</span></span>`;
 // should this start show the reveal? walkthroughs drive the browser and expect the table at once
 function rvlOn(){try{if(navigator.webdriver&&!store.get('ln_rvl',0))return false}catch(e){}return true}
 // the player who shoots first, as this phone says it
@@ -40,13 +40,13 @@ function mReveal(done){done=done||(()=>{});
  const el=document.createElement('button');el.className='rvl';el.id='rvl';el.type='button';
  el.setAttribute('aria-label',`Tonight\u2019s machine is ${e.name}. Tap to skip`);
  el.innerHTML=`<span class="rvk">Tonight\u2019s machine is\u2026</span>${mystery()}<span class="rvr" aria-hidden="true"></span><span class="rvf">Tap to skip</span>`;
- document.body.appendChild(el);
+ document.body.appendChild(el);fitPosters();
  const reel=el.querySelector('.rvr');let timers=[],closed=false;
  const close=()=>{if(closed)return;closed=true;timers.forEach(clearTimeout);el.remove();if(live===api)live=null;done()};
  const api={close};live=api;
  const show=i=>{const at=k=>names[(k+names.length)%names.length];reel.innerHTML=`<span>${esc(at(i-1))}</span><span class="on">${esc(at(i))}</span><span>${i>=names.length-1?'&nbsp;':esc(at(i+1))}</span>`};
  const land=()=>{if(closed)return;el.classList.add('land');const f=firstUp();
-  el.innerHTML=`<span class="rvk">Tonight\u2019s machine is\u2026</span>${real(e)}<span class="rvu">${esc(f)} ${f==='You'?'are':'is'} up first</span><span class="rvf">Tap to skip \u00b7 the game opens by itself</span>`;
+  el.innerHTML=`<span class="rvk">Tonight\u2019s machine is\u2026</span>${real(e)}<span class="rvu">${esc(f)} ${f==='You'?'are':'is'} up first</span><span class="rvf">Tap to skip \u00b7 the game opens by itself</span>`;fitPosters();
   timers.push(setTimeout(close,1500))};
  el.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();close()});
  const calm=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(x){return false}})();

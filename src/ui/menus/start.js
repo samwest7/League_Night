@@ -1,12 +1,14 @@
 import './party.js'; // load order: runs after the file before it in the old app.js
+import {glide} from './morph.js';
+import {deckMoving,initPosters,posterGo} from './poster.js';
 import {NAMES,S,botStep,createGame,cur,shuffle} from '../../engine/game.ts';
 import {defKey} from '../../engine/challenges.ts';
 import {$,NET,PCOL,SET,saveSet,schedule,store,timer,ui} from '../state.js';
 import {histSync,newGame,toast} from '../table/notices.js';
 import {showModal} from '../modals.js';
 import {homeHtml} from './home.js';
-import {cCoinFx,cLineup,cLobKeys,cPut,cStartFx,mLocked,spcBankUse,tnEntry,tnGet,tnList,tnSave,tourOk,modeNow,pickMode} from './tonight.js';
-import {cRefresh,deckGo,flyBackFill,flyFlip,initDecks,qDockUpdate} from './machines.js';
+import {cCoinFx,cHomePick,cLineup,cLobKeys,cPut,cStartFx,mLocked,spcBankUse,tnEntry,tnGet,tnList,tnSave,tourOk,modeNow,pickMode} from './tonight.js';
+import {cRefresh,deckGo,flyBackFill,flyFlip,initDecks} from './machines.js';
 import {pwGo,soloBackGo} from './party.js';
 import {render} from '../table/render.js';
 import {SRV_URL,cleanName,genCode,netConnect} from '../net/transport.js';
@@ -76,26 +78,22 @@ function cClick(e,b){
   if(k==='open'){ui.seatOpen=ui.seatOpen?0:1;showHome(ui.home);return true}
   if(k==='pbot'){ptyLineup(cLobKeys(),Math.max(0,(NET.lobBots|0)-1));return true}
   if(k==='ps')t.ps.splice(+cst.dataset.i,1);else if(k==='bot')t.bots=Math.max(0,t.bots-1);t.coin=0;tnSave();showHome('tonight');return true}
- const cbt=e.target.closest('[data-cbots]');if(cbt){const t=tnGet();t.bots=+cbt.dataset.cbots;tnSave();if(ui.home==='cquick'){qDockUpdate();return true}t.coin=0;showHome(ui.home==='cpick'?'cpick':'tonight');return true}
- const qe=e.target.closest('[data-qera]');if(qe){ui.qEra=qe.dataset.qera;ui.qFlip=null;showHome('cquick');return true}
+ const cbt=e.target.closest('[data-cbots]');if(cbt){const t=tnGet();t.bots=+cbt.dataset.cbots;tnSave();t.coin=0;showHome(ui.home==='cpick'?'cpick':'tonight');return true}
  // a card off to the side: bring it to the middle (that picks it); the flip and board buttons do their own thing
  const fc=e.target.closest('.fdeck .fly');if(fc&&!fc.classList.contains('on')&&!e.target.closest('[data-h=qflip],[data-h=mboard]')){deckGo(fc);return true}
  // v0.63 (LN-125, Sam): a tap anywhere on the centred card flips it to its high scores and back; locked cards and Random don't flip
  if(fc&&!fc.classList.contains('lk')&&!fc.classList.contains('rnd')&&!e.target.closest('[data-h=qhst],[data-h=mboard]')){flyFlip(fc,null,e.detail===0);return true}
- if(ui.home==='machines'&&ui.cMach&&e.target.classList&&e.target.classList.contains('fpop')){ui.cMach=null;ui.qFlip=null;cRefresh();return true}
  const cs=e.target.closest('[data-cslow]');if(cs){ui.slowHrs=+cs.dataset.cslow;showHome('cpeople');return true}
  const ce=e.target.closest('[data-cera]');if(ce){ui.cEra=ce.dataset.cera;showHome('machines');return true}
- const cm=e.target.closest('[data-cmach]');if(cm){ui.cMach=cm.dataset.cmach;ui.qFlip=null;cRefresh();const x=document.querySelector('.fpop .fx');if(x&&e.detail===0)x.focus({preventScroll:true});return true}
+ const cm=e.target.closest('[data-cmach]');if(cm){const k=cm.dataset.cmach;glide(k,()=>{ui.cMach=k;ui.qFlip=null;cKeep()},'in');const x=document.querySelector('.fpop .fx');if(x&&e.detail===0)x.focus({preventScroll:true});return true}
  const cl=e.target.closest('[data-clnm]');if(cl){ui.netNm=+cl.dataset.clnm;ui.netMs=(ui.netMs||[]).slice(0,ui.netNm);cLineup();showHome('lobby');return true}
  const sl=e.target.closest('[data-cslot]');if(sl){if(sl.dataset.ro){const k=cLobKeys()[+sl.dataset.cslot];if(k)openBoard(tnEntry(k).name);return true}if(ui.home!=='cpick')ui.cPickFrom=ui.home;ui.cSlot=+sl.dataset.cslot;ui.cPickLob=ui.home==='lobby'||(ui.home==='cpick'&&ui.cPickLob);ui.cPickQ=!ui.cPickLob&&(!!sl.dataset.cq||(ui.home==='cpick'&&!!ui.cPickQ));ui.cPickInit=null;showHome('cpick');return true}
  if(!b)return false;const a=b.dataset.h;
  if(a==='cmode'){pickMode(modeNow()==='light'?'dark':'light');showHome(ui.home||'main');return true}
- if(a==='ccoin'&&ui.home==='cquick'){if(ui.qLk)return true;tnGet().coin=1;qDockUpdate();cCoinFx();return true}
- if(a==='cgo'&&ui.home==='cquick'&&ui.qLk)return true;
  if(a==='qsel'){const f=b.closest('.fly');if(f&&!f.classList.contains('on'))deckGo(f);return true}
  if(a==='qflip'){const f=b.closest('.fly');if(f){if(!f.classList.contains('on'))deckGo(f);flyFlip(f,null,e.detail===0)}return true}
  if(a==='qhst'){ui.qHsTab=b.dataset.v;const f=b.closest('.fly');if(f){flyBackFill(f);const n=f.querySelector(`.fback [data-v="${b.dataset.v}"]`);if(n)n.focus({preventScroll:true})}return true}
- if(a==='cmclose'){const k=ui.cMach;ui.cMach=null;ui.qFlip=null;cRefresh();const t=k&&document.querySelector(`[data-cmach="${CSS.escape(k)}"]`);if(t)t.focus({preventScroll:true});return true}
+ if(a==='cmclose'){const k=ui.cMach;glide(k,()=>{ui.cMach=null;ui.qFlip=null;cKeep();const t=k&&document.querySelector(`[data-cmach="${CSS.escape(k)}"]`);if(t){const r=t.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight)t.scrollIntoView({block:'center'});if(e.detail===0)t.focus({preventScroll:true})}},'out');return true}
  if(a==='ccoin'){const t=tnGet();t.coin=1;cCoinFx();showHome('tonight');return true}
  if(a==='psolo'){pwGo();return true}
  if(a==='soloback'){soloBackGo();return true}
@@ -118,26 +116,31 @@ function cClick(e,b){
  if(a==='crandom'){const list=tnList(),used=(ui.cPickLob?cLobKeys():ui.cPickQ?[]:tnGet().slots).filter((x,j)=>x&&j!==(ui.cSlot|0));const pool=list.filter(e=>!used.includes(e.key));const pick=pool[Math.floor(Math.random()*pool.length)];if(pick){const w=document.querySelector('.barwall[data-wall="cpick"] .bwrow');if(w)w.classList.add('spin');setTimeout(()=>cPut(pick.key),w?650:0)}return true}
  if(a==='cleave'){cPut(null);return true}
  if(a==='ptyback'){showHome('lobby');return true}
+ if(a==='hpst'){if(!b.classList.contains('on'))posterGo(b);else if(b.closest('.hdeck')){const p=document.querySelector('#home .c-play');if(p)p.click()}return true}
  if(a==='cprofile'){showHome('profile');return true}
  if(a==='cjoin'){ui.pubT=null;showHome('join');loadTables();return true}
- if(a==='cmachines'){showHome('machines');return true}
- if(a==='cplaym'){if(mLocked(b.dataset.k)){toast('Unlock this machine in the City Tour');return true}const t=tnGet();t.q=b.dataset.k;t.coin=0;tnSave();showHome('tonight');return true}
- if(a==='cqrnd'){const t=tnGet();t.q=null;t.coin=0;tnSave();showHome('tonight');return true}
- if(a==='cqpick'){ui.cSlot=0;ui.cPickQ=true;ui.cPickLob=false;ui.qCur=null;ui.qFlip=null;showHome('cquick');$('home').scrollTop=0;return true}
+ if(a==='cmachines'){ui.mFrom=null;ui.cMach=null;const k=tnGet().q||'';glide(k,()=>{showHome('machines');$('home').scrollTop=0},'out');return true}
+ if(a==='cplaym'){if(mLocked(b.dataset.k)){toast('Unlock this machine in the City Tour');return true}const t=tnGet();t.q=b.dataset.k;t.n=1;t.coin=0;tnSave();ui.cMach=null;glide(t.q,()=>{showHome('tonight');$('home').scrollTop=0},'in');return true}
+ if(a==='cqrnd'){const t=tnGet();t.q=null;t.n=1;t.coin=0;tnSave();glide('',()=>{showHome('tonight');$('home').scrollTop=0},'in');return true}
+ if(a==='cqpick'){ui.cPickQ=false;ui.cPickLob=false;ui.cMach=null;ui.qFlip=null;ui.mFrom='tonight';glide(tnGet().q||'',()=>{showHome('machines');$('home').scrollTop=0},'out');return true}
  if(a==='cpeople'){showHome('cpeople');return true}
- if(a==='ctonight'){tnGet().coin=0;showHome('tonight');return true}
+ if(a==='ctonight'){tnGet().coin=0;glide(tnGet().q||'',()=>showHome('tonight'),'in');return true}
  return false}
+// re-draw the same screen without losing the scroll
+const cKeep=()=>{const H=$('home'),y=H.scrollTop;showHome(ui.home);H.scrollTop=y};
 // old screen names (links, saved state, older code paths) map onto the current screens
-const C_MAP={play:'tonight',bots:'tonight',pass:'tonight',pickm:'tonight',online:'join',testbench:'main',tourbench:'machines'};
+const C_MAP={cquick:'machines',play:'tonight',bots:'tonight',pass:'tonight',pickm:'tonight',online:'join',testbench:'main',tourbench:'machines'};
 
 function localStorage_has_cfg(){try{return !!localStorage.getItem('ln_cfg')}catch(e){return false}}
-function showHome(v){queueMicrotask(histSync);queueMicrotask(hbSoon);if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls();initDecks()}
+function showHome(v){queueMicrotask(histSync);queueMicrotask(hbSoon);if(C_MAP[v])v=C_MAP[v];if(!tourOk()&&/^(tour|tourcity|tourbench)$/.test(v||'')){toast('City Tour is coming soon.');v='main'}document.body.dataset.era='';if(((v||'main')==='join'||(v||'main')==='main')&&(v||'main')!==ui.home)setTimeout(loadSlow,0);if((v||'main')!==ui.lastScr){ui.lastScr=v||'main';if(ui.lastScr!=='main')track('screen',{s:ui.lastScr})}{const rc=$('recapc');if(rc)rc.hidden=true}ui.home=v||'main';homeRender();$('home').hidden=false;showModal();initWalls();initDecks();initPosters(cHomePick)}
 // While the opening plays in the home banner, a re-render (account, friends, live tables arriving) must not
 // replace the banner: that dropped the playfield for a few frames and flashed the bare teal banner (Sam, Dec 24).
 // Keep the live banner, swap everything around it, and re-render once when the opening is done.
 function homeRender(){const H=$('home'),oh=H.querySelector('.c-home>.c-hero'),B=document.body;
  if(oh&&oh.querySelector('.ck-box')&&(B.classList.contains('c-intro')||B.classList.contains('c-in'))){const t=document.createElement('div');t.innerHTML=homeHtml();const nh=t.querySelector('.c-home>.c-hero'),op=oh.parentNode;
   if(nh){const np=nh.parentNode,kids=[...np.childNodes],i=kids.indexOf(nh);[...op.childNodes].forEach(n=>{if(n!==oh)n.remove()});kids.slice(0,i).forEach(n=>op.insertBefore(n,oh));kids.slice(i+1).forEach(n=>op.appendChild(n));op.className=np.className;ui.heroStale=true;return}}
+ // a re-draw (friends, scores arriving) waits until a flick through the posters has settled
+ if(ui.home==='main'&&deckMoving()){clearTimeout(ui.hpT);ui.hpT=setTimeout(()=>{if(ui.home==='main'&&S.phase==='setup'&&!$('home').hidden)showHome('main')},450);return}
  H.innerHTML=homeHtml()}
 document.addEventListener('em-intro-done',()=>{if(ui.heroStale){ui.heroStale=false;if(S.phase==='setup'&&!$('home').hidden)showHome(ui.home)}});
 
