@@ -87,7 +87,7 @@ function cClick(e,b){
  const ce=e.target.closest('[data-cera]');if(ce){ui.cEra=ce.dataset.cera;showHome('machines');return true}
  const cm=e.target.closest('[data-cmach]');if(cm){const k=cm.dataset.cmach;glide(k,()=>{ui.cMach=k;ui.qFlip=null;cKeep()},'in');const x=document.querySelector('.fpop .fx');if(x&&e.detail===0)x.focus({preventScroll:true});return true}
  const cl=e.target.closest('[data-clnm]');if(cl){ui.netNm=+cl.dataset.clnm;ui.netMs=(ui.netMs||[]).slice(0,ui.netNm);cLineup();showHome('lobby');return true}
- const sl=e.target.closest('[data-cslot]');if(sl){if(sl.dataset.ro){const k=cLobKeys()[+sl.dataset.cslot];if(k)openBoard(tnEntry(k).name);return true}if(ui.home!=='cpick')ui.cPickFrom=ui.home;ui.cSlot=+sl.dataset.cslot;ui.cPickLob=ui.home==='lobby'||(ui.home==='cpick'&&ui.cPickLob);ui.cPickQ=!ui.cPickLob&&(!!sl.dataset.cq||(ui.home==='cpick'&&!!ui.cPickQ));ui.cPickInit=null;showHome('cpick');return true}
+ const sl=e.target.closest('[data-cslot]');if(sl){if(sl.dataset.ro){const k=cLobKeys()[+sl.dataset.cslot];if(k)openBoard(tnEntry(k).name);return true}if(ui.home!=='cpick')ui.cPickFrom=ui.home;ui.cSlot=+sl.dataset.cslot;ui.cPickLob=ui.home==='lobby'||(ui.home==='cpick'&&ui.cPickLob);ui.cPickQ=!ui.cPickLob&&(!!sl.dataset.cq||(ui.home==='cpick'&&!!ui.cPickQ));ui.cMach=null;ui.qFlip=null;glide(sl.dataset.mp||'',()=>{showHome('cpick');$('home').scrollTop=0},'out');return true}
  if(!b)return false;const a=b.dataset.h;
  if(a==='cmode'){pickMode(modeNow()==='light'?'dark':'light');showHome(ui.home||'main');return true}
  if(a==='qsel'){const f=b.closest('.fly');if(f&&!f.classList.contains('on'))deckGo(f);return true}
@@ -99,6 +99,7 @@ function cClick(e,b){
  if(a==='soloback'){soloBackGo();return true}
  if(a==='solobackx'){store.set('ln_soloback',null);showHome(ui.home);return true}
  if(a==='cgo'){if(ui.home==='cpeople'){cCoinFx();tonightOnline()}else{cStartFx();tonightStart()}return true}
+ if(a==='seatph'){ui.seatOpen=1;showHome('tonight');const p=$('seatPn');if(p){p.scrollIntoView({block:'center'});p.focus({preventScroll:true})}return true}
  if(a==='seatx'){ui.seatOpen=0;showHome(ui.home);return true}
  if(a==='seatbot'){ui.seatOpen=0;if(ui.home==='lobby'){ptyLineup(cLobKeys(),Math.min(3,(NET.lobBots|0)+1));return true}const t=tnGet();t.bots=Math.min(3-t.ps.length,t.bots+1);t.coin=0;tnSave();showHome('tonight');return true}
  if(a==='seatpass'){const t=tnGet(),el=$('seatPn'),nm=cleanName(el?el.value:'')||'Player '+(t.ps.length+2);if(t.ps.length+t.bots>=3)return true;t.ps.push(nm.slice(0,14));ui.seatOpen=0;t.coin=0;tnSave();showHome('tonight');return true}
@@ -112,9 +113,8 @@ function cClick(e,b){
  if(a==='psit'){if(NET.room)NET.room.cmd({t:'sit'});cCoinFx();return true} // LN-204: a watcher coins in for the next game
  if(a==='pleave'){if(NET.room&&!NET.spec)NET.room.cmd({t:'leave'});netLeave();ui.ptyInv=[];ui.seatOpen=0;showHome('tonight');return true}
  if(a==='cnoop')return true;
- if(a==='cpickput'){cPut(b.dataset.k);return true}
- if(a==='crandom'){const list=tnList(),used=(ui.cPickLob?cLobKeys():ui.cPickQ?[]:tnGet().slots).filter((x,j)=>x&&j!==(ui.cSlot|0));const pool=list.filter(e=>!used.includes(e.key));const pick=pool[Math.floor(Math.random()*pool.length)];if(pick){const w=document.querySelector('.barwall[data-wall="cpick"] .bwrow');if(w)w.classList.add('spin');setTimeout(()=>cPut(pick.key),w?650:0)}return true}
- if(a==='cleave'){cPut(null);return true}
+ if(a==='cpickput'){if(mLocked(b.dataset.k)){toast('Unlock this machine in the City Tour');return true}glide(b.dataset.k,()=>{cPut(b.dataset.k);$('home').scrollTop=0},'in');return true}
+ if(a==='cleave'){glide('',()=>{cPut(null);$('home').scrollTop=0},'in');return true}
  if(a==='ptyback'){showHome('lobby');return true}
  if(a==='hpst'){if(!b.classList.contains('on'))posterGo(b);else if(b.closest('.hdeck')){const p=document.querySelector('#home .c-play');if(p)p.click()}return true}
  if(a==='cprofile'){showHome('profile');return true}

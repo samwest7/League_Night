@@ -222,7 +222,7 @@ async function startNight(pg, { who = 'bots', bots = 2, n = 3, play = true } = {
     if (got.n !== n || got.bots !== bots) throw new Error(`Tonight did not set ${n} machines and ${bots} bots: ` + JSON.stringify(got));
   }
   if (!play) return;
-  await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
+  await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
   await tap(pg, '[data-h=cgo]');
 }
 // one signed-in phone hosts a ready-up lobby from Tonight (friends online); returns the code
@@ -591,7 +591,7 @@ const J_LIST = {
     await startNight(a, { who: 'bots', bots: 1, n: 1, play: false });
     // LN-121: a random first machine stays random on Same again (Sam, Dec 31: "new random"), so only a picked one must repeat
     const picked = await a.evaluate(() => !!window.__ln.ui.tn.q);
-    await tap(a, '[data-h=ccoin]'); await must(a, '.c-coinbtn.start', 'PRESS START after the coin');
+    await must(a, '.c-coinbtn.start', 'PRESS START after the coin');
     await tap(a, '[data-h=cgo]');
     await a.bringToFront();
     await a.waitForFunction(() => window.__ln.NET.mode && window.__ln.S.phase === 'play', null, { timeout: 10000, polling: 250 }).catch(() => { throw new Error('a\u2019s game never started on the server'); });
@@ -827,7 +827,7 @@ const J_LIST = {
     const pg = await J.player({ settings: { tutDone: true, speed: 'normal' } });
     await startNight(pg, { play: false });
     await J.shot(pg, 'Tonight');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(800);
+    await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(800);
     await J.shot(pg, 'Table');
     let shots = 0;
     await playUntil(pg, async (st) => {
@@ -868,19 +868,21 @@ const J_LIST = {
     await J.shot(pg, 'High scores');
   },
   'pick-three': async (J) => {
-    // Tonight with three machines: each slot opens the bar wall picker, three different machines go in, the night starts on them
+    // Tonight with three machines: each slot opens All machines for that place, three different machines go in, the night starts on them
     const pg = await J.player();
     await startNight(pg, { n: 3, play: false });
     // slot 1: the machine in front of you on the wall; the picker moves on to slot 2, then Random fills slots 2 and 3
-    await tap(pg, '[data-cslot="0"]'); await must(pg, '.barwall[data-wall=cpick]', 'the machine picker');
-    await J.shot(pg, 'Bar wall picker');
-    await tap(pg, '[data-h=cpickput]'); await pg.waitForFunction(() => window.__ln.ui.home === 'cpick' && window.__ln.ui.cSlot === 1, null, { timeout: 5000 }).catch(() => { throw new Error('the picker did not move on to slot 2'); });
-    for (let i = 1; i < 3; i++) { await tap(pg, '[data-h=crandom]'); await pg.waitForTimeout(1000); }
-    await must(pg, '.c-coinbar', 'back on Tonight after slot 3');
+    await tap(pg, '[data-cslot="0"]'); await must(pg, '.m-scr .c-grid [data-cmach]:not(.lk)', 'All machines for slot 1'); await pg.waitForTimeout(600);
+    if (!/Machine 1 of 3/.test(await pg.$eval('.m-scr .c-ttl', (e) => e.textContent))) throw new Error('the screen does not say which machine you are picking');
+    await J.shot(pg, 'Picking machine 1');
+    const put = async (i) => { await pg.evaluate((j) => [...document.querySelectorAll('.c-grid [data-cmach]:not(.lk)')][j].click(), i); await must(pg, '#fact [data-h=cpickput]', 'the button that puts it in the night'); await pg.waitForTimeout(700); await tap(pg, '#fact [data-h=cpickput]'); await pg.waitForTimeout(700); };
+    await put(0); await pg.waitForFunction(() => window.__ln.ui.home === 'cpick' && window.__ln.ui.cSlot === 1, null, { timeout: 5000 }).catch(() => { throw new Error('the picker did not move on to slot 2'); });
+    for (let i = 1; i < 3; i++) await put(i);
+    await must(pg, '.l-scr .c-slots.n3', 'back on Tonight after slot 3');
     const want = await pg.evaluate(() => window.__ln.ui.tn.slots.slice(0, 3));
     if (want.filter(Boolean).length !== 3 || new Set(want).size !== 3) throw new Error('Tonight does not have 3 different machines: ' + JSON.stringify(want));
     await J.shot(pg, 'Three machines picked');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(800);
+    await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(800);
     const nm = await pg.evaluate(() => (window.__ln.S.mnames || []).length);
     if (nm !== 3) throw new Error(`the picked night has ${nm} machines, not 3`);
     await J.shot(pg, 'Picked night starts');
@@ -896,7 +898,7 @@ const J_LIST = {
     await J.shot(pg, 'Picked machine with the dice');
     await tap(pg, '.qmf[data-h=cqpick]'); await must(pg, '.c-grid .pst.rnd', 'the Random tile'); await pg.waitForTimeout(600); await tap(pg, '[data-h=cqrnd]'); await pg.waitForFunction(() => window.__ln.ui.tn.q === null && document.querySelector('.qmf.rnd'), null, { timeout: 5000 }).catch(() => { throw new Error('the dice did not make the machine random'); });
     await J.shot(pg, 'Random: the mystery card');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
+    await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
     if (await pg.evaluate(() => window.__ln.S.phase === 'play')) throw new Error('a game was already showing before the start');
     await tap(pg, '[data-h=cgo]'); await must(pg, '#rvl', 'the mystery machine reveal');
     await J.shot(pg, 'Spinning through the wall');
@@ -989,7 +991,7 @@ const J_LIST = {
     await pg.evaluate(() => { window.__keepIni = 1; });
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START');
+    await must(pg, '.c-coinbtn.start', 'PRESS START');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const hi = await pg.evaluate(() => window.__ln.S.players.findIndex((p) => !p.bot));
     await pg.evaluate((x) => { window.__ln.S.mseed = x; }, findMatchSeed(0, hi));
@@ -1064,14 +1066,14 @@ const J_LIST = {
     const pg = await J.player({ beta: true });
     await must(pg, '.c-play', 'the new home screen');
     await J.shot(pg, 'Home (new menus)');
-    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'the Tonight card with Quick Play');
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'the Tonight card with Quick Play');
     await J.shot(pg, 'Tonight');
     // LN-237: the machine's poster on Tonight opens All machines; a tile opens its card, Play this machine brings it back to the table
     await tap(pg, '.c-quick .qmf[data-h=cqpick]'); await must(pg, '.m-scr .c-grid [data-cmach]', 'All machines');
     const want = await pg.evaluate(() => document.querySelector('.c-grid [data-cmach]:not(.lk)').dataset.cmach);
-    await tap(pg, `[data-cmach="${want}"]`); await must(pg, '.fpop .fly.on', 'its card'); await pg.waitForTimeout(600); await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight');
+    await tap(pg, `[data-cmach="${want}"]`); await must(pg, '.fpop .fly.on', 'its card'); await pg.waitForTimeout(600); await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-coinbar', 'back on Tonight');
     if (!(await pg.evaluate(() => !!document.querySelector('.c-quick .qmf:not(.rnd)')))) throw new Error('Tonight does not show the picked machine');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
+    await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
     await J.shot(pg, 'Coin in: press start');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const got = await pg.evaluate(() => ({ n: (window.__ln.S.mnames || []).length, m: window.__ln.S.cm && window.__ln.S.cm.name, k: window.__ln.S.cm && window.__ln.S.cm.key, p: window.__ln.S.players.length }));
@@ -1096,7 +1098,7 @@ const J_LIST = {
     await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '[data-h=cplaym]', 'Play this machine');
     await J.shot(pg, 'Chalk It Up picked');
     await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-coinbar', 'Tonight with Chalk It Up');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START');
+    await must(pg, '.c-coinbtn.start', 'PRESS START');
     await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const nm = await pg.evaluate(() => window.__ln.S.cm && window.__ln.S.cm.name);
     if (nm !== 'Chalk It Up') throw new Error('the night started on ' + nm);
@@ -1125,7 +1127,7 @@ const J_LIST = {
     await J.shot(pg, 'Kraken Cruise: the classic board');
     await tap(pg, '#mbox [data-a=close]');
     await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-coinbar', 'Tonight with Kraken Cruise');
-    await tap(pg, '[data-h=ccoin]'); await tap(pg, '[data-h=cgo]');
+    await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const ed = await pg.evaluate(() => ({ n: window.__ln.S.cm.name, ed: window.__ln.S.cm.ed }));
     if (ed.n !== 'Kraken Cruise' || ed.ed !== 2) throw new Error('free play started ' + JSON.stringify(ed));
@@ -1154,7 +1156,7 @@ const J_LIST = {
     const pg = await J.player({ beta: true });
     await must(pg, '.c-play', 'the new home screen');
     await tap(pg, '[data-h=cmachines]'); await tap(pg, '[data-cmach=chalkitup]'); await must(pg, '[data-h=cplaym]', 'Play this machine');
-    await tap(pg, '[data-h=cplaym]'); await tap(pg, '[data-h=ccoin]'); await tap(pg, '[data-h=cgo]');
+    await tap(pg, '[data-h=cplaym]'); await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.S.phase === 'play' && !window.__ln.S.players[window.__ln.S.cur].bot, null, { timeout: 8000 });
     await pg.evaluate(() => { const L = window.__ln, S = L.S, p = S.players[S.cur]; if (S.tut) S.tut = null; p.hand = ['SC', 'TL']; S.lane = ['LO', 'RO']; S.laneV = [2, 3]; S.kept = 0; S.mult = 1; S.flips = 2; S.takes = 0; S.anyTime = true; L.render(); });
     await must(pg, '.tb.cl', 'the COLLECT BONUS tag');
@@ -1201,7 +1203,7 @@ const J_LIST = {
   'endball-em': async (J) => {
     const pg = await J.player({ beta: true });
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight');
-    await tap(pg, '[data-h=ccoin]'); await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
+    await pg.waitForTimeout(300); await tap(pg, '[data-h=cgo]'); await pg.waitForTimeout(1500);
     await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
     // give our player the cards for two plain objectives, with "score any time" on, so End ball asks first
     const n = await pg.evaluate(() => {
@@ -1379,8 +1381,8 @@ const J_LIST = {
     await tap(pg, '#mbox [data-a=chtab][data-v=week]'); await pg.waitForTimeout(800); await pg.evaluate(() => { const d = document.querySelector('#mbox .wstrip span:not(.later)'); if (d && !document.querySelector('#mbox .wstrip .best')) d.classList.add('best'); }); await scan('weekly challenge'); await J.shot(pg, 'Weekly challenge');
     await pg.evaluate(() => { window.__ln.ui.modal = null; });
     // a night vs bots: the table, the market, the end-ball pop-up
-    await home(); await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await home(); await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight');
+    await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('the night vs bots did not start from Tonight'); });
     await playUntil(pg, async () => pg.evaluate(() => { const L = window.__ln, S = L.S; return S.phase === 'play' && !S.players[S.cur].bot; }), { limit: 600 });
     await scan('table'); await J.shot(pg, 'Table');
@@ -2009,8 +2011,8 @@ const J_LIST = {
     await tap(pg, '.c-foot [data-h=rules]'); await must(pg, '#modal.open', 'How to play'); await pg.waitForTimeout(200);
     await back(); w = await where(); if (w.modal || w.home !== 'main' || w.url !== pg._path) throw new Error('Back did not close the pop-up: ' + JSON.stringify(w));
     // LN-209 Tonight is the table: one random machine with the coin under it, then four seats (you and a bot), then the links
-    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight with the coin under the machines');
-    const tn = await pg.evaluate(() => ({ txt: document.querySelector('.c-quick').textContent, seats: [...document.querySelectorAll('.c-seats .c-seat')].map((x) => x.className.replace('c-seat', '').trim() || 'you'), links: [...document.querySelectorAll('.c-links [data-h]')].map((b) => b.dataset.h), cw: !!document.querySelector('[data-cwho]') }));
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight with the coin under the machines');
+    const tn = await pg.evaluate(() => ({ txt: document.querySelector('.l-scr').textContent, seats: [...document.querySelectorAll('.c-seats .c-seat')].map((x) => x.className.replace('c-seat', '').trim() || 'you'), links: [...document.querySelectorAll('.c-links [data-h]')].map((b) => b.dataset.h), cw: !!document.querySelector('[data-cwho]') }));
     if (!/Change machine/.test(tn.txt) || !/Random machine · you vs 1 bot/.test(tn.txt) || !/\+ Add a machine/.test(tn.txt)) throw new Error('Tonight machines text is off: ' + tn.txt.slice(0, 160));
     if (tn.seats.length !== 4 || tn.seats.filter((x) => x === 'open').length !== 2) throw new Error('Tonight should show you, a bot and two open seats: ' + tn.seats.join());
     if (tn.links.join() !== 'cstrangers,cmore' || tn.cw) throw new Error('Tonight should end with Play strangers and More options: ' + tn.links.join());
@@ -2019,13 +2021,13 @@ const J_LIST = {
     await tap(pg, '[data-cn="3"]'); await must(pg, '.c-quick .c-slots.n3', '3 machine slots');
     await tap(pg, '[data-cseat=open]'); await must(pg, '#seatPn', 'Fill a seat with a name box');
     await pg.fill('#seatPn', 'Jen'); await tap(pg, '[data-h=seatpass]'); await pg.waitForTimeout(150);
-    const ps = await pg.evaluate(() => ({ ps: window.__ln.ui.tn.ps.join(), sub: document.querySelector('.c-quick .c-credits em').textContent }));
+    const ps = await pg.evaluate(() => ({ ps: window.__ln.ui.tn.ps.join(), sub: document.querySelector('.c-coinbtn small').textContent }));
     if (ps.ps !== 'Jen' || !/you, Jen and 1 bot/.test(ps.sub)) throw new Error('someone on this phone did not take a seat: ' + JSON.stringify(ps));
     await J.shot(pg, 'Tonight: 3 machines, Jen on this phone');
     await tap(pg, '[data-cseat=ps]'); await tap(pg, '[data-cn="1"]'); await must(pg, '.c-quick .qmf', 'back to one machine');
     // one tap path: insert coin, press start (on Haunted Lighthouse: one multiball, a bonus ladder, an extra ball)
     await pg.evaluate(() => { window.__ln.ui.tn.q = 'lighthouse2'; });
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const g = await pg.evaluate(() => ({ n: window.__ln.S.nm, p: window.__ln.S.players.length, bots: window.__ln.S.players.filter((x) => x.bot).length }));
     if (g.n !== 1 || g.p !== 2 || g.bots !== 1) throw new Error('Quick Play did not start one machine vs 1 bot: ' + JSON.stringify(g));
@@ -2130,7 +2132,7 @@ const J_LIST = {
   'v057-em': async (J) => {
     const pg = await J.player({ settings: { tutDone: true, speed: 'instant' } });
     await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight'); await pg.evaluate(() => { window.__ln.ui.tn.q = 'lighthouse2'; });
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
     await playUntil(pg, async () => pg.evaluate(() => { const S = window.__ln.S; return S.phase === 'play' && !S.players[S.cur].bot && S.takes === 0 && !S.lzAsk; }), { limit: 600 });
     await pg.evaluate(() => { const m = document.getElementById('modal'); if (m.classList.contains('open')) document.querySelector('#mbox [data-a=close], #mbox .btns button')?.click(); });
     await pg.waitForTimeout(500);
@@ -2650,7 +2652,7 @@ const J_LIST = {
     // Play this machine: the table has it, and the night starts on it
     await tap(pg, `[data-cmach="${k}"]`); await must(pg, '[data-h=cplaym]', 'Play this machine'); await pg.waitForTimeout(700); await tap(pg, '[data-h=cplaym]');
     await must(pg, `.c-quick .qmf[data-mp="${k}"]`, 'the picked machine on the table'); await pg.waitForTimeout(700);
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const got = await pg.evaluate(() => ({ k: window.__ln.S.cm.key, n: window.__ln.S.cm.name, p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length }));
     if (got.k !== k || got.p !== 2 || got.m !== 1) throw new Error('the night did not start on the picked machine vs 1 bot: ' + JSON.stringify(got) + ' wanted ' + k);
   },
@@ -2662,7 +2664,7 @@ const J_LIST = {
     await tap(pg, '.c-grid .pst.rnd'); await must(pg, '.c-quick .qmf.rnd', 'Random on the table'); await pg.waitForTimeout(600);
     for (const n of [2, 3]) { await tap(pg, '[data-cseat=open]'); await must(pg, '[data-h=seatbot]', 'Fill a seat'); await tap(pg, '[data-h=seatbot]'); await pg.waitForFunction((x) => window.__ln.ui.tn.bots === x, n, { timeout: 3000 }); }
     await J.shot(pg, 'Random vs 3 bots');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('the random night did not start'); });
     const got = await pg.evaluate(() => ({ p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length, q: window.__ln.ui.tn.q, saved: JSON.parse(localStorage.getItem('ln_tonight') || '{}').q ?? null }));
     if (got.p !== 4 || got.m !== 1 || got.q !== null) throw new Error('Random vs 3 bots did not start or did not stay random: ' + JSON.stringify(got));
@@ -2707,11 +2709,11 @@ const J_LIST = {
     await J.shot(pg, 'Special collected: relights at 0/3');
     // the credit waits on the coin bar: Tonight shows it and PRESS START spends it
     await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again');
-    await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight');
-    const cb = await pg.evaluate(() => ({ n: document.querySelector('.c-quick .c-credits b').textContent, start: !!document.querySelector('.c-quick .c-coinbtn.start[data-h=cgo]') }));
-    if (cb.n !== '1' || !cb.start) throw new Error('the won credit is not on the coin bar: ' + JSON.stringify(cb));
+    await tap(pg, '.c-play'); await must(pg, '.c-coinbar', 'Tonight');
+    const cb = await pg.evaluate(() => ({ n: (document.querySelector('.l-start .l-won')?.textContent.match(/\d+/) || [''])[0], start: !!document.querySelector('.l-start .c-coinbtn.start[data-h=cgo]') }));
+    if (cb.n !== '1' || !cb.start) throw new Error('the won credit is not shown by Press start: ' + JSON.stringify(cb));
     await J.shot(pg, 'Tonight: the credit is in');
-    await tap(pg, '.c-quick [data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
+    await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     if ((await pg.evaluate(() => localStorage.getItem('ln_spcr'))) !== '0') throw new Error('PRESS START did not spend the won credit');
   },
   // v0.61: DSEG7 has no letters (and a hairline dot), so short scores like 46.6M put the dot and the unit in the UI font. No
@@ -2797,7 +2799,7 @@ const J_LIST = {
     await tap(pg, '.fpop [data-h=cmclose]'); await pg.waitForFunction(() => !document.querySelector('.fpop'), null, { timeout: 3000 }).catch(() => { throw new Error('the close button did not close the pop-up'); });
     await tap(pg, '[data-cmach=lighthouse2]'); await must(pg, '.fpop .fly.on[data-fk=lighthouse2]', 'Haunted Lighthouse pop-up');
     await tap(pg, '#fact [data-h=cplaym]'); await must(pg, '.c-quick .qmf:not(.rnd)', 'Tonight with the machine card');
-    const q = await pg.evaluate(() => ({ q: window.__ln.ui.tn.q, t: document.querySelector('.c-quick .qmf .qmt').textContent, sub: document.querySelector('.c-quick .c-credits em').textContent }));
+    const q = await pg.evaluate(() => ({ q: window.__ln.ui.tn.q, t: document.querySelector('.c-quick .qmf .qmt').textContent, sub: document.querySelector('.c-coinbtn small').textContent }));
     if (q.q !== 'lighthouse2' || q.t !== 'Haunted Lighthouse' || !q.sub.startsWith('Haunted Lighthouse')) throw new Error('Play this machine did not set Tonight: ' + JSON.stringify(q));
     await J.shot(pg, 'Tonight with the picked machine');
   },
