@@ -8,7 +8,7 @@ import {odHomeHtml} from '../opendoors.js';
 import {reportErr} from '../report.js';
 import {$,NET,PCOL,PF,PK,SET,esc,saveSet,store,ui} from '../state.js';
 import {APP_V} from '../version.js';
-import {cQuickHtml,cRefresh,mStats,ordN,qCardHtml} from './machines.js';
+import {cMachinesHtml,cRefresh,mStats,ordN,qCardHtml} from './machines.js';
 import {lineIc,posterHtml} from './poster.js';
 import {soloBack,soloBackCard} from './party.js';
 import {ptyLineup,showHome} from './start.js';
@@ -141,8 +141,7 @@ function cTonightHtml(){const t=tnGet(),one=t.n===1,e=one&&t.q?tnEntry(t.q):null
  const cb=cCoinbar({credits:crN(t),label:coinIn(t)?'PRESS START':'INSERT COIN',start:coinIn(t),pulse:coinIn(t),h:coinIn(t)?'cgo':'ccoin',sub:`${one?(e?esc(e.name):'Random machine'):t.n+' machines'} \u00b7 ${tnWhoTxt(t)}`});
  const fr=frRowsHtml();
  return `<div class="c-scr rays">${cTop('back','Tonight')}${soloBack()&&!(NET.srv&&NET.room&&NET.pty)?soloBackCard():''}
-  <div class="c-panel c-quick"><div class="c-ph"><b>MACHINES</b><span class="c-mbtns">${pv?`<button class="c-mini" data-cn="${pv}">\u2212 Machine</button>`:''}${nx?`<button class="c-mini" data-cn="${nx}">+ Machine</button>`:''}</span></div>
-   ${one?qCardHtml(e):cSlots(t.slots,t.n)}<p class="c-note">${one?'Tap the machine to change it.':`A ${t.n} machine night. Leave them random, or tap one to pick.`}${!SET.tutDone&&one&&!e&&!t.ps.length?' Tutorial is on: your first game has short tips.':''}</p>${cb}</div>
+  <div class="c-panel c-quick">${one?`<div class="q-row">${qCardHtml(e)}<div class="q-side"><button class="q-b" data-h="cqpick"><b>Change machine</b><small>see them all</small></button><button class="q-b" data-cn="${nx}"><b>+ Add a machine</b><small>play 3 or 5 tonight</small></button></div></div>`:`<div class="c-ph"><b>MACHINES</b><span class="c-mbtns">${pv?`<button class="c-mini" data-cn="${pv}">\u2212 Machine</button>`:''}${nx?`<button class="c-mini" data-cn="${nx}">+ Machine</button>`:''}</span></div>${cSlots(t.slots,t.n)}<p class="c-note">A ${t.n} machine night. Leave them random, or tap one to pick.</p>`}${!SET.tutDone&&one&&!e&&!t.ps.length?'<p class="c-note">Tutorial is on: your first game has short tips.</p>':''}${cb}</div>
   ${cSeatsHtml(t)}
   ${fr?`<div class="c-panel"><div class="c-ph"><b>FRIENDS ON NOW</b></div>${fr}</div>`:''}
   ${SITE&&SRV_URL?`<div class="c-links"><button data-h="cstrangers">Play strangers, ranked</button><button data-h="cmore">More options</button></div>`:''}</div>`}
@@ -175,7 +174,7 @@ function cPeopleHtml(){const t=tnGet(),on=true;
 // picker: one slot at a time, along the bar wall
 function cPickHtml(){const t=tnGet(),i=ui.cSlot|0,list=tnList(),lob=ui.cPickLob,q=ui.cPickQ&&!lob;const keys=lob?cLobKeys():q?[t.q]:t.slots,n=lob?(NET.pty?(keys.length||1):(NET.lu&&NET.lu.nm||3)):q?1:t.n;
  const cur=keys[i];const idx=Math.max(0,list.findIndex(e=>e.key===cur));if(ui.walls==null)ui.walls={};if(ui.cPickInit!==i+'|'+cur){ui.cPickInit=i+'|'+cur;ui.walls.cpick=idx}
- if(q){ui.home='cquick';return cQuickHtml()} // v0.60: Quick Play has its own screen (the flyer deck)
+ if(q){ui.home='machines';ui.mFrom='tonight';ui.cMach=null;return cMachinesHtml()} // one machine: the All machines screen
  return `<div class="c-scr rays">${cTop(lob?'lobby':ui.cPickFrom==='cpeople'?'cpeople':'ctonight','Slot '+(i+1))}${cSlots(keys,n,{})}
   ${barWall(list,'cpick','cpick')}
   <div class="c-row2"><button class="c-btn cream" data-h="crandom">${cDice(5,22)} Random</button><button class="c-btn cream" data-h="cleave">Leave random</button></div>

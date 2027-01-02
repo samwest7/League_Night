@@ -1,4 +1,5 @@
 import '../editor.js'; // load order: runs after the file before it in the old app.js
+import {glide} from '../menus/morph.js';
 import {CFG,S,botStep,busy,canFlip,cardUseWhy,cur,readyObjs,setS,startMachine} from '../../engine/game.ts';
 import {odClick,openOD} from '../opendoors.js';
 import {openCase,trophyClick} from '../trophies.js';
@@ -166,7 +167,7 @@ $('home').addEventListener('click',e=>{
  const nb=e.target.closest('[data-nb]');if(nb){ui.netBots=+nb.dataset.nb;if(NET.srv&&NET.room)NET.room.cmd({t:'bots',n:ui.netBots});showHome('lobby');netSync();return}
  const eb=e.target.closest('[data-ed]');if(eb&&ui.home==='editor'){if(eb.dataset.ed==='bx')return;edClick(eb);return}
  const b=e.target.closest('[data-h]');if(!b)return;const a=b.dataset.h;snd('click');
- if(a==='back')showHome('main');
+ if(a==='back')glide(tnGet().q||'',()=>showHome('main'),'out');
  else if(a==='addp'){if(ui.passNames.length>=4)return;ui.passNames.push('Player '+(ui.passNames.length+1));if(ui.passNames.length+ui.passBots>4)ui.passBots=4-ui.passNames.length;showHome('cpeople')}
  else if(a==='remp'){if(ui.passNames.length<=1)return;ui.passNames.pop();if(ui.passNames.length+ui.passBots<2)ui.passBots=2-ui.passNames.length;showHome('cpeople')}
  else if(a==='online'){ui.pubT=null;showHome('online');loadTables()}
@@ -181,7 +182,7 @@ $('home').addEventListener('click',e=>{
   if(a==='pubhost'){joinTable(genCode(),{host:true,pub:true});return}
   fetch('/api/tables').then(r=>r.json()).then(j=>{const t=(j.tables||[]).filter(x=>x.humans+x.bots<4).sort((x,y)=>x.bots-y.bots||y.humans-x.humans)[0];
    if(t)joinTable(t.code);else joinTable(genCode(),{host:true,pub:true})}).catch(()=>toast('Can\u2019t reach the game server'))}
- else if(a==='play')showHome('play');
+ else if(a==='play')glide(tnGet().q||'',()=>{showHome('play');$('home').scrollTop=0},'in');
  else if(a==='toplay')showHome('play');
  else if(a==='netresume'){netResumeHost()}
  else if(a==='netrejoin'){const so=savedOnline();if(so.guest){if(so.guest.solo&&!NET.myName)NET.myName=(ACCT.user&&ACCT.user.name)||'You';if(!NET.myName){showHome('online');return}NET.tutL=false;NET.tipsL=false;NET.tutSeenL={};NET.introShown=true;NET.code=so.guest.code;netConnect(so.guest.code,false)}}

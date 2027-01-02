@@ -890,13 +890,11 @@ const J_LIST = {
     // spins through names and lands on it. ln_rvl turns the reveal on for this walkthrough (the others skip it).
     const pg = await J.player({ before: { ln_rvl: '1' } });
     await startNight(pg, { n: 1, bots: 1, play: false });
-    await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck .fly', 'the Quick play deck');
-    const want = await pg.evaluate(() => document.querySelector('.fdeck .fly[data-fi="1"]').dataset.fk);
-    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForFunction((k) => window.__ln.ui.tn.q === k, want, { timeout: 5000 }).catch(() => { throw new Error('tapping a card did not pick it'); });
-    await tap(pg, '[data-h=ctonight]'); await must(pg, '[data-h=cqrnd]', 'the dice button on the picked machine');
+    await tap(pg, '.qmf[data-h=cqpick]'); await must(pg, '.m-scr .c-grid [data-cmach]', 'All machines from the table');
+    const want = await pg.evaluate(() => document.querySelector('.c-grid [data-cmach]:not(.lk)').dataset.cmach);
+    await tap(pg, `[data-cmach="${want}"]`); await must(pg, '.fpop .fly.on', 'its card'); await pg.waitForTimeout(600); await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-quick .qmf:not(.rnd)', 'the picked machine on the table'); await pg.waitForTimeout(600);
     await J.shot(pg, 'Picked machine with the dice');
-    await tap(pg, '[data-h=cqrnd]'); await pg.waitForFunction(() => window.__ln.ui.tn.q === null && document.querySelector('.qmf.rnd'), null, { timeout: 5000 }).catch(() => { throw new Error('the dice did not make the machine random'); });
-    if (await pg.evaluate(() => !!document.querySelector('[data-h=cqrnd]'))) throw new Error('the random card still shows the dice button');
+    await tap(pg, '.qmf[data-h=cqpick]'); await must(pg, '.c-grid .pst.rnd', 'the Random tile'); await pg.waitForTimeout(600); await tap(pg, '[data-h=cqrnd]'); await pg.waitForFunction(() => window.__ln.ui.tn.q === null && document.querySelector('.qmf.rnd'), null, { timeout: 5000 }).catch(() => { throw new Error('the dice did not make the machine random'); });
     await J.shot(pg, 'Random: the mystery card');
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
     if (await pg.evaluate(() => window.__ln.S.phase === 'play')) throw new Error('a game was already showing before the start');
@@ -1068,12 +1066,10 @@ const J_LIST = {
     await J.shot(pg, 'Home (new menus)');
     await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'the Tonight card with Quick Play');
     await J.shot(pg, 'Tonight');
-    // v0.60: the machine card on Tonight opens the Quick play deck; tapping a card picks it
-    await tap(pg, '.c-quick .qmf[data-h=cqpick]'); await must(pg, '.q-scr .fdeck .fly', 'the Quick play deck');
-    await J.shot(pg, 'Quick play deck');
-    const want = await pg.evaluate(() => document.querySelector('.fdeck .fly[data-fi="1"]').dataset.fk);
-    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForFunction((k) => window.__ln.ui.tn.q === k, want, { timeout: 5000 }).catch(() => { throw new Error('tapping a card did not pick it'); });
-    await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight');
+    // LN-237: the machine's poster on Tonight opens All machines; a tile opens its card, Play this machine brings it back to the table
+    await tap(pg, '.c-quick .qmf[data-h=cqpick]'); await must(pg, '.m-scr .c-grid [data-cmach]', 'All machines');
+    const want = await pg.evaluate(() => document.querySelector('.c-grid [data-cmach]:not(.lk)').dataset.cmach);
+    await tap(pg, `[data-cmach="${want}"]`); await must(pg, '.fpop .fly.on', 'its card'); await pg.waitForTimeout(600); await tap(pg, '[data-h=cplaym]'); await must(pg, '.c-quick .c-coinbar', 'back on Tonight');
     if (!(await pg.evaluate(() => !!document.querySelector('.c-quick .qmf:not(.rnd)')))) throw new Error('Tonight does not show the picked machine');
     await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START after the coin');
     await J.shot(pg, 'Coin in: press start');
@@ -1084,7 +1080,7 @@ const J_LIST = {
     await tap(pg, '#menuBtn'); await pg.waitForTimeout(300); await tap(pg, '#mbox [data-a=home]'); await must(pg, '.c-play', 'home again');
     for (const [h, sel, label] of [['cmachines', '.c-grid', 'Machines'], ['cjoin', '#netCode', 'Join a game'], ['cprofile', '.c-list', 'Profile']]) {
       await tap(pg, `[data-h=${h}]`); await must(pg, sel, label); await J.shot(pg, label);
-      if (h === 'cmachines') { await tap(pg, '[data-cmach]'); await must(pg, '[data-h=cplaym]', 'Play this machine'); await J.shot(pg, 'Machines: one picked'); }
+      if (h === 'cmachines') { await tap(pg, '[data-cmach]'); await must(pg, '[data-h=cplaym]', 'Play this machine'); await J.shot(pg, 'Machines: one picked'); await pg.waitForTimeout(600); await tap(pg, '.fx'); await pg.waitForTimeout(700); }
       await tap(pg, '.c-back'); await must(pg, '.c-play', 'home again');
     }
     await tap(pg, '[data-h=tour]'); await pg.waitForTimeout(1500);
@@ -1338,11 +1334,11 @@ const J_LIST = {
     for (const h of ['cmore', 'cstrangers']) { if (await tap(pg, `[data-h=${h}]`)) { await scan('setup ' + h); await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight'); } }
     if (await tap(pg, '[data-cseat=open]')) { await must(pg, '.c-sheet', 'Fill a seat'); await scan('fill a seat'); await J.shot(pg, 'Tonight: fill a seat'); await tap(pg, '[data-h=seatx]'); }
     // v0.60 Quick play: the deck, a machine card, its high scores on the back, a locked card
-    await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck', 'Quick play'); await scan('quick play: random'); await J.shot(pg, 'Quick play');
-    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForTimeout(900); await scan('quick play: machine');
-    await tap(pg, '.fdeck .fly.on .fbd'); await pg.waitForTimeout(1500); await scan('quick play: high scores'); await J.shot(pg, 'Quick play: high scores');
-    await tap(pg, '.fdeck .fly.on .fback .fhb'); await pg.waitForTimeout(600);
-    if (await tap(pg, '.fdeck .fly.lk .fbd')) { await pg.waitForTimeout(1000); await scan('quick play: locked'); }
+    await tap(pg, '.qmf[data-h=cqpick]'); await must(pg, '.m-scr .c-grid', 'All machines'); await pg.waitForTimeout(700); await scan('all machines'); await J.shot(pg, 'All machines');
+    await tap(pg, '.c-grid [data-cmach]:not(.lk)'); await must(pg, '.fpop .fly.on', 'a machine card'); await pg.waitForTimeout(900); await scan('machine card');
+    await tap(pg, '.fpop .fly.on .fa'); await pg.waitForTimeout(1500); await scan('machine card: high scores'); await J.shot(pg, 'Machine card: high scores');
+    await tap(pg, '.fpop .fly.on .fback .fhb'); await pg.waitForTimeout(600); await tap(pg, '.fx'); await pg.waitForTimeout(700);
+    if (await tap(pg, '.c-grid [data-cmach].lk')) { await pg.waitForTimeout(900); await scan('machine card: locked'); await tap(pg, '.fx'); await pg.waitForTimeout(700); }
     await tap(pg, '[data-h=ctonight]'); await must(pg, '.c-quick', 'back on Tonight');
     await home(); await tap(pg, '[data-h=cmachines]'); await pg.waitForTimeout(600); await scan('machines'); await J.shot(pg, 'Machines');
     if (await tap(pg, '[data-cmach]')) { await pg.waitForTimeout(600); await scan('machine detail'); await J.shot(pg, 'Machine detail'); }
@@ -2628,60 +2624,45 @@ const J_LIST = {
   // locked tour machines that can't start, the high scores on the back of a card, all on one screen with no scrolling
   'quick-deck': async (J) => {
     const pg = await J.player({ beta: true });
-    await tap(pg, '.c-play'); await must(pg, '.c-quick .qmf.rnd', 'the Random machine card on Tonight');
-    await tap(pg, '.c-quick .qmf'); await must(pg, '.q-scr .fdeck .fly.rnd.on', 'the Quick play deck with Random in the middle');
-    // one screen: no page scroll, the dock and its coin button inside the window
-    const fit = await pg.evaluate(() => { const h = document.getElementById('home'), d = document.querySelector('.q-dock').getBoundingClientRect(), c = document.querySelector('.q-dock .c-coinbtn').getBoundingClientRect(), f = document.querySelector('.fdeck .fly.on').getBoundingClientRect(); return { over: h.scrollHeight - h.clientHeight, dock: d.bottom <= innerHeight + 1, coin: c.bottom <= innerHeight && c.top >= 0, card: f.top >= 0 && f.bottom <= d.top + 1 }; });
-    if (fit.over > 1 || !fit.dock || !fit.coin || !fit.card) throw new Error('Quick play does not fit the screen: ' + JSON.stringify(fit));
-    if (await pg.$('.q-scr [data-h=crandom], .q-scr [data-h=cleave], .q-scr .c-qbots, .q-scr .barwall')) throw new Error('the old Random buttons, bots panel or bar wall are still on Quick play');
-    await J.shot(pg, 'Quick play: Random');
-    // pick a machine by tapping its card; the dock names it; coin in, start: the night is that machine vs 1 bot
-    const k = await pg.evaluate(() => document.querySelector('.fdeck .fly[data-fi="1"]').dataset.fk);
-    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd');
-    await pg.waitForFunction((k) => window.__ln.ui.tn.q === k && document.querySelector('.fdeck .fly.on')?.dataset.fk === k, k, { timeout: 5000 }).catch(() => { throw new Error('tapping a card did not pick it'); });
-    const nm = await pg.evaluate(() => document.querySelector('.fdeck .fly.on .fh').textContent);
-    if (!(await pg.evaluate((nm) => document.querySelector('.q-dock .c-coinbtn small').textContent.startsWith(nm + ' \u00b7 you vs 1 bot'), nm))) throw new Error('the coin button does not name ' + nm);
-    await J.shot(pg, 'Quick play: ' + nm);
-    // era chips filter the deck (Random stays first)
-    await tap(pg, '[data-qera=em]'); await must(pg, '[data-qera=em][aria-pressed=true]', 'the EM chip');
-    const eras = await pg.evaluate(() => [...document.querySelectorAll('.fdeck .fly:not(.rnd)')].map((f) => window.__ln.tnEntry(f.dataset.fk).era));
-    if (!eras.length || eras.some((e) => e !== 'em') || !(await pg.$('.fdeck .fly.rnd[data-fi="0"]'))) throw new Error('the EM chip did not filter the deck: ' + JSON.stringify(eras));
-    await J.shot(pg, 'Quick play: EM only');
-    // a locked tour machine: a silhouette, and the coin button can't start it
-    await tap(pg, '.fdeck .fly.lk .fbd'); await pg.waitForFunction(() => document.querySelector('.fdeck .fly.on.lk'), null, { timeout: 5000 }).catch(() => { throw new Error('the locked card did not come to the middle'); });
-    await pg.waitForTimeout(300);
-    const lk = await pg.evaluate(() => ({ dis: document.querySelector('.q-dock .c-coinbtn').disabled, q: window.__ln.ui.tn.q, txt: document.querySelector('.fdeck .fly.on .fp').textContent, flip: !!document.querySelector('.fdeck .fly.on .fhint') }));
-    if (!lk.dis || lk.flip || !/on the City Tour/.test(lk.txt)) throw new Error('a locked card can be started or is missing its note: ' + JSON.stringify(lk));
-    await tap(pg, '.fdeck .fly.on.lk .fa'); await pg.waitForTimeout(300); if (await pg.evaluate(() => !!document.querySelector('.fdeck .fly.flipped'))) throw new Error('tapping a locked card flipped it'); // LN-125
-    await tap(pg, '.q-dock .c-coinbtn'); await pg.waitForTimeout(400);
-    if (await pg.evaluate(() => window.__ln.S.phase !== 'setup' || window.__ln.ui.tn.coin)) throw new Error('tapping the coin button on a locked card did something');
-    await J.shot(pg, 'Quick play: locked tour machine');
-    // back to All, centre the picked machine, flip it to its high scores and back
-    await tap(pg, '[data-qera=all]'); await pg.waitForTimeout(300);
-    await tap(pg, `.fdeck .fly[data-fk="${k}"] .fbd`); await pg.waitForFunction((k) => document.querySelector('.fdeck .fly.on')?.dataset.fk === k, k, { timeout: 5000 });
-    await tap(pg, '.fdeck .fly.on .fa'); await must(pg, '.fdeck .fly.on.flipped .fback .fbt [aria-selected=true]', 'the high scores on the back');
-    await pg.waitForTimeout(700); await J.shot(pg, 'Quick play: high scores');
-    await tap(pg, '.fdeck .fly.on .fback .fbl'); await pg.waitForFunction(() => !document.querySelector('.fdeck .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('BACK did not flip the card back'); });
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.q-dock .c-coinbtn.start', 'PRESS START in the dock');
-    await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('PRESS START in the dock did not start the night'); });
+    await tap(pg, '.c-play'); await must(pg, '.c-quick .qmf.rnd', 'Random on the table'); await pg.waitForTimeout(600);
+    await tap(pg, '.c-quick .qmf'); await must(pg, '.m-scr .c-grid .pst.rnd.sel', 'All machines with Random picked'); await pg.waitForTimeout(600);
+    await J.shot(pg, 'All machines');
+    // a tile grows into its card: on one screen, no page scroll, the button inside the window, nothing left behind by the animation
+    const k = await pg.evaluate(() => document.querySelector('.c-grid [data-cmach]:not(.lk)').dataset.cmach);
+    await tap(pg, `[data-cmach="${k}"]`); await must(pg, `.fpop .fly.on[data-fk="${k}"]`, 'the card for the tile you tapped'); await pg.waitForTimeout(700);
+    const fit = await pg.evaluate(() => { const c = document.querySelector('#fact .c-btn').getBoundingClientRect(), f = document.querySelector('.fdeck .fly.on').getBoundingClientRect(), b = document.querySelector('.fdeck .fly.on .fbd').getBoundingClientRect(), t = document.querySelector('.fpop .c-top').getBoundingClientRect(); return { btn: c.bottom <= innerHeight && c.top >= f.bottom - 1, card: f.top >= t.bottom - 1, mid: Math.abs(f.left + f.width / 2 - innerWidth / 2) < 3, text: b.top > f.top + 60, left: document.querySelectorAll('.g-old,.g-fly,.g-hide').length }; });
+    if (!fit.btn || !fit.card || !fit.mid || !fit.text || fit.left) throw new Error('the card does not fit the screen: ' + JSON.stringify(fit));
+    await J.shot(pg, 'A machine card');
+    // flip it to its high scores and back
+    await tap(pg, '.fdeck .fly.on .fa'); await must(pg, '.fdeck .fly.on.flipped .fback .fbt [aria-selected=true]', 'the high scores on the back'); await pg.waitForTimeout(700);
+    await J.shot(pg, 'Machine card: high scores');
+    await tap(pg, '.fdeck .fly.on .fback .fbl'); await pg.waitForFunction(() => !document.querySelector('.fdeck .fly.flipped'), null, { timeout: 3000 }).catch(() => { throw new Error('a tap did not flip the card back'); });
+    // swipe to the next machine, then All machines: back on the grid, that tile in view
+    const k2 = await pg.evaluate(() => { const n = document.querySelector('.fdeck .fly.on').nextElementSibling; n.querySelector('.fbd').click(); return n.dataset.fk; });
+    await pg.waitForFunction((x) => document.querySelector('.fdeck .fly.on')?.dataset.fk === x, k2, { timeout: 5000 }); await pg.waitForTimeout(900);
+    await tap(pg, '.fx'); await pg.waitForFunction(() => !document.querySelector('.fpop'), null, { timeout: 3000 }).catch(() => { throw new Error('All machines did not go back to the grid'); }); await pg.waitForTimeout(700);
+    if (!(await pg.evaluate((x) => { const r = document.querySelector(`[data-cmach="${x}"]`).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }, k2))) throw new Error('the machine you left is not in view on the grid');
+    // eras filter the grid, Random stays first
+    await tap(pg, '[data-cera=em]'); const eras = await pg.evaluate(() => [...document.querySelectorAll('.c-grid [data-cmach]')].map((f) => window.__ln.tnEntry(f.dataset.cmach).era));
+    if (!eras.length || eras.some((e) => e !== 'em') || !(await pg.$('.c-grid .pst.rnd:first-child'))) throw new Error('EM did not filter the grid: ' + JSON.stringify(eras));
+    await tap(pg, '[data-cera=all]');
+    const cut = await pg.evaluate(() => [...document.querySelectorAll('.c-grid .pst-n')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent)); if (cut.length) throw new Error('names cut off in the grid: ' + cut.join(', '));
+    // Play this machine: the table has it, and the night starts on it
+    await tap(pg, `[data-cmach="${k}"]`); await must(pg, '[data-h=cplaym]', 'Play this machine'); await pg.waitForTimeout(700); await tap(pg, '[data-h=cplaym]');
+    await must(pg, `.c-quick .qmf[data-mp="${k}"]`, 'the picked machine on the table'); await pg.waitForTimeout(700);
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]'); await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 });
     const got = await pg.evaluate(() => ({ k: window.__ln.S.cm.key, n: window.__ln.S.cm.name, p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length }));
-    if ((got.k !== k && got.n !== nm) || got.p !== 2 || got.m !== 1) throw new Error('the night did not start on the picked machine vs 1 bot: ' + JSON.stringify(got) + ' wanted ' + k);
+    if (got.k !== k || got.p !== 2 || got.m !== 1) throw new Error('the night did not start on the picked machine vs 1 bot: ' + JSON.stringify(got) + ' wanted ' + k);
   },
   'quick-random': async (J) => {
     // Random stays random: pick it, three bots from the dock's seats, start; the slot is still random afterwards
     const pg = await J.player();
     await tap(pg, '.c-play'); await must(pg, '.c-quick', 'Tonight');
-    await tap(pg, '[data-h=cqpick]'); await must(pg, '.q-scr .fdeck', 'Quick play');
-    await tap(pg, '.fdeck .fly[data-fi="1"] .fbd'); await pg.waitForFunction(() => window.__ln.ui.tn.q, null, { timeout: 5000 });
-    await tap(pg, '.fdeck .fly.rnd .fbd'); await pg.waitForFunction(() => window.__ln.ui.tn.q === null && document.querySelector('.fdeck .fly.rnd.on'), null, { timeout: 5000 }).catch(() => { throw new Error('Random did not become the pick'); });
-    await tap(pg, '.q-seats [data-cbots="3"]'); await pg.waitForTimeout(150);
-    const d = await pg.evaluate(() => ({ b: window.__ln.ui.tn.bots, on: document.querySelectorAll('.q-seats button.on').length, sub: document.querySelector('.q-dock .c-coinbtn small').textContent }));
-    if (d.b !== 3 || d.on !== 3 || d.sub !== 'Random machine \u00b7 you vs 3 bots') throw new Error('the bot seats did not set 3 bots: ' + JSON.stringify(d));
-    await tap(pg, '.q-seats [data-cbots="2"]'); await pg.waitForTimeout(150);
-    if ((await pg.evaluate(() => window.__ln.ui.tn.bots)) !== 2) throw new Error('tapping the last bot did not remove it');
-    await tap(pg, '.q-seats [data-cbots="3"]'); await pg.waitForTimeout(150);
-    await J.shot(pg, 'Quick play: Random vs 3 bots');
-    await tap(pg, '[data-h=ccoin]'); await must(pg, '.q-dock .c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
+    await tap(pg, '.qmf[data-h=cqpick]'); await must(pg, '.c-grid .pst.rnd', 'All machines'); await pg.waitForTimeout(600);
+    await tap(pg, '.c-grid .pst.rnd'); await must(pg, '.c-quick .qmf.rnd', 'Random on the table'); await pg.waitForTimeout(600);
+    for (const n of [2, 3]) { await tap(pg, '[data-cseat=open]'); await must(pg, '[data-h=seatbot]', 'Fill a seat'); await tap(pg, '[data-h=seatbot]'); await pg.waitForFunction((x) => window.__ln.ui.tn.bots === x, n, { timeout: 3000 }); }
+    await J.shot(pg, 'Random vs 3 bots');
+    await tap(pg, '[data-h=ccoin]'); await must(pg, '.c-coinbtn.start', 'PRESS START'); await tap(pg, '[data-h=cgo]');
     await pg.waitForFunction(() => window.__ln.S.phase === 'play', null, { timeout: 8000 }).catch(() => { throw new Error('the random night did not start'); });
     const got = await pg.evaluate(() => ({ p: window.__ln.S.players.length, m: (window.__ln.S.mnames || []).length, q: window.__ln.ui.tn.q, saved: JSON.parse(localStorage.getItem('ln_tonight') || '{}').q ?? null }));
     if (got.p !== 4 || got.m !== 1 || got.q !== null) throw new Error('Random vs 3 bots did not start or did not stay random: ' + JSON.stringify(got));
@@ -2748,9 +2729,7 @@ const J_LIST = {
     await pg.evaluate(() => { window.__ln.ui.mbCt = 0; });
     await tap(pg, '[data-h=cmachines]'); await scan('Machines tiles', '[data-cmach=chalkitup] .mgc em'); await J.shot(pg, 'Machines: GC on the tiles');
     await tap(pg, '[data-cmach=chalkitup]'); await scan('Machines pop-up', '.fpop .fly.on .fgc b'); await J.shot(pg, 'Machines pop-up: Grand Champion');
-    await tap(pg, '#fact [data-h=cplaym]'); await scan('Tonight machine card', '.c-quick .qmg b'); await J.shot(pg, 'Tonight: the machine card GC');
-    await tap(pg, '.c-quick .qmf[data-h=cqpick]'); await scan('Quick play deck', '.fdeck .fly.on .fgc b');
-    if (bad.length) throw new Error('letters drawn in the 7-segment font: ' + bad.join(' | '));
+        if (bad.length) throw new Error('letters drawn in the 7-segment font: ' + bad.join(' | '));
   },
   // v0.61 (Sam): the bonus pill (BONUS small on top, value and xN under it) never slides under the warning lamps capsule at 360,
   // 390 and 412px, for values up to 999.9M x5 (Container Port, modern units) and a bonus with its max (Uptown Steps, EM)

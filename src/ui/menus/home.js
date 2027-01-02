@@ -2,7 +2,7 @@ import '../modals.js'; // load order: runs after the file before it in the old a
 import {NET,ui} from '../state.js';
 import {CHANGES} from './changes.js';
 import {cHomeHtml,cJoinHtml,cLoadTops,cPeopleHtml,cPickHtml,cTonightHtml} from './tonight.js';
-import {cMachinesHtml,cProfileHtml,cQuickHtml} from './machines.js';
+import {cMachinesHtml,cProfileHtml} from './machines.js';
 import {cLobbyHtml,cPartyHtml} from './party.js';
 import {lobbyHtml} from '../net/play.js';
 import {editorHtml} from '../editor.js';
@@ -16,7 +16,7 @@ const ART=`<svg class="art" viewBox="0 0 300 150" aria-hidden="true"><defs><radi
 <path d="M70 120 L128 136" stroke="#e7b84a" stroke-width="10" stroke-linecap="round"/><path d="M230 120 L172 136" stroke="#e7b84a" stroke-width="10" stroke-linecap="round"/>
 <circle cx="150" cy="98" r="11" fill="url(#bl)"><animate attributeName="cy" values="98;84;98" dur="1.6s" repeatCount="indefinite"/></circle></svg>`;
 function homeHtml(){const h=ui.home;
- if(h==='tonight'){cLoadTops();return cTonightHtml()}if(h==='cpeople'){cLoadTops();return cPeopleHtml()}if(h==='cpick')return cPickHtml();if(h==='cquick'){cLoadTops();return cQuickHtml()}if(h==='join')return cJoinHtml();if(h==='machines'){cLoadTops();return cMachinesHtml()}if(h==='profile')return cProfileHtml();
+ if(h==='tonight'){cLoadTops();return cTonightHtml()}if(h==='cpeople'){cLoadTops();return cPeopleHtml()}if(h==='cpick')return cPickHtml();if(h==='join')return cJoinHtml();if(h==='machines'){cLoadTops();return cMachinesHtml()}if(h==='profile')return cProfileHtml();
  if(h==='lobby'&&NET.srv&&NET.rdy&&NET.mode==='guest'&&!NET.fail&&(!NET.spec||NET.pty)&&!NET.soloGame&&NET.hostSeen){cLoadTops();return NET.pty?cPartyHtml():cLobbyHtml()}
  if(h==='tour')return tourMapScreen();if(h==='tourcity')return tourCityHtml();if(h==='tourcs')return tourCsHtml();
  if(h==='editor')return editorHtml();
