@@ -1992,9 +1992,9 @@ const J_LIST = {
   // dimming plus the slim scoreboard, a step chain as one tile that lights and scores, links copied on a computer, friend code copy
   'uxbatch-em': async (J) => {
     const pg = await J.player({ signIn: acct() });
-    // home: the CODE label fits its box on Join a game
-    const code = await pg.evaluate(() => { const sv = document.querySelector('[data-h=cjoin] svg'); const t = sv && sv.querySelector('text'), r = sv && sv.querySelector('rect'); if (!t || !r) return 'no icon'; const a = t.getBBox(), b = r.getBBox(); return a.x >= b.x && a.x + a.width <= b.x + b.width && a.y >= b.y && a.y + a.height <= b.y + b.height + 0.5 ? '' : `text ${JSON.stringify([a.x, a.width])} outside ${JSON.stringify([b.x, b.width])}`; });
-    if (code) throw new Error('the CODE label spills out of its box: ' + code);
+    // home: every tile has its drawing, and no tile's words are cut off
+    const code = await pg.evaluate(() => [...document.querySelectorAll('#home .c-tile')].filter((t) => !t.querySelector('svg') || [...t.querySelectorAll('b')].some((b) => b.scrollWidth > b.clientWidth + 1)).map((t) => t.textContent).join(', '));
+    if (code) throw new Error('tiles on home without a drawing or with cut words: ' + code);
     // EM score reels: a big score (0 to 1,500,000) settles within about 2 s, and a second update mid-roll merges into it
     const reel = await pg.evaluate(async () => { const R = window.EMReels; if (!R) return { err: 'no EMReels' }; const el = document.createElement('span'); document.body.appendChild(el); const r = R.create(el, { digits: 7, fixed: 1 });
       const t0 = performance.now(); r.setScore(1500000, 1); await new Promise((res) => setTimeout(res, 300)); const p = r.setScore(1502500, 1); await p; const ms = performance.now() - t0; const v = r.value; r.destroy(); el.remove(); return { ms, v }; });
@@ -2011,7 +2011,7 @@ const J_LIST = {
     // LN-209 Tonight is the table: one random machine with the coin under it, then four seats (you and a bot), then the links
     await tap(pg, '.c-play'); await must(pg, '.c-quick .c-coinbar', 'Tonight with the coin under the machines');
     const tn = await pg.evaluate(() => ({ txt: document.querySelector('.c-quick').textContent, seats: [...document.querySelectorAll('.c-seats .c-seat')].map((x) => x.className.replace('c-seat', '').trim() || 'you'), links: [...document.querySelectorAll('.c-links [data-h]')].map((b) => b.dataset.h), cw: !!document.querySelector('[data-cwho]') }));
-    if (!/MACHINES/.test(tn.txt) || !/Random machine · you vs 1 bot/.test(tn.txt) || !/\+ Machine/.test(tn.txt)) throw new Error('Tonight machines text is off: ' + tn.txt.slice(0, 160));
+    if (!/Change machine/.test(tn.txt) || !/Random machine · you vs 1 bot/.test(tn.txt) || !/\+ Add a machine/.test(tn.txt)) throw new Error('Tonight machines text is off: ' + tn.txt.slice(0, 160));
     if (tn.seats.length !== 4 || tn.seats.filter((x) => x === 'open').length !== 2) throw new Error('Tonight should show you, a bot and two open seats: ' + tn.seats.join());
     if (tn.links.join() !== 'cstrangers,cmore' || tn.cw) throw new Error('Tonight should end with Play strangers and More options: ' + tn.links.join());
     await J.shot(pg, 'Tonight: the table');
