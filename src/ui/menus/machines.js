@@ -87,28 +87,30 @@ function initDecks(){document.querySelectorAll('.fdeck').forEach(d=>{if(d._init)
   mCentre(best)};
  let raf=0;d.addEventListener('scroll',()=>{ui.deckAt=Date.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(pick)},{passive:true})})}
 // ---- the table's machine: its poster, smaller. A tap opens the grid
-function qCardHtml(e){const go='data-h="cqpick"';
+function qCardHtml(e,pick){const go=pick||'data-h="cqpick"';
  if(!e)return `<button class="qmf pst sm rnd" ${go} data-mp="" aria-label="Machine: random. Change the machine"><span class="pst-q" aria-hidden="true">?</span><span class="pst-b"><span class="pst-n qmt" style="font-family:Barlow,sans-serif">Random</span><span class="pst-s">surprise me</span></span></button>`;
  const st=mStats(e);
  return `<button class="qmf pst sm" ${go} data-mp="${esc(e.key)}" style="${posterSty(e)}" aria-label="Machine: ${esc(e.name)}. Change the machine">${posterArt(e)}<span class="pst-b">${posterName(e,'qmt')}<span class="pst-s">${st.best?'Best '+esc(PK(st.best,e.name)):'Not played yet'}</span></span></button>`}
 // ---- All machines: one screen for browsing and picking. The grid first; a tap grows a poster into its card, which you can swipe, flip and play
 function cMachinesList(){const rk=e=>mLocked(e.key)?-1:NEW_MACH.has(e.key)?2:e.ed?1:0,L=tnEntries().filter(e=>!/^o:/.test(e.key)).sort((a,b)=>rk(b)-rk(a)),era=ui.cEra||'all';return L.filter(e=>era==='all'||e.era===era)}
-function cMachinesHtml(){const era=ui.cEra||'all',shown=cMachinesList(),q=tnGet().q;
+// sl: picking for slot i of n (keys = what's in the slots, list = the machines an online table can use)
+function cMachinesHtml(sl){const era=ui.cEra||'all',q=sl?sl.keys[sl.i]||null:tnGet().q,inSlot=k=>sl?sl.keys.findIndex((x,j)=>x===k&&j!==sl.i):-1;
+ const shown=sl&&sl.list?sl.list.filter(e=>era==='all'||e.era===era):cMachinesList();ui.mSl=sl||null;
  const sel=ui.cMach?shown.find(e=>e.key===ui.cMach):null;if(ui.cMach&&!sel)ui.cMach=null;
  const tile=e=>{const st=mStats(e),lk=mLocked(e.key);
-  return `<button class="c-mc pst t${lk?' lk':''}${e.key===q?' sel':''}" data-cmach="${esc(e.key)}" data-mp="${esc(e.key)}" style="${posterSty(e)}" aria-label="${esc(e.name)}, ${eraL(e)}${lk?', locked':''}">${posterArt(e,'mw',lk?`<i class="pst-l c-lock">${LOCK_I}</i>`:NEW_MACH.has(e.key)?'<i class="mbg new">NEW</i>':'')}${st.rank&&st.rank<=5?`<i class="mrk" aria-label="You are ${ordN(st.rank)} on the board">\u2605 ${ordN(st.rank)}</i>`:''}<span class="pst-b">${posterName(e)}${lk?'<span class="pst-s">City Tour</span>':st.gc?`<span class="pst-s mgc">GC <em>${gcHtml(e,st.gc.s,{w:74,base:11,max:9,min:8})}</em></span>`:`<span class="pst-s mgc none">${st.best?'Best '+esc(PK(st.best,e.name)):'Not played'}</span>`}</span></button>`};
- return `<div class="c-scr rays m-scr">${cTop(ui.mFrom==='tonight'?'ctonight':'back','Machines')}
+  return `<button class="c-mc pst t${lk?' lk':''}${e.key===q?' sel':''}" data-cmach="${esc(e.key)}" data-mp="${esc(e.key)}" style="${posterSty(e)}" aria-label="${esc(e.name)}, ${eraL(e)}${lk?', locked':''}">${posterArt(e,'mw',lk?`<i class="pst-l c-lock">${LOCK_I}</i>`:inSlot(e.key)>=0?`<i class="mbg in">Machine ${inSlot(e.key)+1}</i>`:NEW_MACH.has(e.key)?'<i class="mbg new">NEW</i>':'')}${st.rank&&st.rank<=5?`<i class="mrk" aria-label="You are ${ordN(st.rank)} on the board">\u2605 ${ordN(st.rank)}</i>`:''}<span class="pst-b">${posterName(e)}${lk?'<span class="pst-s">City Tour</span>':st.gc?`<span class="pst-s mgc">GC <em>${gcHtml(e,st.gc.s,{w:74,base:11,max:9,min:8})}</em></span>`:`<span class="pst-s mgc none">${st.best?'Best '+esc(PK(st.best,e.name)):'Not played'}</span>`}</span></button>`};
+ return `<div class="c-scr rays m-scr">${cTop(sl?sl.back:ui.mFrom==='tonight'?'ctonight':'back',sl?`Machine ${sl.i+1} of ${sl.n}`:'Machines')}
   ${cSeg([['all','All'],['em','EM'],['ss','SS'],['dmd','DMD'],['modern','Modern']],era,'data-cera')}
-  <div class="c-grid"><button class="c-mc pst t rnd${q?'':' sel'}" data-h="cqrnd" data-mp="" aria-label="Random machine: a different one every time"><span class="pst-q" aria-hidden="true">?</span><span class="pst-b"><span class="pst-n" style="font-family:Barlow,sans-serif">Random</span><span class="pst-s">surprise me</span></span></button>${shown.map(tile).join('')}</div>
+  <div class="c-grid"><button class="c-mc pst t rnd${q?'':' sel'}" data-h="${sl?'cleave':'cqrnd'}" data-mp="" aria-label="Random machine: a different one every time"><span class="pst-q" aria-hidden="true">?</span><span class="pst-b"><span class="pst-n" style="font-family:Barlow,sans-serif">Random</span><span class="pst-s">surprise me</span></span></button>${shown.map(tile).join('')}</div>
   ${sel?`<div class="fpop" role="dialog" aria-modal="true" aria-label="${esc(sel.name)}"><div class="c-top"><button class="c-back fx" data-h="cmclose">\u2039 All machines</button><span class="f-n" id="fcnt">${shown.indexOf(sel)+1} of ${shown.length}</span></div>
    <div class="fdeck" data-deck="m">${shown.map((e,i)=>flyHtml(e,{i,on:e===sel,lk:mLocked(e.key),flipped:e===sel&&ui.qFlip===e.key})).join('')}</div>
    <div class="fact" id="fact">${mActHtml(sel)}</div></div>`:''}</div>`}
-function mActHtml(e){return (mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:`<button class="c-btn" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`)+(e.ed?`<button class="mbc" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:'')}
+function mActHtml(e){return (mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:ui.mSl?`<button class="c-btn" data-h="cpickput" data-k="${esc(e.key)}">${ui.mSl.n>1?`Use as machine ${ui.mSl.i+1}`:'Use this machine'}</button>`:`<button class="c-btn" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`)+(e.ed?`<button class="mbc" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:'')}
 function mCentre(f){const e=flyEntry(f);if(!e)return;ui.cMach=e.key;const a=$('fact');if(a)a.innerHTML=mActHtml(e);const n=$('fcnt');if(n)n.textContent=`${+f.dataset.fi+1} of ${f.parentNode.children.length}`;const p=f.closest('.fpop');if(p)p.setAttribute('aria-label',e.name)}
 // re-draw the screen in place (boards arriving), keeping where you'd scrolled to
 function cRefresh(){const H=$('home');if(H.hidden)return;clearTimeout(ui.crT);
  // not while a deck is moving: a re-draw would stop the swipe (or the slide to a tapped card) half way
- if(document.querySelector('.fdeck')&&Date.now()-(ui.deckAt||0)<800){ui.crT=setTimeout(()=>{if(['tonight','lobby','machines'].includes(ui.home))cRefresh()},800);return}
+ if(document.querySelector('.fdeck')&&Date.now()-(ui.deckAt||0)<800){ui.crT=setTimeout(()=>{if(['tonight','lobby','machines','cpick'].includes(ui.home))cRefresh()},800);return}
  const y=H.scrollTop;showHome(ui.home);H.scrollTop=y}
 
 function cProfileHtml(){
