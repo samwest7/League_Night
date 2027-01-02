@@ -43,7 +43,7 @@ body.lk-em #home .h-three .c-tile{min-height:80px;padding:7px 5px}
 body.lk-em #home .c-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;padding-bottom:20px}
 body.lk-em #home .c-mc.pst{display:block;width:auto;height:auto;aspect-ratio:113/170;padding:0;border:2px solid #34406e;border-radius:13px;background:var(--pg,#1a1030);box-shadow:none;scroll-snap-align:none}
 html[data-mode=light] body.lk-em #home .c-mc.pst{border-color:var(--edge)}
-body.lk-em #home .c-mc.pst.sel{border:3px solid #f3b530;box-shadow:0 0 14px #f3b53080}
+html[data-mode] body.lk-em #home .c-mc.pst.sel{border:3px solid #f3b530;box-shadow:0 0 14px #f3b53080}
 .pst.t .pst-a{width:auto;height:84%}.c-mc.pst .pst-a svg{width:auto;height:100%}.pst.t .pst-f{background:linear-gradient(transparent 48%,var(--pg) 72%)}
 .pst.t .pst-b{inset:auto 4px 7px;gap:3px}.pst.t .pst-s{font-size:12px;line-height:15px;color:#ffe6b0;max-width:100%;white-space:nowrap}
 body.lk-em #home .pst.t .mgc{display:flex;align-items:center;gap:4px;color:#ffe6b0}.pst.t .mgc em{font-style:normal;display:flex}
