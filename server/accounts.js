@@ -7,6 +7,7 @@ import { trophySchema, trophyTouch, trophyCase, pinsOf, trophyPin, trophyCompare
 import { odSchema, odState, odTonight, odStart, odRun, odFinish, odCron, odAdmin, odAdminSet } from './opendoors.js';
 import { notifySchema, groupsOf, setGroups, groupOn, lbAlert } from './notify.js';
 import { weekStart } from './api.js';
+import { pbList, pbSave, pbDelete } from './playbooks.js';
 
 const SESSION_DAYS = 365;
 const rnd = (n) => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => A[b % A.length]).join(''); };
@@ -261,6 +262,10 @@ export class Accounts extends DurableObject {
   async odFinish(tok, uid, score, now) { return odFinish(this, tok, uid, score, now); }
   async odAdmin(now) { return odAdmin(this, now); }
   async odAdminSet(b) { return odAdminSet(this, b); }
+  // Resources > Playbooks (server/playbooks.js)
+  async pbList(admin) { return pbList(this, admin); }
+  async pbSave(b, now) { return pbSave(this, b, now); }
+  async pbDelete(id) { return pbDelete(this, id); }
 
   // ---- friends
   myCode(uid) {

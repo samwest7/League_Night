@@ -2849,10 +2849,52 @@ const J_LIST = {
     await pg.goto('http://flippergames.ca/admin/watch/'); await pg.waitForTimeout(2500);
     await J.shot(pg, 'Watch all tables');
   },
+  // flippergames.ca portal (Lit inserts): home, Tools, the score tracker, and Resources > Playbooks.
+  // Playbooks are Sam's private notes: only an admin sees them until one is marked Show to everyone.
+  portal: async (J) => {
+    const ad = await J.player({ signIn: 1 });
+    await ad.goto('http://flippergames.ca/'); await must(ad, '.neon', 'the League Night title on the home page');
+    await must(ad, 'img.logo', 'the League Night logo');
+    if (!(await ad.evaluate(() => { const i = document.querySelector('img.logo'); return i.complete && i.naturalWidth > 0; }))) throw new Error('the League Night logo did not load');
+    await J.shot(ad, 'Home page (dark)');
+    await ad.goto('http://flippergames.ca/resources/'); await must(ad, '[data-act=new]', 'New playbook for an admin');
+    await J.shot(ad, 'Resources, no playbooks yet (admin)');
+    await tap(ad, '[data-act=new]'); await must(ad, '#f', 'the playbook form');
+    await ad.fill('#m', 'Checks Machine'); await ad.selectOption('#e', 'old'); await ad.fill('#n', 'Private line for checks\nShoot the left ramp first');
+    await J.shot(ad, 'New playbook form');
+    await tap(ad, '#f button[type=submit]'); await ad.waitForFunction(() => /Saved Checks Machine/.test(document.body.innerText), null, { timeout: 8000 });
+    await J.shot(ad, 'Playbook saved, open');
+    const v = await J.player({});
+    const pub = await v.evaluate(() => fetch('/api/playbooks').then((r) => r.json()));
+    if (pub.playbooks.length) throw new Error('a signed-out visitor can see a private playbook');
+    const w = await v.evaluate(() => fetch('/api/admin/playbooks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ machine: 'x' }) }).then((r) => r.status));
+    if (w !== 403) throw new Error('a signed-out visitor could save a playbook (' + w + ')');
+    await v.goto('http://flippergames.ca/resources/'); await v.waitForFunction(() => /Coming soon/.test(document.body.innerText), null, { timeout: 8000 });
+    if (await v.evaluate(() => /Private line for checks/.test(document.body.innerText))) throw new Error('private notes showed on Resources');
+    await J.shot(v, 'Resources, signed out (coming soon)');
+    await v.goto('http://flippergames.ca/'); await must(v, '.neon', 'the home page');
+    await tap(v, '[data-mode=light]'); await v.waitForTimeout(300);
+    if ((await v.evaluate(() => document.documentElement.dataset.theme)) !== 'light') throw new Error('the sun button did not switch to light');
+    await J.shot(v, 'Home page (light)');
+    await tap(v, '[data-mode=dark]');
+    await v.goto('http://flippergames.ca/tools/'); await must(v, 'a[href="/tools/score-tracker/"]', 'the score tracker on Tools');
+    await J.shot(v, 'Tools');
+    await v.goto('http://flippergames.ca/tools/score-tracker/'); await must(v, '[data-a=start]', 'the score tracker setup');
+    await tap(v, '[data-a=start]'); await must(v, '[data-a=coin][data-n="25"]', 'the coin tray');
+    await tap(v, '[data-a=coin][data-n="25"]'); await tap(v, '[data-a=jp]');
+    const ball = await v.evaluate(() => document.getElementById('ballnum').textContent);
+    if (ball !== '3.5M') throw new Error('score tracker: 25 + jackpot 10 on Donair Night should read 3.5M, got ' + ball);
+    await J.shot(v, 'Score tracker, a ball in play');
+    // Sam's test note stays on the test server only; tidy it anyway
+    const id = await ad.evaluate(() => fetch('/api/playbooks').then((r) => r.json()).then((j) => j.playbooks[0].id));
+    await ad.evaluate((i) => fetch('/api/admin/playbooks', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'delete', id: i }) }), id);
+  },
 };
 
 // sign in the admin first, so it gets account 1 on the fresh test server
 await run('admin', 'desktop', J_LIST.admin);
+await run('portal', 'desktop', J_LIST.portal);
+await run('portal', 'small', J_LIST.portal);
 // small and large phones run side by side; each journey uses its own test accounts
 for (const name of ['release-em', 'look-retired', 'new-player', 'quick-tips', 'bot-night', 'match-initials', 'guest-hold', 'pick-three', 'random-reveal', 'high-scores', 'city-tour', 'challenges', 'online', 'slow-lobby', 'friends', 'tonight-em', 'new-machines-em', 'ready-up-em', 'match-em', 'contrast-em', 'endball-em', 'intro-em', 'logo-em', 'reels-em', 'ff-em', 'collect-em', 'testers-em', 'era-panels-em', 'endscreen-em', 'challenge-board', 'daily-signin', 'daily-posted', 'tour-live-em', 'trophies', 'machine-top5', 'open-doors', 'no-signin-on-load', 'uxbatch-em', 'v057-em', 'endnight-em', 'signin-robust', 'board-fade-em', 'quick-deck', 'quick-random', 'machines-popup', 'special-em', 'gc-seg', 'em-commas', 'replay-posts', 'server-night', 'server-guest-hold', 'server-offline', 'server-slow', 'friend-status', 'notify-settings', 'friend-watch', 'friend-join', 'party', 'tonight-party', 'play-next', 'solo-wait', 'end-peek-em'])
   await Promise.all([run(name, 'small', J_LIST[name]), run(name, 'large', J_LIST[name])]);

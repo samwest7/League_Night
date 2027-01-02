@@ -1,0 +1,82 @@
+/* flippergames.ca portal (home, Tools, Resources): the "Lit inserts" look from the League Night dark redo.
+   Dark is the default; the sun button switches to the light (teal and cream) look and remembers it. */
+:root{color-scheme:dark;--ground:#0b1022;--ray1:#0d3238;--ray2:#123f45;--tx:#f1e4c3;--muted:#b5bee0;--title:#ffe6b0;--accent:#ffd873;
+  --lit:#f3b530;--lit-ink:#1a1f38;--lit-ring:#ffe08a;--plain:#232b4f;--plain-edge:#56619a;
+  --glass:rgba(8,11,24,.8);--glass-edge:rgba(255,255,255,.2);--tile:#171d37;--tile-edge:#2b3461;--tile-tx:#f1e4c3;
+  --pink:#ff6fb0;--pink-glow:#ff3d9a;--blue:#6fdcff;--blue-glow:#1fb6ff}
+:root[data-theme=light]{color-scheme:light;--ground:#17716f;--ray1:#17716f;--ray2:#1b7d7a;--tx:#fff4d8;--muted:#d8efe8;--title:#fff0c4;--accent:#ffe08a;
+  --plain:#ecd9a6;--plain-edge:#1d2340;--glass:#f7ebcb;--glass-edge:#1d2340;--tile:#fffaf0;--tile-edge:#1d2340;--tile-tx:#1d2340}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;color:var(--tx);font:16px/1.45 Barlow,system-ui,sans-serif;
+  background:linear-gradient(transparent 30%,var(--ground) 78%),repeating-conic-gradient(from 0deg at 50% 14%,var(--ray1) 0deg 9deg,var(--ray2) 9deg 18deg),var(--ground);background-attachment:fixed}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:18px 18px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* header */
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.brand{font:400 34px/1 Yellowtail,cursive;color:var(--title);text-decoration:none;text-shadow:0 0 14px rgba(255,216,115,.35);margin-right:auto;padding:4px 0}
+nav.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:16px;
+  background:var(--plain);color:var(--tx);border:2px solid var(--plain-edge);font:700 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.4px;text-decoration:none;cursor:pointer}
+:root[data-theme=light] .btn{color:#1d2340}
+.btn.lit,.btn[aria-current=page]{background:var(--lit);color:var(--lit-ink);border-color:transparent;box-shadow:inset 0 0 0 3px var(--lit-ring),0 0 20px #f3b5306b}
+.btn svg{width:16px;height:16px;flex:none}
+.mode{display:flex;gap:4px;padding:3px;border-radius:16px;background:var(--glass);box-shadow:inset 0 0 0 1.5px var(--glass-edge)}
+.mode button{width:40px;height:40px;border:0;border-radius:12px;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.mode button[aria-pressed=true]{background:var(--lit);color:var(--lit-ink)}
+:root[data-theme=light] .mode button{color:#1d2340}
+.mode svg{width:20px;height:20px}
+
+/* backglass hero */
+.bezel{border:2px solid #8a6a30;background:#17120f;padding:6px;border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.glass{position:relative;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px #e0ad4a,0 0 28px rgba(224,173,74,.35);
+  background:radial-gradient(ellipse at 50% 120%,#3a1f5c 0,#1a0f33 45%,#0a0c1c 80%)}
+.glass .lights{position:absolute;inset:0 0 auto 0;width:100%;height:60px}
+.hero-in{position:relative;display:flex;align-items:center;justify-content:center;gap:clamp(16px,4vw,36px);padding:56px 20px 34px;flex-wrap:wrap;text-align:center}
+.logo{width:clamp(108px,22vw,160px);aspect-ratio:1;border-radius:24%;box-shadow:0 0 0 3px #e0ad4a,0 0 26px rgba(111,220,255,.35),0 10px 24px rgba(0,0,0,.5);display:block}
+.neon{margin:0;font:400 clamp(34px,7.4vw,70px)/1.05 Monoton,cursive;letter-spacing:1px}
+.neon .l{color:var(--pink);text-shadow:0 0 6px var(--pink-glow),0 0 18px var(--pink-glow),0 0 36px rgba(255,61,154,.5)}
+.neon .n{color:var(--blue);text-shadow:0 0 6px var(--blue-glow),0 0 18px var(--blue-glow),0 0 36px rgba(31,182,255,.5)}
+.neon span{display:inline-block}
+.plate{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-top:2px solid #e0ad4a;background:#120c08;color:#f1e4c3;font:700 18px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.5px}
+.chip{display:inline-block;font:700 11px/1 Barlow,sans-serif;letter-spacing:1px;padding:4px 7px;border-radius:6px;background:#2f7d4a;color:#fff}
+.chip.dim{background:#3a426e}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:18px 0 30px}
+.cta .btn{min-height:56px;padding:6px 22px;flex-direction:column;gap:2px;font-size:21px}
+.cta .btn small{font:600 13px/1.2 Barlow,sans-serif;letter-spacing:0;opacity:.85}
+
+/* smoked glass panels */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start}
+.panel{background:var(--glass);border-radius:20px;padding:16px;box-shadow:inset 0 0 0 1.5px var(--glass-edge),inset 0 14px 18px -14px rgba(255,255,255,.35)}
+:root[data-theme=light] .panel{color:#1d2340}
+.panel h2{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:1.5px;color:var(--title)}
+:root[data-theme=light] .panel h2{color:#1d2340}
+.lamp{width:16px;height:16px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 35%,#fff6cf 0,#ffd873 35%,#c98a14 100%);box-shadow:0 0 12px #f3b530}
+.lamp.off{background:radial-gradient(circle at 35% 35%,#6b6f86 0,#3a3e55 60%,#24273a 100%);box-shadow:none}
+.panel h2 .chip{margin-left:auto}
+.tiles{display:flex;flex-direction:column;gap:10px}
+.tile{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border-radius:14px;background:var(--tile);color:var(--tile-tx);border:1.5px solid var(--tile-edge);text-decoration:none;overflow:hidden;min-height:64px}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--band,#5c8cff)}
+a.tile:hover{border-color:var(--accent)}
+.tile.on{--band:#f3b530;box-shadow:0 0 0 1px #f3b53055,0 0 18px #f3b53030}
+.tile.soon{border-style:dashed;opacity:.8}
+.tile b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.3px}
+.tile span.d{display:block;font-size:14px;color:var(--muted)}
+:root[data-theme=light] .tile span.d{color:#4a5070}
+.tile .txt{flex:1}
+.tile img{width:44px;height:44px;border-radius:11px;flex:none}
+.coin{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 15px/1 "Barlow Condensed",sans-serif;color:#1f2530;background:radial-gradient(circle,#e9eef5 0 52%,#8f99a8 53% 60%,#d3dae4 61%);box-shadow:0 3px 0 #4b5563}
+.count{font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--accent);padding-left:8px}
+:root[data-theme=light] .count{color:#1d2340}
+.note{margin:12px 2px 0;font-size:14px;color:var(--muted)}
+:root[data-theme=light] .note{color:#4a5070}
+footer{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:34px;font-size:14px;color:var(--muted)}
+footer a{color:var(--muted);text-underline-offset:3px}
+.page-h{display:flex;align-items:center;gap:12px;margin:6px 0 16px}
+.page-h h1{margin:0;font:700 clamp(30px,6vw,40px)/1 "Barlow Condensed",sans-serif;letter-spacing:1px;color:var(--title)}
+@media (max-width:560px){.top{gap:10px}.brand{font-size:30px;width:100%;text-align:center;margin-right:0}nav.tabs{flex:1}nav.tabs .btn{flex:1;padding:0 8px;font-size:16px}.mode{margin-left:auto}.hero-in{padding-top:48px}}
+@media (prefers-reduced-motion:no-preference){.glass .bulb{animation:tw 2.8s ease-in-out infinite}.glass .bulb:nth-child(3n){animation-delay:-.9s}.glass .bulb:nth-child(3n+1){animation-delay:-1.8s}}
+@keyframes tw{50%{opacity:.45}}

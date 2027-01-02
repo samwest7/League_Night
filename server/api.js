@@ -149,6 +149,8 @@ export async function handleApi(req, env, url) {
     return st ? json(st) : json({ error: 'not found' }, 404);
   }
   if (p === '/api/od/tonight' && req.method === 'GET') return json({ now: nowOf(req, env), nights: await acct(env).odTonight(nowOf(req, env)) });
+  // Resources > Playbooks: everyone gets the shared ones; an admin gets all of them (server/playbooks.js)
+  if (p === '/api/playbooks' && req.method === 'GET') { const admin = isAdmin(env, user); return json({ playbooks: await acct(env).pbList(admin), admin, signedIn: !!user }); }
   if (p.startsWith('/api/admin/') && !isAdmin(env, user)) return json({ error: 'not allowed', signedIn: !!user }, 403);
   if (p === '/api/admin/live' && req.method === 'GET') return json(Object.assign(await acct(env).adminLive(Date.now()), { myNet: await netTag(req, env) }));
   if (p === '/api/admin/history' && req.method === 'GET') return json(await acct(env).adminHistory(Date.now(), url.searchParams.get('range')));
@@ -161,6 +163,11 @@ export async function handleApi(req, env, url) {
   }
   if (p === '/api/admin/journey' && req.method === 'GET') return json(await acct(env).adminJourney(str(url.searchParams.get('who'), 20)));
   if (p === '/api/admin/feedback' && req.method === 'GET') return json({ feedback: await acct(env).adminFeedback() });
+  if (p === '/api/admin/playbooks' && req.method === 'POST') {
+    if (req.headers.get('Origin') !== url.origin) return json({ error: 'bad origin' }, 403);
+    const b = await req.json().catch(() => ({}));
+    return json(b.op === 'delete' ? await acct(env).pbDelete(str(b.id, 16)) : await acct(env).pbSave(b, Date.now()));
+  }
   if (p === '/api/admin/feedback' && req.method === 'POST') { if (req.headers.get('Origin') !== url.origin) return json({ error: 'bad origin' }, 403); const b = await req.json().catch(() => ({})); return json({ ok: await acct(env).feedbackDone(num(b.id, 0, 1e9), !!b.done) }); }
   if (p === '/api/admin/testers' && req.method === 'GET') return json(Object.assign(await acct(env).adminTesters(), { origin: url.origin }));
   if (p === '/api/admin/leagues' && req.method === 'GET') return json({ leagues: await acct(env).adminLeagues(), origin: url.origin });

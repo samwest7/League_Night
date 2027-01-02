@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>/* one address (v0.57): www.flippergames.ca pages are served before the Worker runs, so move them here */if(location.hostname==="www.flippergames.ca")location.replace("https://flippergames.ca"+location.pathname+location.search+location.hash)</script>
+<script>try{if(localStorage.getItem('fg-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1022">
+<link rel="icon" type="image/png" sizes="192x192" href="/league-night/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Yellowtail&family=Monoton&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/portal.css">
+<title>Resources · Flipper Games</title>
+<meta name="description" content="Machine playbooks for the pinball machines at Flippins.">
+<style>
+.era{margin:0 0 18px}
+.era h2 .bar{width:5px;height:20px;border-radius:3px;background:var(--band)}
+.pb{display:block;width:100%;text-align:left;font:inherit;cursor:pointer}
+.pb .d{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb[aria-expanded=true]{border-color:var(--accent)}
+.notes{white-space:pre-wrap;margin:6px 2px 4px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);font-size:15px;line-height:1.5}
+:root[data-theme=light] .notes{background:#fffaf0;color:#1d2340}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.btn.sm{min-height:40px;font-size:15px;padding:0 12px}
+.btn.danger{border-color:#c8321f}
+form.edit{display:flex;flex-direction:column;gap:10px}
+form.edit label{font-weight:600;font-size:14px;color:var(--muted)}
+:root[data-theme=light] form.edit label{color:#4a5070}
+form.edit input[type=text],form.edit select,form.edit textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--tile-edge);background:var(--tile);color:var(--tile-tx);font:500 16px/1.4 Barlow,sans-serif}
+form.edit textarea{min-height:220px;resize:vertical}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.check input{width:22px;height:22px;accent-color:#f3b530}
+.msg{min-height:1.4em;font-size:14px;color:var(--accent)}
+.soon-box{text-align:center;padding:30px 18px}
+.soon-box b{display:block;font:700 28px/1.1 "Barlow Condensed",sans-serif;color:var(--title);margin-bottom:6px}
+:root[data-theme=light] .soon-box b{color:#1d2340}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="/">Flipper Games</a>
+  <nav class="tabs" aria-label="Site">
+    <a class="btn" href="/">Home</a>
+    <a class="btn" href="/#games">Games</a>
+    <a class="btn" href="/tools/">Tools</a>
+    <a class="btn" href="/resources/" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Resources</a>
+  </nav>
+  <div class="mode" role="group" aria-label="Light or dark">
+    <button type="button" data-mode="light" aria-pressed="false" aria-label="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
+    <button type="button" data-mode="dark" aria-pressed="true" aria-label="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg></button>
+  </div>
+</header>
+<main>
+  <div class="page-h"><span class="lamp off" aria-hidden="true" id="lamp"></span><h1>Machine playbooks</h1><span class="chip dim" id="chip" hidden></span></div>
+  <div id="out" aria-live="polite"><section class="panel soon-box"><p>Loading…</p></section></div>
+</main>
+<script>
+/* Resources > Playbooks. The notes live on the server (server/playbooks.js), never in the public repo:
+   everyone sees only the playbooks marked "Show to everyone"; an admin (Sam, signed in) sees all of them and can edit. */
+const ERAS=[['old','Old machines','#c8321f'],['mid','Mid machines','#f3b530'],['modern','Modern machines','#5c8cff']];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const out=document.getElementById('out');
+let L=[],admin=false,signedIn=false,open=null,editing=null,msg='';
+const first=s=>(s||'').split('\n').find(x=>x.trim())||'No notes yet';
+
+async function load(){
+  try{const j=await (await fetch('/api/playbooks',{credentials:'same-origin'})).json();L=j.playbooks||[];admin=!!j.admin;signedIn=!!j.signedIn}catch(e){L=[];msg='Couldn’t reach the server. Try again in a moment.'}
+  draw();
+}
+function form(p){
+  p=p||{machine:'',era:'modern',notes:'',shared:false};
+  return `<section class="panel"><h2><span class="lamp" aria-hidden="true"></span>${p.id?'Edit '+esc(p.machine):'New playbook'}</h2>
+  <form class="edit" id="f">
+    <label for="m">Machine</label><input type="text" id="m" maxlength="40" value="${esc(p.machine)}" required>
+    <label for="e">Era</label><select id="e">${ERAS.map(([k,n])=>`<option value="${k}"${p.era===k?' selected':''}>${n}</option>`).join('')}</select>
+    <label for="n">Notes</label><textarea id="n" maxlength="20000" placeholder="Shots to chase, modes to start, what to skip, when to tilt-save…">${esc(p.notes)}</textarea>
+    <label class="check"><input type="checkbox" id="s"${p.shared?' checked':''}> Show to everyone</label>
+    <div class="row"><button class="btn lit" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>${p.id?'<button class="btn danger" type="button" data-act="del">Delete</button>':''}</div>
+    <p class="msg" id="fmsg">${esc(msg)}</p>
+  </form></section>`;
+}
+function draw(){
+  const shared=L.filter(p=>p.shared).length,chip=document.getElementById('chip');
+  document.getElementById('lamp').classList.toggle('off',!shared);
+  chip.hidden=!admin;chip.textContent=shared?shared+' shared':'Only you';
+  if(editing){out.innerHTML=form(editing==='new'?null:L.find(p=>p.id===editing));const m=document.getElementById('m');m&&m.focus();return}
+  if(!L.length){
+    out.innerHTML=`<section class="panel soon-box"><b>${admin?'No playbooks yet':'Coming soon'}</b><p>${admin?'Add your notes for a machine. Only you can see a playbook until you tick Show to everyone.':'Notes for the machines at Flippins are on the way.'}</p>
+    ${admin?'<button class="btn lit" data-act="new">New playbook</button>':signedIn?'':'<p class="note"><a href="/api/auth/google/start?return=/resources/">Sign in</a> if you keep the playbooks.</p>'}${msg?`<p class="msg">${esc(msg)}</p>`:''}</section>`;
+    return;
+  }
+  out.innerHTML=(admin?`<div class="row" style="margin:0 0 16px"><button class="btn lit" data-act="new">New playbook</button><span class="note" style="margin:0">Only you see playbooks without Show to everyone.</span></div>`:'')+
+  ERAS.map(([k,n,c])=>{const l=L.filter(p=>p.era===k);if(!l.length)return '';
+    return `<section class="panel era" id="${k}" style="--band:${c}"><h2><span class="bar" aria-hidden="true"></span>${n.toUpperCase()}<span class="count">${l.length}</span></h2><div class="tiles">${l.map(p=>{const o=open===p.id;
+      return `<div><button class="tile pb" style="--band:${c}" aria-expanded="${o}" data-open="${p.id}"><span class="txt"><b>${esc(p.machine)}${admin&&!p.shared?' <span class="chip dim">Only you</span>':''}</b><span class="d">${esc(first(p.notes))}</span></span></button>
+      ${o?`<div class="notes">${esc(p.notes||'No notes yet')}</div>${admin?`<div class="row"><button class="btn sm" data-edit="${p.id}">Edit</button><button class="btn sm" data-share="${p.id}">${p.shared?'Make private':'Show to everyone'}</button></div>`:''}`:''}</div>`}).join('')}</div></section>`}).join('')+(msg?`<p class="msg">${esc(msg)}</p>`:'');
+}
+async function post(b){
+  const r=await fetch('/api/admin/playbooks',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  if(r.status===403)return {ok:false,error:'You’re signed out. Sign in again to save.'};
+  return r.json().catch(()=>({ok:false,error:'Couldn’t save just now.'}));
+}
+out.addEventListener('submit',async e=>{
+  e.preventDefault();const p=editing==='new'?{}:L.find(x=>x.id===editing)||{};
+  const b={id:p.id,machine:document.getElementById('m').value,era:document.getElementById('e').value,notes:document.getElementById('n').value,shared:document.getElementById('s').checked};
+  const fm=document.getElementById('fmsg');fm.textContent='Saving…';
+  const j=await post(b);if(!j.ok){fm.textContent=j.error||'Couldn’t save just now.';return}
+  editing=null;open=j.playbook.id;msg='Saved '+j.playbook.machine+'.';await load();
+});
+out.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;msg='';
+  if(t.dataset.act==='new'){editing='new';draw()}
+  else if(t.dataset.act==='cancel'){editing=null;draw()}
+  else if(t.dataset.act==='del'){const p=L.find(x=>x.id===editing);if(!p||!confirm('Delete the '+p.machine+' playbook? This can’t be undone.'))return;await post({op:'delete',id:p.id});editing=null;msg='Deleted '+p.machine+'.';await load()}
+  else if(t.dataset.open){open=open===t.dataset.open?null:t.dataset.open;draw()}
+  else if(t.dataset.edit){editing=t.dataset.edit;draw()}
+  else if(t.dataset.share){const p=L.find(x=>x.id===t.dataset.share);const j=await post(Object.assign({},p,{shared:!p.shared}));msg=j.ok?(j.playbook.shared?p.machine+' now shows for everyone.':p.machine+' is private again.'):(j.error||'Couldn’t save just now.');await load()}
+});
+load();
+</script>
+<footer><span>flippergames.ca</span><a href="/privacy/">Privacy</a><a data-me href="/api/auth/google/start?return=/">Sign in</a></footer>
+</div>
+<script src="/portal.js"></script>
+</body>
+</html>
