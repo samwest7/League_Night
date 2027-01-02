@@ -2,7 +2,7 @@ import './machines.js'; // load order: runs after the file before it in the old 
 import {NAMES,S,botStep,cur,setS} from '../../engine/game.ts';
 import {$,NET,PCOL,buzz,esc,schedule,snd,store,timer,ui} from '../state.js';
 import {newGame,toast} from '../table/notices.js';
-import {cCoinbar,cLobKeys,cSeatSheet,cSeg,cSlots,mLocked,tnEntry,tnGet} from './tonight.js';
+import {cCoinbar,cLobKeys,cOneHtml,cSeatSheet,cSeg,cSlots,mLocked,tnEntry,tnGet} from './tonight.js';
 import {showHome} from './start.js';
 import {render} from '../table/render.js';
 import {SRV_URL,netConnect} from '../net/transport.js';
@@ -61,14 +61,14 @@ function cPartyHtml(){const lob=NET.lobby||[],me=lob.find(p=>p.id===NET.myId),ho
  const mtxt=host?(first?'Tap a machine to change it.':'Same machines as last game. Tap one to change it.'):`${hn} picks the machines.${locked.length?` You can play ${locked.map(e=>esc(e.name)).join(' and ')} here even though ${locked.length>1?'they\u2019re':'it\u2019s'} still locked for you.`:''}`;
  const tiles=[];
  lob.forEach((p,i)=>tiles.push(`<div class="c-seat${p.rd?' coinin':''}"><b><span class="c-pdot" style="background:${PCOL[i]}"></span>${esc(p.nm)}</b><small>${[p.id===NET.lobOwner?'host':'',p.id===NET.myId?'you':'',p.off?'reconnecting':'',p.rd?'coin in':'no coin'].filter(Boolean).join(' \u00b7 ')}</small></div>`));
- for(let i=0;i<bots;i++)tiles.push(host?`<button class="c-seat coinin" data-cseat="pbot" aria-label="Take a bot out"><b><span class="c-pdot" style="background:${PCOL[lob.length+i]}"></span>${esc(NAMES[1+i])}</b><small>bot \u00b7 tap to take out</small></button>`:`<div class="c-seat coinin"><b><span class="c-pdot" style="background:${PCOL[lob.length+i]}"></span>${esc(NAMES[1+i])}</b><small>bot</small></div>`);
+ for(let i=0;i<bots;i++)tiles.push(host?`<button class="c-seat coinin" data-cseat="pbot" aria-label="Take a bot out"><b><span class="c-pdot" style="background:${PCOL[lob.length+i]}"></span>${esc(NAMES[1+i])}</b><small>bot, tap to remove</small></button>`:`<div class="c-seat coinin"><b><span class="c-pdot" style="background:${PCOL[lob.length+i]}"></span>${esc(NAMES[1+i])}</b><small>bot</small></div>`);
  inv.slice(0,Math.max(0,4-tiles.length)).forEach(x=>tiles.push(`<div class="c-seat inv"><b>${esc(x.nm)}</b><small>invited</small></div>`));
- while(tiles.length<4)tiles.push(host?`<button class="c-seat open" data-cseat="open"><b>+ Bot or friend</b></button>`:`<div class="c-seat open"><b>Open</b><small>${hn} fills it</small></div>`);
+ while(tiles.length<4)tiles.push(host?`<button class="c-seat open" data-cseat="open"><b>+ Add player</b></button>`:`<div class="c-seat open"><b>Open</b><small>${hn} fills it</small></div>`);
  return `<div class="c-scr rays"><div class="c-top"><button class="c-back" data-h="pleave">\u2039 Leave party</button><span class="c-kick">${host?'YOUR PARTY':hn.toUpperCase()+'\u2019S PARTY'} \u00b7 ${here} HERE${bots?' \u00b7 CASUAL':seats>=2?' \u00b7 RANKED':''}</span></div>
   <h1 class="c-ttl">${host?'Tonight':hn+'\u2019s table'}</h1>
   ${ribbon}
-  <div class="c-panel c-quick"><div class="c-ph"><b>MACHINES</b>${host?`<span class="c-mbtns">${pv?`<button class="c-mini" data-h="pnm" data-v="${pv}">\u2212 Machine</button>`:''}${nx?`<button class="c-mini" data-h="pnm" data-v="${nx}">+ Machine</button>`:''}</span>`:`<small>${hn} is picking</small>`}</div>
-   ${cSlots(keys,nm,Object.assign(host?{}:{ro:true},{go:going?goS:0}))}<p class="c-note">${mtxt}</p>${cb}</div>
+  <div class="c-panel c-quick">${host&&nm===1&&!going?cOneHtml(keys[0]?tnEntry(keys[0]):null,'data-h="pnm" data-v="3"','data-cslot="0"'):`<div class="c-ph"><b>${nm>1?nm+' MACHINES':'THE MACHINE'}</b>${host?'':`<small>${hn} is picking</small>`}</div>${cSlots(keys,nm,Object.assign(host?{}:{ro:true},{go:going?goS:0}))}${host?`<div class="l-two">${pv?`<button class="q-b" data-h="pnm" data-v="${pv}"><b>\u2212 Fewer machines</b></button>`:''}${nx?`<button class="q-b" data-h="pnm" data-v="${nx}"><b>+ More machines</b></button>`:''}</div>`:''}`}
+   <p class="c-note">${mtxt}</p>${cb}</div>
   <div class="c-panel"><div class="c-ph"><b>SEATS</b><small>${seats+bots} of 4</small></div><div class="c-seats">${tiles.join('')}</div>
    ${host&&ui.seatOpen&&seats+bots<4?cSeatSheet({party:true,ps:0,inLob:lob.map(p=>p.id)}):''}
    ${host&&inv.length&&enough?`<p class="c-note">If you start first, ${inv.map(x=>esc(x.nm)).join(' and ')} can sit in next game.</p>`:''}

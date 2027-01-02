@@ -10,6 +10,7 @@ import {ACCT,SITE,acctHtml,devId} from '../account.js';
 import {histAll} from '../results.js';
 import {pushHtml} from '../social/community.js';
 import {bName,cabSvg,freePlayList} from '../tour/barwall.js';
+import {isNewMachine} from '../../engine/newMachines.ts';
 import {installHtml} from '../app.js';
 // ===== v0.60 machine flyers (Sam's Quick Play "design 2"): one card for the Quick Play deck, the Machines pop-up and Tonight
 const ERA_TAG={em:'EM',ss:'Solid state',dmd:'Dot matrix',modern:'Modern'};
@@ -55,10 +56,11 @@ function gcHtml(e,s,o){o=o||{};const era=gcEra(e);let t=PF(s,e.name);if(o.max&&t
 // v0.61: a short score (46.6M) on a red 7-segment display. DSEG7 has no letters and its decimal point is a hairline at small sizes
 // ("46.6M" read as "466n"), so the digits stay in DSEG7 and the dot and the unit (K / M / B) are drawn in the UI font, same colour.
 function segK(t){t=String(t);const m=/^([\d,]+)(?:\.(\d+))?([KMB]?)$/.exec(t);if(!m)return esc(t);return `${m[1]}${m[2]?`<i class="sgd">.</i>${m[2]}`:''}${m[3]?`<i class="sgu">${m[3]}</i>`:''}`}
-function flyBackHtml(e){const st=mStats(e),c=(ui.qHs||{})[st.mn],j=c&&c.j,tab=ui.qHsTab||'all';
+function flyBackHtml(e){const noBoard=isNewMachine(e.key),st=mStats(e),c=(ui.qHs||{})[st.mn],j=c&&c.j,tab=ui.qHsTab||'all';
  const ini=r=>esc(r.ini||String(r.name||'???').replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase());
  const note=t=>`<li class="fbn">${t}</li>`;let rows;
- if(!SITE)rows=note('High scores live on the online game at flippergames.ca. Your best on this phone is below.');
+ if(noBoard)rows=note('No online high scores for this one yet. Your best on this phone is below.');
+ else if(!SITE)rows=note('High scores live on the online game at flippergames.ca. Your best on this phone is below.');
  else if(!c||(!j&&!c.err))rows=[0,1,2,3,4].map(i=>`<li class="ph${i?'':' gc'}"><span>\u00b7\u00b7\u00b7</span>\u2013</li>`).join('');
  else if(c.err||j.error)rows=note('Board unavailable right now.');
  else{const L=tab==='week'?j.week:tab==='friends'?j.friends:j.top;
@@ -67,8 +69,8 @@ function flyBackHtml(e){const st=mStats(e),c=(ui.qHs||{})[st.mn],j=c&&c.j,tab=ui
   else if(!L.length)rows=note(tab==='week'?'No scores this week yet. Be the first.':tab==='friends'?'No scores from you or your friends yet.':'No scores yet. Be the first on the board.');
   else rows=L.slice(0,5).map((r,i)=>`<li class="${i?'':tab==='all'?'gc':'top'}${r.me?' me':''}"><span>${r.me?'YOU':ini(r)}</span>${esc(PF(r.score,e.name))}</li>`).join('')}
  const tabs=[['all','All time'],['week','This week'],['friends','Friends']].map(([v,l])=>`<button role="tab" data-h="qhst" data-v="${v}" aria-selected="${v===tab}">${l}</button>`).join('');
- return `<div class="fbh"><b>HIGH SCORES</b><small>${esc(e.name)}</small></div><div class="fbt" role="tablist" aria-label="Which high scores">${tabs}</div><ol class="fbl">${rows}</ol><div class="fbm"><span>Your best: ${st.best?esc(PK(st.best,e.name)):'\u2014'}${st.rank?' \u00b7 '+ordN(st.rank):''}</span>${SITE?`<button class="fbfull mbl" data-h="mboard" data-k="${esc(st.mn)}">Full board \u203a</button>`:''}</div><button class="fhint fhb" data-h="qflip" aria-label="Back to ${esc(e.name)}">\u21bb Tap to flip back</button>`}
-function qHsLoad(mn){if(!SITE)return;ui.qHs=ui.qHs||{};const c=ui.qHs[mn];if(c&&(c.busy||Date.now()-c.at<120e3))return;ui.qHs[mn]=Object.assign(c||{},{busy:1});
+ return `<div class="fbh"><b>HIGH SCORES</b><small>${esc(e.name)}</small></div><div class="fbt" role="tablist" aria-label="Which high scores">${tabs}</div><ol class="fbl">${rows}</ol><div class="fbm"><span>Your best: ${st.best?esc(PK(st.best,e.name)):'\u2014'}${st.rank?' \u00b7 '+ordN(st.rank):''}</span>${SITE&&!noBoard?`<button class="fbfull mbl" data-h="mboard" data-k="${esc(st.mn)}">Full board \u203a</button>`:''}</div><button class="fhint fhb" data-h="qflip" aria-label="Back to ${esc(e.name)}">\u21bb Tap to flip back</button>`}
+function qHsLoad(mn){if(!SITE||isNewMachine(mn))return;ui.qHs=ui.qHs||{};const c=ui.qHs[mn];if(c&&(c.busy||Date.now()-c.at<120e3))return;ui.qHs[mn]=Object.assign(c||{},{busy:1});
  fetch('/api/mboard?m='+encodeURIComponent(mn)+'&full=1&dev='+encodeURIComponent(devId()||''),{credentials:'same-origin'}).then(r=>r.json()).then(j=>{ui.qHs[mn]={at:Date.now(),j}}).catch(()=>{ui.qHs[mn]={at:Date.now()-105e3,err:1}})
   .finally(()=>document.querySelectorAll('.fly.flipped').forEach(f=>{if(f.dataset.mn===mn)flyBackFill(f)}))}
 const flyEntry=f=>f&&f.dataset.fk?tnEntry(f.dataset.fk):null;
@@ -87,28 +89,30 @@ function initDecks(){document.querySelectorAll('.fdeck').forEach(d=>{if(d._init)
   mCentre(best)};
  let raf=0;d.addEventListener('scroll',()=>{ui.deckAt=Date.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(pick)},{passive:true})})}
 // ---- the table's machine: its poster, smaller. A tap opens the grid
-function qCardHtml(e){const go='data-h="cqpick"';
+function qCardHtml(e,pick){const go=pick||'data-h="cqpick"';
  if(!e)return `<button class="qmf pst sm rnd" ${go} data-mp="" aria-label="Machine: random. Change the machine"><span class="pst-q" aria-hidden="true">?</span><span class="pst-b"><span class="pst-n qmt" style="font-family:Barlow,sans-serif">Random</span><span class="pst-s">surprise me</span></span></button>`;
  const st=mStats(e);
  return `<button class="qmf pst sm" ${go} data-mp="${esc(e.key)}" style="${posterSty(e)}" aria-label="Machine: ${esc(e.name)}. Change the machine">${posterArt(e)}<span class="pst-b">${posterName(e,'qmt')}<span class="pst-s">${st.best?'Best '+esc(PK(st.best,e.name)):'Not played yet'}</span></span></button>`}
 // ---- All machines: one screen for browsing and picking. The grid first; a tap grows a poster into its card, which you can swipe, flip and play
 function cMachinesList(){const rk=e=>mLocked(e.key)?-1:NEW_MACH.has(e.key)?2:e.ed?1:0,L=tnEntries().filter(e=>!/^o:/.test(e.key)).sort((a,b)=>rk(b)-rk(a)),era=ui.cEra||'all';return L.filter(e=>era==='all'||e.era===era)}
-function cMachinesHtml(){const era=ui.cEra||'all',shown=cMachinesList(),q=tnGet().q;
+// sl: picking for slot i of n (keys = what's in the slots, list = the machines an online table can use)
+function cMachinesHtml(sl){const era=ui.cEra||'all',q=sl?sl.keys[sl.i]||null:tnGet().q,inSlot=k=>sl?sl.keys.findIndex((x,j)=>x===k&&j!==sl.i):-1;
+ const shown=(sl&&sl.list?sl.list.filter(e=>era==='all'||e.era===era):cMachinesList()).filter(e=>!(sl&&sl.online&&isNewMachine(e.key)));ui.mSl=sl||null;
  const sel=ui.cMach?shown.find(e=>e.key===ui.cMach):null;if(ui.cMach&&!sel)ui.cMach=null;
  const tile=e=>{const st=mStats(e),lk=mLocked(e.key);
-  return `<button class="c-mc pst t${lk?' lk':''}${e.key===q?' sel':''}" data-cmach="${esc(e.key)}" data-mp="${esc(e.key)}" style="${posterSty(e)}" aria-label="${esc(e.name)}, ${eraL(e)}${lk?', locked':''}">${posterArt(e,'mw',lk?`<i class="pst-l c-lock">${LOCK_I}</i>`:NEW_MACH.has(e.key)?'<i class="mbg new">NEW</i>':'')}${st.rank&&st.rank<=5?`<i class="mrk" aria-label="You are ${ordN(st.rank)} on the board">\u2605 ${ordN(st.rank)}</i>`:''}<span class="pst-b">${posterName(e)}${lk?'<span class="pst-s">City Tour</span>':st.gc?`<span class="pst-s mgc">GC <em>${gcHtml(e,st.gc.s,{w:74,base:11,max:9,min:8})}</em></span>`:`<span class="pst-s mgc none">${st.best?'Best '+esc(PK(st.best,e.name)):'Not played'}</span>`}</span></button>`};
- return `<div class="c-scr rays m-scr">${cTop(ui.mFrom==='tonight'?'ctonight':'back','Machines')}
+  return `<button class="c-mc pst t${lk?' lk':''}${e.key===q?' sel':''}" data-cmach="${esc(e.key)}" data-mp="${esc(e.key)}" style="${posterSty(e)}" aria-label="${esc(e.name)}, ${eraL(e)}${lk?', locked':''}">${posterArt(e,'mw',lk?`<i class="pst-l c-lock">${LOCK_I}</i>`:inSlot(e.key)>=0?`<i class="mbg in">Machine ${inSlot(e.key)+1}</i>`:NEW_MACH.has(e.key)?'<i class="mbg new">NEW</i>':'')}${st.rank&&st.rank<=5?`<i class="mrk" aria-label="You are ${ordN(st.rank)} on the board">\u2605 ${ordN(st.rank)}</i>`:''}<span class="pst-b">${posterName(e)}${lk?'<span class="pst-s">City Tour</span>':st.gc?`<span class="pst-s mgc">GC <em>${gcHtml(e,st.gc.s,{w:74,base:11,max:9,min:8})}</em></span>`:`<span class="pst-s mgc none">${st.best?'Best '+esc(PK(st.best,e.name)):'Not played'}</span>`}</span></button>`};
+ return `<div class="c-scr rays m-scr">${cTop(sl?sl.back:ui.mFrom==='tonight'?'ctonight':'back',sl?`Machine ${sl.i+1} of ${sl.n}`:'Machines')}
   ${cSeg([['all','All'],['em','EM'],['ss','SS'],['dmd','DMD'],['modern','Modern']],era,'data-cera')}
-  <div class="c-grid"><button class="c-mc pst t rnd${q?'':' sel'}" data-h="cqrnd" data-mp="" aria-label="Random machine: a different one every time"><span class="pst-q" aria-hidden="true">?</span><span class="pst-b"><span class="pst-n" style="font-family:Barlow,sans-serif">Random</span><span class="pst-s">surprise me</span></span></button>${shown.map(tile).join('')}</div>
+  <div class="c-grid"><button class="c-mc pst t rnd${q?'':' sel'}" data-h="${sl?'cleave':'cqrnd'}" data-mp="" aria-label="Random machine: a different one every time"><span class="pst-q" aria-hidden="true">?</span><span class="pst-b"><span class="pst-n" style="font-family:Barlow,sans-serif">Random</span><span class="pst-s">surprise me</span></span></button>${shown.map(tile).join('')}</div>
   ${sel?`<div class="fpop" role="dialog" aria-modal="true" aria-label="${esc(sel.name)}"><div class="c-top"><button class="c-back fx" data-h="cmclose">\u2039 All machines</button><span class="f-n" id="fcnt">${shown.indexOf(sel)+1} of ${shown.length}</span></div>
    <div class="fdeck" data-deck="m">${shown.map((e,i)=>flyHtml(e,{i,on:e===sel,lk:mLocked(e.key),flipped:e===sel&&ui.qFlip===e.key})).join('')}</div>
    <div class="fact" id="fact">${mActHtml(sel)}</div></div>`:''}</div>`}
-function mActHtml(e){return (mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:`<button class="c-btn" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`)+(e.ed?`<button class="mbc" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:'')}
+function mActHtml(e){return (mLocked(e.key)?`<p class="c-lockmsg">\u{1F512} Unlock in the City Tour</p>`:ui.mSl?`<button class="c-btn" data-h="cpickput" data-k="${esc(e.key)}">${ui.mSl.n>1?`Use as machine ${ui.mSl.i+1}`:'Use this machine'}</button>`:`<button class="c-btn" data-h="cplaym" data-k="${esc(e.key)}">Play this machine</button>`)+(e.ed?`<button class="mbc" data-h="mboard" data-k="${esc(e.name)}">Classic board (before the rework)</button>`:'')}
 function mCentre(f){const e=flyEntry(f);if(!e)return;ui.cMach=e.key;const a=$('fact');if(a)a.innerHTML=mActHtml(e);const n=$('fcnt');if(n)n.textContent=`${+f.dataset.fi+1} of ${f.parentNode.children.length}`;const p=f.closest('.fpop');if(p)p.setAttribute('aria-label',e.name)}
 // re-draw the screen in place (boards arriving), keeping where you'd scrolled to
 function cRefresh(){const H=$('home');if(H.hidden)return;clearTimeout(ui.crT);
  // not while a deck is moving: a re-draw would stop the swipe (or the slide to a tapped card) half way
- if(document.querySelector('.fdeck')&&Date.now()-(ui.deckAt||0)<800){ui.crT=setTimeout(()=>{if(['tonight','lobby','machines'].includes(ui.home))cRefresh()},800);return}
+ if(document.querySelector('.fdeck')&&Date.now()-(ui.deckAt||0)<800){ui.crT=setTimeout(()=>{if(['tonight','lobby','machines','cpick'].includes(ui.home))cRefresh()},800);return}
  const y=H.scrollTop;showHome(ui.home);H.scrollTop=y}
 
 function cProfileHtml(){

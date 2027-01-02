@@ -4,8 +4,9 @@
 import * as G from '../src/engine/game.ts';
 import { TOUR_MACHINES } from '../src/engine/tour.ts';
 import { ED2 } from '../src/engine/originals2.ts';
+import { NEW_MACHINES } from '../src/engine/newMachines.ts';
 import fs from 'node:fs';
-const DEFS = G.M.concat(TOUR_MACHINES, ED2), GAMES = 150, out = { machines: {}, fail: [], warn: [] };
+const DEFS = G.M.concat(TOUR_MACHINES, ED2, NEW_MACHINES), GAMES = 150, out = { machines: {}, fail: [], warn: [] };
 const base = fs.existsSync(new URL('./baseline.json', import.meta.url)) ? JSON.parse(fs.readFileSync(new URL('./baseline.json', import.meta.url))) : {};
 let seed = 12345; const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const real = Math.random; Math.random = rand; // the same bot choices every run, so averages only move when the game does

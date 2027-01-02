@@ -86,3 +86,24 @@ body.lk-em #home .q-b{flex:1;display:flex;flex-direction:column;align-items:cent
 .g-old{position:fixed;inset:0;z-index:72;overflow:hidden;pointer-events:none}.g-fly{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden}.g-hide{visibility:hidden!important}
 @media (max-height:700px){.pst.big .fp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pst.big .ftg{display:none}.fly .fback .fbl li{min-height:36px}}
 @media (prefers-reduced-motion:reduce){.fly{transition:none}}
+
+/* the lobby */
+body.lk-em #home .l-scr{padding-bottom:0}
+.l-scr .q-row,.l-two{margin:0}.l-two{display:flex;gap:9px}.l-scr .c-quick{display:flex;flex-direction:column;gap:10px}
+body.lk-em #home .l-two .q-b{flex:1;min-height:48px;flex-direction:row;gap:8px}body.lk-em #home .l-scr .q-b{background:var(--cream)}html[data-mode=light] body.lk-em #home .q-b{border-width:3px;box-shadow:0 3px 0 var(--drop)}
+body.lk-em #home .c-seat{min-height:60px;border-radius:13px;padding:7px 12px;justify-content:center}body.lk-em #home .c-seat b{font-size:16px;line-height:20px;gap:8px}body.lk-em #home .c-seat small{font-size:13px;line-height:17px;font-weight:500}
+body.lk-em #home .c-seat.open{align-items:center}body.lk-em #home .c-seat.open b{font-weight:600}
+.l-note{text-align:center;margin:0}
+body.lk-em #home .l-start{position:sticky;bottom:0;z-index:5;display:block;margin:auto -6px 0;padding:10px 6px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:0;box-shadow:none;background:linear-gradient(transparent,var(--ground) 30%)}
+html[data-mode=light] body.lk-em #home .l-start{background:none}
+body.lk-em #home .l-start .c-coinbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:66px;font-size:26px;line-height:29px;letter-spacing:0;white-space:normal}
+.l-start .c-coinbtn small{font:500 14px/17px Barlow,sans-serif}
+.l-won{display:block;text-align:center;font:600 14px/18px Barlow,sans-serif;color:var(--title);margin-bottom:6px}
+/* the machines of a longer night: posters, three to a row */
+.c-slots,.c-slots.n5{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
+body.lk-em #home .c-slot.pst{flex:0 0 calc((100% - 18px)/3);width:auto;height:auto;aspect-ratio:113/170;padding:0;border:2px solid #34406e;border-radius:13px;background:var(--pg,#1a1030);color:#fbf0dc;scroll-snap-align:none;box-shadow:none}
+html[data-mode=light] body.lk-em #home .c-slot.pst{border-color:var(--edge)}
+body.lk-em #home .c-slot.pst.glow{border-color:#f3b530;box-shadow:0 0 16px #ffc94a}
+.c-slot.pst .no{top:7px;left:7px;width:24px;height:24px;border:0;border-radius:8px;background:#080b18d9;color:#ffe6b0;font:700 14px/24px Barlow,sans-serif;z-index:2}
+.pst.t .mbg.in{background:#080b18d9;color:#ffe6b0}
+body.lk-em #home .c-coinbtn.quiet{color:#3f3a2e}

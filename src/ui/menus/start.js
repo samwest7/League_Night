@@ -3,6 +3,7 @@ import {glide} from './morph.js';
 import {deckMoving,initPosters,posterGo} from './poster.js';
 import {NAMES,S,botStep,createGame,cur,shuffle} from '../../engine/game.ts';
 import {defKey} from '../../engine/challenges.ts';
+import {isNewMachine} from '../../engine/newMachines.ts';
 import {$,NET,PCOL,SET,saveSet,schedule,store,timer,ui} from '../state.js';
 import {histSync,newGame,toast} from '../table/notices.js';
 import {showModal} from '../modals.js';
@@ -48,8 +49,12 @@ function tonightStart(){const t=tnGet();t.slots=t.slots.map(k=>k&&mLocked(k)?nul
  NET.rvl0=SL[0]?0:1;
  const rk=[];{let n=0;for(let i=0;i<N;i++)if(chosen[i]>=0){if(!SL[i])rk.push(n);n++}} // LN-121: which machines were random
  // LN-142: one person plays on the game server; pass & play stays on this phone
+ // the game server doesn't know the newest machines, so a night with one of them is played on this phone
+ if(ms.some(i=>isNewMachine(defs[i].name))){if(NET.mode)netLeave();local();return}
  if(humans.length===1&&ms.length&&startServerSolo(bots,{ms:ms.map(i=>defKey(defs[i])),rk,o:tableOpts()},local))return;
  local()}
+// friends play on the game server, which doesn't have the newest machines yet: those slots go random
+function localOnly(ks){const out=ks.map(k=>isNewMachine(k)?null:k);if(ks.some(isNewMachine))toast('The newest machines can\u2019t be played online yet, so that one is random');return out}
 // LN-209: inviting the first friend (or sharing a code) opens Tonight as your party on the game server: your machines, your
 // bots and your coin; friends coin in when they arrive. then() runs once the table is open (send the invite, share the code).
 function tonightParty(then){const t=tnGet();if(!(SITE&&SRV_URL))return;
@@ -58,11 +63,12 @@ function tonightParty(then){const t=tnGet();if(!(SITE&&SRV_URL))return;
  const el=$('netName');const nm=cleanName(ACCT.signedIn&&ACCT.user&&ACCT.user.name||(el?el.value:'')||NET.myName||store.get('ln_name',''));if(!nm){toast('Enter your name first');el&&el.focus();return}
  NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  const ks=(t.n===1?[t.q]:Array.from({length:t.n},(_,i)=>t.slots[i]||null)).map(k=>k&&!mLocked(k)?k:null);
- NET.ptyWant={ks,bots:t.bots,o:tableOpts(),dev:devId()};ui.seatOpen=0;ui.ptyInv=[];t.coin=0;track('party_open',{n:ks.length,bots:t.bots});
+ const here=localOnly(ks);
+ NET.ptyWant={ks:here,bots:t.bots,o:tableOpts(),dev:devId()};ui.seatOpen=0;ui.ptyInv=[];t.coin=0;track('party_open',{n:ks.length,bots:t.bots});
  netConnect(genCode(),true).then(ok=>{NET.ptyWant=null;if(ok&&then)then()})}
 function ptyInvite(id,nm){acctPost('/api/invite',{to:id,room:NET.code}).then(j=>{if(j.error){toast(j.error);return}toast('Invite sent to '+nm);if(!(ui.ptyInv||[]).some(x=>x.id===id))(ui.ptyInv=ui.ptyInv||[]).push({id,nm});if(ui.home==='lobby'&&!$('home').hidden)showHome('lobby')})}
 // the party's lineup as the host changes it (LN-203): any machine the host has, 1, 3 or 5 of them, and 0 to 3 bots
-function ptyLineup(ks,bots){if(!(NET.room&&NET.pty))return;NET.room.cmd({t:'plu',ks,bots});NET.pty.plu={ks,nm:ks.length};NET.lobBots=bots;showHome('lobby')}
+function ptyLineup(ks,bots){if(!(NET.room&&NET.pty))return;ks=localOnly(ks);NET.room.cmd({t:'plu',ks,bots});NET.pty.plu={ks,nm:ks.length};NET.lobBots=bots;showHome('lobby')}
 function tonightOnline(){const t=tnGet();const el=$('netName');const nm=cleanName(ACCT.signedIn&&ACCT.user&&ACCT.user.name||(el?el.value:NET.myName));if(!nm){toast('Enter your name first');el&&el.focus();return}
  NET.myName=nm;store.set('ln_name',nm);NET.tutL=!SET.tutDone;NET.tipsL=NET.tutL;NET.tutSeenL={};NET.introShown=false;
  if(t.who==='quick'){fetch('/api/tables').then(r=>r.json()).then(j=>{const x=(j.tables||[]).filter(x=>x.humans+x.bots<4).sort((x,y)=>x.bots-y.bots||y.humans-x.humans)[0];if(x)joinTable(x.code);else joinTable(genCode(),{host:true,pub:true})}).catch(()=>toast('Can\u2019t reach the game server'));return}
@@ -87,7 +93,7 @@ function cClick(e,b){
  const ce=e.target.closest('[data-cera]');if(ce){ui.cEra=ce.dataset.cera;showHome('machines');return true}
  const cm=e.target.closest('[data-cmach]');if(cm){const k=cm.dataset.cmach;glide(k,()=>{ui.cMach=k;ui.qFlip=null;cKeep()},'in');const x=document.querySelector('.fpop .fx');if(x&&e.detail===0)x.focus({preventScroll:true});return true}
  const cl=e.target.closest('[data-clnm]');if(cl){ui.netNm=+cl.dataset.clnm;ui.netMs=(ui.netMs||[]).slice(0,ui.netNm);cLineup();showHome('lobby');return true}
- const sl=e.target.closest('[data-cslot]');if(sl){if(sl.dataset.ro){const k=cLobKeys()[+sl.dataset.cslot];if(k)openBoard(tnEntry(k).name);return true}if(ui.home!=='cpick')ui.cPickFrom=ui.home;ui.cSlot=+sl.dataset.cslot;ui.cPickLob=ui.home==='lobby'||(ui.home==='cpick'&&ui.cPickLob);ui.cPickQ=!ui.cPickLob&&(!!sl.dataset.cq||(ui.home==='cpick'&&!!ui.cPickQ));ui.cPickInit=null;showHome('cpick');return true}
+ const sl=e.target.closest('[data-cslot]');if(sl){if(sl.dataset.ro){const k=cLobKeys()[+sl.dataset.cslot];if(k)openBoard(tnEntry(k).name);return true}if(ui.home!=='cpick')ui.cPickFrom=ui.home;ui.cSlot=+sl.dataset.cslot;ui.cPickLob=ui.home==='lobby'||(ui.home==='cpick'&&ui.cPickLob);ui.cPickQ=!ui.cPickLob&&(!!sl.dataset.cq||(ui.home==='cpick'&&!!ui.cPickQ));ui.cMach=null;ui.qFlip=null;glide(sl.dataset.mp||'',()=>{showHome('cpick');$('home').scrollTop=0},'out');return true}
  if(!b)return false;const a=b.dataset.h;
  if(a==='cmode'){pickMode(modeNow()==='light'?'dark':'light');showHome(ui.home||'main');return true}
  if(a==='qsel'){const f=b.closest('.fly');if(f&&!f.classList.contains('on'))deckGo(f);return true}
@@ -99,6 +105,7 @@ function cClick(e,b){
  if(a==='soloback'){soloBackGo();return true}
  if(a==='solobackx'){store.set('ln_soloback',null);showHome(ui.home);return true}
  if(a==='cgo'){if(ui.home==='cpeople'){cCoinFx();tonightOnline()}else{cStartFx();tonightStart()}return true}
+ if(a==='seatph'){ui.seatOpen=1;showHome('tonight');const p=$('seatPn');if(p){p.scrollIntoView({block:'center'});p.focus({preventScroll:true})}return true}
  if(a==='seatx'){ui.seatOpen=0;showHome(ui.home);return true}
  if(a==='seatbot'){ui.seatOpen=0;if(ui.home==='lobby'){ptyLineup(cLobKeys(),Math.min(3,(NET.lobBots|0)+1));return true}const t=tnGet();t.bots=Math.min(3-t.ps.length,t.bots+1);t.coin=0;tnSave();showHome('tonight');return true}
  if(a==='seatpass'){const t=tnGet(),el=$('seatPn'),nm=cleanName(el?el.value:'')||'Player '+(t.ps.length+2);if(t.ps.length+t.bots>=3)return true;t.ps.push(nm.slice(0,14));ui.seatOpen=0;t.coin=0;tnSave();showHome('tonight');return true}
@@ -112,9 +119,8 @@ function cClick(e,b){
  if(a==='psit'){if(NET.room)NET.room.cmd({t:'sit'});cCoinFx();return true} // LN-204: a watcher coins in for the next game
  if(a==='pleave'){if(NET.room&&!NET.spec)NET.room.cmd({t:'leave'});netLeave();ui.ptyInv=[];ui.seatOpen=0;showHome('tonight');return true}
  if(a==='cnoop')return true;
- if(a==='cpickput'){cPut(b.dataset.k);return true}
- if(a==='crandom'){const list=tnList(),used=(ui.cPickLob?cLobKeys():ui.cPickQ?[]:tnGet().slots).filter((x,j)=>x&&j!==(ui.cSlot|0));const pool=list.filter(e=>!used.includes(e.key));const pick=pool[Math.floor(Math.random()*pool.length)];if(pick){const w=document.querySelector('.barwall[data-wall="cpick"] .bwrow');if(w)w.classList.add('spin');setTimeout(()=>cPut(pick.key),w?650:0)}return true}
- if(a==='cleave'){cPut(null);return true}
+ if(a==='cpickput'){if(mLocked(b.dataset.k)){toast('Unlock this machine in the City Tour');return true}glide(b.dataset.k,()=>{cPut(b.dataset.k);$('home').scrollTop=0},'in');return true}
+ if(a==='cleave'){glide('',()=>{cPut(null);$('home').scrollTop=0},'in');return true}
  if(a==='ptyback'){showHome('lobby');return true}
  if(a==='hpst'){if(!b.classList.contains('on'))posterGo(b);else if(b.closest('.hdeck')){const p=document.querySelector('#home .c-play');if(p)p.click()}return true}
  if(a==='cprofile'){showHome('profile');return true}
