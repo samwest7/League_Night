@@ -235,7 +235,10 @@ body.netdown #app{filter:brightness(.72) saturate(.8);transition:filter .3s}
 #drawer .dh{display:flex;justify-content:space-between;align-items:center;font:700 14px 'Barlow Condensed',sans-serif;margin-bottom:6px}#drawer .pick{color:var(--gold);font-size:17px}#drawer .dsub{opacity:.7;font-size:12px}#drawer .arr{display:inline-block;font-style:normal;animation:bob 1s ease-in-out infinite}@keyframes bob{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}#lineup .cardx.can{animation:pulsecard 1.6s ease-in-out infinite}@keyframes pulsecard{0%,100%{box-shadow:0 0 0 2px var(--gold),0 2px 0 rgba(0,0,0,.35)}50%{box-shadow:0 0 0 3px var(--gold),0 0 14px rgba(231,184,74,.7)}}
 #drawer .dh span{color:var(--gold);font:600 12.5px Barlow,sans-serif}
 #lineup{display:flex;gap:5px}
-#lineup .cardx{flex:1 1 0;width:auto;max-width:62px;height:76px}
+#lineup .cardx{flex:0 1 54px;width:auto;min-width:0;max-width:54px;height:auto;aspect-ratio:54/76;container-type:inline-size}
+/* market cards keep the hand cards' 54x76 shape and shrink evenly on narrow screens; labels scale with the card (cqw = % of the card's width) */
+#lineup{align-items:flex-start}#lineup .cardx .emh{font-size:min(11px,22.5cqw);line-height:1.36}#lineup .cost2{font-size:min(10px,19cqw)}
+#lineup .deckc .dq{font-size:min(30px,60cqw)}#lineup .deckc .dl{font-size:min(11px,20cqw);white-space:nowrap}#lineup .deckc .dn{font-size:min(10px,19cqw);white-space:nowrap}
 #lineup .cardx.can{box-shadow:0 0 0 2px var(--gold),0 2px 0 rgba(0,0,0,.35)}
 .deckc{background:repeating-linear-gradient(45deg,#3d221c 0 7px,#331c17 7px 14px)!important;color:var(--gold)!important;border-color:#5a3a30!important;align-items:center;justify-content:center;font:700 12px/1.15 'Barlow Condensed',sans-serif;text-align:center}
 .deckc b{font-size:17px;display:block}
