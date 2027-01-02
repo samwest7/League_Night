@@ -76,13 +76,13 @@ body.lk-em .tile .sl.emcube{background:transparent;border:1.5px solid var(--cl,v
 body.lk-em .tile .sl.emcube.f{background:var(--cl,var(--c));color:#14122a}
 body.lk-em :is(.tile.ready:not(.chain),.chm.rdy) .sl.emcube{background:#1a1f38;border-color:#1a1f38;color:var(--cl,var(--c))!important}
 body.lk-em .tile .sl.emsl{background:#fff8e6}
-/* Settings on the beta: bigger, solid cubes (Sam is choosing, Jan 1) */
-body.lk-em.bigcubes .tile .sl.emcube{width:29px;height:29px;border-width:2px;border-radius:7px;background:color-mix(in srgb,var(--cl,var(--c)) 28%,#0b1022);color:color-mix(in srgb,var(--cl,var(--c)) 65%,#fff)}
-body.lk-em.bigcubes .tile .sl.emcube svg{width:21px;height:21px}
-body.lk-em.bigcubes .tile .sl.emcube.f,body.lk-em.bigcubes :is(.tile.ready:not(.chain),.chm.rdy) .sl.emcube{background:var(--cl,var(--c));color:#14122a;border-color:#fff8e6}
-body.lk-em.bigcubes :is(.tile.ready:not(.chain),.chm.rdy) .sl.emcube{border-color:#1a1f38;color:#14122a!important}
-body.lk-em.bigcubes .tile .os:has(>.sl:nth-child(4)) .sl.emcube,body.lk-em.bigcubes .wzw .sl.emcube{width:25px;height:25px}
-body.lk-em.bigcubes .tile .os:has(>.sl:nth-child(4)) .sl.emcube svg,body.lk-em.bigcubes .wzw .sl.emcube svg{width:18px;height:18px}
+/* bigger, solid cubes (Sam, Jan 2): dim colour = still needed, full colour with a light edge = you have it */
+body.lk-em .tile .sl.emcube{width:29px;height:29px;border-width:2px;border-radius:7px;background:color-mix(in srgb,var(--cl,var(--c)) 28%,#0b1022);color:color-mix(in srgb,var(--cl,var(--c)) 65%,#fff)}
+body.lk-em .tile .sl.emcube svg{width:21px;height:21px}
+body.lk-em .tile .sl.emcube.f,body.lk-em :is(.tile.ready:not(.chain),.chm.rdy) .sl.emcube{background:var(--cl,var(--c));color:#14122a;border-color:#fff8e6}
+body.lk-em :is(.tile.ready:not(.chain),.chm.rdy) .sl.emcube{border-color:#1a1f38;color:#14122a!important}
+body.lk-em .tile .os:has(>.sl:nth-child(4)) .sl.emcube,body.lk-em .wzw .sl.emcube{width:25px;height:25px}
+body.lk-em .tile .os:has(>.sl:nth-child(4)) .sl.emcube svg,body.lk-em .wzw .sl.emcube svg{width:18px;height:18px}
 
 /* ---- cards: toned-down cream on smoked glass ---- */
 body.lk-em #app .cardx.emc:not(.pendc){--paper:#ecd9a6;background:#ecd9a6;border:0;border-radius:8px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
